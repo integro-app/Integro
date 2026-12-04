@@ -22,10 +22,15 @@ service cloud.firestore {
       return userDoc().get("clientePlataformaId", "");
     }
 
+    function validTenantProfile(user) {
+      let tenant = user.get("clientePlataformaId", "");
+      return user.get("tipoUsuario", "") != "usuario_integro" &&
+        tenant is string && tenant.size() > 0;
+    }
+
     function hasTenant() {
-      // M02: funcionarios da plataforma nao sao operadores de qualquer tenant,
-      // mesmo se um identificador de empresa for gravado indevidamente no perfil.
-      return !isUsuarioIntegro() && userTenantId() is string && userTenantId().size() > 0;
+      // M02: funcionarios da plataforma nao sao operadores de qualquer tenant.
+      return validTenantProfile(userDoc());
     }
 
     function resourceTenantId() {
@@ -37,11 +42,13 @@ service cloud.firestore {
     }
 
     function isSameTenantRead() {
-      return hasTenant() && resourceTenantId() == userTenantId();
+      let user = userDoc();
+      return validTenantProfile(user) && resourceTenantId() == user.get("clientePlataformaId", "");
     }
 
     function isSameTenantWrite() {
-      return hasTenant() && requestTenantId() == userTenantId();
+      let user = userDoc();
+      return validTenantProfile(user) && requestTenantId() == user.get("clientePlataformaId", "");
     }
 
     function isTenantImmutable() {
@@ -234,11 +241,12 @@ service cloud.firestore {
     }
 
     function currentUserIds() {
+      let user = userDoc();
       return [
         currentUid(),
-        userDoc().get("id", ""),
-        userDoc().get("usuarioId", ""),
-        userDoc().get("vendedorId", "")
+        user.get("id", ""),
+        user.get("usuarioId", ""),
+        user.get("vendedorId", "")
       ];
     }
 
@@ -253,23 +261,24 @@ service cloud.firestore {
     function isOwnSellerData(data) {
       // Identidade autenticada atual prevalece sobre criador, hierarquia
       // histórica ou alias anterior. Transferência não concede acesso duplo.
+      let ids = currentUserIds();
       let canonical = data.get("vendedorAuthUid", "") != ""
         ? data.get("vendedorAuthUid", "")
         : (data.get("vendedorUid", "") != ""
           ? data.get("vendedorUid", "")
           : data.get("responsavelAuthUid", ""));
       return isNonEmptyString(canonical)
-        ? isCurrentUserValue(canonical)
+        ? canonical in ids
         : (
-          isCurrentUserValue(data.get("vendedorId", "")) ||
-          isCurrentUserValue(data.get("vendedorDocumentoId", "")) ||
-          isCurrentUserValue(data.get("usuarioId", "")) ||
-          isCurrentUserValue(data.get("responsavelId", "")) ||
-          isCurrentUserValue(data.get("abertoPorUid", "")) ||
-          isCurrentUserValue(data.get("uid", "")) ||
-          isCurrentUserValue(data.get("userId", "")) ||
-          isCurrentUserValue(data.get("criadoPorId", "")) ||
-          isCurrentUserValue(data.get("criadoPor", ""))
+          (isNonEmptyString(data.get("vendedorId", "")) && data.get("vendedorId", "") in ids) ||
+          (isNonEmptyString(data.get("vendedorDocumentoId", "")) && data.get("vendedorDocumentoId", "") in ids) ||
+          (isNonEmptyString(data.get("usuarioId", "")) && data.get("usuarioId", "") in ids) ||
+          (isNonEmptyString(data.get("responsavelId", "")) && data.get("responsavelId", "") in ids) ||
+          (isNonEmptyString(data.get("abertoPorUid", "")) && data.get("abertoPorUid", "") in ids) ||
+          (isNonEmptyString(data.get("uid", "")) && data.get("uid", "") in ids) ||
+          (isNonEmptyString(data.get("userId", "")) && data.get("userId", "") in ids) ||
+          (isNonEmptyString(data.get("criadoPorId", "")) && data.get("criadoPorId", "") in ids) ||
+          (isNonEmptyString(data.get("criadoPor", "")) && data.get("criadoPor", "") in ids)
         );
     }
 
