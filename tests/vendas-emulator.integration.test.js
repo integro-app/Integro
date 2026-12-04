@@ -76,10 +76,24 @@ test("baixa paga é persistida e reconstruível na data operacional do caixa",as
   await db.collection("caixas").doc(caixaIsoladoId).update({
     status:"REABERTO",dataOperacional:"2026-11-02"
   });
+  const clienteA=(await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data();
+  const clienteBRef=db.collection("clientes_operacionais").doc("cliente-cpf-igual-tenant-b");
+  const clienteB={clientePlataformaId:"tenant-b",documentoNormalizado:clienteA.documentoNormalizado||"12345678909",saldoDevedorCentavos:24000,ativo:true};
+  await clienteBRef.set(clienteB);
+  const caixaAntes=(await db.collection("caixas").doc(caixaIsoladoId).get()).data().saldoAtualCentavos;
+  await assert.rejects(()=>operacoes.registrarPagamento({
+    caixaId:caixaIsoladoId,vendaId,parcelaId:parcela.id,valorCentavos:3000,clienteId:clienteBRef.id
+  },{auth:{uid:vendedor}}),falhaCodigo("failed-precondition"));
+  await assert.rejects(()=>operacoes.registrarNaoPagamento({
+    caixaId:caixaIsoladoId,vendaId,clienteId:clienteBRef.id,motivo:"Teste de isolamento"
+  },{auth:{uid:vendedor}}),falhaCodigo("failed-precondition"));
+  assert.equal((await db.collection("caixas").doc(caixaIsoladoId).get()).data().saldoAtualCentavos,caixaAntes);
   const resultado=await operacoes.registrarPagamento({
     caixaId:caixaIsoladoId,vendaId,parcelaId:parcela.id,valorCentavos:3000
   },{auth:{uid:vendedor}});
   assert.equal(resultado.ok,true);
+  assert.deepEqual((await clienteBRef.get()).data(),clienteB);
+  assert.equal(resultado.saldoCaixaCentavos,caixaAntes+3000);
   const persistido=await db.collection("pagamentos").doc(resultado.pagamentoId).get();
   assert.equal(persistido.exists,true);
   assert.equal(persistido.data().status,"CONFIRMADO");
