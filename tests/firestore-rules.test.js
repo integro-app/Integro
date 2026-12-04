@@ -1230,3 +1230,39 @@ test("M02: vínculos multiempresa exclusivos do backend são inacessíveis pelo 
     await assertFails(getDocs(collection(db,colecao)));
   }
 });
+
+test("isolamento: não permite apropriação de registros de outra empresa por update", async () => {
+  const colecoes = ["cargos", "equipes", "permissoes_cargo", "categoriasMovimentacao", "notificacoes"];
+  await testEnv.withSecurityRulesDisabled(async context => {
+    for (const colecao of colecoes) {
+      await setDoc(doc(context.firestore(), colecao, "registro_b"), { clientePlataformaId: "tenant_b", nome: "B" });
+    }
+  });
+  for (const colecao of colecoes) {
+    await assertFails(updateDoc(doc(appDb(profiles.masterA), colecao, "registro_b"), { clientePlataformaId: "tenant_a", nome: "A" }));
+    await assertSucceeds(getDoc(doc(appDb(profiles.masterB), colecao, "registro_b")));
+  }
+});
+test("isolamento: master local não pode promover usuário a perfil de plataforma nem trocar authUid", async () => {
+  const db = appDb(profiles.masterA);
+  const alvo = doc(db, "usuarios", profiles.vendedor1.uid);
+  await assertFails(updateDoc(alvo, { tipoUsuario: "master_global" }));
+  await assertFails(updateDoc(alvo, { tipoUsuario: "usuario_integro" }));
+  await assertFails(updateDoc(alvo, { tipoUsuario: "MASTER_GLOBAL" }));
+  await assertFails(updateDoc(alvo, { authUid: profiles.masterB.uid }));
+  await assertSucceeds(updateDoc(alvo, { nome: "Vendedor atualizado" }));
+});
+test("isolamento: mesmo CPF pode existir em dois tenants sem leitura cruzada", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "clientes_operacionais", "cpf_a"), clienteOperacional({ documentoNormalizado: "12345678909" }));
+    await setDoc(doc(db, "clientes_operacionais", "cpf_b"), clienteOperacional({ clientePlataformaId: "tenant_b", documentoNormalizado: "12345678909" }));
+  });
+  for (const [perfil,proprio,outro] of [[profiles.masterA,"cpf_a","cpf_b"],[profiles.masterB,"cpf_b","cpf_a"]]) {
+    const db = appDb(perfil);
+    await assertSucceeds(getDoc(doc(db, "clientes_operacionais", proprio)));
+    await assertFails(getDoc(doc(db, "clientes_operacionais", outro)));
+    const resultado = await assertSucceeds(getDocs(query(collection(db,"clientes_operacionais"),where("clientePlataformaId","==",perfil.tenant),where("documentoNormalizado","==","12345678909"))));
+    assert.deepEqual(resultado.docs.map(d=>d.id), [proprio]);
+  }
+});
