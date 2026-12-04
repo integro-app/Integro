@@ -550,6 +550,11 @@ service cloud.firestore {
           data.get("acessoLiberado", false) == true;
       }
 
+      // Perfis de plataforma só podem ser atribuídos pelo Master Global/backend.
+      function isLocalProfile(data) {
+        return data.get("tipoUsuario", "") in ["usuario_cliente", "master_local", "gerente", "supervisor", "administrativo", "financeiro", "supervisor_financeiro", "auditor", "vendedor", "captador"];
+      }
+
       function canCreatePendingTenantUser(data) {
         return isActiveUser() && isMasterLocal() && isSameTenantWrite() &&
           data.keys().hasAll([
@@ -561,7 +566,7 @@ service cloud.firestore {
           data.get("nome", "") is string && data.get("nome", "").size() > 1 &&
           data.get("email", "") is string && data.get("email", "").size() > 3 &&
           data.get("cargoId", "") is string && data.get("cargoId", "").size() > 0 &&
-          !(data.get("tipoUsuario", "") in ["master_global", "usuario_integro"]) &&
+          isLocalProfile(data) &&
           data.get("status", "") == "CONVITE_PENDENTE" &&
           data.get("acessoLiberado", true) == false &&
           data.get("convitePendente", false) == true &&
@@ -597,7 +602,9 @@ service cloud.firestore {
       ) || (
         isActiveUser() && (
           isMasterGlobal() ||
-          (isMasterLocal() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() && resource.data.tipoUsuario != "master_global")
+          (isMasterLocal() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() &&
+            isLocalProfile(resource.data) && isLocalProfile(request.resource.data) &&
+            unchanged(["authUid"]))
         )
       );
       allow delete: if false;
@@ -1457,7 +1464,8 @@ service cloud.firestore {
       allow read: if canReadNotificacao(resource.data);
       allow create: if isOperationalCreator(request.resource.data) ||
         (isActiveUser() && isCaptador() && isSameTenantWrite());
-      allow update: if isOperationalCreator(request.resource.data) || canUpdateOwnNotificacao();
+      allow update: if (isOperationalCreator(request.resource.data) &&
+        isSameTenantRead() && isSameTenantWrite() && isTenantImmutable()) || canUpdateOwnNotificacao();
       allow delete: if false;
     }
 
@@ -1609,19 +1617,22 @@ service cloud.firestore {
 
     match /cargos/{id} {
       allow read: if isActiveUser() && (isMasterGlobal() || (isSameTenantRead() && !isUsuarioIntegro()));
-      allow create, update: if isActiveUser() && isSameTenantWrite() && isMasterLocal();
+      allow create: if isActiveUser() && isSameTenantWrite() && isMasterLocal();
+      allow update: if isActiveUser() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() && isMasterLocal();
       allow delete: if false;
     }
 
     match /equipes/{id} {
       allow read: if isActiveUser() && (isMasterGlobal() || (isSameTenantRead() && !isUsuarioIntegro()));
-      allow create, update: if isActiveUser() && isSameTenantWrite() && (isMasterLocal() || isGerente());
+      allow create: if isActiveUser() && isSameTenantWrite() && (isMasterLocal() || isGerente());
+      allow update: if isActiveUser() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() && (isMasterLocal() || isGerente());
       allow delete: if false;
     }
 
     match /permissoes_cargo/{id} {
       allow read: if isActiveUser() && (isMasterGlobal() || (isSameTenantRead() && !isUsuarioIntegro()));
-      allow create, update: if isActiveUser() && isSameTenantWrite() && isMasterLocal();
+      allow create: if isActiveUser() && isSameTenantWrite() && isMasterLocal();
+      allow update: if isActiveUser() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() && isMasterLocal();
       allow delete: if false;
     }
 
@@ -1842,7 +1853,8 @@ service cloud.firestore {
 
     match /categoriasMovimentacao/{id} {
       allow read: if isActiveUser() && isSameTenantRead();
-      allow create, update: if isActiveUser() && isSameTenantWrite() && (isMasterLocal() || isFinanceiro());
+      allow create: if isActiveUser() && isSameTenantWrite() && (isMasterLocal() || isFinanceiro());
+      allow update: if isActiveUser() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() && (isMasterLocal() || isFinanceiro());
       allow delete: if false;
     }
 
