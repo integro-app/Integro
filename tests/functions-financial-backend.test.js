@@ -122,7 +122,9 @@ test("backend financeiro localiza cliente operacional e preserva fallback legado
   assert.match(callables, /db\.collection\("clientes_operacionais"\)\.doc\(clienteId\)/);
   assert.match(callables, /db\.collection\("clientes"\)\.doc\(id\)/);
   assert.match(callables, /where\("clienteLegadoId", "==", id\)/);
-  assert.equal((callables.match(/localizarClienteNaTransacao\(transaction, clienteId, entrada\)/g) || []).length, 2);
+  assert.match(callables, /localizarClienteNaTransacao\(transaction, clienteId, entrada, tenantId\)/);
+  assert.match(callables, /localizarClienteNaTransacao\(transaction, clienteDaVenda, \{\}, tenantId\)/);
+  assert.match(callables, /where\("clientePlataformaId", "==", tenantId\)\.where\("clienteLegadoId", "==", id\)/);
 });
 test("backend de venda bloqueia somente por saldo monetario real", () => {
   const callables = ler("functions/financial-callables.js");
@@ -187,4 +189,11 @@ test("fonte principal preserva backend transacional de caixa e proteção de ses
   assert.match(sessao, /integroSessionId/);
   assert.match(adminV27, /createCustomToken/);
   assert.match(adminV27, /Sessão não vinculada ao token/);
+});
+
+test("pagamento usa o cliente persistido na venda e rejeita vínculos divergentes antes de gravar", () => {
+  const codigo = ler("functions/financial-callables.js");
+  assert.match(codigo, /const clienteDaVenda = validarId\(venda\.clienteOperacionalId \|\| venda\.clienteId/);
+  assert.match(codigo, /vinculosCliente\.some\(id => !idsCliente\.has\(id\)\)/);
+  assert.match(codigo, /validarTenant\(legadoSnap\.data\(\), tenantId/);
 });
