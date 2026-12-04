@@ -118,7 +118,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     return core.texto(usuario.id || usuario.usuarioId || uid);
   }
 
-  async function localizarClienteNaTransacao(transaction, clienteId, aliases = {}) {
+  async function localizarClienteNaTransacao(transaction, clienteId, aliases = {}, tenantId) {
     const candidatos = [...new Set([
       clienteId, aliases.clienteOperacionalId, aliases.clienteLegadoId, aliases.clienteId
     ].map(core.texto).filter(Boolean))];
@@ -127,13 +127,15 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const operacionalRef = db.collection("clientes_operacionais").doc(id);
       const operacionalSnap = await transaction.get(operacionalRef);
       if (operacionalSnap.exists) {
+        validarTenant(operacionalSnap.data(), tenantId, "Cliente operacional");
         return { ref: operacionalRef, snap: operacionalSnap, colecao: "clientes_operacionais", idCanonico: operacionalSnap.id };
       }
     }
 
     for (const id of candidatos) {
-      const porLegado = db.collection("clientes_operacionais").where("clienteLegadoId", "==", id).limit(2);
+      const porLegado = db.collection("clientes_operacionais").where("clientePlataformaId", "==", tenantId).where("clienteLegadoId", "==", id).limit(2);
       const snap = await transaction.get(porLegado);
+      if (snap.docs.length > 1) erro("failed-precondition", "Vínculo legado ambíguo nesta empresa.");
       if (!snap.empty && snap.docs.length === 1) {
         return { ref: snap.docs[0].ref, snap: snap.docs[0], colecao: "clientes_operacionais", idCanonico: snap.docs[0].id };
       }
@@ -143,11 +145,13 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const legadoRef = db.collection("clientes").doc(id);
       const legadoSnap = await transaction.get(legadoRef);
       if (legadoSnap.exists) {
+        validarTenant(legadoSnap.data(), tenantId, "Cliente legado");
         const operacionalId = core.texto(legadoSnap.data()?.clienteOperacionalId);
         if (operacionalId) {
           const operacionalRef = db.collection("clientes_operacionais").doc(operacionalId);
           const operacionalSnap = await transaction.get(operacionalRef);
           if (operacionalSnap.exists) {
+            validarTenant(operacionalSnap.data(), tenantId, "Cliente operacional");
             return { ref: operacionalRef, snap: operacionalSnap, colecao: "clientes_operacionais", idCanonico: operacionalSnap.id };
           }
         }
@@ -293,7 +297,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const resultado = await db.runTransaction(async transaction => {
       const [caixaSnap, clienteLocalizado, vendaSnap] = await Promise.all([
         transaction.get(caixaRef),
-        localizarClienteNaTransacao(transaction, clienteId, entrada),
+        localizarClienteNaTransacao(transaction, clienteId, entrada, tenantId),
         transaction.get(vendaRef)
       ]);
       const clienteRef = clienteLocalizado.ref;
@@ -648,22 +652,22 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         erro("failed-precondition", "Parcela cancelada ou inativa não pode receber pagamento.");
       if (core.texto(parcela.vendaId) !== vendaId) erro("failed-precondition", "Parcela não pertence à venda.");
 
-      const clienteId = validarId(
-        entrada.clienteOperacionalId ||
-        entrada.clienteId ||
-        venda.clienteOperacionalId ||
-        venda.clienteId ||
-        parcela.clienteOperacionalId ||
-        parcela.clienteId,
-        "Cliente"
-      );
-      const clienteLocalizado = await localizarClienteNaTransacao(transaction, clienteId, entrada);
+      // A venda persistida, e não o payload da tela, determina o devedor.
+      const clienteDaVenda = validarId(venda.clienteOperacionalId || venda.clienteId, "Cliente da venda");
+      const clienteLocalizado = await localizarClienteNaTransacao(transaction, clienteDaVenda, {}, tenantId);
+      const clienteId = validarId(clienteLocalizado.idCanonico, "Cliente");
       const clienteRef = clienteLocalizado.ref;
       const clienteSnap = clienteLocalizado.snap;
       if (!clienteSnap.exists) erro("not-found", "Cliente não encontrado.");
       const cliente = clienteSnap.data() || {};
       validarTenant(cliente, tenantId, "Cliente");
       if (!pertenceAoUsuario(cliente, uid, usuario)) erro("permission-denied", "Cliente não pertence ao vendedor autenticado.");
+
+      const idsCliente = new Set([clienteId, clienteDaVenda, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(core.texto).filter(Boolean));
+      const vinculosCliente = [venda.clienteOperacionalId, venda.clienteId, parcela.clienteOperacionalId, parcela.clienteId, entrada.clienteOperacionalId, entrada.clienteId, entrada.clienteLegadoId, pagamentoAnterior?.clienteId, pagamentoAnterior?.clienteOperacionalId].map(core.texto).filter(Boolean);
+      if (!(parcela.clienteOperacionalId || parcela.clienteId) || vinculosCliente.some(id => !idsCliente.has(id))) {
+        erro("failed-precondition", "Venda, parcela e pagamento devem pertencer ao mesmo cliente.");
+      }
 
       if (pagamentoAnterior) {
         validarRegistroDoVendedor(pagamentoAnterior, tenantId, uid, usuario, "Pagamento");
