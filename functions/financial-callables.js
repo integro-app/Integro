@@ -49,7 +49,9 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const status = core.normalizarStatus(usuario.status);
     if (
       core.texto(usuario.authUid) !== uid ||
-      usuario.acessoLiberado !== true ||
+      usuario.acessoLiberado !== true || usuario.ativo === false || usuario.excluido === true ||
+      usuario.trocaSenhaObrigatoria === true || usuario.empresaBloqueada === true ||
+      ["MASTER_GLOBAL", "USUARIO_INTEGRO"].includes(core.normalizarStatus(usuario.tipoUsuario)) ||
       ["BLOQUEADO", "INATIVO", "SUSPENSO"].includes(status)
     ) {
       erro("permission-denied", "Usuário sem acesso operacional.");
@@ -68,7 +70,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
   }
 
   function validarTenant(dados, tenantId, nome) {
-    if (core.texto(dados?.clientePlataformaId || dados?.tenantId || dados?.empresaId) !== tenantId) {
+    if (!tenantId || core.texto(dados?.clientePlataformaId) !== tenantId) {
       erro("permission-denied", `${nome} não pertence à empresa atual.`);
     }
   }
@@ -259,13 +261,14 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const tipoVenda = core.normalizarStatus(entrada.tipoVenda || "NOVA");
     if (!["NOVA", "RENOVACAO"].includes(tipoVenda)) erro("invalid-argument", "Tipo de venda inválido.");
     const primeiraCobranca = core.texto(entrada.primeiraCobranca || entrada.dataPrimeiraCobranca).slice(0, 10);
-    if (valorEmprestadoCentavos <= 0) erro("invalid-argument", "Valor emprestado inválido.");
+    if (!Number.isSafeInteger(valorEmprestadoCentavos) || valorEmprestadoCentavos <= 0) erro("invalid-argument", "Valor emprestado inválido.");
     if (!Number.isFinite(taxaJuros) || taxaJuros < 0 || taxaJuros > 1000) erro("invalid-argument", "Taxa de juros inválida.");
     const valorTotalCentavos = Math.round(valorEmprestadoCentavos * (1 + taxaJuros / 100));
+    if (!Number.isSafeInteger(valorTotalCentavos) || valorTotalCentavos <= 0) erro("invalid-argument", "Valor total fora do limite permitido.");
     const totalInformado = Number.isInteger(entrada.valorTotalCentavos)
       ? entrada.valorTotalCentavos
       : (Number.isFinite(Number(entrada.valorTotalVenda)) ? Math.round(Number(entrada.valorTotalVenda) * 100) : valorTotalCentavos);
-    if (Math.abs(totalInformado - valorTotalCentavos) > 1) erro("invalid-argument", "O valor total não corresponde ao principal e aos juros.");
+    if (!Number.isSafeInteger(totalInformado) || Math.abs(totalInformado - valorTotalCentavos) > 1) erro("invalid-argument", "O valor total não corresponde ao principal e aos juros.");
 
     let parcelas;
     try {
@@ -310,6 +313,9 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       validarCaixa(caixa, tenantId, uid, usuario);
       validarTenant(cliente, tenantId, "Cliente");
       if (!pertenceAoUsuario(cliente, uid, usuario)) erro("permission-denied", "Cliente não pertence ao vendedor autenticado.");
+      const idsClienteVenda = new Set([clienteIdCanonico, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(core.texto).filter(Boolean));
+      if ([entrada.clienteId, entrada.clienteOperacionalId, entrada.clienteLegadoId].map(core.texto).filter(Boolean).some(id => !idsClienteVenda.has(id)))
+        erro("failed-precondition", "Referências do cliente da venda não conferem.");
 
       if (vendaSnap.exists) {
         const existente = vendaSnap.data() || {};
@@ -613,7 +619,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const valorNovoCentavos = Number.isInteger(entrada.valorCentavos)
       ? entrada.valorCentavos
       : Math.round(Number(entrada.valor || 0) * 100);
-    if (valorNovoCentavos <= 0) erro("invalid-argument", "O pagamento deve ser maior que zero.");
+    if (!Number.isSafeInteger(valorNovoCentavos) || valorNovoCentavos <= 0) erro("invalid-argument", "O pagamento deve ser maior que zero.");
 
     const pagamentoId = core.pagamentoIdDeterministico({ tenantId, caixaId, vendaId, parcelaId });
     const caixaRef = db.collection("caixas").doc(caixaId);
