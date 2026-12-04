@@ -1034,6 +1034,10 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/parcelas/$(data.parcelaId)) &&
           get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.clientePlataformaId == userTenantId() &&
           get(/databases/$(database)/documents/parcelas/$(data.parcelaId)).data.clientePlataformaId == userTenantId() &&
+          get(/databases/$(database)/documents/parcelas/$(data.parcelaId)).data.get("vendaId", "") == data.vendaId &&
+          data.get("clienteId", "") == get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.get("clienteId", "") &&
+          data.get("clienteOperacionalId", data.get("clienteId", "")) == get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.get("clienteOperacionalId", get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.get("clienteId", "")) &&
+          (isMasterLocal() || (isOwnSellerData(get(/databases/$(database)/documents/vendas/$(data.vendaId)).data) && isOwnSellerData(get(/databases/$(database)/documents/parcelas/$(data.parcelaId)).data))) &&
           (
             isMasterLocal() ||
             (isVendedor() && isOwnSellerData(data) && get(/databases/$(database)/documents/caixas/$(data.caixaId)).data.get("vendedorAuthUid", "") == currentUid())
@@ -1042,7 +1046,7 @@ service cloud.firestore {
 
       function canUpdatePagamento() {
         return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
-          unchanged(["clientePlataformaId", "caixaId", "vendaId", "parcelaId", "operacaoId", "valorCentavos", "criadoEm"]) &&
+          unchanged(["clientePlataformaId", "caixaId", "vendaId", "parcelaId", "clienteId", "clienteOperacionalId", "vendedorId", "vendedorAuthUid", "operacaoId", "valorCentavos", "criadoEm"]) &&
           (isMasterLocal() || (isVendedor() && isOwnSellerData(resource.data)));
       }
 
@@ -1057,6 +1061,12 @@ service cloud.firestore {
       function canCreateVenda(data) {
         return isActiveUser() && isSameTenantWrite() &&
           data.caixaId is string &&
+          data.get("clienteOperacionalId", data.get("clienteId", "")) is string &&
+          data.get("clienteOperacionalId", data.get("clienteId", "")).size() > 0 &&
+          exists(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))) &&
+          get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data.clientePlataformaId == userTenantId() &&
+          data.get("clienteId", data.get("clienteOperacionalId", "")) == data.get("clienteOperacionalId", data.get("clienteId", "")) &&
+          (isMasterLocal() || isOwnSellerData(get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data)) &&
           exists(/databases/$(database)/documents/caixas/$(data.caixaId)) &&
           get(/databases/$(database)/documents/caixas/$(data.caixaId)).data.get("status", "") in ["ABERTO", "REABERTO"] &&
           get(/databases/$(database)/documents/caixas/$(data.caixaId)).data.clientePlataformaId == userTenantId() &&
@@ -1068,7 +1078,7 @@ service cloud.firestore {
 
       function canUpdateVenda() {
         return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
-          unchanged(["clientePlataformaId", "caixaId", "vendedorId", "vendedorAuthUid", "operacaoId", "valorEmprestadoCentavos", "valorTotalVendaCentavos", "criadoEm"]) &&
+          unchanged(["clientePlataformaId", "caixaId", "clienteId", "clienteOperacionalId", "vendedorId", "vendedorAuthUid", "operacaoId", "valorEmprestadoCentavos", "valorTotalVendaCentavos", "criadoEm"]) &&
           (isMasterLocal() || (isVendedor() && isOwnSellerData(resource.data)));
       }
 
@@ -1087,7 +1097,13 @@ service cloud.firestore {
       }
 
       allow read: if isOperationalReader(resource.data);
-      allow create: if isOperationalCreator(request.resource.data);
+      allow create: if isOperationalCreator(request.resource.data) && isSameTenantWrite() &&
+        request.resource.data.get("vendaId", "") is string &&
+        existsAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)) &&
+        getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.clientePlataformaId == userTenantId() &&
+        request.resource.data.get("clienteId", "") == getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteId", "") &&
+        request.resource.data.get("clienteOperacionalId", request.resource.data.get("clienteId", "")) == getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteOperacionalId", getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteId", "")) &&
+        (isMasterLocal() || isOwnSellerData(getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data));
       allow update: if canUpdateParcela();
       allow delete: if false;
     }
