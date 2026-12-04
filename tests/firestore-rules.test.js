@@ -152,6 +152,8 @@ function fechamento(extra = {}) {
 function venda(extra = {}) {
   return tenantFields({
     caixaId: "caixa_a_1",
+    clienteId: "cliente_a_1",
+    clienteOperacionalId: "cliente_a_1",
     vendedorId: profiles.vendedor1.uid,
     vendedorAuthUid: profiles.vendedor1.uid,
     operacaoId: "op_venda_1",
@@ -181,6 +183,8 @@ function parcela(extra = {}) {
 function pagamento(extra = {}) {
   return tenantFields({
     caixaId: "caixa_a_1",
+    clienteId: "cliente_a_1",
+    clienteOperacionalId: "cliente_a_1",
     vendaId: "venda_a_1",
     parcelaId: "parcela_a_1",
     vendedorId: profiles.vendedor1.uid,
@@ -1265,4 +1269,20 @@ test("isolamento: mesmo CPF pode existir em dois tenants sem leitura cruzada", a
     const resultado = await assertSucceeds(getDocs(query(collection(db,"clientes_operacionais"),where("clientePlataformaId","==",perfil.tenant),where("documentoNormalizado","==","12345678909"))));
     assert.deepEqual(resultado.docs.map(d=>d.id), [proprio]);
   }
+});
+
+test("isolamento: venda, parcela e pagamento não aceitam referências de outra empresa", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "clientes_operacionais", "cliente_b_1"), clienteOperacional({ clientePlataformaId: "tenant_b" }));
+    await setDoc(doc(db, "vendas", "venda_b_1"), venda({ clientePlataformaId: "tenant_b", clienteId: "cliente_b_1", clienteOperacionalId: "cliente_b_1" }));
+    await setDoc(doc(db, "parcelas", "parcela_outra"), parcela({ vendaId: "venda_outra" }));
+  });
+  const db = appDb(profiles.masterA);
+  await assertFails(setDoc(doc(db, "vendas", "venda_cruzada"), venda({ clienteId: "cliente_b_1", clienteOperacionalId: "cliente_b_1" })));
+  await assertFails(updateDoc(doc(db, "vendas", "venda_a_1"), { clienteId: "cliente_b_1" }));
+  await assertFails(setDoc(doc(db, "parcelas", "parcela_cruzada"), parcela({ vendaId: "venda_b_1" })));
+  await assertFails(setDoc(doc(db, "pagamentos", "pg_cruzado"), pagamento({ clienteId: "cliente_b_1", clienteOperacionalId: "cliente_b_1" })));
+  await assertFails(setDoc(doc(db, "pagamentos", "pg_parcela_errada"), pagamento({ parcelaId: "parcela_outra" })));
+  await assertSucceeds(setDoc(doc(db, "pagamentos", "pg_correto"), pagamento()));
 });
