@@ -137,9 +137,9 @@ exports.provisionarUsuario = functions
   });
 
 const { criarOperacoesFinanceiras } = require("./financial-callables");
-const operacoesFinanceiras = criarOperacoesFinanceiras({ admin, functions, db });
+const operacoesFinanceiras = criarOperacoesFinanceiras({ admin, functions, db: dbSessaoProtegida });
 const { criarCorrecoesBaixaVendedor } = require("./seller-collection-corrections");
-const correcoesBaixaVendedor = criarCorrecoesBaixaVendedor({ db, functions });
+const correcoesBaixaVendedor = criarCorrecoesBaixaVendedor({ db: dbSessaoProtegida, functions });
 exports.corrigirBaixaCobrancaOperacional = functions
   .region("southamerica-east1")
   .https.onCall(protegerSessao(correcoesBaixaVendedor.corrigir));
@@ -147,15 +147,15 @@ exports.corrigirBaixaCobrancaOperacional = functions
 
 exports.registrarVendaOperacional = functions
   .region("southamerica-east1")
-  .https.onCall(operacoesFinanceiras.registrarVenda);
+  .https.onCall(protegerSessao(operacoesFinanceiras.registrarVenda));
 
 exports.registrarPagamentoOperacional = functions
   .region("southamerica-east1")
-  .https.onCall(operacoesFinanceiras.registrarPagamento);
+  .https.onCall(protegerSessao(operacoesFinanceiras.registrarPagamento));
 
 exports.registrarNaoPagamentoOperacional = functions
   .region("southamerica-east1")
-  .https.onCall(operacoesFinanceiras.registrarNaoPagamento);
+  .https.onCall(protegerSessao(operacoesFinanceiras.registrarNaoPagamento));
 
 // V27: o Financeiro Empresarial permanece independente do caixa/ledger operacional.
 // A antiga ponte de retirada de recurso empresarial deixa de ser exportada nesta versão.
