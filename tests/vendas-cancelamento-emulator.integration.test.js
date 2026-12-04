@@ -15,13 +15,15 @@ const options={admin,db,functions:{https:{HttpsError}}};
 const sales=criarOperacoesFinanceiras(options);
 const cancellation=criarCancelamentosVendaV27(options);
 const uid={};
+// Data relativa à execução em São Paulo: a regra de cobrança retroativa continua intacta.
+const primeiraCobrancaTeste=core.hojeSP(new Date(Date.now()+86400000));
 const context=async email=>({auth:{uid:uid[email] ||= (await admin.auth().getUserByEmail(email+"@homologacao.integro.test")).uid}});
 const rejection=code=>error=>error?.code===code;
 let saleId="",principal=9000,caixaId="caixa-estorno-fase3",clienteId="cliente-estorno-fase3";
 const request=(operation,extra={})=>({
   caixaId,clienteId,clienteOperacionalId:clienteId,operacaoId:operation,
   valorEmprestadoCentavos:principal,taxaJuros:20,quantidadeParcelas:3,
-  primeiraCobranca:"2026-12-01",frequencia:"MENSAL",tipoVenda:"NOVA",...extra
+  primeiraCobranca:primeiraCobrancaTeste,frequencia:"MENSAL",tipoVenda:"NOVA",...extra
 });
 const cancelPayload=(extra={})=>({
   vendaId:saleId,devolucaoIntegralConfirmada:true,
@@ -141,7 +143,7 @@ test("cancelamento de renovação preserva venda anterior, dívida residual e v�
     vendaComSaldoAutorizadaAteMs:Date.now()+3600000,
     vendaComSaldoAutorizacaoCondicoes:{
       taxaJuros:20,quantidadeParcelas:3,frequencia:"MENSAL",
-      primeiraCobranca:"2026-12-01",tipoVenda:"RENOVACAO"
+      primeiraCobranca:primeiraCobrancaTeste,tipoVenda:"RENOVACAO"
     }
   });
   const renovacao=await sales.registrarVenda(request("renovacao_fase3",{
