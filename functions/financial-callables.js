@@ -914,11 +914,25 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         core.normalizarStatus(venda.statusVenda || venda.status)) ||
           venda.excluido === true || venda.ativo === false)
         erro("failed-precondition", "Não é permitido cobrar venda cancelada ou inativa.");
-      if (historicoSnap.exists) return { ok: true, modo: "IDEMPOTENTE", historicoId };
+      const clienteDaVenda = validarId(venda.clienteOperacionalId || venda.clienteId, "Cliente da venda");
+      const localizado = await localizarClienteNaTransacao(transaction, clienteDaVenda, {}, tenantId);
+      if (!localizado.snap.exists) erro("not-found", "Cliente da venda não encontrado.");
+      const cliente = localizado.snap.data() || {};
+      validarTenant(cliente, tenantId, "Cliente");
+      const clienteId = localizado.idCanonico;
+      const ids = new Set([clienteId, clienteDaVenda, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(core.texto).filter(Boolean));
+      if ([venda.clienteId, venda.clienteOperacionalId, clienteIdInformado, entrada.clienteOperacionalId].map(core.texto).filter(Boolean).some(id => !ids.has(id)))
+        erro("failed-precondition", "Cliente informado não corresponde à venda.");
+      if (historicoSnap.exists) {
+        const anterior = historicoSnap.data() || {};
+        validarTenant(anterior, tenantId, "Histórico");
+        if (anterior.vendaId !== vendaId || anterior.caixaId !== caixaId || !ids.has(core.texto(anterior.clienteId)))
+          erro("already-exists", "Conflito no identificador do histórico.");
+        return { ok: true, modo: "IDEMPOTENTE", historicoId };
+      }
 
       const vendedorId = idUsuario(uid, usuario);
       const vendedorNome = nomeUsuario(usuario);
-      const clienteId = clienteIdInformado || core.texto(venda.clienteId || venda.clienteOperacionalId);
       transaction.set(historicoRef, {
         id: historicoId,
         operacaoId: historicoId,
