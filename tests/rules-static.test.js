@@ -95,7 +95,7 @@ test("M02: deploy REST exclusivo do Firestore valida fonte e release antes de af
 test("M02: helpers especificos ficam nos matches para reduzir custo de compilacao", () => {
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
-  assert.equal(funcoesTotais, 131, "Nenhuma funcao de permissao pode desaparecer");
+  assert.equal(funcoesTotais, 132, "Nenhuma funcao de permissao pode desaparecer");
   assert.ok(funcoesGlobais <= 65, "Helpers especificos nao devem voltar ao escopo global");
   const trecho = (inicio, fim) => {
     const i = rules.indexOf("match " + inicio + " {");
