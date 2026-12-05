@@ -32,6 +32,8 @@
 
 - **Reexecução:** código e preview aprovados; integração de vendas 13/23 por data fixa de primeira cobrança (01/12/2026) expirada, com falhas em cascata. Fixture passa a usar data futura relativa à execução, sem modificar a regra de negócio. Aguardar nova auditoria e aprovação de Rules antes de publicar.
 
+- **Homologação posterior:** 863/863 código e 23/23 vendas/financeiro aprovados; cenário M02 de elevação de privilégios também aprovado no emulador. Suítes Rules e Clientes interrompidas após repetidos erros RPC UNKNOWN no emulador 1.19.8. A suíte financeira aprovada usou emulador 1.22.0 via CLI atual. Os dois comandos de homologação passam a usar o mesmo mecanismo CLI da suíte financeira, com timeout por teste para evitar repetição indefinida. Trata-se de hipótese de correção de infraestrutura, não confirmação de causa ou aprovação integral. Sem alteração de permissões ou deploy nesta etapa.
+
 ## 2. Mapa de todos os módulos
 
 Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de implementação, mas ainda não há fechamento pelo protocolo atual. A coluna "situação observada" é uma triagem, não uma certificação.
