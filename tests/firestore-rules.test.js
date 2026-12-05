@@ -428,6 +428,27 @@ test("usuarios: master local cria somente convite pendente no proprio tenant", a
     tipoUsuario: "master_global"
   }));
 });
+test("M02: master local nao promove perfis a plataforma nem altera vinculo Auth", async () => {
+  const local = appDb(profiles.masterA);
+  const own = doc(local, "usuarios", profiles.masterA.uid);
+  const seller = doc(local, "usuarios", profiles.vendedor1.uid);
+  const internal = doc(local, "usuarios", profiles.usuarioIntegro.uid);
+  const other = doc(local, "usuarios", profiles.masterB.uid);
+  for (const field of ["tipoUsuario", "tipoUsuarioOficial", "cargoChave"]) {
+    for (const role of ["master_global", "usuario_integro"]) {
+      await assertFails(updateDoc(own, { [field]: role }));
+      await assertFails(updateDoc(seller, { [field]: role }));
+    }
+  }
+  await assertFails(updateDoc(internal, { tipoUsuario: "vendedor" }));
+  await assertFails(updateDoc(seller, { authUid: profiles.masterA.uid }));
+  await assertFails(updateDoc(seller, { clientePlataformaId: profiles.masterB.tenant }));
+  await assertFails(updateDoc(other, { nome: "Alteracao indevida" }));
+  await assertSucceeds(updateDoc(seller, { nome: "Vendedor atualizado", tipoUsuario: "supervisor", cargoChave: "supervisor" }));
+  await assertFails(getDoc(doc(local, "caixas", "caixa_b_1")));
+  await assertSucceeds(updateDoc(doc(appDb(profiles.masterGlobal), "usuarios", profiles.usuarioIntegro.uid), { nome: "Interno atualizado" }));
+});
+
 test("usuarios do chat: perfis ativos listam somente o proprio tenant", async () => {
   for (const perfil of [profiles.masterA, profiles.vendedor1, profiles.financeiroA, profiles.auditorA, profiles.captadorA]) {
     const consulta = query(

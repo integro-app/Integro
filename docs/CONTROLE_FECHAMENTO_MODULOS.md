@@ -23,6 +23,13 @@
 - **Não fechar formalmente M02 ainda:** faltam homologação autenticada de múltiplos perfis/empresas, teste de revogação em tempo real, comprovação do isolamento operacional e conferência de indicadores reais com estornos/atrasos. Evitar operações financeiras reais para homologar.
 - **Histórico:** menções anteriores neste documento a “sem deploy” ou “HTTP 503” descrevem etapas passadas, já superadas neste marco.
 
+### M02 — Guarda contra elevação de privilégios em perfis (05/12/2026)
+
+- **Achado de código:** o update de usuários pelo Master Local verificava apenas o tipo anterior contra `master_global`; não impedia a promoção do próprio perfil ou de subordinado para um papel da plataforma.
+- **Correção em branch:** bloquear papéis da plataforma no perfil anterior e posterior, inclusive aliases, em alterações locais; preservar UID Auth em updates locais e bloquear aliases reservados em convites. Master Global preservado.
+- **Regressão:** novo cenário em `tests/firestore-rules.test.js` cobre autopromoção, promoção de subordinado, alteração de funcionário interno, troca de UID/tenant, acesso cruzado e edição legítima.
+- **Estado:** aguardando execução do emulador/CI e homologação; sem merge, deploy ou alteração de dados reais nesta etapa.
+
 ## 2. Mapa de todos os módulos
 
 Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de implementação, mas ainda não há fechamento pelo protocolo atual. A coluna "situação observada" é uma triagem, não uma certificação.

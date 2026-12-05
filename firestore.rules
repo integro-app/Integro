@@ -550,6 +550,13 @@ service cloud.firestore {
           data.get("acessoLiberado", false) == true;
       }
 
+      // Perfis da plataforma sao administrados exclusivamente pelo Master Global/backend.
+      function isTenantManagedProfile(data) {
+        return !(data.get("tipoUsuario", "") in ["master_global", "usuario_integro"]) &&
+          !(data.get("tipoUsuarioOficial", "") in ["master_global", "usuario_integro"]) &&
+          !(data.get("cargoChave", "") in ["master_global", "usuario_integro"]);
+      }
+
       function canCreatePendingTenantUser(data) {
         return isActiveUser() && isMasterLocal() && isSameTenantWrite() &&
           data.keys().hasAll([
@@ -561,7 +568,7 @@ service cloud.firestore {
           data.get("nome", "") is string && data.get("nome", "").size() > 1 &&
           data.get("email", "") is string && data.get("email", "").size() > 3 &&
           data.get("cargoId", "") is string && data.get("cargoId", "").size() > 0 &&
-          !(data.get("tipoUsuario", "") in ["master_global", "usuario_integro"]) &&
+          isTenantManagedProfile(data) &&
           data.get("status", "") == "CONVITE_PENDENTE" &&
           data.get("acessoLiberado", true) == false &&
           data.get("convitePendente", false) == true &&
@@ -597,7 +604,10 @@ service cloud.firestore {
       ) || (
         isActiveUser() && (
           isMasterGlobal() ||
-          (isMasterLocal() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() && resource.data.tipoUsuario != "master_global")
+          (isMasterLocal() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() &&
+            isTenantManagedProfile(resource.data) &&
+            isTenantManagedProfile(request.resource.data) &&
+            request.resource.data.get("authUid", "") == resource.data.get("authUid", ""))
         )
       );
       allow delete: if false;
