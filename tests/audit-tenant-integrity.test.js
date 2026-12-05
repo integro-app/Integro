@@ -63,6 +63,7 @@ function fixture() {
   return {
     clientes_integro:map([["a",{}],["b",{}]]),
     clientes_operacionais:map([["client-secret",{clientePlataformaId:"a"}]]),
+    clientes:map([]),
     caixas:map([["box",{clientePlataformaId:"a"}]]),
     vendas:map([["sale",{...common,caixaId:"box"}]]),
     parcelas:map([["parcel-secret",{...common,vendaId:"sale"}]]),
