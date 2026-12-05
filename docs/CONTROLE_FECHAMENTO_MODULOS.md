@@ -28,7 +28,7 @@
 - **Achado de código:** o update de usuários pelo Master Local verificava apenas o tipo anterior contra `master_global`; não impedia a promoção do próprio perfil ou de subordinado para um papel da plataforma.
 - **Correção em branch:** bloquear papéis da plataforma no perfil anterior e posterior, inclusive aliases, em alterações locais; preservar UID Auth em updates locais e bloquear aliases reservados em convites. Master Global preservado.
 - **Regressão:** novo cenário em `tests/firestore-rules.test.js` cobre autopromoção, promoção de subordinado, alteração de funcionário interno, troca de UID/tenant, acesso cruzado e edição legítima.
-- **Estado:** aguardando execução do emulador/CI e homologação; sem merge, deploy ou alteração de dados reais nesta etapa.
+- **CI inicial:** 862/863 testes de código aprovados; o teste estrutural contava exatamente 131 helpers e a nova guarda local passou a totalizar 132. Expectativa atualizada preservando limite de helpers globais e verificando a presença e aplicação da guarda. Pendente nova execução e emulador; sem merge, deploy ou alteração de dados reais.
 
 ## 2. Mapa de todos os módulos
 
