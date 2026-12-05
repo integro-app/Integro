@@ -56,3 +56,41 @@ test("não confunde alias de Auth com canônico de outra empresa nem escolhe cli
   assert.equal(s.details.usuarios.AUTH_UID_DIVERGENTE.CANONICO_OUTRA_EMPRESA,1);
   assert.equal(s.details.vendas.REFERENCIA_CLIENTE_AMBIGUA.cliente,1);
 });
+
+const {planRegularization,summarizePlan} = require("../functions/scripts/audit-tenant-integrity");
+function fixture() {
+  const common={clientePlataformaId:"a",clienteId:"client-secret"};
+  return {
+    clientes_integro:map([["a",{}],["b",{}]]),
+    clientes_operacionais:map([["client-secret",{clientePlataformaId:"a"}]]),
+    caixas:map([["box",{clientePlataformaId:"a"}]]),
+    vendas:map([["sale",{...common,caixaId:"box"}]]),
+    parcelas:map([["parcel-secret",{...common,vendaId:"sale"}]]),
+    pagamentos:map([["payment-secret",{...common,vendaId:"sale",caixaId:"box",status:"CONFIRMADO",valorCentavos:3000}]]),
+    lancamentos_financeiros:map([["l",{clientePlataformaId:"a",origemId:"payment-secret",tipoLancamento:"PAGAMENTO",origem:"PAGAMENTO",natureza:"CREDITO",statusLancamento:"CONFIRMADO",caixaId:"box",valorCentavos:3000,metadados:{vendaId:"sale",parcelaId:"parcel-secret"}}]])
+  };
+}
+test("plano recupera exclusivamente a parcela explícita no ledger e simula sem gravar",()=>{
+  const rows=fixture();
+  const plan=planRegularization(rows);
+  assert.equal(plan.candidateDocuments,1);
+  assert.equal(plan.simulatedIssues,0);
+  assert.deepEqual(plan.proposals[0].patch,{parcelaId:"parcel-secret"});
+  assert.equal(rows.pagamentos.get("payment-secret").parcelaId,undefined);
+  assert.equal(rows.pagamentos.get("payment-secret").valorCentavos,3000);
+  assert.doesNotMatch(JSON.stringify(summarizePlan(plan)),/secret/);
+});
+test("plano não inventa parcela por venda, data ou valor e rejeita divergências",()=>{
+  for(const mutate of [
+    r=>delete r.lancamentos_financeiros.get("l").metadados.parcelaId,
+    r=>r.lancamentos_financeiros.get("l").valorCentavos=3001,
+    r=>r.parcelas.get("parcel-secret").clientePlataformaId="b",
+    r=>r.lancamentos_financeiros.set("duplicate",{...r.lancamentos_financeiros.get("l")}),
+    r=>r.pagamentos.get("payment-secret").status="ESTORNADO",
+    r=>r.lancamentos_financeiros.get("l").metadados.vendaId="different",
+    r=>r.clientes.set("client-secret",{clientePlataformaId:"b"})
+  ]){
+    const rows=fixture();mutate(rows);
+    assert.equal(planRegularization(rows).candidateDocuments,0);
+  }
+});

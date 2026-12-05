@@ -116,6 +116,71 @@ function summarize(report) {
   }
   return {ok:report.ok, counts:report.counts, documentsRead:Object.values(report.counts).reduce((a,b)=>a+b,0), totalIssues:report.totalIssues, affectedDocuments:documents.size, groups, details};
 }
+// Plano conservador: não cria documentos, não escreve e não altera valores.
+// Cada sugestão usa somente IDs explícitos e evidências financeiras existentes.
+function planRegularization(rows, report = audit(rows)) {
+  const get = (c,k) => rows[c]?.get(k);
+  const companyExists = k => Boolean(k && (get("clientes_integro",k) || get("clientes_plataforma",k)));
+  const clientIds = r => [...new Set([txt(r?.clienteId),txt(r?.clienteOperacionalId)].filter(Boolean))];
+  const matchesClient = (r,k) => clientIds(r).length === 1 && clientIds(r)[0] === k;
+  const same = (r,t) => Boolean(r && t && tenant(r) === t && (!txt(r.tenantId) || txt(r.tenantId) === t));
+  const active = r => r && r.ativo !== false && r.excluido !== true && r.cancelado !== true && r.estornado !== true &&
+    ![r.status,r.statusVenda,r.statusParcela,r.statusPagamento].some(v=>["CANCELADO","CANCELADA","ESTORNADO","ESTORNADA","EXCLUIDO","EXCLUIDA"].includes(txt(v).toUpperCase()));
+  const paymentLedger = new Map();
+  for (const [key,r] of rows.lancamentos_financeiros || []) {
+    if (txt(r.tipoLancamento).toUpperCase() !== "PAGAMENTO" || !txt(r.origemId)) continue;
+    const list = paymentLedger.get(txt(r.origemId)) || [];
+    list.push(r);
+    paymentLedger.set(txt(r.origemId),list);
+  }
+  const proposals = [], decisions = {};
+  const count = (collection,reason) => {
+    decisions[collection] ??= {};
+    decisions[collection][reason] = (decisions[collection][reason] || 0) + 1;
+  };
+  for (const issue of report.issues) {
+    const {collection,document,reason,target} = issue;
+    const row = get(collection,document);
+    if (collection === "usuarios" && reason === "AUTH_UID_DIVERGENTE" && target === "ALIAS_MESMO_TENANT") {
+      count(collection,"PRESERVAR_ALIAS_ATE_CONFERIR_PERFIL_E_REFERENCIAS"); continue;
+    }
+    if (collection !== "pagamentos" || reason !== "VINCULO_AUSENTE" || target !== "parcelas") {
+      count(collection,"REVISAO_DOCUMENTAL_NECESSARIA"); continue;
+    }
+    const t = tenant(row), saleId = txt(row.vendaId), clientId = id(row,"clienteOperacionalId","clienteId");
+    const entries = paymentLedger.get(document) || [];
+    if (entries.length !== 1) { count(collection,entries.length ? "LEDGER_MULTIPLO" : "LEDGER_AUSENTE"); continue; }
+    const l = entries[0], pId = txt(l.metadados?.parcelaId);
+    if (!pId) { count(collection,"LEDGER_SEM_PARCELA_EXPLICITA"); continue; }
+    const sale = get("vendas",saleId), parcel = get("parcelas",pId), box = get("caixas",txt(row.caixaId));
+    const clients = ["clientes_operacionais","clientes"].map(c=>get(c,clientId)).filter(Boolean);
+    const clientOk = clients.length > 0 && clients.every(r=>same(r,t));
+    const amountOk = Number.isSafeInteger(row.valorCentavos) && row.valorCentavos > 0 && row.valorCentavos === l.valorCentavos;
+    const confirmed = txt(row.status || row.statusPagamento).toUpperCase() === "CONFIRMADO" && (!row.syncStatus || txt(row.syncStatus).toUpperCase() === "SINCRONIZADO");
+    if (!companyExists(t) || ![row,l,sale,parcel,box].every(r=>same(r,t)) ||
+        ![row,l,sale,parcel].every(active) || !confirmed || !clientOk || !amountOk ||
+        txt(l.natureza).toUpperCase() !== "CREDITO" || txt(l.statusLancamento).toUpperCase() !== "CONFIRMADO" ||
+        txt(l.origem).toUpperCase() !== "PAGAMENTO" || txt(l.metadados?.vendaId) !== saleId ||
+        txt(l.caixaId) !== txt(row.caixaId) || txt(parcel?.vendaId) !== saleId ||
+        !matchesClient(row,clientId) || !matchesClient(sale,clientId) || !matchesClient(parcel,clientId)) {
+      count(collection,"EVIDENCIA_FINANCEIRA_INCOMPLETA_OU_DIVERGENTE"); continue;
+    }
+    proposals.push({collection,document,patch:{parcelaId:pId}});
+    count(collection,"CANDIDATO_VINCULO_PARCELA_COM_LEDGER");
+  }
+  const preview = {...rows};
+  for (const {collection,document,patch} of proposals) {
+    if (preview[collection] === rows[collection]) preview[collection] = new Map(rows[collection]);
+    preview[collection].set(document,{...get(collection,document),...patch});
+  }
+  const simulated = audit(preview);
+  return { decisions, candidateDocuments:proposals.length, simulatedIssues:simulated.issues.length,
+    originalIssues:report.issues.length, proposals, writes:0 };
+}
+function summarizePlan(plan) {
+  return {decisions:plan.decisions,candidateDocuments:plan.candidateDocuments,
+    simulatedIssues:plan.simulatedIssues,originalIssues:plan.originalIssues,writes:0};
+}
 async function readAll(db, admin) {
   const rows = {};
   for (const collection of collections) {
@@ -141,10 +206,11 @@ async function main() {
   const admin = require("firebase-admin");
   if (!admin.apps.length) admin.initializeApp({projectId});
   try {
-    const report = audit(await readAll(admin.firestore(),admin));
-    console.log(JSON.stringify(summarize(report),null,2));
+    const rows = await readAll(admin.firestore(),admin);
+    const report = audit(rows);
+    console.log(JSON.stringify({...summarize(report),regularizationPlan:summarizePlan(planRegularization(rows,report))},null,2));
     if (!report.ok) process.exitCode=2;
   } finally { await admin.app().delete(); }
 }
 if (require.main === module) main().catch(e=>{console.error("AUDITORIA_INCOMPLETA", /^LIMITE_DE_LEITURA:[a-zA-Z_]+$/.test(e.message) ? e.message : (typeof e.code === "number" ? e.code : "ERRO_DE_EXECUCAO"));process.exitCode=1;});
-module.exports = {audit,readAll,summarize};
+module.exports = {audit,readAll,summarize,planRegularization,summarizePlan};
