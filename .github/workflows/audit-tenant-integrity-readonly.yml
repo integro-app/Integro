@@ -4,6 +4,8 @@ on:
     branches: [audit/isolamento-tenant-fechamento]
     paths:
       - ".github/workflows/audit-tenant-integrity-readonly.yml"
+      - "functions/scripts/audit-tenant-integrity.js"
+      - "tests/audit-tenant-integrity.test.js"
   workflow_dispatch:
 permissions:
   contents: read

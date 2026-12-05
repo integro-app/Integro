@@ -508,3 +508,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - CI do commit ce1bdac: 867/867 código, 63/63 Rules, 8/8 Clientes e 23/23 Vendas/Financeiro. [Execução](https://github.com/integro-app/Integro/actions/runs/47529939680). Preview aprovado; sem deploy de produção.
 - Incorporada proteção complementar de aliases reservados de perfil do PR #112, com regressão em autopromoção e subordinados. Nova CI obrigatória antes de merge.
 - Diagnóstico de vínculos: script existente de leitura, saída agregada sem identificadores, limite de 5000 registros por coleção (excesso aborta, não certifica), teste sintético e workflow dedicado à branch de auditoria. Nenhuma alteração automática de registros. Inconsistências são indícios para revisão, não autorização de correção. Resultado da leitura real ainda pendente. Não fechar M02 sem evidências e aceite.
+
+### M02 — Classificação dos vínculos de produção (05/12/2026)
+- Auditoria integrada e preview do commit dce5614 aprovados. Leitura real 47530577370 concluída: 885 documentos em 14 coleções; 42 ocorrências (30 pagamentos, 4 vendas, 4 parcelas, 3 usuários, 1 caixa). Exit 2 indica inconsistências, não falha de acesso.
+- Diagnóstico refinado distingue destino sem tenant de referência realmente cruzada, cliente ambíguo, alias Auth e documento canônico divergente; apresenta contagens por tipo de vínculo e documentos afetados, sem IDs. Evidência única de tenant não autoriza migração. Nova execução de leitura com testes sintéticos, sem alteração de dados reais.
+- Próximo passo: avaliar a classificação e preparar plano de regularização verificável; não executar gravações sem autorização específica. M02 não fechado.

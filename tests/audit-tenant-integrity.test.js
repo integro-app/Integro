@@ -26,3 +26,33 @@ test("auditoria denuncia vínculos cruzados e não divulga identificadores no re
   assert.equal(summary.groups.vendas.REFERENCIA_OUTRA_EMPRESA,1);
   assert.doesNotMatch(JSON.stringify(summary),/secreto|secreta/);
 });
+
+test("distingue destino sem tenant, conflito real e ausência de vínculo", () => {
+  const report = audit({
+    clientes_integro: map([["a",{}],["b",{}]]),
+    clientes_operacionais: map([["ca",{clientePlataformaId:"a"}]]),
+    caixas: map([["box",{clientePlataformaId:"a"}]]),
+    vendas: map([["sale",{clientePlataformaId:"a",clienteId:"ca",caixaId:"box"}]]),
+    parcelas: map([["missing",{vendaId:"sale",clienteId:"ca"}],["other",{clientePlataformaId:"b",vendaId:"sale",clienteId:"ca"}]]),
+    pagamentos: map([["p1",{clientePlataformaId:"a",vendaId:"sale",clienteId:"ca",parcelaId:"missing",caixaId:"box"}],["p2",{clientePlataformaId:"a",vendaId:"sale",clienteId:"ca",parcelaId:"other"}]])
+  });
+  const s = summarize(report);
+  assert.equal(s.details.pagamentos.REFERENCIA_SEM_EMPRESA.parcelas,1);
+  assert.equal(s.details.pagamentos.REFERENCIA_OUTRA_EMPRESA.parcelas,1);
+  assert.equal(s.details.pagamentos.VINCULO_AUSENTE.caixas,1);
+  assert.equal(s.details.parcelas.EMPRESA_AUSENTE.EVIDENCIA_TENANT_UNICA,1);
+  assert.equal(s.documentsRead,9);
+});
+test("não confunde alias de Auth com canônico de outra empresa nem escolhe cliente ambíguo", () => {
+  const report = audit({
+    clientes_integro: map([["a",{}],["b",{}]]),
+    usuarios: map([["u",{authUid:"u",clientePlataformaId:"a",acessoLiberado:true}],["alias",{authUid:"u",clientePlataformaId:"a",acessoLiberado:true}],["other",{authUid:"u",clientePlataformaId:"b",acessoLiberado:true}]]),
+    clientes_operacionais: map([["same",{clientePlataformaId:"a"}]]),
+    clientes: map([["same",{clientePlataformaId:"b"}]]),
+    vendas: map([["s",{clientePlataformaId:"a",clienteId:"same"}]])
+  });
+  const s = summarize(report);
+  assert.equal(s.details.usuarios.AUTH_UID_DIVERGENTE.ALIAS_MESMO_TENANT,1);
+  assert.equal(s.details.usuarios.AUTH_UID_DIVERGENTE.CANONICO_OUTRA_EMPRESA,1);
+  assert.equal(s.details.vendas.REFERENCIA_CLIENTE_AMBIGUA.cliente,1);
+});
