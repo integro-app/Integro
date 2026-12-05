@@ -1261,6 +1261,13 @@ test("isolamento: master local não pode promover usuário a perfil de plataform
   await assertFails(updateDoc(alvo, { tipoUsuario: "master_global" }));
   await assertFails(updateDoc(alvo, { tipoUsuario: "usuario_integro" }));
   await assertFails(updateDoc(alvo, { tipoUsuario: "MASTER_GLOBAL" }));
+  for (const target of [alvo, doc(db, "usuarios", profiles.masterA.uid)]) {
+    for (const field of ["tipoUsuario", "tipoUsuarioOficial", "cargoChave"]) {
+      for (const role of ["master_global", "usuario_integro", "MASTER_GLOBAL", "USUARIO_INTEGRO"]) {
+        await assertFails(updateDoc(target, { [field]: role }));
+      }
+    }
+  }
   await assertFails(updateDoc(alvo, { authUid: profiles.masterB.uid }));
   await assertSucceeds(updateDoc(alvo, { nome: "Vendedor atualizado" }));
 });

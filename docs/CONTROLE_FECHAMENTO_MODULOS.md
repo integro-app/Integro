@@ -503,3 +503,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - PR #111: auditoria 47529432239 confirmou 867/867 código, 23/23 financeiro, 62/63 Rules e 7/8 clientes. Dois bloqueios: reinicialização indevida do SDK no teste de apropriação de tenant e alteração direta de statusAtendimento pelo vendedor sem evento do backend.
 - Correção pontual: reutilizar uma instância Firestore por contexto no teste, verificar que o registro original permanece íntegro e impedir a alteração direta de statusAtendimento no caminho genérico do vendedor, preservando a regra específica de devolução de lead.
 - Estado: homologação pendente da nova CI; PR #112 ainda exige validação e reconciliação com #111. Sem merge, deploy de produção ou alteração de dados reais. Próximo passo: verificar as duas suítes e, se verdes, validar vínculos legados em ambiente autorizado.
+
+### M02 — Auditoria integrada aprovada e diagnóstico de vínculos (05/12/2026)
+- CI do commit ce1bdac: 867/867 código, 63/63 Rules, 8/8 Clientes e 23/23 Vendas/Financeiro. [Execução](https://github.com/integro-app/Integro/actions/runs/47529939680). Preview aprovado; sem deploy de produção.
+- Incorporada proteção complementar de aliases reservados de perfil do PR #112, com regressão em autopromoção e subordinados. Nova CI obrigatória antes de merge.
+- Diagnóstico de vínculos: script existente de leitura, saída agregada sem identificadores, limite de 5000 registros por coleção (excesso aborta, não certifica), teste sintético e workflow dedicado à branch de auditoria. Nenhuma alteração automática de registros. Inconsistências são indícios para revisão, não autorização de correção. Resultado da leitura real ainda pendente. Não fechar M02 sem evidências e aceite.

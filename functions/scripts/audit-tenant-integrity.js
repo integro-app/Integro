@@ -55,6 +55,15 @@ function audit(rows) {
   }
   return { ok: issues.length === 0, counts: Object.fromEntries(collections.map(c=>[c,rows[c]?.size || 0])), totalIssues: issues.length, issues };
 }
+// Saída operacional agregada: nenhuma chave de documento, CPF ou referência.
+function summarize(report) {
+  const groups = {};
+  for (const {collection,reason} of report.issues) {
+    groups[collection] ??= {};
+    groups[collection][reason] = (groups[collection][reason] || 0) + 1;
+  }
+  return {ok:report.ok, counts:report.counts, totalIssues:report.totalIssues, groups};
+}
 async function readAll(db, admin) {
   const rows = {};
   for (const collection of collections) {
@@ -65,6 +74,7 @@ async function readAll(db, admin) {
       if (last) query = query.startAfter(last);
       const page = await query.get();
       for (const doc of page.docs) map.set(doc.id,doc.data());
+      if (map.size > 5000) throw new Error("LIMITE_DE_LEITURA:" + collection);
       if (page.size < 500) break;
       last = page.docs[page.docs.length-1];
     }
@@ -80,9 +90,9 @@ async function main() {
   if (!admin.apps.length) admin.initializeApp({projectId});
   try {
     const report = audit(await readAll(admin.firestore(),admin));
-    console.log(JSON.stringify(report,null,2));
+    console.log(JSON.stringify(summarize(report),null,2));
     if (!report.ok) process.exitCode=2;
   } finally { await admin.app().delete(); }
 }
-if (require.main === module) main().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports = {audit,readAll};
+if (require.main === module) main().catch(e=>{console.error("AUDITORIA_INCOMPLETA", /^LIMITE_DE_LEITURA:[a-zA-Z_]+$/.test(e.message) ? e.message : (typeof e.code === "number" ? e.code : "ERRO_DE_EXECUCAO"));process.exitCode=1;});
+module.exports = {audit,readAll,summarize};

@@ -563,7 +563,9 @@ service cloud.firestore {
 
       // Perfis de plataforma só podem ser atribuídos pelo Master Global/backend.
       function isLocalProfile(data) {
-        return data.get("tipoUsuario", "") in ["usuario_cliente", "master_local", "gerente", "supervisor", "administrativo", "financeiro", "supervisor_financeiro", "auditor", "vendedor", "captador"];
+        return data.get("tipoUsuario", "") in ["usuario_cliente", "master_local", "gerente", "supervisor", "administrativo", "financeiro", "supervisor_financeiro", "auditor", "vendedor", "captador"] &&
+          !(data.get("tipoUsuarioOficial", "") in ["master_global", "usuario_integro", "MASTER_GLOBAL", "USUARIO_INTEGRO"]) &&
+          !(data.get("cargoChave", "") in ["master_global", "usuario_integro", "MASTER_GLOBAL", "USUARIO_INTEGRO"]);
       }
 
       function canCreatePendingTenantUser(data) {
