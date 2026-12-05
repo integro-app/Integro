@@ -30,6 +30,8 @@
 - **Regressão:** novo cenário em `tests/firestore-rules.test.js` cobre autopromoção, promoção de subordinado, alteração de funcionário interno, troca de UID/tenant, acesso cruzado e edição legítima.
 - **CI inicial:** 862/863 testes de código aprovados; o teste estrutural contava exatamente 131 helpers e a nova guarda local passou a totalizar 132. Expectativa atualizada preservando limite de helpers globais e verificando a presença e aplicação da guarda. Pendente nova execução e emulador; sem merge, deploy ou alteração de dados reais.
 
+- **Reexecução:** código e preview aprovados; integração de vendas 13/23 por data fixa de primeira cobrança (01/12/2026) expirada, com falhas em cascata. Fixture passa a usar data futura relativa à execução, sem modificar a regra de negócio. Aguardar nova auditoria e aprovação de Rules antes de publicar.
+
 ## 2. Mapa de todos os módulos
 
 Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de implementação, mas ainda não há fechamento pelo protocolo atual. A coluna "situação observada" é uma triagem, não uma certificação.
