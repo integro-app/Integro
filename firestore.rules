@@ -494,6 +494,8 @@ service cloud.firestore {
             (isOwnSellerData(resource.data) &&
               unchanged(["vendedorId", "vendedorAuthUid", "vendedorUid", "equipeId", "supervisorId", "gerenteId", "masterLocalId", "empresaId", "hierarquiaIds"]) &&
               unchanged(["saldoDevedor", "saldoDevedorCentavos", "possuiVendaAtiva", "vendaAtivaId"]) &&
+              // Atendimento do cliente exige backend com evento de auditoria; devolucao de lead tem regra propria.
+              unchanged(["statusAtendimento"]) &&
               conversaoClienteValida(clienteId))
           )) ||
           (operadorLeadsPodeSincronizarCliente() && conversaoClienteValida(clienteId))

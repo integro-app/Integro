@@ -1238,13 +1238,21 @@ test("M02: vínculos multiempresa exclusivos do backend são inacessíveis pelo 
 test("isolamento: não permite apropriação de registros de outra empresa por update", async () => {
   const colecoes = ["cargos", "equipes", "permissoes_cargo", "categoriasMovimentacao", "notificacoes"];
   await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
     for (const colecao of colecoes) {
-      await setDoc(doc(context.firestore(), colecao, "registro_b"), { clientePlataformaId: "tenant_b", nome: "B" });
+      await setDoc(doc(db, colecao, "registro_b"), { clientePlataformaId: "tenant_b", nome: "B" });
     }
   });
+  const dbA = appDb(profiles.masterA);
+  const dbB = appDb(profiles.masterB);
   for (const colecao of colecoes) {
-    await assertFails(updateDoc(doc(appDb(profiles.masterA), colecao, "registro_b"), { clientePlataformaId: "tenant_a", nome: "A" }));
-    await assertSucceeds(getDoc(doc(appDb(profiles.masterB), colecao, "registro_b")));
+    const refA = doc(dbA, colecao, "registro_b");
+    const refB = doc(dbB, colecao, "registro_b");
+    await assertFails(updateDoc(refA, { clientePlataformaId: "tenant_a", nome: "A" }));
+    await assertFails(getDoc(refA));
+    const original = await assertSucceeds(getDoc(refB));
+    assert.equal(original.data().clientePlataformaId, "tenant_b");
+    assert.equal(original.data().nome, "B");
   }
 });
 test("isolamento: master local não pode promover usuário a perfil de plataforma nem trocar authUid", async () => {
