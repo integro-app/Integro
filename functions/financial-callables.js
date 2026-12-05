@@ -49,7 +49,9 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const status = core.normalizarStatus(usuario.status);
     if (
       core.texto(usuario.authUid) !== uid ||
-      usuario.acessoLiberado !== true ||
+      usuario.acessoLiberado !== true || usuario.ativo === false || usuario.excluido === true ||
+      usuario.trocaSenhaObrigatoria === true || usuario.empresaBloqueada === true ||
+      ["MASTER_GLOBAL", "USUARIO_INTEGRO"].includes(core.normalizarStatus(usuario.tipoUsuario)) ||
       ["BLOQUEADO", "INATIVO", "SUSPENSO"].includes(status)
     ) {
       erro("permission-denied", "Usuário sem acesso operacional.");
@@ -68,7 +70,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
   }
 
   function validarTenant(dados, tenantId, nome) {
-    if (core.texto(dados?.clientePlataformaId || dados?.tenantId || dados?.empresaId) !== tenantId) {
+    if (!tenantId || core.texto(dados?.clientePlataformaId) !== tenantId) {
       erro("permission-denied", `${nome} não pertence à empresa atual.`);
     }
   }
@@ -118,7 +120,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     return core.texto(usuario.id || usuario.usuarioId || uid);
   }
 
-  async function localizarClienteNaTransacao(transaction, clienteId, aliases = {}) {
+  async function localizarClienteNaTransacao(transaction, clienteId, aliases = {}, tenantId) {
     const candidatos = [...new Set([
       clienteId, aliases.clienteOperacionalId, aliases.clienteLegadoId, aliases.clienteId
     ].map(core.texto).filter(Boolean))];
@@ -127,13 +129,15 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const operacionalRef = db.collection("clientes_operacionais").doc(id);
       const operacionalSnap = await transaction.get(operacionalRef);
       if (operacionalSnap.exists) {
+        validarTenant(operacionalSnap.data(), tenantId, "Cliente operacional");
         return { ref: operacionalRef, snap: operacionalSnap, colecao: "clientes_operacionais", idCanonico: operacionalSnap.id };
       }
     }
 
     for (const id of candidatos) {
-      const porLegado = db.collection("clientes_operacionais").where("clienteLegadoId", "==", id).limit(2);
+      const porLegado = db.collection("clientes_operacionais").where("clientePlataformaId", "==", tenantId).where("clienteLegadoId", "==", id).limit(2);
       const snap = await transaction.get(porLegado);
+      if (snap.docs.length > 1) erro("failed-precondition", "Vínculo legado ambíguo nesta empresa.");
       if (!snap.empty && snap.docs.length === 1) {
         return { ref: snap.docs[0].ref, snap: snap.docs[0], colecao: "clientes_operacionais", idCanonico: snap.docs[0].id };
       }
@@ -143,11 +147,13 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const legadoRef = db.collection("clientes").doc(id);
       const legadoSnap = await transaction.get(legadoRef);
       if (legadoSnap.exists) {
+        validarTenant(legadoSnap.data(), tenantId, "Cliente legado");
         const operacionalId = core.texto(legadoSnap.data()?.clienteOperacionalId);
         if (operacionalId) {
           const operacionalRef = db.collection("clientes_operacionais").doc(operacionalId);
           const operacionalSnap = await transaction.get(operacionalRef);
           if (operacionalSnap.exists) {
+            validarTenant(operacionalSnap.data(), tenantId, "Cliente operacional");
             return { ref: operacionalRef, snap: operacionalSnap, colecao: "clientes_operacionais", idCanonico: operacionalSnap.id };
           }
         }
@@ -255,13 +261,14 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const tipoVenda = core.normalizarStatus(entrada.tipoVenda || "NOVA");
     if (!["NOVA", "RENOVACAO"].includes(tipoVenda)) erro("invalid-argument", "Tipo de venda inválido.");
     const primeiraCobranca = core.texto(entrada.primeiraCobranca || entrada.dataPrimeiraCobranca).slice(0, 10);
-    if (valorEmprestadoCentavos <= 0) erro("invalid-argument", "Valor emprestado inválido.");
+    if (!Number.isSafeInteger(valorEmprestadoCentavos) || valorEmprestadoCentavos <= 0) erro("invalid-argument", "Valor emprestado inválido.");
     if (!Number.isFinite(taxaJuros) || taxaJuros < 0 || taxaJuros > 1000) erro("invalid-argument", "Taxa de juros inválida.");
     const valorTotalCentavos = Math.round(valorEmprestadoCentavos * (1 + taxaJuros / 100));
+    if (!Number.isSafeInteger(valorTotalCentavos) || valorTotalCentavos <= 0) erro("invalid-argument", "Valor total fora do limite permitido.");
     const totalInformado = Number.isInteger(entrada.valorTotalCentavos)
       ? entrada.valorTotalCentavos
       : (Number.isFinite(Number(entrada.valorTotalVenda)) ? Math.round(Number(entrada.valorTotalVenda) * 100) : valorTotalCentavos);
-    if (Math.abs(totalInformado - valorTotalCentavos) > 1) erro("invalid-argument", "O valor total não corresponde ao principal e aos juros.");
+    if (!Number.isSafeInteger(totalInformado) || Math.abs(totalInformado - valorTotalCentavos) > 1) erro("invalid-argument", "O valor total não corresponde ao principal e aos juros.");
 
     let parcelas;
     try {
@@ -293,7 +300,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const resultado = await db.runTransaction(async transaction => {
       const [caixaSnap, clienteLocalizado, vendaSnap] = await Promise.all([
         transaction.get(caixaRef),
-        localizarClienteNaTransacao(transaction, clienteId, entrada),
+        localizarClienteNaTransacao(transaction, clienteId, entrada, tenantId),
         transaction.get(vendaRef)
       ]);
       const clienteRef = clienteLocalizado.ref;
@@ -306,6 +313,9 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       validarCaixa(caixa, tenantId, uid, usuario);
       validarTenant(cliente, tenantId, "Cliente");
       if (!pertenceAoUsuario(cliente, uid, usuario)) erro("permission-denied", "Cliente não pertence ao vendedor autenticado.");
+      const idsClienteVenda = new Set([clienteIdCanonico, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(core.texto).filter(Boolean));
+      if ([entrada.clienteId, entrada.clienteOperacionalId, entrada.clienteLegadoId].map(core.texto).filter(Boolean).some(id => !idsClienteVenda.has(id)))
+        erro("failed-precondition", "Referências do cliente da venda não conferem.");
 
       if (vendaSnap.exists) {
         const existente = vendaSnap.data() || {};
@@ -609,7 +619,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const valorNovoCentavos = Number.isInteger(entrada.valorCentavos)
       ? entrada.valorCentavos
       : Math.round(Number(entrada.valor || 0) * 100);
-    if (valorNovoCentavos <= 0) erro("invalid-argument", "O pagamento deve ser maior que zero.");
+    if (!Number.isSafeInteger(valorNovoCentavos) || valorNovoCentavos <= 0) erro("invalid-argument", "O pagamento deve ser maior que zero.");
 
     const pagamentoId = core.pagamentoIdDeterministico({ tenantId, caixaId, vendaId, parcelaId });
     const caixaRef = db.collection("caixas").doc(caixaId);
@@ -648,22 +658,22 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         erro("failed-precondition", "Parcela cancelada ou inativa não pode receber pagamento.");
       if (core.texto(parcela.vendaId) !== vendaId) erro("failed-precondition", "Parcela não pertence à venda.");
 
-      const clienteId = validarId(
-        entrada.clienteOperacionalId ||
-        entrada.clienteId ||
-        venda.clienteOperacionalId ||
-        venda.clienteId ||
-        parcela.clienteOperacionalId ||
-        parcela.clienteId,
-        "Cliente"
-      );
-      const clienteLocalizado = await localizarClienteNaTransacao(transaction, clienteId, entrada);
+      // A venda persistida, e não o payload da tela, determina o devedor.
+      const clienteDaVenda = validarId(venda.clienteOperacionalId || venda.clienteId, "Cliente da venda");
+      const clienteLocalizado = await localizarClienteNaTransacao(transaction, clienteDaVenda, {}, tenantId);
+      const clienteId = validarId(clienteLocalizado.idCanonico, "Cliente");
       const clienteRef = clienteLocalizado.ref;
       const clienteSnap = clienteLocalizado.snap;
       if (!clienteSnap.exists) erro("not-found", "Cliente não encontrado.");
       const cliente = clienteSnap.data() || {};
       validarTenant(cliente, tenantId, "Cliente");
       if (!pertenceAoUsuario(cliente, uid, usuario)) erro("permission-denied", "Cliente não pertence ao vendedor autenticado.");
+
+      const idsCliente = new Set([clienteId, clienteDaVenda, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(core.texto).filter(Boolean));
+      const vinculosCliente = [venda.clienteOperacionalId, venda.clienteId, parcela.clienteOperacionalId, parcela.clienteId, entrada.clienteOperacionalId, entrada.clienteId, entrada.clienteLegadoId, pagamentoAnterior?.clienteId, pagamentoAnterior?.clienteOperacionalId].map(core.texto).filter(Boolean);
+      if (!(parcela.clienteOperacionalId || parcela.clienteId) || vinculosCliente.some(id => !idsCliente.has(id))) {
+        erro("failed-precondition", "Venda, parcela e pagamento devem pertencer ao mesmo cliente.");
+      }
 
       if (pagamentoAnterior) {
         validarRegistroDoVendedor(pagamentoAnterior, tenantId, uid, usuario, "Pagamento");
@@ -910,11 +920,25 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         core.normalizarStatus(venda.statusVenda || venda.status)) ||
           venda.excluido === true || venda.ativo === false)
         erro("failed-precondition", "Não é permitido cobrar venda cancelada ou inativa.");
-      if (historicoSnap.exists) return { ok: true, modo: "IDEMPOTENTE", historicoId };
+      const clienteDaVenda = validarId(venda.clienteOperacionalId || venda.clienteId, "Cliente da venda");
+      const localizado = await localizarClienteNaTransacao(transaction, clienteDaVenda, {}, tenantId);
+      if (!localizado.snap.exists) erro("not-found", "Cliente da venda não encontrado.");
+      const cliente = localizado.snap.data() || {};
+      validarTenant(cliente, tenantId, "Cliente");
+      const clienteId = localizado.idCanonico;
+      const ids = new Set([clienteId, clienteDaVenda, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(core.texto).filter(Boolean));
+      if ([venda.clienteId, venda.clienteOperacionalId, clienteIdInformado, entrada.clienteOperacionalId].map(core.texto).filter(Boolean).some(id => !ids.has(id)))
+        erro("failed-precondition", "Cliente informado não corresponde à venda.");
+      if (historicoSnap.exists) {
+        const anterior = historicoSnap.data() || {};
+        validarTenant(anterior, tenantId, "Histórico");
+        if (anterior.vendaId !== vendaId || anterior.caixaId !== caixaId || !ids.has(core.texto(anterior.clienteId)))
+          erro("already-exists", "Conflito no identificador do histórico.");
+        return { ok: true, modo: "IDEMPOTENTE", historicoId };
+      }
 
       const vendedorId = idUsuario(uid, usuario);
       const vendedorNome = nomeUsuario(usuario);
-      const clienteId = clienteIdInformado || core.texto(venda.clienteId || venda.clienteOperacionalId);
       transaction.set(historicoRef, {
         id: historicoId,
         operacaoId: historicoId,

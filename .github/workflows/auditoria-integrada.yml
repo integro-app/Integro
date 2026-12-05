@@ -63,7 +63,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm ci
-      - run: npm run test:rules
+      - run: npx --yes firebase-tools@latest emulators:exec --only firestore,storage --project integro-novo "node --test --test-concurrency=1 --test-timeout=60000 tests/firestore-rules.test.js tests/enterprise-finance-rules.test.js"
   clientes:
     name: Integracao Clientes com Auth e Firestore
     runs-on: ubuntu-latest
@@ -80,7 +80,7 @@ jobs:
           java-version: "21"
       - run: npm ci
       - run: npm --prefix functions ci
-      - run: npm run homologar:clientes
+      - run: npx --yes firebase-tools@latest emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 --test-timeout=60000 tests/clientes-emulator.integration.test.js"
   vendas:
     name: Integracao Vendas e Financeiro
     runs-on: ubuntu-latest

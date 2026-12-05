@@ -498,3 +498,22 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - **Correção em homologação:** um conjunto de estilos autoritativo em `css/integro-loading.css` para login e boot dos perfis (mesmas dimensões, centralização, cores, spinner e posição da barra); cache atualizado em login/Master Local/Master Global/Vendedor; logos e títulos unificados; `js/integro-loading-handoff.js` restaura imediatamente o percentual do login e `master-global.html`/`vendedor.html` respeitam a progressão contínua; `js/auth.js` atualiza ARIA.
 - **Regressão:** `tests/production-shell.test.js` verifica consistência do HTML/CSS e progresso monotônico na troca de rota. Sem alterações nas regras Firebase, contas, sessão e negócio.
 - **Status:** em desenvolvimento/homologação, sem merge/deploy em produção; falta CI e conferência visual/autenticada de login, transição e mobile para aceite final. M03 permanece aberto.
+
+### M02 — Fechamento: isolamento e atendimento auditado (05/12/2026)
+- PR #111: auditoria 47529432239 confirmou 867/867 código, 23/23 financeiro, 62/63 Rules e 7/8 clientes. Dois bloqueios: reinicialização indevida do SDK no teste de apropriação de tenant e alteração direta de statusAtendimento pelo vendedor sem evento do backend.
+- Correção pontual: reutilizar uma instância Firestore por contexto no teste, verificar que o registro original permanece íntegro e impedir a alteração direta de statusAtendimento no caminho genérico do vendedor, preservando a regra específica de devolução de lead.
+- Estado: homologação pendente da nova CI; PR #112 ainda exige validação e reconciliação com #111. Sem merge, deploy de produção ou alteração de dados reais. Próximo passo: verificar as duas suítes e, se verdes, validar vínculos legados em ambiente autorizado.
+
+### M02 — Auditoria integrada aprovada e diagnóstico de vínculos (05/12/2026)
+- CI do commit ce1bdac: 867/867 código, 63/63 Rules, 8/8 Clientes e 23/23 Vendas/Financeiro. [Execução](https://github.com/integro-app/Integro/actions/runs/47529939680). Preview aprovado; sem deploy de produção.
+- Incorporada proteção complementar de aliases reservados de perfil do PR #112, com regressão em autopromoção e subordinados. Nova CI obrigatória antes de merge.
+- Diagnóstico de vínculos: script existente de leitura, saída agregada sem identificadores, limite de 5000 registros por coleção (excesso aborta, não certifica), teste sintético e workflow dedicado à branch de auditoria. Nenhuma alteração automática de registros. Inconsistências são indícios para revisão, não autorização de correção. Resultado da leitura real ainda pendente. Não fechar M02 sem evidências e aceite.
+
+### M02 — Classificação dos vínculos de produção (05/12/2026)
+- Auditoria integrada e preview do commit dce5614 aprovados. Leitura real 47530577370 concluída: 885 documentos em 14 coleções; 42 ocorrências (30 pagamentos, 4 vendas, 4 parcelas, 3 usuários, 1 caixa). Exit 2 indica inconsistências, não falha de acesso.
+- Diagnóstico refinado distingue destino sem tenant de referência realmente cruzada, cliente ambíguo, alias Auth e documento canônico divergente; apresenta contagens por tipo de vínculo e documentos afetados, sem IDs. Evidência única de tenant não autoriza migração. Nova execução de leitura com testes sintéticos, sem alteração de dados reais.
+- Próximo passo: avaliar a classificação e preparar plano de regularização verificável; não executar gravações sem autorização específica. M02 não fechado.
+
+### M02 — Plano de regularização conservador (05/12/2026)
+- Leitura 47531153771: 885 documentos, 36 afetados, 42 ocorrências. Nenhuma referência explicitamente cruzada confirmada pelo auditor; cinco destinos sem tenant, três aliases Auth do mesmo tenant, 24 pagamentos sem parcela. Um tenant ausente com evidência única e seis sem evidência suficiente. CI integrada 47531157136 aprovada.
+- Plano somente leitura: recuperar parcela apenas quando ledger único contém ID explícito, venda, caixa, cliente, tenant, valor em centavos e estado confirmado coerentes. Simula patch exclusivamente de parcelaId em memória; nunca grava nem escolhe por valor/data. Demais casos seguem revisão documental, aliases preservados. Saída agregada e testes de rejeição; nova execução obrigatória. Nenhum saldo, usuário ou registro de produção alterado.

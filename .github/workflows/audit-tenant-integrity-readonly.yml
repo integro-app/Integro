@@ -1,0 +1,31 @@
+name: Auditoria de vinculos reais - somente leitura
+on:
+  push:
+    branches: [audit/isolamento-tenant-fechamento]
+    paths:
+      - ".github/workflows/audit-tenant-integrity-readonly.yml"
+      - "functions/scripts/audit-tenant-integrity.js"
+      - "tests/audit-tenant-integrity.test.js"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read_only:
+    if: github.ref == 'refs/heads/audit/isolamento-tenant-fechamento'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/audit-tenant-integrity.test.js
+      - run: npm --prefix functions ci
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Ler registros e publicar somente contagens agregadas
+        env:
+          INTEGRO_AUDIT_PROJECT: integro-novo
+          INTEGRO_AUDIT_PRODUCTION_READ_ONLY: CONFIRMADO
+        run: node functions/scripts/audit-tenant-integrity.js
