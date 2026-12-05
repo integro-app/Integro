@@ -95,7 +95,8 @@ test("M02: deploy REST exclusivo do Firestore valida fonte e release antes de af
 test("M02: helpers especificos ficam nos matches para reduzir custo de compilacao", () => {
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
-  assert.equal(funcoesTotais, 131, "Nenhuma funcao de permissao pode desaparecer");
+  // 131 helpers anteriores + guarda local de papeis reservados (M02).
+  assert.equal(funcoesTotais, 132, "Preservar helpers existentes e a nova guarda de perfis");
   assert.ok(funcoesGlobais <= 65, "Helpers especificos nao devem voltar ao escopo global");
   const trecho = (inicio, fim) => {
     const i = rules.indexOf("match " + inicio + " {");
@@ -103,6 +104,10 @@ test("M02: helpers especificos ficam nos matches para reduzir custo de compilaca
     assert.ok(i >= 0 && j > i, "Matches esperados precisam existir");
     return rules.slice(i, j);
   };
+  const usuarios = trecho("/usuarios/{uid}", "/clientes_integro/{id}");
+  assert.match(usuarios, /function isTenantManagedProfile\(data\)/);
+  assert.match(usuarios, /isTenantManagedProfile\(resource\.data\)\s*&&\s*isTenantManagedProfile\(request\.resource\.data\)/);
+  assert.match(usuarios, /isTenantManagedProfile\(data\)\s*&&\s*data\.get\("status", ""\) == "CONVITE_PENDENTE"/);
   assert.match(trecho("/caixas/{id}", "/fechamentos_caixa/{id}"), /function canReadCaixa\(/);
   assert.match(trecho("/lancamentos_financeiros/{id}", "/caixas/{id}"), /function canCreateLedger\(/);
   assert.match(trecho("/vendas/{id}", "/parcelas/{id}"), /function canCreateVenda\(/);

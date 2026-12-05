@@ -23,6 +23,17 @@
 - **Não fechar formalmente M02 ainda:** faltam homologação autenticada de múltiplos perfis/empresas, teste de revogação em tempo real, comprovação do isolamento operacional e conferência de indicadores reais com estornos/atrasos. Evitar operações financeiras reais para homologar.
 - **Histórico:** menções anteriores neste documento a “sem deploy” ou “HTTP 503” descrevem etapas passadas, já superadas neste marco.
 
+### M02 — Guarda contra elevação de privilégios em perfis (05/12/2026)
+
+- **Achado de código:** o update de usuários pelo Master Local verificava apenas o tipo anterior contra `master_global`; não impedia a promoção do próprio perfil ou de subordinado para um papel da plataforma.
+- **Correção em branch:** bloquear papéis da plataforma no perfil anterior e posterior, inclusive aliases, em alterações locais; preservar UID Auth em updates locais e bloquear aliases reservados em convites. Master Global preservado.
+- **Regressão:** novo cenário em `tests/firestore-rules.test.js` cobre autopromoção, promoção de subordinado, alteração de funcionário interno, troca de UID/tenant, acesso cruzado e edição legítima.
+- **CI inicial:** 862/863 testes de código aprovados; o teste estrutural contava exatamente 131 helpers e a nova guarda local passou a totalizar 132. Expectativa atualizada preservando limite de helpers globais e verificando a presença e aplicação da guarda. Pendente nova execução e emulador; sem merge, deploy ou alteração de dados reais.
+
+- **Reexecução:** código e preview aprovados; integração de vendas 13/23 por data fixa de primeira cobrança (01/12/2026) expirada, com falhas em cascata. Fixture passa a usar data futura relativa à execução, sem modificar a regra de negócio. Aguardar nova auditoria e aprovação de Rules antes de publicar.
+
+- **Homologação posterior:** 863/863 código e 23/23 vendas/financeiro aprovados; cenário M02 de elevação de privilégios também aprovado no emulador. Suítes Rules e Clientes interrompidas após repetidos erros RPC UNKNOWN no emulador 1.19.8. A suíte financeira aprovada usou emulador 1.22.0 via CLI atual. Os dois comandos de homologação passam a usar o mesmo mecanismo CLI da suíte financeira, com timeout por teste para evitar repetição indefinida. Trata-se de hipótese de correção de infraestrutura, não confirmação de causa ou aprovação integral. Sem alteração de permissões ou deploy nesta etapa.
+
 ## 2. Mapa de todos os módulos
 
 Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de implementação, mas ainda não há fechamento pelo protocolo atual. A coluna "situação observada" é uma triagem, não uma certificação.

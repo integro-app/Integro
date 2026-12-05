@@ -17,11 +17,13 @@ const cancellation=criarCancelamentosVendaV27(options);
 const uid={};
 const context=async email=>({auth:{uid:uid[email] ||= (await admin.auth().getUserByEmail(email+"@homologacao.integro.test")).uid}});
 const rejection=code=>error=>error?.code===code;
+// Data futura relativa ao dia da execução, igual no pedido e na autorização.
+const primeiraCobranca=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
 let saleId="",principal=9000,caixaId="caixa-estorno-fase3",clienteId="cliente-estorno-fase3";
 const request=(operation,extra={})=>({
   caixaId,clienteId,clienteOperacionalId:clienteId,operacaoId:operation,
   valorEmprestadoCentavos:principal,taxaJuros:20,quantidadeParcelas:3,
-  primeiraCobranca:"2026-12-01",frequencia:"MENSAL",tipoVenda:"NOVA",...extra
+  primeiraCobranca,frequencia:"MENSAL",tipoVenda:"NOVA",...extra
 });
 const cancelPayload=(extra={})=>({
   vendaId:saleId,devolucaoIntegralConfirmada:true,
@@ -141,7 +143,7 @@ test("cancelamento de renovação preserva venda anterior, dívida residual e v�
     vendaComSaldoAutorizadaAteMs:Date.now()+3600000,
     vendaComSaldoAutorizacaoCondicoes:{
       taxaJuros:20,quantidadeParcelas:3,frequencia:"MENSAL",
-      primeiraCobranca:"2026-12-01",tipoVenda:"RENOVACAO"
+      primeiraCobranca,tipoVenda:"RENOVACAO"
     }
   });
   const renovacao=await sales.registrarVenda(request("renovacao_fase3",{
