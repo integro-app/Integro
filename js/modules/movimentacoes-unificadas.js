@@ -172,8 +172,8 @@
           queryTenant("usuarios", 500), queryTenant("equipes", 300), queryTenant("categoriasMovimentacao", 300)
         ]);
         if(tenantAtLoad!==tenant()) return false;
-        state.requests = requests.filter(r => ["INGRESSO", "GASTO", "RETIRADA"].includes(type(r)));
-        state.entries = entries.filter(e => ["INGRESSO", "GASTO", "RETIRADA"].includes(type(e)));
+        state.requests = requests.filter(r => boxId(r) && !r.solicitacaoRecursoId && !up(r.origemModulo).includes("FINANCEIRO_EMPRESARIAL") && ["INGRESSO", "GASTO", "RETIRADA"].includes(type(r)));
+        state.entries = entries.filter(e => boxId(e) && !e.solicitacaoRecursoId && !up(e.origemModulo).includes("FINANCEIRO_EMPRESARIAL") && ["INGRESSO", "GASTO", "RETIRADA"].includes(type(e)));
         state.boxes = boxes;
         state.users = users;
         state.teams = teams;

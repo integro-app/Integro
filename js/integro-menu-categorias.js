@@ -31,7 +31,7 @@
       // Vendedor: Operação é item único; Cobranças/Vendas ficam nas abas da tela.
       if(seller())return [];
       const items = ids.filter(([id])=>permitted(id)).map(([id,name,icon])=>({key:id,label:name,icon,active:id===(['vendas','cobrancas'].includes(active)?'operacao':active),run:()=>navigation().abrirPorId(id)}));
-      if(global.IntegroAcesso?.pode?.(user(),'financeiro.ver',{})) items.push({key:'extrato-operacional',label:'Extrato operacional',icon:'receipt_long',active:active==='financeiro'&&global.__integroFinanceiroModo==='operacional',run:()=>navigation().abrirFinanceiroOperacional('lancamentos',null,'operacao')});
+      if(global.IntegroAcesso?.pode?.(user(),'financeiro.ver',{})) items.push({key:'extrato-operacional',label:'Extrato operacional',icon:'receipt_long',active:active==='financeiroOperacional',run:()=>navigation().abrirFinanceiroOperacional('lancamentos',null,'operacao')});
       return items;
     }
     if(parent==='clientes'){
@@ -48,8 +48,10 @@
       return [['dashboard','Visão geral','dashboard'],['contas','Lançamentos','receipt_long'],['calendario','Calendário','calendar_month'],['fornecedores','Fornecedores','storefront'],['cadastros','Cadastros','tune'],['lembretes','Lembretes','notifications_active'],['relatorios','Relatórios','monitoring'],['aprovacoes','Aprovações','approval'],['auditoria','Histórico','policy']].map(([id,name,icon])=>({key:'financeiro:'+id,label:name,icon,active:current===id,run:()=>navigation().abrirFinanceiroEmpresarial(null,id)}));
     }
     if(parent==='movimentacoes'){
-      document.querySelectorAll('.movu-tabs,.unified-profile-tabs').forEach(b=>{if(b.matches('.movu-tabs')||b.querySelector('[data-fin-tab]')){if(!b.classList.contains('iv-in-sidebar'))b.classList.add('iv-in-sidebar');}});
-      return [];
+      if(seller())return [];
+      // O menu operacional nunca navega para contas a pagar/receber.
+      const tab=global.IntegroFinanceiroUnificado?.state?.activeTab||'lancamentos';
+      return [['lancamentos','Lançamentos do caixa','receipt_long'],['aprovacoes','Aprovações de ingressos','task_alt'],['resumo','Resumo operacional','dashboard'],['caixas','Conferência de caixas','point_of_sale'],['divergencias','Divergências','warning'],['relatorios','Relatórios operacionais','monitoring'],['auditoria','Auditoria operacional','policy']].map(([id,label,icon])=>({key:'caixa-operacional:'+id,label,icon,active:tab===id,run:()=>navigation().abrirFinanceiroOperacional(id,null,'movimentacoes')}));
     }
     return mirrored(parent);
   }

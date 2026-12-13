@@ -17,7 +17,8 @@
     solicitacoes: "solicitacoes.ver",
     aprovacoesFinanceiro: "solicitacoes.aprovar",
     aprovacoesComercial: "vendas.aprovar",
-    financeiro: "financeiro.ver",
+    financeiro: "controleFinanceiro.ver",
+    financeiroOperacional: "financeiro.ver",
     monitoramento: "equipe.ver",
     contratosDigitais: "clientes.ver",
     relatorios: "relatorios.ver",
@@ -61,7 +62,7 @@
     gerente: "dashboard",
     supervisor: "dashboard",
     vendedor: "dashboard",
-    financeiro: "financeiro",
+    financeiro: "financeiroOperacional",
     auditor: "auditoria",
     captador: "captacao"
   });
@@ -92,6 +93,12 @@
 
   function podeModulo(usuario, modulo, contexto) {
     const perfil = acesso(usuario).perfil;
+    if (modulo === "financeiro" && window.IntegroNavegacaoUnificada)
+      return window.IntegroNavegacaoUnificada.permitido(usuario, window.IntegroNavegacaoUnificada.itemPorId("financeiro"));
+    if (modulo === "financeiroOperacional") {
+      if (perfil === "vendedor") return false;
+      return perfil === "master_local" || ["financeiro.ver","caixas.ver","financeiro.movimentacoes","solicitacoes.aprovar"].some(k=>pode(usuario,k,contexto));
+    }
     if (perfil === "master_local") return true;
     const permissoes = permissoesModulo(modulo);
     if (!permissoes.length) return false;
@@ -136,7 +143,7 @@
       const modulo = tela.dataset.modulo || tela.id;
       const permissao = tela.dataset.permissao || permissaoModulo(modulo);
       if (permissao && !tela.dataset.permissao) tela.dataset.permissao = permissao;
-      const permitido = perfil === "master_local" || (!permissao ? false : podeModulo(usuario, modulo));
+      const permitido = podeModulo(usuario, modulo);
       tela.dataset.acessoPermitido = String(permitido);
       if (tela.hidden === permitido) tela.hidden = !permitido;
       if (!permitido) {

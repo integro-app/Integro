@@ -38,7 +38,7 @@
 
   async function ensureFinance() {
     // O financeiro empresarial só é carregado onde existe uma superfície Financeiro.
-    const hasFinanceSurface = Boolean(document.getElementById("financeiro") || document.getElementById("financeiroUnificadoRoot") || page.endsWith("/financeiro.html"));
+    const hasFinanceSurface = Boolean(document.getElementById("controleFinanceiroEmpresarialRoot") || page.endsWith("/financeiro.html"));
     if (!hasFinanceSurface) return false;
     try {
       if (!global.firebase?.storage) await loadScript("https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js", "firebase-storage-compat-9.22.0");
@@ -46,7 +46,7 @@
       await loadIfMissing(() => Boolean(global.IntegroControleFinanceiro), "js/services/enterprise-finance-service.js", "enterprise-finance-service");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinanceV27Guard), "js/services/enterprise-finance-v27-guard.js", "enterprise-finance-v27-guard");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinancePaymentGuard), "js/services/enterprise-finance-payment-guard.js", "enterprise-finance-payment-guard");
-      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui");
+      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui", "20261213-caixa-empresarial-separados-v1");
       await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroPremium), "js/modules/controle-financeiro-premium.js", "enterprise-finance-premium");
       global.IntegroEnterpriseFinanceV27Guard?.install?.();
       global.IntegroEnterpriseFinancePaymentGuard?.install?.();

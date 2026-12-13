@@ -139,3 +139,19 @@ test("atalhos legados redirecionam ao financeiro operacional sem gravacao direta
   assert.match(masterLocalAtual, /__abrirFinanceiroUnificado\("lancamentos"/);
   assert.doesNotMatch(masterLocalAtual, /window\.__lancarMovEquipe\s*=\s*async function[\s\S]*?collection\(COL\.solicitacoes\)\.add/);
 });
+
+test("caixa operacional e contas empresariais possuem DOM, rotas e dados próprios",()=>{
+ const enterprise=fs.readFileSync(path.join(root,"js/modules/controle-financeiro-empresarial.js"),"utf8");
+ const panel=fs.readFileSync(path.join(root,"js/painel-unificado.js"),"utf8");
+ const mov=fs.readFileSync(path.join(root,"js/modules/movimentacoes-unificadas.js"),"utf8");
+ assert.match(masterLocalAtual,/<section id="financeiroOperacional"[^>]*>\s*<div[^>]*><div id="financeiroUnificadoRoot"/);
+ assert.match(masterLocalAtual,/<section id="financeiro"[^>]*>\s*<div[^>]*><div id="controleFinanceiroEmpresarialRoot"/);
+ assert.doesNotMatch(enterprise,/getElementById\("financeiroUnificadoRoot"\)/);
+ assert.match(masterLocalAtual,/window\.trocarTela\("financeiroOperacional", null\)/);
+ assert.match(panel,/financeiro: "controleFinanceiro.ver"/);
+ assert.match(panel,/financeiroOperacional: "financeiro.ver"/);
+ assert.match(financeiroUnificado,/event\.detail\?\.tela === "financeiroOperacional"/);
+ assert.match(mov,/!r\.solicitacaoRecursoId/);
+ assert.match(financeiroUnificado,/!item\.solicitacaoRecursoId/);
+ assert.match(enterprise,/S\(\)\.listarContas\(\)/);
+});

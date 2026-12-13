@@ -81,7 +81,7 @@
   }
 
   function isFinancialRequest(item = {}) {
-    return Boolean(requestType(item));
+    return Boolean(item.caixaId || item.idCaixa || item.caixaAtualId) && !item.solicitacaoRecursoId && !U().upper(item.origemModulo || "").includes("FINANCEIRO_EMPRESARIAL") && Boolean(requestType(item));
   }
 
   function requestValueCents(item = {}) {
@@ -162,7 +162,7 @@
     host.innerHTML = `
       <div class="unified-profile-module integro-shared-module" data-somente-leitura>
         <header class="unified-profile-head integro-shared-header">
-          <div><h2>Financeiro</h2></div>
+          <div><h2>Caixa Operacional</h2></div>
           <div class="unified-profile-actions integro-shared-actions">
             <select id="finPeriodo" aria-label="Período" onchange="IntegroFinanceiroUnificado.setPeriod(this.value)">
               <option value="hoje">Hoje</option><option value="7dias">Últimos 7 dias</option><option value="mes" selected>Mês atual</option><option value="custom">Personalizado</option>
@@ -200,7 +200,7 @@
   let loadGeneration = 0;
   async function load() {
     const generation = ++loadGeneration;
-    if (!mount() || !can("ver")) return false;
+    if (!mount() || !(can("ver") || U().can("caixas.ver") || U().can("financeiro.movimentacoes") || U().can("solicitacoes.aprovar"))) return false;
     const svc = service();
     const database = U().db();
     const tenant = U().tenant();
@@ -795,15 +795,15 @@
     const profile = global.IntegroAcesso?.acessoUsuario?.(user || U().user())?.perfil;
     if (!['master_local','gerente','financeiro','auditor','supervisor'].includes(profile)) return false;
     mount();
-    if (document.getElementById("financeiro")?.classList.contains("active")) load();
+    if (document.getElementById("financeiroOperacional")?.classList.contains("active")) load();
     return true;
   }
 
   document.addEventListener("usuario-validado", event => setTimeout(() => activate(event.detail), 0));
   document.addEventListener("integro-painel-permissoes-aplicadas", event => setTimeout(() => activate(event.detail?.usuario), 0));
-  document.addEventListener("integro-tela-alterada", event => { if (event.detail?.tela === "financeiro") load(); });
+  document.addEventListener("integro-tela-alterada", event => { if (event.detail?.tela === "financeiroOperacional") load(); });
   document.addEventListener("integro-operacoes-tempo-real-atualizadas", event => {
-    const active = document.getElementById("financeiro")?.classList.contains("active");
+    const active = document.getElementById("financeiroOperacional")?.classList.contains("active");
     if (active || state.mounted) applyRealtimeData(event.detail || {});
   });
   document.addEventListener("DOMContentLoaded", () => setTimeout(() => activate(U()?.user?.()), 0));
