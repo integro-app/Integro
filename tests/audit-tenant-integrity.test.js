@@ -95,3 +95,46 @@ test("plano não inventa parcela por venda, data ou valor e rejeita divergência
     assert.equal(planRegularization(rows).candidateDocuments,0);
   }
 });
+
+const {historicalPaymentEvidence,summarizeHistorical,readPaymentLogs} = require("../functions/scripts/audit-tenant-integrity");
+function historicalFixture() {
+  const rows=fixture();
+  rows.lancamentos_financeiros.clear();
+  rows.parcelas.get("parcel-secret").ultimoPagamentoId="payment-secret";
+  rows.parcelas.get("parcel-secret").valorPagoCentavos=3000;
+  const logs=map([["payment-secret",[{tipoAcao:"REGISTRAR_PAGAMENTO",clientePlataformaId:"a",pagamentoId:"payment-secret",parcelaId:"parcel-secret",vendaId:"sale",caixaId:"box",clienteId:"client-secret",valorNovoCentavos:3000}]]]);
+  return {rows,logs};
+}
+test("histórico recupera candidato com log explícito e ponteiro corroborado, sem alterar saldo",()=>{
+  const {rows,logs}=historicalFixture();
+  const plan=historicalPaymentEvidence(rows,logs);
+  assert.equal(plan.paymentsReviewed,1);
+  assert.equal(plan.candidateDocuments,1);
+  assert.equal(plan.simulatedIssues,0);
+  assert.equal(rows.pagamentos.get("payment-secret").parcelaId,undefined);
+  assert.equal(rows.parcelas.get("parcel-secret").valorPagoCentavos,3000);
+  assert.doesNotMatch(JSON.stringify(summarizeHistorical(plan)),/secret/);
+});
+test("histórico rejeita ausência, conflito, valor divergente, não pagamento e duplicidade",()=>{
+  for (const mutate of [
+    (r,l)=>l.clear(),
+    r=>delete r.parcelas.get("parcel-secret").ultimoPagamentoId,
+    (r,l)=>l.get("payment-secret")[0].clientePlataformaId="b",
+    (r,l)=>l.get("payment-secret")[0].valorNovoCentavos=1,
+    r=>r.parcelas.get("parcel-secret").valorPagoCentavos=3001,
+    (r,l)=>l.get("payment-secret").push({...l.get("payment-secret")[0],parcelaId:"other"}),
+    r=>r.historicoCobrancas=map([["h",{clientePlataformaId:"a",pagamentoId:"payment-secret",parcelaId:"parcel-secret",tipo:"NAO_PAGAMENTO",vendaId:"sale",caixaId:"box",clienteId:"client-secret"}]]),
+    r=>r.pagamentos.set("other",{...r.pagamentos.get("payment-secret"),parcelaId:"parcel-secret"})
+  ]) {
+    const {rows,logs}=historicalFixture();mutate(rows,logs);
+    assert.equal(historicalPaymentEvidence(rows,logs).candidateDocuments,0);
+  }
+});
+test("busca de logs por ID exato e limite de leitura sem gravar",async()=>{
+  const {rows}=historicalFixture();
+  const calls=[];
+  const db={collection(c){calls.push(c);return {where(...a){calls.push(a);return {limit(n){calls.push(n);return {async get(){return {size:0,docs:[]}}}}}}}}};
+  const result=await readPaymentLogs(db,audit(rows));
+  assert.deepEqual(calls,["logs",["pagamentoId","==","payment-secret"],51]);
+  assert.deepEqual(result.get("payment-secret"),[]);
+});

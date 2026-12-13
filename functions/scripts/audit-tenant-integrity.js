@@ -181,6 +181,104 @@ function summarizePlan(plan) {
   return {decisions:plan.decisions,candidateDocuments:plan.candidateDocuments,
     simulatedIssues:plan.simulatedIssues,originalIssues:plan.originalIssues,writes:0};
 }
+// Rastreio histórico somente leitura; sugestões exigem revisão, não migração.
+function historicalPaymentEvidence(rows, logsByPayment, report = audit(rows)) {
+  const get = (c,k) => rows[c]?.get(k);
+  const same = (r,t) => Boolean(r && t && tenant(r) === t && (!txt(r.tenantId) || txt(r.tenantId) === t));
+  const active = r => Boolean(r && r.ativo !== false && r.excluido !== true && r.cancelado !== true && r.estornado !== true &&
+    ![r.status,r.statusVenda,r.statusParcela,r.statusPagamento].some(v=>["CANCELADO","CANCELADA","ESTORNADO","ESTORNADA","EXCLUIDO","EXCLUIDA"].includes(txt(v).toUpperCase())));
+  const exactClient = (r,k) => {
+    const ids = [...new Set([txt(r?.clienteId),txt(r?.clienteOperacionalId)].filter(Boolean))];
+    return Boolean(k && ids.length === 1 && ids[0] === k);
+  };
+  const counts = {}, proposals = [], sources = {logs:0,parcelPointers:0,history:0,ledger:0};
+  const add = k => counts[k] = (counts[k] || 0) + 1;
+  const missing = [...new Set(report.issues.filter(i=>i.collection==="pagamentos" && i.reason==="VINCULO_AUSENTE" && i.target==="parcelas").map(i=>i.document))];
+  for (const key of missing) {
+    const pay = get("pagamentos",key);
+    const t = tenant(pay), saleId = txt(pay.vendaId), boxId = txt(pay.caixaId), clientId = id(pay,"clienteOperacionalId","clienteId");
+    const sale = get("vendas",saleId), box = get("caixas",boxId);
+    const clients = ["clientes_operacionais","clientes"].map(c=>get(c,clientId)).filter(Boolean);
+    // Collect all explicit references, even conflicting ones. Never infer from date/amount.
+    const logs = (logsByPayment.get(key) || []).filter(r=>txt(r.pagamentoId)===key);
+    const paymentLogs = logs.filter(r=>["REGISTRAR_PAGAMENTO","CORRIGIR_PAGAMENTO"].includes(txt(r.tipoAcao).toUpperCase()));
+    const pointers = [...(rows.parcelas || [])].filter(([,r])=>txt(r.ultimoPagamentoId)===key);
+    const history = [...(rows.historicoCobrancas || new Map()).values()].filter(r=>txt(r.pagamentoId)===key);
+    const ledger = [...(rows.lancamentos_financeiros || new Map()).values()].filter(r=>txt(r.origemId)===key && txt(r.tipoLancamento).toUpperCase()==="PAGAMENTO");
+    if (logs.length) sources.logs++;
+    if (pointers.length) sources.parcelPointers++;
+    if (history.length) sources.history++;
+    if (ledger.length) sources.ledger++;
+    const explicit = new Set([...paymentLogs.map(r=>txt(r.parcelaId)),...pointers.map(([k])=>k),...history.map(r=>txt(r.parcelaId)),...ledger.map(r=>txt(r.metadados?.parcelaId))].filter(Boolean));
+    if (explicit.size > 1 || ledger.length > 1 || pointers.length > 1 ||
+        [...logs,...history,...ledger,...pointers.map(([,r])=>r)].some(r=>!same(r,t))) {
+      add("EVIDENCIA_CONFLITANTE"); continue;
+    }
+    if (!explicit.size) { add("SEM_REFERENCIA_EXPLICITA"); continue; }
+    const parcelId = [...explicit][0], parcel = get("parcelas",parcelId);
+    const correctLog = paymentLogs.some(r=>txt(r.parcelaId)===parcelId && txt(r.vendaId)===saleId &&
+      txt(r.caixaId)===boxId && exactClient(r,clientId) && r.valorNovoCentavos===pay.valorCentavos);
+    const pointer = pointers.some(([k])=>k===parcelId);
+    // A positive log and an independent current pointer must agree; a pointer alone is not proof.
+    // Correções antigas podem ter valores diferentes, mas nunca podem apontar para outra venda/caixa/cliente.
+    const consistentLogs = paymentLogs.every(r=>txt(r.parcelaId)===parcelId && txt(r.vendaId)===saleId &&
+      txt(r.caixaId)===boxId && exactClient(r,clientId));
+    const consistentHistory = history.every(r=>txt(r.parcelaId)===parcelId && txt(r.vendaId)===saleId &&
+      txt(r.caixaId)===boxId && exactClient(r,clientId) && active(r) &&
+      ![r.tipo,r.acao].some(v=>txt(v).toUpperCase()==="NAO_PAGAMENTO"));
+    const consistentLedger = ledger.every(r=>txt(r.metadados?.parcelaId)===parcelId &&
+      txt(r.metadados?.vendaId)===saleId && txt(r.caixaId)===boxId &&
+      r.valorCentavos===pay.valorCentavos && txt(r.natureza).toUpperCase()==="CREDITO" &&
+      txt(r.statusLancamento).toUpperCase()==="CONFIRMADO" && txt(r.origem).toUpperCase()==="PAGAMENTO" && active(r));
+    if (!correctLog || !pointer) { add("REFERENCIA_EXPLICITA_SEM_CORROBORACAO"); continue; }
+    if (!consistentLogs || !consistentHistory || !consistentLedger ||
+        ![pay,sale,parcel,box].every(r=>same(r,t)) || ![pay,sale,parcel].every(active) ||
+        !t || !(get("clientes_integro",t)||get("clientes_plataforma",t)) ||
+        !clients.length || !clients.every(r=>same(r,t)) ||
+        ![pay,sale,parcel].every(r=>exactClient(r,clientId)) ||
+        txt(parcel?.vendaId)!==saleId ||
+        txt(pay.status||pay.statusPagamento).toUpperCase()!=="CONFIRMADO" ||
+        (pay.syncStatus && txt(pay.syncStatus).toUpperCase()!=="SINCRONIZADO") ||
+        !Number.isSafeInteger(pay.valorCentavos) || pay.valorCentavos<=0 ||
+        !Number.isSafeInteger(parcel.valorPagoCentavos) || parcel.valorPagoCentavos<pay.valorCentavos) {
+      add("VINCULO_OU_VALOR_INCONSISTENTE"); continue;
+    }
+    // Existing other payments can be legitimate partials. Verify total, never duplicate a credit.
+    const related = [...(rows.pagamentos || [])].filter(([k,r])=>k!==key && txt(r.parcelaId)===parcelId && active(r));
+    if (related.some(([,r])=>!same(r,t)||txt(r.vendaId)!==saleId||!exactClient(r,clientId)||
+        txt(r.status||r.statusPagamento).toUpperCase()!=="CONFIRMADO"||
+        (r.syncStatus && txt(r.syncStatus).toUpperCase()!=="SINCRONIZADO")||
+        !Number.isSafeInteger(r.valorCentavos)||r.valorCentavos<=0)) {
+      add("OUTROS_PAGAMENTOS_INCONSISTENTES"); continue;
+    }
+    const sum = related.reduce((n,[,r])=>n+r.valorCentavos,pay.valorCentavos);
+    if (!Number.isSafeInteger(sum)||sum!==parcel.valorPagoCentavos) {
+      add("TOTAL_PARCELA_NAO_CONCILIADO"); continue;
+    }
+    proposals.push({document:key,patch:{parcelaId:parcelId}});
+    add("CANDIDATO_REVISAO_HISTORICA");
+  }
+  const preview = {...rows,pagamentos:new Map(rows.pagamentos || [])};
+  for (const p of proposals) preview.pagamentos.set(p.document,{...get("pagamentos",p.document),...p.patch});
+  return {paymentsReviewed:missing.length,counts,sources,candidateDocuments:proposals.length,
+    simulatedIssues:audit(preview).totalIssues,originalIssues:report.totalIssues,proposals,writes:0};
+}
+function summarizeHistorical(plan) {
+  const {proposals,...safe} = plan;
+  return safe;
+}
+async function readPaymentLogs(db,report) {
+  const ids = [...new Set(report.issues.filter(i=>i.collection==="pagamentos" && i.reason==="VINCULO_AUSENTE" && i.target==="parcelas").map(i=>i.document))];
+  if (ids.length>500) throw new Error("LIMITE_DE_LEITURA:logs");
+  const result = new Map();
+  for (const key of ids) {
+    // Exact payment ID, all tenants to detect conflicting references. No IDs in output.
+    const page = await db.collection("logs").where("pagamentoId","==",key).limit(51).get();
+    if (page.size>50) throw new Error("LIMITE_DE_LEITURA:logs");
+    result.set(key,page.docs.map(d=>d.data()));
+  }
+  return result;
+}
 async function readAll(db, admin) {
   const rows = {};
   for (const collection of collections) {
@@ -208,9 +306,11 @@ async function main() {
   try {
     const rows = await readAll(admin.firestore(),admin);
     const report = audit(rows);
-    console.log(JSON.stringify({...summarize(report),regularizationPlan:summarizePlan(planRegularization(rows,report))},null,2));
+    const logs = await readPaymentLogs(admin.firestore(),report);
+    const historical = historicalPaymentEvidence(rows,logs,report);
+    console.log(JSON.stringify({...summarize(report),regularizationPlan:summarizePlan(planRegularization(rows,report)),historicalEvidence:summarizeHistorical(historical)},null,2));
     if (!report.ok) process.exitCode=2;
   } finally { await admin.app().delete(); }
 }
 if (require.main === module) main().catch(e=>{console.error("AUDITORIA_INCOMPLETA", /^LIMITE_DE_LEITURA:[a-zA-Z_]+$/.test(e.message) ? e.message : (typeof e.code === "number" ? e.code : "ERRO_DE_EXECUCAO"));process.exitCode=1;});
-module.exports = {audit,readAll,summarize,planRegularization,summarizePlan};
+module.exports = {audit,readAll,summarize,planRegularization,summarizePlan,historicalPaymentEvidence,summarizeHistorical,readPaymentLogs};
