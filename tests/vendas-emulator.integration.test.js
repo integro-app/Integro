@@ -417,3 +417,45 @@ test("movimentações confirmadas integram caixa e ledger sem duplicar ou permit
  const ledger=await db.collection("lancamentos_financeiros").where("caixaId","==",boxId).get();
  assert.equal(ledger.size,3);assert.equal(ledger.docs.reduce((n,d)=>n+(d.data().natureza==="CREDITO"?1:-1)*d.data().valorCentavos,0),5000);
 });
+
+test("caixa operacional contabiliza gasto e retirada uma única vez e rejeita débito sem saldo",async()=>{
+  const seller=await uid();
+  const caixaId="caixa-saidas-operacionais-emulator";
+  const caixas=db.collection("caixas");
+  const ledger=db.collection("lancamentos_financeiros");
+  const base=(await caixas.doc("caixa-clientes-a1").get()).data();
+  const caixa=caixas.doc(caixaId);
+  await caixa.set({...base,clientePlataformaId:"tenant-a",vendedorAuthUid:seller,vendedorId:seller,
+    ativo:true,status:"ABERTO",saldoInicialCentavos:5000,saldoAtualCentavos:5000,
+    saldoAtual:50,valorAtual:50,caixaAtual:50,totalGastosCentavos:0,totalRetiradasCentavos:0});
+  for (const [id,tipo] of [["cat-e2e-gasto","GASTO"],["cat-e2e-retirada","RETIRADA"]]) {
+    await db.collection("categoriasMovimentacao").doc(id).set({
+      clientePlataformaId:"tenant-a",tipo,nome:tipo,ativo:true
+    });
+  }
+  const gasto={acaoMovimentacaoCaixa:"CRIAR",caixaId,tipoLancamento:"GASTO",
+    categoriaId:"cat-e2e-gasto",origemId:"gasto-operacional-e2e",valorCentavos:1250};
+  const retirada={...gasto,tipoLancamento:"RETIRADA",categoriaId:"cat-e2e-retirada",
+    origemId:"retirada-operacional-e2e",valorCentavos:750};
+  for (const [movimento,saldoEsperado] of [[gasto,3750],[retirada,3000]]) {
+    const primeira=await registrar(movimento);
+    const repeticao=await registrar(movimento);
+    assert.equal(primeira.modo,"CRIACAO");
+    assert.equal(repeticao.modo,"IDEMPOTENTE");
+    assert.equal(repeticao.lancamentoId,primeira.lancamentoId);
+    assert.equal(repeticao.saldoCaixaCentavos,saldoEsperado);
+    const registro=(await ledger.doc(primeira.lancamentoId).get()).data();
+    assert.equal(registro.tipoLancamento,movimento.tipoLancamento);
+    assert.equal(registro.natureza,"DEBITO");
+    assert.equal(registro.valorCentavos,movimento.valorCentavos);
+    assert.equal(registro.caixaId,caixaId);
+  }
+  await assert.rejects(()=>registrar({...retirada,origemId:"retirada-sem-saldo-e2e",valorCentavos:3001}),
+    e=>e.code==="failed-precondition"&&/Saldo insuficiente/.test(e.message));
+  const saldo=(await caixa.get()).data();
+  assert.equal(saldo.saldoAtualCentavos,3000);
+  assert.equal(saldo.totalGastosCentavos,1250);
+  assert.equal(saldo.totalRetiradasCentavos,750);
+  const registros=await ledger.where("caixaId","==",caixaId).get();
+  assert.deepEqual(registros.docs.map(item=>item.data().tipoLancamento).sort(),["GASTO","RETIRADA"]);
+});
