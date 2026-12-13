@@ -138,3 +138,30 @@ test("busca de logs por ID exato e limite de leitura sem gravar",async()=>{
   assert.deepEqual(calls,["logs",["pagamentoId","==","payment-secret"],51]);
   assert.deepEqual(result.get("payment-secret"),[]);
 });
+
+const {reconcile}=require("../functions/scripts/audit-financial-reconciliation");
+test("conciliação em centavos separa tenants e não duplica lançamento financeiro",()=>{
+  const r=fixture(), sale=r.vendas.get("sale"), parcel=r.parcelas.get("parcel-secret"), pay=r.pagamentos.get("payment-secret");
+  Object.assign(sale,{status:"ATIVA",valorTotalVendaCentavos:12000,totalPagoCentavos:3000,saldoDevedorCentavos:9000});
+  Object.assign(parcel,{valorCentavos:12000,valorPagoCentavos:3000,saldoParcelaCentavos:9000});
+  Object.assign(pay,{parcelaId:"parcel-secret"});
+  Object.assign(r.clientes_operacionais.get("client-secret"),{saldoDevedorCentavos:9000});
+  Object.assign(r.caixas.get("box"),{saldoInicialCentavos:10000,saldoAtualCentavos:13000});
+  const result=reconcile(r);
+  for(const k of ["vendas_equacao","vendas_recebimentos","vendas_parcelas","clientes_carteira","parcelas_baixas","parcelas_equacao","caixas_ledger_disponivel"])assert.equal(result.groups[k].COINCIDE,1,k);
+  assert.equal(result.writes,0);
+  assert.doesNotMatch(JSON.stringify(result),/secret/);
+  pay.clientePlataformaId="b";
+  const mismatch=reconcile(r);
+  assert.equal(mismatch.groups.pagamentos.NAO_VERIFICAVEL,1);
+  assert.equal(mismatch.groups.vendas_recebimentos.DIVERGENTE,1);
+});
+test("conciliação distingue saldo divergente de campo ausente e parcela sem vínculo",()=>{
+  const r=fixture();
+  Object.assign(r.vendas.get("sale"),{status:"ATIVA",valorTotalVendaCentavos:12000,totalPagoCentavos:3000,saldoDevedorCentavos:8000});
+  Object.assign(r.parcelas.get("parcel-secret"),{valorPagoCentavos:3000});
+  const result=reconcile(r);
+  assert.equal(result.groups.vendas_equacao.DIVERGENTE,1);
+  assert.equal(result.groups.parcelas_baixas.NAO_VERIFICAVEL,1);
+  assert.equal(result.groups.caixas_ledger_disponivel.NAO_VERIFICAVEL,1);
+});

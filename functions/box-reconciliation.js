@@ -22,6 +22,18 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
     (r.aprovacaoObrigatoriaFechamento===true || r.bloqueiaFechamento===true)&&
     ["PENDENTE","PENDENTE_APROVACAO","AGUARDANDO_APROVACAO","EM_ANALISE"].includes(norm(r.status || r.statusSolicitacao)));
   const activeLedger=ledger.filter(l=>!inactive(l)&&confirmed(l.statusLancamento || "CONFIRMADO"));
+  // Índices por origem preservam ordem e multiplicidade (duplicatas continuam sendo detectadas).
+  const ledgerByOrigin=new Map();
+  for(const l of activeLedger){
+    const origin=text(l.origemId), type=norm(l.tipoLancamento);
+    const k=JSON.stringify([origin,type]);
+    if(!ledgerByOrigin.has(k))ledgerByOrigin.set(k,[]);
+    ledgerByOrigin.get(k).push(l);
+  }
+  const installmentsById=new Map();
+  for(const i of installments)if(!installmentsById.has(i.id))installmentsById.set(i.id,i);
+  const confirmedPaymentIds=new Set(confirmedPayments.map(p=>p.id));
+  const ledgerIds=new Set(ledger.map(l=>l.id));
   const due = p => text(p.dataVencimento || p.dataPrevista || p.vencimento || p.dataCobranca).slice(0,10);
   const paid = p => {
     if (["PAGA","QUITADA"].includes(norm(p.statusParcela || p.status))) return true;
@@ -31,15 +43,16 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
   const inconsistencies=[];
   for(const l of ledger) if(!inactive(l)&&["PENDENTE","SINCRONIZANDO","ERRO"].includes(norm(l.statusLancamento))) inconsistencies.push("LEDGER_PENDENTE:"+l.id);
   const checkLedger=(origin,type,amount) => {
-    const matches=activeLedger.filter(l=>text(l.origemId)===origin.id&&norm(l.tipoLancamento)===type);
+    const matches=(typeof origin.id==="string"?ledgerByOrigin.get(JSON.stringify([origin.id,type])):undefined)||[];
     if (matches.length!==1 || money(matches[0])!==amount || norm(matches[0].natureza)!==(["PAGAMENTO","INGRESSO"].includes(type)?"CREDITO":"DEBITO")) inconsistencies.push(type+"_LEDGER:"+origin.id);
   };
   for (const p of confirmedPayments) {
-    const sale=salesById.get(text(p.vendaId)), installment=installments.find(i=>i.id===p.parcelaId);
+    const sale=salesById.get(text(p.vendaId)), installment=installmentsById.get(p.parcelaId);
     if (!sale || !installment || installment.vendaId!==p.vendaId || inactive(sale) || money(p)<=0 || money(installment,"valorPagoCentavos",["valorPago"])<money(p)) inconsistencies.push("PAGAMENTO_PARCELA:"+p.id);
     checkLedger(p,"PAGAMENTO",money(p));
   }
   const currentSales=activeSales.filter(s=>text(s.caixaId || s.idCaixa)===boxId);
+  const currentSaleIds=new Set(currentSales.map(s=>s.id));
   for (const sale of currentSales) checkLedger(sale,"VENDA",money(sale,"valorEmprestadoCentavos",["valorEmprestado","valor","valorVenda"]));
   const movementType=r=>norm(r.tipo || r.tipoSolicitacao || r.categoriaTipo);
   const canonicalType=t=>({DESPESA:"GASTO",RETIRO:"RETIRADA",RECOLHIDO:"RECOLHIMENTO"}[t]||t);
@@ -47,15 +60,15 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
   for (const r of approvedRequests) {
     const type=canonicalType(movementType(r));
     if (["INGRESSO","GASTO","RETIRADA","RECOLHIMENTO","AJUSTE"].includes(type)) {
-      const matches=activeLedger.filter(l=>text(l.origemId)===r.id&&norm(l.tipoLancamento)===type);
+      const matches=(typeof r.id==="string"?ledgerByOrigin.get(JSON.stringify([r.id,type])):undefined)||[];
       if(money(r)<=0||matches.length!==1||money(matches[0])!==money(r)) inconsistencies.push("MOVIMENTO_LEDGER:"+r.id);
     }
   }
   for (const l of activeLedger) {
     const type=norm(l.tipoLancamento);
-    if (type==="PAGAMENTO" && !confirmedPayments.some(p=>p.id===l.origemId)) inconsistencies.push("LEDGER_PAGAMENTO_SEM_ORIGEM:"+l.id);
-    if (type==="VENDA" && !currentSales.some(s=>s.id===l.origemId)) inconsistencies.push("LEDGER_VENDA_SEM_ORIGEM:"+l.id);
-    if (type==="ESTORNO" && !ledger.some(original=>original.id===l.reversaoDeId)) inconsistencies.push("ESTORNO_ORFAO:"+l.id);
+    if (type==="PAGAMENTO" && !confirmedPaymentIds.has(l.origemId)) inconsistencies.push("LEDGER_PAGAMENTO_SEM_ORIGEM:"+l.id);
+    if (type==="VENDA" && !currentSaleIds.has(l.origemId)) inconsistencies.push("LEDGER_VENDA_SEM_ORIGEM:"+l.id);
+    if (type==="ESTORNO" && !ledgerIds.has(l.reversaoDeId)) inconsistencies.push("ESTORNO_ORFAO:"+l.id);
     if (!['CREDITO','DEBITO'].includes(norm(l.natureza)) || money(l)<0) inconsistencies.push("LEDGER_INVALIDO:"+l.id);
   }
   // A autoria original da venda não define quem atende o cliente hoje.
