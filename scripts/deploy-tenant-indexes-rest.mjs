@@ -97,6 +97,7 @@ for(const expected of wanted){
       signature(expected.fields),'estado',match.state);
     continue;
   }
+  if(process.env.INTEGRO_INDEX_VERIFY_ONLY==='1') continue;
   const created=await request('POST',pathOf(expected.collectionGroup),{
     queryScope:expected.queryScope,fields:expected.fields
   });
