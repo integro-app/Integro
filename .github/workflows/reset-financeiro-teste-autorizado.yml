@@ -1,0 +1,30 @@
+name: Reset financeiro de teste autorizado - preservar cadastros
+on:
+  push:
+    branches: [maintenance/reset-financeiro-teste-20261213]
+    paths: [".github/workflows/reset-financeiro-teste-autorizado.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: integro-reset-financeiro-20261213
+  cancel-in-progress: false
+jobs:
+  reset:
+    if: github.ref == 'refs/heads/maintenance/reset-financeiro-teste-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/reset-financeiro-teste.test.js
+      - run: npm --prefix functions ci
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Backup privado verificado, reset com precondicoes e verificacao
+        env:
+          RESET_PROJECT: integro-novo
+          RESET_CONFIRM: APAGAR_SOMENTE_FINANCEIRO_TESTE_PRESERVAR_CADASTROS
+        run: node functions/scripts/reset-financeiro-teste.js
