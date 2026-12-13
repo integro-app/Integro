@@ -114,3 +114,33 @@ test("resumo e KPI compartilham data operacional, centavos e vendas válidas", (
   assert.equal(cells.get("kpiVendasHoje").innerText, "0.00");
   assert.match(cells.get("resumoVendas").innerHTML, /Hoje: 0 · 0\.00/);
 });
+
+test("KPI ativo usa data operacional e centavos na ausência do ledger, e preserva o ledger", () => {
+  const metricas = require("../js/services/master-local-metrics");
+  const pagina = nome => {
+    const inicio = master.indexOf(`  function ${nome}(`);
+    const fim = master.indexOf("\n  }", inicio);
+    assert.ok(inicio >= 0 && fim > inicio);
+    return master.slice(inicio, fim + 4);
+  };
+  let ledger = [];
+  const hoje = "2026-12-13";
+  const vendas = [
+    { id:"hoje", dataOperacional:hoje, dataVenda:"2026-12-12", valorTotalVendaCentavos:3105, valorEmprestado:25, clienteId:"a" },
+    { id:"ontem", dataOperacional:"2026-12-12", dataVenda:hoje, valorTotalVendaCentavos:7000, valorEmprestado:30, clienteId:"b" }
+  ];
+  const ctx = vm.createContext({
+    window:{IntegroMasterLocalMetrics:metricas},
+    cache:()=>vendas, movimentosLedgerPorTipo:()=>ledger, isCancelado:()=>false,
+    usarEscopoCaixaAtual:()=>false, estaNoPeriodo:(data,periodo)=>data>=periodo.inicio && data<=periodo.fim,
+    dateISO:d=>d.dataVenda, valorVenda:v=>v.valorEmprestado, valorLancamentoDashboard:l=>l.valor,
+    clienteIdOf:v=>v.clienteId
+  });
+  for (const nome of ["itemNoEscopoDashboard","vendasNoPeriodo"]) vm.runInContext(pagina(nome),ctx);
+  const periodo={inicio:hoje,fim:hoje};
+  assert.equal(ctx.vendasNoPeriodo(periodo).total,31.05);
+  assert.equal(ctx.vendasNoPeriodo(periodo).vendas[0].id,"hoje");
+  ledger=[{id:"l1",valor:25}];
+  assert.equal(ctx.vendasNoPeriodo(periodo).fonte,"ledger");
+  assert.equal(ctx.vendasNoPeriodo(periodo).total,25);
+});
