@@ -121,6 +121,9 @@ service cloud.firestore {
         exists(userPath()) &&
         usuarioAtual.get("authUid", "") == currentUid() &&
         usuarioAtual.get("trocaSenhaObrigatoria", false) != true &&
+        usuarioAtual.get("empresaBloqueada", false) != true &&
+        usuarioAtual.get("ativo", true) != false &&
+        usuarioAtual.get("excluido", false) != true &&
         !(usuarioAtual.get("status", "") in ["BLOQUEADO", "INATIVO", "SUSPENSO"]) &&
         usuarioAtual.get("acessoLiberado", false) == true;
     }

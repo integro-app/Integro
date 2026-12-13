@@ -1301,3 +1301,17 @@ test("isolamento: venda, parcela e pagamento não aceitam referências de outra 
   await assertFails(setDoc(doc(db, "pagamentos", "pg_parcela_errada"), pagamento({ parcelaId: "parcela_outra" })));
   await assertSucceeds(setDoc(doc(db, "pagamentos", "pg_correto"), pagamento()));
 });
+
+
+test("perfis com acesso suspenso, desativado ou excluído não leem dados do próprio caixa", async () => {
+  const seller = profiles.vendedor1;
+  const db = appDb(seller);
+  const caixaRef = doc(db, "caixas", "caixa_a_1");
+  await assertSucceeds(getDoc(caixaRef));
+  for (const restriction of [{ empresaBloqueada: true }, { ativo: false }, { excluido: true }]) {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "usuarios", seller.uid), { ...userDoc(seller), ...restriction });
+    });
+    await assertFails(getDoc(caixaRef));
+  }
+});
