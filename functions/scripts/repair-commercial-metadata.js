@@ -60,7 +60,7 @@ function plan(rows){
     const pointers=[...rows.parcelas].filter(([,part])=>txt(part.ultimoPagamentoId)===pid);
     if(matches.length!==1||pointers.length!==1){ok=false;break;}
     parcelId=matches[0][0];
-    proposals.push({collection:"pagamentos",document:pid,tenant:t,patch:{parcelaId},reason:"ID_DETERMINISTICO_E_PONTEIRO"});
+    proposals.push({collection:"pagamentos",document:pid,tenant:t,patch:{parcelaId:parcelId},reason:"ID_DETERMINISTICO_E_PONTEIRO"});
    }
    if(!pm.has(parcelId)){ok=false;break;}
    const n=sum([assigned.get(parcelId)||0,paid(p)]);

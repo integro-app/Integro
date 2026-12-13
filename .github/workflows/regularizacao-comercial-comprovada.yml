@@ -28,3 +28,5 @@ jobs:
           INTEGRO_REPAIR_PROJECT: integro-novo
           INTEGRO_REPAIR_MODE: APLICAR_SOMENTE_CAMPOS_AUSENTES
         run: node functions/scripts/repair-commercial-metadata.js
+
+# Reexecução após corrigir identificador da proposta, mantendo gatilho restrito.
