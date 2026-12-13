@@ -571,3 +571,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### Caixa Operacional — envio de lançamento administrativo (13/12/2026)
 - Print em produção: `categoriaId is not defined`. Causa: saveMovement declarava categoryId e usava categoriaId como variável não declarada no payload e metadados. Corrigidos ambos os campos, sem alteração de regra financeira ou layout.
 - Regressão executa a função real de envio para ingresso, gasto, retirada e edição, valida categoria, centavos, caixa, tenant e natureza. Serviço transacional simulado; não certifica gravação autenticada em produção. Publicação pendente de evidência.
+
+### 13/12/2026 — M12: ingresso autenticado e reenvio em homologação
+
+- **Em homologação, não publicado:** [PR #117](https://github.com/integro-app/Integro/pull/117). Master Local registrou um ingresso de R$ 30 no desktop e no Android simulado. Saldos do caixa foram lidos após cada clique e subiram exatamente R$ 30 por operação. O teste desktop descartou a resposta após a gravação e reenviou a mesma operação, sem novo débito/crédito nem duplicação.
+- **Ambiente:** navegador Chromium, Firebase Auth/Firestore/Hosting locais e código real dos endpoints chamado por transporte HTTP local autenticado. Nenhum cliente ou dado de produção. Testes não equivalem a aceite do dispositivo físico nem homologação integral do ciclo do vendedor.
