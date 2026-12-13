@@ -357,7 +357,10 @@
           ? svc.carregarPagamentosHojePorPerfil(caixasAtuais, { cacheMs: 0, forcar: true })
           : svc.carregarColecaoPorPerfil(colecoes.PAGAMENTOS || "pagamentos",
             limites.PAGAMENTOS || 500, { cacheMs: 0, forcar: true })),
-        svc.carregarColecaoPorPerfil(colecoes.PARCELAS || "parcelas", limites.PARCELAS || 1200),
+        // Após uma venda, o cache pode ainda conter a carteira anterior, sem
+        // as parcelas que a transação acabou de criar.
+        svc.carregarColecaoPorPerfil(colecoes.PARCELAS || "parcelas", limites.PARCELAS || 1200,
+          render === "vendas" ? { cacheMs: 0, forcar: true } : undefined),
         svc.carregarColecaoPorPerfil(colecoes.HISTORICO_COBRANCAS || "historicoCobrancas", limites.HISTORICO_COBRANCAS || 600)
       ]);
       State.setClientes?.(listaClientes);
@@ -368,7 +371,10 @@
       State.setHistoricoCobrancas?.(historico);
       window.caixasCache = caixas;
       caches();
-      if (render === "vendas") renderVendasDia();
+      if (render === "vendas") {
+        if (abaAtual === "cobrancas") window.renderCobrancas?.();
+        else renderVendasDia();
+      }
       else if (render === "clientes") renderClientesVendedor({ forcar: true });
       else window.renderCobrancas?.();
       recalcularDashboardVendedor("refresh-parcial-vendedor");

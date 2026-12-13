@@ -168,6 +168,7 @@ test("refresh parcial usa caixas recém-carregados antes de selecionar pagamento
   const fim=arquivo.indexOf("  function idCliente(",inicio);
   assert.ok(inicio>=0 && fim>inicio);
   const recebido=[];
+  const parcelas=[];
   const state={
     getClientes:()=>[],getCaixas:()=>[{id:"caixa-antigo"}],
     setClientes(){},setCaixas(){},setVendas(){},setPagamentos(){},setParcelas(){},setHistoricoCobrancas(){}
@@ -179,12 +180,15 @@ test("refresh parcial usa caixas recém-carregados antes de selecionar pagamento
     carregarPagamentosHojePorPerfil:async caixas=>{
       recebido.push(...caixas.map(c=>c.id));return [];
     },
-    carregarColecaoPorPerfil:async()=>[]
+    carregarColecaoPorPerfil:async (colecao, limite, opcoes)=>{
+      if(colecao==="parcelas") parcelas.push(opcoes);
+      return [];
+    }
   };
   let renders=0;
   const window={IntegroPerfisUnificados:svc,CONFIG:{COLECOES:{},LIMITS:{}},
     renderCobrancas:()=>{renders++;}};
-  const contexto={window,State:state,
+  const contexto={window,State:state,abaAtual:"cobrancas",
     caches(){},recalcularDashboardVendedor(){},
     mesclarVendasConfirmadas: vendas => vendas,
     document:{dispatchEvent(){}},CustomEvent:class{constructor(name){this.type=name;}},
@@ -196,6 +200,11 @@ test("refresh parcial usa caixas recém-carregados antes de selecionar pagamento
   await atualizar({render:"cobrancas"});
   assert.deepEqual(recebido,["caixa-novo"]);
   assert.equal(renders,1);
+  assert.equal(parcelas[0],undefined);
+  await atualizar({render:"vendas"});
+  assert.equal(parcelas[1].forcar,true);
+  assert.equal(parcelas[1].cacheMs,0);
+  assert.equal(renders,2,"se o vendedor abriu Cobranças durante o refresh, atualizar a aba visível");
 });
 
 test("vendedor não vê cobrança histórica de cliente transferido para outra carteira",()=>{

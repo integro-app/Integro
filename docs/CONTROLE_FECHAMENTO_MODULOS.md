@@ -581,3 +581,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 - **Em homologação, não publicado:** [PR #117](https://github.com/integro-app/Integro/pull/117). Master Local registrou um ingresso de R$ 30 no desktop e no Android simulado. Saldos do caixa foram lidos após cada clique e subiram exatamente R$ 30 por operação. O teste desktop descartou a resposta após a gravação e reenviou a mesma operação, sem novo débito/crédito nem duplicação.
 - **Ambiente:** navegador Chromium, Firebase Auth/Firestore/Hosting locais e código real dos endpoints chamado por transporte HTTP local autenticado. Nenhum cliente ou dado de produção. Testes não equivalem a aceite do dispositivo físico nem homologação integral do ciclo do vendedor.
+
+### 13/12/2026 — M12/M22: cobrar imediatamente após criar venda
+
+- **Reproduzido em homologação:** após confirmar uma nova venda, a aba Cobranças exibia a venda, mas recusava a baixa dizendo que não havia parcela disponível. A atualização parcial reutilizava a lista de parcelas lida antes da venda.
+- **Correção:** recarregar as parcelas sem cache no fluxo de confirmação da venda e atualizar Cobranças se o vendedor tiver mudado de aba durante a leitura. Permissões, transações e layout preservados.
+- **Evidência:** 20 testes focados passaram. No desktop com dados sintéticos: venda de R$ 100 com 20% de juros deixou carteira em R$ 120 e caixa em R$ 400; baixa de R$ 30 deixou carteira em R$ 90 e caixa em R$ 430; divergência de R$ 0,01 foi bloqueada e fechamento de R$ 430 persistiu. Não houve gravação ou aceite em produção.
