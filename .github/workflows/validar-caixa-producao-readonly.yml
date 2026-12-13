@@ -1,0 +1,27 @@
+name: Validar Caixa Operacional publicado - somente leitura
+on:
+  push:
+    branches: [audit/caixa-producao-readonly-20261213]
+    paths: [".github/workflows/validar-caixa-producao-readonly.yml"]
+permissions:
+  contents: read
+jobs:
+  validar:
+    if: github.ref == 'refs/heads/audit/caixa-producao-readonly-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check functions/scripts/validar-caixa-producao.js
+      - run: npm --prefix functions ci
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Conferir Hosting e consultas reais, sem gravacao
+        env:
+          INTEGRO_AUDIT_PROJECT: integro-novo
+          INTEGRO_AUDIT_PRODUCTION_READ_ONLY: CONFIRMADO
+        run: node functions/scripts/validar-caixa-producao.js
