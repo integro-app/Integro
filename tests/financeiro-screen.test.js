@@ -155,3 +155,38 @@ test("caixa operacional e contas empresariais possuem DOM, rotas e dados própri
  assert.match(financeiroUnificado,/!item\.solicitacaoRecursoId/);
  assert.match(enterprise,/S\(\)\.listarContas\(\)/);
 });
+
+// Executa a função real acionada pelo botão, não apenas busca texto no código.
+test("formulário administrativo envia categoria escolhida para ingresso, gasto e retiro", async()=>{
+ const vm=require("node:vm");
+ for(const type of ["INGRESSO","GASTO","RETIRADA"]){
+  const calls=[],notices=[];
+  const fields={finMovCaixa:{value:"caixa-teste"},finMovTipo:{value:type},finMovCategoria:{value:"cat-teste"},finMovValor:{value:"500"},finMovObservacao:{value:""},finMovMotivoEdicao:{value:"correção"}};
+  const document={getElementById:id=>fields[id]||null,addEventListener(){}};
+  const window={document,IntegroModuloUtils:{
+   access:()=>({perfil:"master_local"}),tenant:()=>"tenant-teste",user:()=>({authUid:"gestor"}),
+   upper:v=>String(v||"").toUpperCase(),notify:(message,status)=>notices.push({message,status}),closeDrawer(){}
+  },IntegroFinanceiroOperacional:{
+   criarLancamentoFinanceiroTransacional:async p=>{calls.push(p);return {ok:true};},
+   editarLancamentoFinanceiroAdministrativoTransacional:async p=>{calls.push(p);return {ok:true};}
+  }};
+  vm.runInNewContext(financeiroUnificado,{window,document,console,setTimeout:()=>0});
+  const ui=window.IntegroFinanceiroUnificado;
+  ui.state.boxes=[{id:"caixa-teste",status:"ABERTO",vendedorId:"vendedor",vendedorAuthUid:"vendedor",equipeId:"equipe"}];
+  ui.state.categories=[{id:"cat-teste",nome:"Categoria teste",tipo:type,ativo:true}];
+  await ui.saveMovement();
+  await ui.saveMovement("mov-existente");
+  assert.equal(calls.length,2);
+  for(const p of calls){
+   assert.equal(p.categoriaId,"cat-teste");
+   assert.equal(p.metadados.categoriaId,"cat-teste");
+   assert.equal(p.tipoLancamento,type);
+   assert.equal(p.valorCentavos,50000);
+   assert.equal(p.caixaId,"caixa-teste");
+   assert.equal(p.clientePlataformaId,"tenant-teste");
+   assert.equal(p.natureza,type==="INGRESSO"?"CREDITO":"DEBITO");
+  }
+  assert.equal(calls[1].lancamentoId,"mov-existente");
+  assert.ok(notices.every(n=>n.status==="ok"),JSON.stringify(notices));
+ }
+});

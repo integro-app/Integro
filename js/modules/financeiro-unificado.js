@@ -696,14 +696,14 @@
         tipoLancamento: type,
         natureza: type === "INGRESSO" ? "CREDITO" : "DEBITO",
         valorCentavos: valueCents,
-        categoriaId,
+        categoriaId: categoryId,
         categoriaNome: categoryName(category),
         categoriaTipo: categoryType(category) || type,
         observacao: observation,
         descricao: observation || `${type} administrativo`,
         usuario: U().user(),
         permissaoAdministrativa: true,
-        metadados: { categoriaId, categoriaNome: categoryName(category), categoriaTipo: categoryType(category) || type, origemTela: "financeiro_unificado" }
+        metadados: { categoriaId: categoryId, categoriaNome: categoryName(category), categoriaTipo: categoryType(category) || type, origemTela: "financeiro_unificado" }
       };
       if (editingId) {
         await service().editarLancamentoFinanceiroAdministrativoTransacional({ ...common, lancamentoId: editingId, motivoEdicao: editReason, operacaoId: `edicao_${editingId}_${Date.now()}` });
