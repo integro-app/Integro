@@ -190,3 +190,50 @@ test("formulário administrativo envia categoria escolhida para ingresso, gasto 
   assert.ok(notices.every(n=>n.status==="ok"),JSON.stringify(notices));
  }
 });
+
+test("caixa valida valores em reais e repete o mesmo identificador após falha de comunicação", async () => {
+  const vm = require("node:vm");
+  const fields = {
+    finMovCaixa: { value: "caixa" },
+    finMovTipo: { value: "INGRESSO" },
+    finMovCategoria: { value: "categoria" },
+    finMovValor: { value: "" }
+  };
+  const calls = [], notices = [];
+  let online = false;
+  const document = { getElementById: id => fields[id], addEventListener() {} };
+  const window = { document, IntegroModuloUtils: {
+    access: () => ({ perfil: "master_local" }), tenant: () => "empresa", user: () => ({}),
+    upper: value => String(value || "").toUpperCase(), closeDrawer() {},
+    notify: (message, status) => notices.push({ message, status })
+  }, IntegroFinanceiroOperacional: {
+    criarLancamentoFinanceiroTransacional: async payload => {
+      calls.push(payload);
+      if (!online) throw Error("Resposta não recebida.");
+    }
+  }};
+  vm.runInNewContext(financeiroUnificado, { window, document, console: { error() {} }, setTimeout });
+  const ui = window.IntegroFinanceiroUnificado;
+  ui.state.boxes = [{ id: "caixa", status: "ABERTO" }];
+  ui.state.categories = [{ id: "categoria", tipo: "INGRESSO" }, { id: "despesa", tipo: "GASTO" }];
+  for (const value of ["-1", "1e3", "1,234", "0", "9".repeat(25)]) {
+    fields.finMovValor.value = value;
+    await ui.saveMovement();
+  }
+  fields.finMovValor.value = "1.000,50";
+  fields.finMovCategoria.value = "despesa";
+  await ui.saveMovement();
+  assert.equal(calls.length, 0);
+  assert.ok(notices.every(notice => notice.status === "err"));
+  fields.finMovCategoria.value = "categoria";
+  await ui.saveMovement();
+  online = true;
+  await ui.saveMovement();
+  assert.equal(calls[0].valorCentavos, 100050);
+  assert.equal(calls[0].operacaoId, calls[1].operacaoId);
+  assert.equal(calls[0].origemId, calls[1].origemId);
+  fields.finMovValor = { value: "1.000" };
+  await ui.saveMovement();
+  assert.equal(calls[2].valorCentavos, 100000);
+  assert.notEqual(calls[2].operacaoId, calls[1].operacaoId);
+});
