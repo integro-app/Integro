@@ -3237,7 +3237,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/usuarios.js?v=20261120-master-local-usuarios-v3"></script>
   <script src="js/clientes.js?v=20261121-master-local-clientes-v4"></script>
   <script src="js/vendas.js?v=20261104-vendas-centavos-v2&resumo=20261213-v2"></script>
-  <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2"></script>
+  <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213"></script>
   <script src="js/services/master-local-reconciliation.js?v=20261121-v4"></script>
   <script src="js/modules/master-local-reconciliation-ui.js?v=20261121-v6"></script>
   <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2"></script>
@@ -16378,8 +16378,10 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function vendasNoDia(iso=todayISO()){
-    const vendas = cacheArray("vendasCache").filter(v => !isCancelado(v) && dateISOFromItem(v) === iso);
-    const total = vendas.reduce((s,v) => s + valorVenda(v), 0);
+    const vendas = cacheArray("vendasCache").filter(v => !isCancelado(v) && (window.IntegroMasterLocalMetrics?.diaVenda?.(v) || dateISOFromItem(v)) === iso);
+    const oficial = window.IntegroMasterLocalMetrics;
+    const total = oficial?.valorVenda ? vendas.reduce((s,v) => s + oficial.valorVenda(v), 0) / 100
+      : vendas.reduce((s,v) => s + valorVenda(v), 0);
     const clientes = new Set();
     vendas.forEach(v => clientes.add(clienteIdOf(v) || normalize(v?.clienteNome || v?.nomeCliente || v?.cliente || idOf(v))));
     return {vendas,total,clientesQtd:[...clientes].filter(Boolean).length};
@@ -17011,12 +17013,12 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return isVendedor() && DASHBOARD_PERIODO.filtroManual !== true && !!caixaAtualIdDashboard();
   }
 
-  function itemNoEscopoDashboard(item, periodo=periodoAtual()){
+  function itemNoEscopoDashboard(item, periodo=periodoAtual(), extrairData=dateISO){
     if(usarEscopoCaixaAtual()){
       const id=String(item?.caixaId || item?.idCaixa || item?.caixaAtualId || "");
       return id === caixaAtualIdDashboard();
     }
-    return estaNoPeriodo(dateISO(item), periodo);
+    return estaNoPeriodo(extrairData(item), periodo);
   }
 
   function caixaNoEscopoDashboard(caixa, periodo=periodoAtual()){
@@ -17074,8 +17076,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       const clientes = new Set(vendasLedger.map(v => window.IntegroMovimentacoesView?.clientId?.(v) || v?.metadados?.clienteId || v?.origemId || v?.id).filter(Boolean));
       return {vendas:vendasLedger,total,qtdClientes:clientes.size,fonte:"ledger"};
     }
-    const vendas = cache("vendas").filter(v=>!isCancelado(v) && itemNoEscopoDashboard(v, periodo));
-    const total = vendas.reduce((s,v)=>s+valorVenda(v),0);
+    const oficial = window.IntegroMasterLocalMetrics;
+    const dataVendaOperacional = v => oficial?.diaVenda?.(v) || dateISO(v);
+    const vendas = cache("vendas").filter(v=>!isCancelado(v) && itemNoEscopoDashboard(v, periodo, dataVendaOperacional));
+    const total = oficial?.valorVenda ? vendas.reduce((s,v) => s + oficial.valorVenda(v), 0) / 100
+      : vendas.reduce((s,v)=>s+valorVenda(v),0);
     const clientes = new Set(vendas.map(v => clienteIdOf(v) || norm(nomeCliente(v))).filter(Boolean));
     return {vendas,total,qtdClientes:clientes.size,fonte:"vendas"};
   }
@@ -17188,8 +17193,10 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function vendasNoDia(iso){
-    const vendas = cache("vendas").filter(v=>!isCancelado(v) && dateISO(v)===iso);
-    const total = vendas.reduce((s,v)=>s+valorVenda(v),0);
+    const oficial = window.IntegroMasterLocalMetrics;
+    const vendas = cache("vendas").filter(v=>!isCancelado(v) && (oficial?.diaVenda?.(v) || dateISO(v))===iso);
+    const total = oficial?.valorVenda ? vendas.reduce((s,v) => s + oficial.valorVenda(v), 0) / 100
+      : vendas.reduce((s,v)=>s+valorVenda(v),0);
     const clientes = new Set(vendas.map(v => clienteIdOf(v) || norm(nomeCliente(v))).filter(Boolean));
     return {vendas,total,qtdClientes:clientes.size};
   }

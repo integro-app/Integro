@@ -52,7 +52,7 @@
   };
   const saldoVenda = v => centavos(v, ["saldoDevedorCentavos","saldoAtualCentavos"], ["saldoDevedor","saldoAtual"]);
   const saldoCliente = c => centavos(c, ["saldoDevedorCentavos","saldoAtualCentavos"], ["saldoDevedor","saldoAtual","saldo"]);
-  const valorVenda = v => centavos(v, ["valorTotalVendaCentavos","valorEmprestadoCentavos","valorCentavos"], ["valorTotalVenda","valorEmprestado","valor"]);
+  const valorVenda = v => centavos(v, ["valorTotalVendaCentavos","valorEmprestadoCentavos","valorCentavos"], ["valorTotalVenda","valorTotal","valorVenda","valorEmprestado","valorPrincipal","valor","total","amount"]);
   const valorPagamento = p => centavos(p, ["valorCentavos","valorRecebidoCentavos","valorPagoCentavos"], ["valorRecebido","valorPago","valor"]);
   const cancelada = v => v?.excluido === true || v?.cancelado === true || v?.estornado === true ||
     v?.ativo === false || ["CANCELADO","CANCELADA","ESTORNADO","ESTORNADA","EXCLUIDO","EXCLUIDA"].includes(status(v?.statusVenda || v?.status));

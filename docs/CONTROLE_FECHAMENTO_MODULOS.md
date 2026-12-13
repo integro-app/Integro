@@ -573,6 +573,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - **Em homologação, não publicado:** [PR #120](https://github.com/integro-app/Integro/pull/120). Resumo e KPI do Master Local usam a mesma data operacional e o mesmo conjunto de vendas válidas, em centavos; sem mudança de layout ou gravação de dados.
 - **Evidência:** 7 testes focados passaram, incluindo casos legados, cancelados, de outra empresa e sem vendas no dia; 9 telas passaram na validação HTML. Falta validação visual autenticada e aceite.
 
+- **Navegador autenticado:** o recálculo da página ainda priorizava a data legada e o valor emprestado sem ledger. Corrigida a data operacional e o valor canônico em centavos no caminho alternativo; o ledger continua prioritário. A comparação sintética passou de KPI R$ 25,00 versus resumo R$ 31,05 para R$ 31,05 nos dois.
+
 ### Caixa Operacional — envio de lançamento administrativo (13/12/2026)
 - Print em produção: `categoriaId is not defined`. Causa: saveMovement declarava categoryId e usava categoriaId como variável não declarada no payload e metadados. Corrigidos ambos os campos, sem alteração de regra financeira ou layout.
 - Regressão executa a função real de envio para ingresso, gasto, retirada e edição, valida categoria, centavos, caixa, tenant e natureza. Serviço transacional simulado; não certifica gravação autenticada em produção. Publicação pendente de evidência.
