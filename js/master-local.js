@@ -502,7 +502,6 @@ function renderDashboardMasterLocal(){
   renderAtividadesRecentes(M.apenasTenant(State.getLogs?.()||[],tenantId),k.pagamentos,k.vendasValidas);
   renderTopClientes(k.clientes,k.vendasComSaldo);
   renderPerformanceEquipe(k.usuariosDados,k.vendasValidas);
-  renderResumoVendas(k.vendasValidas);
   renderAuditoriaCarteiraMasterLocal();
 }
 
@@ -660,40 +659,6 @@ function renderPerformanceEquipe(usuarios = [], vendas = []) {
   const wrap = document.createElement("div");
   wrap.innerHTML = htmlRanking;
   panel.appendChild(wrap);
-}
-
-function renderResumoVendas(vendas = []) {
-  const container = document.getElementById("resumoVendas");
-  if (!container) return;
-
-  const vendasHoje = vendas.filter(v => dataEhHoje(v.dataVenda || v.criadoEm));
-  const valorHoje = vendasHoje.reduce((total, v) => {
-    return total + window.IntegroMasterLocalMetrics.valorVenda(v)/100;
-  }, 0);
-
-  if (!vendas.length) {
-    container.innerHTML = "Sem dados de vendas para exibir.";
-    return;
-  }
-
-  container.innerHTML = `
-    <div class="ranking-item">
-      <strong>${vendasHoje.length}</strong>
-      <div>
-        <strong>Vendas hoje</strong>
-        <div class="bar"><span style="width:${Math.min(100, Math.max(8, vendasHoje.length * 8))}%"></span></div>
-      </div>
-      <strong>${moeda(valorHoje)}</strong>
-    </div>
-    <div class="ranking-item">
-      <strong>${vendas.length}</strong>
-      <div>
-        <strong>Total carregado</strong>
-        <div class="bar"><span style="width:100%"></span></div>
-      </div>
-      <strong>${moeda(vendas.reduce((total,v)=>total+window.IntegroMasterLocalMetrics.valorVenda(v)/100,0))}</strong>
-    </div>
-  `;
 }
 
 function formatarData(valor) {

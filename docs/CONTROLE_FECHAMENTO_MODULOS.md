@@ -25,8 +25,8 @@
 
 ### 13/12/2026 — M02/M03: revogação de sessão no Firestore
 
-- **Em homologação, não publicado:** [PR #121](https://github.com/integro-app/Integro/pull/121), após o #118. Firestore exige sessão V27 válida nos perfis vinculados e mantém leitura do próprio perfil para autenticação e primeira senha. Storage não foi alterado.
-- **Evidência:** 65/65 testes emulando as regras. Navegador concluiu primeira senha e confirmou que a troca de aparelho revoga o acesso direto do anterior ao caixa. Recuperação administrativa e clientes legados ainda em validação.
+- **Em homologação, não publicado:** [PR #121](https://github.com/integro-app/Integro/pull/121). Firestore exige sessão V27 válida nos perfis vinculados e mantém leitura do próprio perfil para autenticação e primeira senha. Storage não foi alterado.
+- **Evidência:** 65/65 testes emulando regras. Em navegador autenticado, primeira senha, troca de aparelho e redefinição por Master Local passaram. Requisição nova ao Firestore pelo aparelho anterior foi negada após revogação; exibição imediata de dados já carregados não foi certificada. Validar perfis legados e revisar antes de publicar.
 
 ## 2. Mapa de todos os módulos
 
@@ -573,6 +573,22 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Consulta paginada por ID documental, páginas de até 1000, sempre com filtro de tenant; preservado teto de segurança de 10000 registros com leitura adicional de 1 para detectar excedente. Falha ou duplicidade interrompe o resumo em vez de exibir valores parciais. Asset versionado. Sem alterar dados, regras ou layout.
 - Regressões de caixa vazio, leitura compartilhada, múltiplas páginas, limite exato, excedente e falha de leitura. Publicação e aceite dependem das evidências de execução.
 
+### 13/12/2026 — M06: conciliação do resumo de vendas
+
+- **Em homologação, não publicado:** [PR #120](https://github.com/integro-app/Integro/pull/120). Resumo e KPI do Master Local usam a mesma data operacional e o mesmo conjunto de vendas válidas, em centavos; sem mudança de layout ou gravação de dados.
+- **Evidência:** 7 testes focados passaram, incluindo casos legados, cancelados, de outra empresa e sem vendas no dia; 9 telas passaram na validação HTML. Falta validação visual autenticada e aceite.
+
 ### Caixa Operacional — envio de lançamento administrativo (13/12/2026)
 - Print em produção: `categoriaId is not defined`. Causa: saveMovement declarava categoryId e usava categoriaId como variável não declarada no payload e metadados. Corrigidos ambos os campos, sem alteração de regra financeira ou layout.
 - Regressão executa a função real de envio para ingresso, gasto, retirada e edição, valida categoria, centavos, caixa, tenant e natureza. Serviço transacional simulado; não certifica gravação autenticada em produção. Publicação pendente de evidência.
+
+### 13/12/2026 — M12: ingresso autenticado e reenvio em homologação
+
+- **Em homologação, não publicado:** [PR #117](https://github.com/integro-app/Integro/pull/117). Master Local registrou um ingresso de R$ 30 no desktop e no Android simulado. Saldos do caixa foram lidos após cada clique e subiram exatamente R$ 30 por operação. O teste desktop descartou a resposta após a gravação e reenviou a mesma operação, sem novo débito/crédito nem duplicação.
+- **Ambiente:** navegador Chromium, Firebase Auth/Firestore/Hosting locais e código real dos endpoints chamado por transporte HTTP local autenticado. Nenhum cliente ou dado de produção. Testes não equivalem a aceite do dispositivo físico nem homologação integral do ciclo do vendedor.
+
+### 13/12/2026 — M12/M22: cobrar imediatamente após criar venda
+
+- **Reproduzido em homologação:** após confirmar uma nova venda, a aba Cobranças exibia a venda, mas recusava a baixa dizendo que não havia parcela disponível. A atualização parcial reutilizava a lista de parcelas lida antes da venda.
+- **Correção:** recarregar as parcelas sem cache no fluxo de confirmação da venda e atualizar Cobranças se o vendedor tiver mudado de aba durante a leitura. Permissões, transações e layout preservados.
+- **Evidência:** 20 testes focados passaram. No desktop com dados sintéticos: venda de R$ 100 com 20% de juros deixou carteira em R$ 120 e caixa em R$ 400; baixa de R$ 30 deixou carteira em R$ 90 e caixa em R$ 430; divergência de R$ 0,01 foi bloqueada e fechamento de R$ 430 persistiu. Não houve gravação ou aceite em produção.

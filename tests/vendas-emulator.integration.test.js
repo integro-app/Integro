@@ -104,6 +104,10 @@ test("baixa paga é persistida e reconstruível na data operacional do caixa",as
   assert.equal(resultado.ok,true);
   assert.deepEqual((await clienteBRef.get()).data(),clienteB);
   assert.equal(resultado.saldoCaixaCentavos,caixaAntes+3000);
+  const carteiraDepois=(await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data().saldoDevedorCentavos;
+  assert.equal(carteiraDepois,clienteA.saldoDevedorCentavos-3000);
+  assert.equal((await db.collection("caixas").doc(caixaIsoladoId).get()).data().saldoAtualCentavos,caixaAntes+3000);
+
   const persistido=await db.collection("pagamentos").doc(resultado.pagamentoId).get();
   assert.equal(persistido.exists,true);
   assert.equal(persistido.data().status,"CONFIRMADO");
@@ -123,6 +127,9 @@ test("baixa paga é persistida e reconstruível na data operacional do caixa",as
   assert.equal(repetido.ok,true);
   assert.equal(repetido.pagamentoId,resultado.pagamentoId);
   assert.equal(repetido.deltaCentavos,0);
+  assert.equal((await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data().saldoDevedorCentavos,carteiraDepois);
+  assert.equal((await db.collection("caixas").doc(caixaIsoladoId).get()).data().saldoAtualCentavos,caixaAntes+3000);
+
   assert.equal(repetido.valorPagoParcelaCentavos,3000,
     "retry não pode apagar a parcela paga da interface");
   assert.equal(repetido.saldoVendaCentavos,9000);

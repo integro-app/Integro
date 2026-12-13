@@ -665,9 +665,35 @@
 
   function parseMoney(value) {
     const text = String(value || "").trim();
-    const normalized = text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text;
-    const number = Number(normalized || 0);
-    return Number.isFinite(number) ? Math.round(Math.abs(number) * 100) : 0;
+    let normalized;
+    if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(text)) {
+      normalized = text.replace(/\./g, "").replace(",", ".");
+    } else if (/^\d+(?:[,.]\d{1,2})?$/.test(text)) {
+      normalized = text.replace(",", ".");
+    } else {
+      return 0;
+    }
+    const [whole, fraction = ""] = normalized.split(".");
+    const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+    return Number.isSafeInteger(cents) ? cents : 0;
+  }
+
+  // A repeated submission from the same drawer must reuse its transaction key.
+  // Keep the key with the form rather than the cash box: a new drawer is a new intent.
+  const movementAttempts = new WeakMap();
+  function movementOperation(field, payload) {
+    const signature = JSON.stringify([payload.clientePlataformaId, payload.caixaId,
+      payload.tipoLancamento, payload.categoriaId, payload.valorCentavos, payload.observacao]);
+    let attempts = movementAttempts.get(field);
+    if (!attempts) {
+      attempts = new Map();
+      movementAttempts.set(field, attempts);
+    }
+    if (!attempts.has(signature)) {
+      const unique = global.crypto?.randomUUID?.() || `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
+      attempts.set(signature, `mov_admin_${unique}`);
+    }
+    return attempts.get(signature);
   }
 
   async function saveMovement(editingId = "") {
@@ -675,11 +701,13 @@
     const boxId = document.getElementById("finMovCaixa")?.value || entryById(editingId)?.caixaId || "";
     const type = U().upper(document.getElementById("finMovTipo")?.value || "");
     const categoryId = document.getElementById("finMovCategoria")?.value || "";
-    const category = state.categories.find(item => String(item.id) === String(categoryId));
-    const valueCents = parseMoney(document.getElementById("finMovValor")?.value);
+    const category = categoriesForType(type).find(item => String(item.id) === String(categoryId));
+    const amountField = document.getElementById("finMovValor");
+    const valueCents = parseMoney(amountField?.value);
     const observation = String(document.getElementById("finMovObservacao")?.value || "").trim();
     const editReason = String(document.getElementById("finMovMotivoEdicao")?.value || "").trim();
-    if (!boxId || !["INGRESSO", "GASTO", "RETIRADA"].includes(type) || !category || valueCents <= 0) return U().notify("Preencha caixa, tipo, categoria e valor.", "err");
+    if (!boxId || !["INGRESSO", "GASTO", "RETIRADA"].includes(type) || !category) return U().notify("Selecione o caixa, o tipo e uma categoria válida.", "err");
+    if (valueCents <= 0) return U().notify("Informe um valor positivo, com até duas casas decimais.", "err");
     if (editingId && !editReason) return U().notify("Informe o motivo da edição.", "err");
     const box = state.boxes.find(item => String(item.id) === String(boxId));
     if (!box || !["ABERTO", "REABERTO"].includes(U().upper(box.status || box.statusCaixa))) return U().notify("O caixa precisa estar aberto ou reaberto.", "err");
@@ -709,7 +737,7 @@
         await service().editarLancamentoFinanceiroAdministrativoTransacional({ ...common, lancamentoId: editingId, motivoEdicao: editReason, operacaoId: `edicao_${editingId}_${Date.now()}` });
         U().notify("Lançamento corrigido com auditoria preservada.", "ok");
       } else {
-        const originId = `mov_admin_${type.toLowerCase()}_${boxId}_${Date.now()}`;
+        const originId = movementOperation(amountField, common);
         await service().criarLancamentoFinanceiroTransacional({ ...common, origem: "LANCAMENTO_ADMINISTRATIVO", origemId: originId, operacaoId: originId });
         U().notify("Lançamento criado e caixa atualizado.", "ok");
       }
