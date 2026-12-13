@@ -567,3 +567,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Evidência do proprietário: tela publicada retorna "Limit value in the structured query is over the maximum value of 10000". Causa localizada: listarLancamentosPorPeriodo envia limit(10001), rejeitado mesmo sem lançamentos.
 - Consulta paginada por ID documental, páginas de até 1000, sempre com filtro de tenant; preservado teto de segurança de 10000 registros com leitura adicional de 1 para detectar excedente. Falha ou duplicidade interrompe o resumo em vez de exibir valores parciais. Asset versionado. Sem alterar dados, regras ou layout.
 - Regressões de caixa vazio, leitura compartilhada, múltiplas páginas, limite exato, excedente e falha de leitura. Publicação e aceite dependem das evidências de execução.
+
+### Caixa Operacional — envio de lançamento administrativo (13/12/2026)
+- Print em produção: `categoriaId is not defined`. Causa: saveMovement declarava categoryId e usava categoriaId como variável não declarada no payload e metadados. Corrigidos ambos os campos, sem alteração de regra financeira ou layout.
+- Regressão executa a função real de envio para ingresso, gasto, retirada e edição, valida categoria, centavos, caixa, tenant e natureza. Serviço transacional simulado; não certifica gravação autenticada em produção. Publicação pendente de evidência.
