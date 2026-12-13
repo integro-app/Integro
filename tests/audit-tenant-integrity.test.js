@@ -165,3 +165,29 @@ test("conciliação distingue saldo divergente de campo ausente e parcela sem v�
   assert.equal(result.groups.parcelas_baixas.NAO_VERIFICAVEL,1);
   assert.equal(result.groups.caixas_ledger_disponivel.NAO_VERIFICAVEL,1);
 });
+
+const {diagnoseReceipts}=require("../functions/scripts/audit-financial-reconciliation");
+test("diagnóstico localiza diferença de venda sem inventar pagamento ou transferir tenant",()=>{
+  const r=fixture();
+  Object.assign(r.vendas.get("sale"),{status:"ATIVA",totalPagoCentavos:4000});
+  Object.assign(r.parcelas.get("parcel-secret"),{valorPagoCentavos:4000});
+  const p=r.pagamentos.get("payment-secret");
+  p.parcelaId="parcel-secret";
+  r.pagamentos.set("legacy-secret",{...p,clientePlataformaId:"",valorCentavos:1000});
+  const d=diagnoseReceipts(r);
+  assert.equal(d.results.VENDAS_COM_DIFERENCA,1);
+  assert.equal(d.results.PARCELAS_COINCIDEM_COM_TOTAL_GRAVADO,1);
+  assert.equal(d.results.DIFERENCA_COINCIDE_COM_PAGAMENTOS_SEM_TENANT,1);
+  assert.equal(d.candidateDocuments,0);
+  assert.equal(d.writes,0);
+  assert.doesNotMatch(JSON.stringify(d),/secret/);
+});
+test("diagnóstico não confunde valor divergente de alias com prova de regularização",()=>{
+  const r=fixture();
+  Object.assign(r.vendas.get("sale"),{status:"ATIVA",totalPagoCentavos:2000});
+  Object.assign(r.pagamentos.get("payment-secret"),{valorPago:20});
+  const d=diagnoseReceipts(r);
+  assert.equal(d.results.TOTAL_GRAVADO_MENOR,1);
+  assert.equal(d.results.ALIASES_VALOR_DIVERGENTES,1);
+  assert.equal(d.candidateDocuments,0);
+});

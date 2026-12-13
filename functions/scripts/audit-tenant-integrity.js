@@ -308,7 +308,7 @@ async function main() {
     const report = audit(rows);
     const logs = await readPaymentLogs(admin.firestore(),report);
     const historical = historicalPaymentEvidence(rows,logs,report);
-    console.log(JSON.stringify({...summarize(report),regularizationPlan:summarizePlan(planRegularization(rows,report)),historicalEvidence:summarizeHistorical(historical),financialReconciliation:require("./audit-financial-reconciliation").reconcile(rows)},null,2));
+    console.log(JSON.stringify({...summarize(report),regularizationPlan:summarizePlan(planRegularization(rows,report)),historicalEvidence:summarizeHistorical(historical),financialReconciliation:require("./audit-financial-reconciliation").reconcile(rows),receiptDiagnosis:require("./audit-financial-reconciliation").diagnoseReceipts(rows)},null,2));
     if (!report.ok) process.exitCode=2;
   } finally { await admin.app().delete(); }
 }

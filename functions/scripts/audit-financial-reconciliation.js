@@ -25,6 +25,47 @@ const parcelPaid=r=>cents(r,"valorPagoCentavos",["valorPago"]);
 const parcelTotal=r=>cents(r,"valorCentavos",["valor","valorPrevisto","valorParcela"]);
 const confirmed=r=>["CONFIRMADO","CONFIRMADA"].includes(upper(r.status||r.statusPagamento))&&(!r.syncStatus||upper(r.syncStatus)==="SINCRONIZADO");
 const cid=r=>txt(r.clienteOperacionalId||r.clienteId);
+// Localiza a causa sem publicar IDs ou valores de contratos individuais.
+function diagnoseReceipts(rows){
+  const results={}, add=k=>results[k]=(results[k]||0)+1;
+  const candidates=[];
+  for(const [id,s] of rows.vendas||[]){
+    if(inactive(s)||!knownSales.has(upper(s.statusVenda||s.status))||!tenant(s))continue;
+    const t=tenant(s), all=[...(rows.pagamentos||[])].filter(([,p])=>txt(p.vendaId)===id);
+    const valid=all.filter(([,p])=>!inactive(p)&&tenant(p)===t&&confirmed(p)&&cid(p)===cid(s)&&(!txt(p.tenantId)||txt(p.tenantId)===t));
+    const stored=salePaid(s), payments=sum(valid.map(([,p])=>pv(p)));
+    if(stored===null||payments===null||stored===payments)continue;
+    // This diagnosis is deliberately wider than the certified reconciliation.
+    const parts=[...(rows.parcelas||[])].filter(([,p])=>!inactive(p)&&tenant(p)===t&&txt(p.vendaId)===id&&cid(p)===cid(s));
+    const partTotal=parts.length?sum(parts.map(([,p])=>parcelPaid(p))):null;
+    const ledgers=[...(rows.lancamentos_financeiros||[])].filter(([,l])=>tenant(l)===t&&upper(l.tipoLancamento)==="PAGAMENTO"&&upper(l.statusLancamento)==="CONFIRMADO"&&upper(l.natureza)==="CREDITO"&&!inactive(l)&&txt(l.metadados?.vendaId)===id);
+    const ledgerSum=ledgers.length?sum(ledgers.map(([,l])=>cents(l,"valorCentavos",["valor"]))):null;
+    const missing=all.filter(([,p])=>!tenant(p)&&!inactive(p)&&confirmed(p)&&cid(p)===cid(s));
+    const other=all.filter(([,p])=>tenant(p)&&tenant(p)!==t);
+    const invalid=all.filter(([,p])=>tenant(p)===t&&(inactive(p)||!confirmed(p)||cid(p)!==cid(s)));
+    const aliases=valid.filter(([,p])=>["valorRecebido","valorPago","valor"].some(a=>p[a]!=null&&cents({[a]:p[a]},"unused",[a])!==pv(p)));
+    add("VENDAS_COM_DIFERENCA");
+    add(stored>payments?"TOTAL_GRAVADO_MAIOR":"TOTAL_GRAVADO_MENOR");
+    add(partTotal===null?"PARCELAS_NAO_VERIFICAVEIS":partTotal===stored?"PARCELAS_COINCIDEM_COM_TOTAL_GRAVADO":partTotal===payments?"PARCELAS_COINCIDEM_COM_PAGAMENTOS":"PARCELAS_DIVERGEM_DE_AMBOS");
+    add(ledgerSum===null?"LEDGER_NAO_VERIFICAVEL":ledgerSum===stored?"LEDGER_COINCIDE_COM_TOTAL_GRAVADO":ledgerSum===payments?"LEDGER_COINCIDE_COM_PAGAMENTOS":"LEDGER_DIVERGE_DE_AMBOS");
+    if(missing.length)add("PAGAMENTOS_SEM_TENANT_PRESENTES");
+    if(other.length)add("PAGAMENTOS_OUTRO_TENANT_PRESENTES");
+    if(invalid.length)add("PAGAMENTOS_EXCLUIDOS_OU_INVALIDOS_PRESENTES");
+    if(aliases.length)add("ALIASES_VALOR_DIVERGENTES");
+    if(missing.length&&sum([payments,...missing.map(([,p])=>pv(p))])===stored)add("DIFERENCA_COINCIDE_COM_PAGAMENTOS_SEM_TENANT");
+    // A missing tenant is only a review candidate with independently persisted
+    // payment ID, ledger, parcel, client and cash box; never infer from difference.
+    for(const [pid,p] of missing){
+      const parcel=rows.parcelas?.get(txt(p.parcelaId)),box=rows.caixas?.get(txt(p.caixaId));
+      const clients=["clientes_operacionais","clientes"].map(c=>rows[c]?.get(cid(s))).filter(Boolean);
+      const links=ledgers.filter(([,l])=>txt(l.origemId)===pid);
+      if(links.length===1&&parcel&&box&&clients.length&&[parcel,box,...clients].every(r=>tenant(r)===t&&(!txt(r.tenantId)||txt(r.tenantId)===t))&&txt(parcel.vendaId)===id&&cid(parcel)===cid(s)&&(!txt(p.tenantId)||txt(p.tenantId)===t)&&txt(links[0][1].metadados?.parcelaId)===txt(p.parcelaId)&&txt(links[0][1].caixaId)===txt(p.caixaId)&&pv(p)>0&&cents(links[0][1],"valorCentavos",["valor"])===pv(p)){
+        candidates.push({document:pid,tenant:t});
+      }
+    }
+  }
+  return {results,candidateDocuments:candidates.length,writes:0};
+}
 function reconcile(rows){
   const groups={}, bySale=new Map(), byParcel=new Map(), salesByClient=new Map(), partsBySale=new Map(), ledgerByBox=new Map(), tenants=new Set();
   const add=(map,k,v)=>{if(!map.has(k))map.set(k,[]);map.get(k).push(v);};
@@ -88,4 +129,4 @@ function reconcile(rows){
   }
   return {groups,tenantsWithSales:tenants.size,scope:"COMPARACAO_ARITMETICA_SEM_CERTIFICAR_COMPLETUDE",writes:0};
 }
-module.exports={reconcile};
+module.exports={reconcile,diagnoseReceipts};
