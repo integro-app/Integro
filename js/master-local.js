@@ -502,7 +502,6 @@ function renderDashboardMasterLocal(){
   renderAtividadesRecentes(M.apenasTenant(State.getLogs?.()||[],tenantId),k.pagamentos,k.vendasValidas);
   renderTopClientes(k.clientes,k.vendasComSaldo);
   renderPerformanceEquipe(k.usuariosDados,k.vendasValidas);
-  renderResumoVendas(k);
   renderAuditoriaCarteiraMasterLocal();
 }
 
@@ -660,35 +659,6 @@ function renderPerformanceEquipe(usuarios = [], vendas = []) {
   const wrap = document.createElement("div");
   wrap.innerHTML = htmlRanking;
   panel.appendChild(wrap);
-}
-
-function renderResumoVendas({ vendasValidas: vendas, vendasHoje, valorVendasHojeCentavos }) {
-  const container = document.getElementById("resumoVendas");
-  if (!container) return;
-
-  if (!vendas.length) {
-    container.innerHTML = "Sem dados de vendas para exibir.";
-    return;
-  }
-
-  container.innerHTML = `
-    <div class="ranking-item">
-      <strong>${vendasHoje}</strong>
-      <div>
-        <strong>Vendas hoje</strong>
-        <div class="bar"><span style="width:${Math.min(100, vendasHoje * 8)}%"></span></div>
-      </div>
-      <strong>${moedaCentavosMasterLocal(valorVendasHojeCentavos)}</strong>
-    </div>
-    <div class="ranking-item">
-      <strong>${vendas.length}</strong>
-      <div>
-        <strong>Total carregado</strong>
-        <div class="bar"><span style="width:100%"></span></div>
-      </div>
-      <strong>${moedaCentavosMasterLocal(vendas.reduce((total,v)=>total+window.IntegroMasterLocalMetrics.valorVenda(v),0))}</strong>
-    </div>
-  `;
 }
 
 function formatarData(valor) {

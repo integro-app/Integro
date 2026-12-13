@@ -39,8 +39,15 @@ function renderResumoVendas() {
     ["Renovações", renovacoes],
     ["Valor emprestado", moeda(principal / 100)]
   ];
-  host.innerHTML = cards.map(([rotulo, valor]) =>
-    `<div class="vendas-resumo-card"><small>${escaparVenda(rotulo)}</small><strong>${escaparVenda(valor)}</strong></div>`
+  // O resumo comercial é dono deste elemento. O dashboard usa o mesmo
+  // cálculo oficial por data operacional, sem sobrescrever o renderer da tela.
+  const metrics = globalThis.window?.IntegroMasterLocalMetrics;
+  const tenantId = String(State.getTenantId?.() || State.getUsuario?.()?.clientePlataformaId || "");
+  const hoje = tenantId && metrics?.calcular ? metrics.calcular({ tenantId, vendas }) : null;
+  host.innerHTML = cards.map(([rotulo, valor], indice) =>
+    `<div class="vendas-resumo-card"><small>${escaparVenda(rotulo)}</small><strong>${escaparVenda(valor)}</strong>${
+      indice === 0 && hoje ? `<small>Hoje: ${hoje.vendasHoje} · ${escaparVenda(moeda(hoje.valorVendasHojeCentavos / 100))}</small>` : ""
+    }</div>`
   ).join("");
 }
 
