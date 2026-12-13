@@ -554,6 +554,16 @@
   }
 
   async function criarLancamentoFinanceiroTransacional(entrada = {}) {
+    const tipoMov = normalizarStatus(entrada.tipoLancamento || entrada.tipo || entrada.origem);
+    if (["INGRESSO","GASTO","RETIRADA"].includes(tipoMov)) {
+      if (backendFinanceiroDisponivel()) return chamarBackendFinanceiro("registrarVendaOperacional", {
+        acaoMovimentacaoCaixa:"CRIAR", caixaId:entrada.caixaId,
+        tipoLancamento:tipoMov, valorCentavos:validarLancamentoFinanceiro(entrada).valorCentavos,
+        origemId:entrada.origemId, operacaoId:entrada.operacaoId,
+        categoriaId:entrada.categoriaId, observacao:entrada.observacao || entrada.motivo || entrada.descricao
+      });
+      exigirBackendFinanceiro();
+    }
     const db = getDb();
     const usuario = entrada.usuario || {};
     const validado = validarLancamentoFinanceiro(entrada);
@@ -623,6 +633,8 @@
           : "totalRetiradasCentavos";
         const atualTotalTipo = Math.round(Number(caixa[campoTotal] || 0));
         const novoSaldoCentavos = saldoAtualCentavos + deltaCentavos;
+        if (!Number.isSafeInteger(novoSaldoCentavos) || (deltaCentavos < 0 && novoSaldoCentavos < 0))
+          throw new Error("Saldo insuficiente no caixa para esta movimentação.");
         transaction.update(caixaRef, {
           saldoAtualCentavos: novoSaldoCentavos,
           saldoAtual: reais(novoSaldoCentavos),
@@ -914,6 +926,11 @@
   }
 
   async function registrarLancamentoSolicitacaoFinanceiraTransacional(entrada = {}) {
+    if (backendFinanceiroDisponivel()) return chamarBackendFinanceiro("registrarVendaOperacional", {
+      acaoMovimentacaoCaixa:"APROVAR", solicitacaoId:entrada.solicitacaoId || entrada.origemId,
+      resposta:entrada.resposta || entrada.observacao
+    });
+    exigirBackendFinanceiro();
     const db = getDb();
     const usuario = entrada.usuario || {};
     const solicitacaoId = texto(entrada.solicitacaoId || entrada.origemId);
@@ -1010,6 +1027,8 @@
           : payload.tipoLancamento === "GASTO" ? "totalGastosCentavos"
           : "totalRetiradasCentavos";
         const novoSaldoCentavos = saldoAtualCentavos + deltaCentavos;
+        if (!Number.isSafeInteger(novoSaldoCentavos) || (deltaCentavos < 0 && novoSaldoCentavos < 0))
+          throw new Error("Saldo insuficiente no caixa para esta movimentação.");
         transaction.update(caixaRef, {
           saldoAtualCentavos: novoSaldoCentavos,
           saldoAtual: reais(novoSaldoCentavos),
@@ -1233,6 +1252,7 @@
       const impactoOriginal = impactoLancamentoCentavos(lancamento);
       const saldoAtualCentavos = centavosDe(caixa, "saldoAtualCentavos", ["saldoAtual", "valorAtual", "caixaAtual", "saldo"]);
       const novoSaldoCentavos = saldoAtualCentavos - impactoOriginal;
+      if (impactoOriginal > 0 && novoSaldoCentavos < 0) throw new Error("Saldo insuficiente para cancelar este ingresso.");
       const tipo = normalizarStatus(lancamento.tipoLancamento);
       const campoTotal = tipo === "INGRESSO" ? "totalIngressosCentavos" : tipo === "GASTO" ? "totalGastosCentavos" : tipo === "RETIRADA" ? "totalRetiradasCentavos" : "";
       const updateCaixa = {
@@ -1320,6 +1340,7 @@
       const impactoNovo = impactoLancamentoCentavos(novoPayload);
       const saldoAtualCentavos = centavosDe(caixa, "saldoAtualCentavos", ["saldoAtual", "valorAtual", "caixaAtual", "saldo"]);
       const novoSaldoCentavos = saldoAtualCentavos - impactoOriginal + impactoNovo;
+      if (impactoNovo < impactoOriginal && novoSaldoCentavos < 0) throw new Error("Saldo insuficiente para esta alteração.");
       const updateCaixa = {
         saldoAtualCentavos: novoSaldoCentavos,
         saldoAtual: reais(novoSaldoCentavos),
@@ -1817,6 +1838,8 @@
         }
 
         const saldoCaixaCentavos = centavosDe(caixa, "saldoAtualCentavos", ["saldoAtual", "valorAtual", "caixaAtual", "saldo"]);
+        if (!Number.isSafeInteger(saldoCaixaCentavos) || saldoCaixaCentavos < valorEmprestadoCentavos)
+          throw new Error("Saldo insuficiente no caixa. Registre e confirme um ingresso antes da venda.");
         const novoSaldoCaixaCentavos = saldoCaixaCentavos - valorEmprestadoCentavos;
         const vendedorNome = usuario.nome || usuario.nomeCompleto || usuario.email || "";
         const clienteNome = entrada.clienteNome || cliente.nome || cliente.nomeCompleto || cliente.apelido || "Cliente";

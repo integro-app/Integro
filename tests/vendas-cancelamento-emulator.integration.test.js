@@ -36,7 +36,7 @@ test("preparar venda independente: debitar caixa, gerar parcelas e ledger",async
   await db.collection("caixas").doc(caixaId).set({
     clientePlataformaId:"tenant-a",vendedorAuthUid:seller.auth.uid,
     vendedorId:seller.auth.uid,equipeId:"equipe-a1",status:"ABERTO",
-    saldoInicialCentavos:0,saldoAtualCentavos:0
+    saldoInicialCentavos:18000,saldoAtualCentavos:18000
   });
   const baseline=(await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data();
   await db.collection("clientes_operacionais").doc(clienteId).set({
@@ -47,7 +47,7 @@ test("preparar venda independente: debitar caixa, gerar parcelas e ledger",async
   const saved=await sales.registrarVenda(request("venda_estorno_a"),seller);
   assert.equal(saved.modo,"CRIACAO");
   saleId=saved.vendaId;
-  assert.equal((await db.collection("caixas").doc(caixaId).get()).data().saldoAtualCentavos,-principal);
+  assert.equal((await db.collection("caixas").doc(caixaId).get()).data().saldoAtualCentavos,principal);
   assert.equal((await db.collection("lancamentos_financeiros").doc(core.lancamentoVendaId(saleId)).get()).data().natureza,"DEBITO");
   assert.equal((await db.collection("parcelas").where("vendaId","==",saleId).get()).size,3);
 });
@@ -70,7 +70,7 @@ test("devolução integral atomiza contrato, parcelas, saldo do cliente, caixa e
   assert.equal(result.ok,true);
   assert.equal(result.modo,"CANCELAMENTO");
   assert.equal(result.parcelasCanceladas,3);
-  assert.equal(result.saldoCaixaCentavos,0);
+  assert.equal(result.saldoCaixaCentavos,18000);
   assert.equal(result.saldoClienteCentavos,0);
   const sale=(await db.collection("vendas").doc(saleId).get()).data();
   assert.equal(sale.statusVenda,"CANCELADA");
@@ -79,7 +79,7 @@ test("devolução integral atomiza contrato, parcelas, saldo do cliente, caixa e
   const parcelas=await db.collection("parcelas").where("vendaId","==",saleId).get();
   assert.ok(parcelas.docs.every(x=>x.data().statusParcela==="CANCELADA"));
   assert.equal((await db.collection("clientes_operacionais").doc(clienteId).get()).data().saldoDevedorCentavos,0);
-  assert.equal((await db.collection("caixas").doc(caixaId).get()).data().saldoAtualCentavos,0);
+  assert.equal((await db.collection("caixas").doc(caixaId).get()).data().saldoAtualCentavos,18000);
   const ledger=(await db.collection("lancamentos_financeiros").doc(result.lancamentoEstornoId).get()).data();
   assert.equal(ledger.natureza,"CREDITO");
   assert.equal(ledger.tipoLancamento,"ESTORNO");
@@ -92,7 +92,7 @@ test("devolução integral atomiza contrato, parcelas, saldo do cliente, caixa e
   assert.ok(history.docs.some(x=>x.data().tipoAcao==="VENDA_CANCELADA_ESTORNO_INTEGRAL"));
   const retry=await cancellation.cancelar(cancelPayload(),manager);
   assert.equal(retry.modo,"IDEMPOTENTE");
-  assert.equal((await db.collection("caixas").doc(caixaId).get()).data().saldoAtualCentavos,0);
+  assert.equal((await db.collection("caixas").doc(caixaId).get()).data().saldoAtualCentavos,18000);
   const seller=await context("vendedor.1.a");
   await assert.rejects(()=>sales.registrarPagamento({
     caixaId,vendaId:saleId,parcelaId:parcelas.docs[0].id,valorCentavos:100
@@ -124,7 +124,7 @@ test("cancelamento de renovação preserva venda anterior, dívida residual e v�
   const clienteBase=(await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data();
   await db.collection("caixas").doc(novoCaixaId).set({
     ...caixaBase,clientePlataformaId:"tenant-a",vendedorAuthUid:seller.auth.uid,
-    vendedorId:seller.auth.uid,status:"ABERTO",saldoInicialCentavos:0,saldoAtualCentavos:0
+    vendedorId:seller.auth.uid,status:"ABERTO",saldoInicialCentavos:18000,saldoAtualCentavos:18000
   });
   const clienteRef=db.collection("clientes_operacionais").doc(novoClienteId);
   await clienteRef.set({
@@ -156,7 +156,7 @@ test("cancelamento de renovação preserva venda anterior, dívida residual e v�
     vendaId:renovacao.vendaId
   }),gestor);
   assert.equal(resultado.saldoClienteCentavos,10800);
-  assert.equal(resultado.saldoCaixaCentavos,-principal);
+  assert.equal(resultado.saldoCaixaCentavos,principal);
   const cliente=(await clienteRef.get()).data();
   assert.equal(cliente.saldoDevedorCentavos,10800);
   assert.equal(cliente.possuiVendaAtiva,true);
@@ -174,8 +174,8 @@ async function prepararCenarioRevisao(nome) {
   const baseCliente=(await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data()||{};
   await db.collection("caixas").doc(caixaIdRevisao).set({
     ...baseCaixa,clientePlataformaId:"tenant-a",vendedorId:seller.auth.uid,
-    vendedorAuthUid:seller.auth.uid,status:"ABERTO",saldoInicialCentavos:0,
-    saldoAtualCentavos:0,saldoAtual:0,valorAtual:0,caixaAtual:0
+    vendedorAuthUid:seller.auth.uid,status:"ABERTO",saldoInicialCentavos:18000,
+    saldoAtualCentavos:18000,saldoAtual:180,valorAtual:180,caixaAtual:180
   });
   await db.collection("clientes_operacionais").doc(clienteIdRevisao).set({
     ...baseCliente,clientePlataformaId:"tenant-a",vendedorId:seller.auth.uid,

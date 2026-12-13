@@ -245,6 +245,10 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
 
   async function registrarVenda(dadosRecebidos, contexto) {
     const entrada = dadosRecebidos?.entrada || dadosRecebidos || {};
+    // Rota operacional explícita na callable existente (IAM não permite novos endpoints).
+    if (entrada.acaoMovimentacaoCaixa !== undefined) {
+      return require("./cash-movements").movimentarCaixa({admin,functions,db},entrada,contexto);
+    }
     const sessao = await usuarioAtivo(contexto);
     const { uid, usuario, tenantId } = sessao;
     const caixaId = validarId(entrada.caixaId, "Caixa");
@@ -425,6 +429,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       }
 
       const saldoCaixaCentavos = core.centavosDe(caixa, "saldoAtualCentavos", ["saldoAtual", "valorAtual", "caixaAtual", "saldo"]);
+      if (!Number.isSafeInteger(saldoCaixaCentavos) || saldoCaixaCentavos < valorEmprestadoCentavos)
+        erro("failed-precondition", "Saldo insuficiente no caixa. Registre e confirme um ingresso antes da venda.");
       const novoSaldoCaixaCentavos = saldoCaixaCentavos - valorEmprestadoCentavos;
       const clienteNome = core.texto(entrada.clienteNome || cliente.nomeCompleto || cliente.nome || cliente.apelido || "Cliente");
       const jurosValorCentavos = valorTotalCentavos - valorEmprestadoCentavos;
@@ -798,6 +804,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
 
       const atualizacaoCaixa = {
         saldoAtualCentavos: calculo.novoSaldoCaixaCentavos,
+        caixaNegativo: calculo.novoSaldoCaixaCentavos < 0,
         saldoAtual: core.reais(calculo.novoSaldoCaixaCentavos),
         valorAtual: core.reais(calculo.novoSaldoCaixaCentavos),
         ultimoPagamentoId: pagamentoId,
