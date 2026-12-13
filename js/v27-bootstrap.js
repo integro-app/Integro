@@ -5,7 +5,7 @@
   global.__INTEGRO_VERSION__ = "27.2.0-consolidacao";
 
   const loaded = new Map();
-  const VERSION = "20261105-sessao-30min-v2";
+  const VERSION = "20261213-caixa-empresarial-separados-v1";
   const page = String(global.location?.pathname || "").toLowerCase();
 
   function loadScript(src, key = src) {
@@ -38,7 +38,7 @@
 
   async function ensureFinance() {
     // O financeiro empresarial só é carregado onde existe uma superfície Financeiro.
-    const hasFinanceSurface = Boolean(document.getElementById("financeiro") || document.getElementById("financeiroUnificadoRoot") || page.endsWith("/financeiro.html"));
+    const hasFinanceSurface = Boolean(document.getElementById("controleFinanceiroEmpresarialRoot") || page.endsWith("/financeiro.html"));
     if (!hasFinanceSurface) return false;
     try {
       if (!global.firebase?.storage) await loadScript("https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js", "firebase-storage-compat-9.22.0");

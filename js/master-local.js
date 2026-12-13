@@ -201,8 +201,11 @@ async function carregarModuloMasterLocal(modulo, forcar = false) {
         await carregarSolicitacoes(forcar);
         renderSolicitacoes?.();
         break;
-      case "financeiro":
+      case "financeiroOperacional":
         await window.IntegroFinanceiroUnificado?.load?.();
+        break;
+      case "financeiro":
+        await window.IntegroControleFinanceiroUI?.load?.();
         break;
       case "auditoria":
         await carregarLogs(forcar);

@@ -15,7 +15,7 @@
     { id: "clientes", rotulo: "Clientes", icone: "groups", permissao: "clientes.ver", abrir: "clientes" },
     { id: "conciliacao", rotulo: "Conciliação", icone: "rule", permissao: "logs.ver", abrir: "tela" },
     { id: "movimentacoes", rotulo: "Movimentações", icone: "sync_alt", permissoes: ["financeiro.movimentacoes", "solicitacoes.criar", "caixa.ver_proprio"], abrir: "tela" },
-    { id: "financeiro", rotulo: "Financeiro", icone: "payments", permissoes: ["controleFinanceiro.ver", "financeiro.ver"], abrir: "tela" },
+    { id: "financeiro", rotulo: "Controle Financeiro", icone: "payments", permissao: "controleFinanceiro.ver", abrir: "tela" },
     { id: "auditoria", rotulo: "Auditoria", icone: "manage_search", permissao: "logs.ver", abrir: "tela" },
     { id: "notificacoes", rotulo: "Notificações", icone: "notifications", sempre: true, abrir: "notificacoes" },
     { id: "configuracoes", rotulo: "Configurações", icone: "settings", permissao: "configuracoes.ver", abrir: "configuracoes" },
@@ -35,7 +35,7 @@
     vendas: "operacao", cobrancas: "operacao", operacao: "operacao",
     aprovacoesFinanceiro: "operacao", solicitacoes: "operacao", captacao: "operacao",
     supervisao: "operacao", equipes: "operacao", caixas: "operacao",
-    relatorios: "financeiro", financeiro: "financeiro",
+    relatorios: "financeiro", financeiro: "financeiro", financeiroOperacional: "movimentacoes",
     notificacoes: "notificacoes", minhaConta: "minhaConta",
     chat: "chatInterno", chatInterno: "chatInterno",
     indicacoes: "clientes", adicionarCliente: "clientes"
@@ -115,10 +115,10 @@
   }
 
   function abrirFinanceiroOperacional(tab, elemento, moduloAtivo = "movimentacoes") {
-    global.__integroFinanceiroModo = "operacional";
-    if (typeof global.__abrirFinanceiroUnificado === "function") global.__abrirFinanceiroUnificado(tab);
-    else {
-      global.abrirModuloNavegacaoIntegro?.("financeiro", elemento) ?? global.trocarTela?.("financeiro", elemento);
+    if (typeof global.__abrirFinanceiroUnificado === "function") {
+      if (global.__abrirFinanceiroUnificado(tab) === false) return false;
+    } else {
+      global.abrirModuloNavegacaoIntegro?.("financeiroOperacional", elemento) ?? global.trocarTela?.("financeiroOperacional", elemento);
       global.setTimeout?.(() => global.IntegroFinanceiroUnificado?.openTab?.(tab), 0);
     }
     global.setTimeout?.(() => ativarItem(moduloAtivo), 0);
@@ -126,6 +126,7 @@
   }
 
   function abrirFinanceiroEmpresarial(elemento, tab = "dashboard") {
+    if (!permitido(usuarioAtual || global.State?.getUsuario?.(), itemPorId("financeiro"))) return false;
     global.__integroFinanceiroModo = "empresarial";
     if (typeof global.IntegroControleFinanceiroUI?.openEnterprise === "function") {
       global.IntegroControleFinanceiroUI.openEnterprise();

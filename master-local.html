@@ -2519,7 +2519,7 @@ body.integro-data-refreshing .section-card{
 <link rel="stylesheet" href="css/caixa-date-ui.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/caixas-supervisao.css?v=20261122-caixas-admin-mobile-hierarchy-v3">
 <link rel="stylesheet" href="css/integro-visual.css?v=20261112-m22-correcoes-v1">
-<script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2"></script>
+<script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2&separacao=20261213-caixa-v1"></script>
 <link rel="stylesheet" href="css/integro-palette.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/integro-logo.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2">
@@ -3073,8 +3073,11 @@ body.integro-data-refreshing .section-card{
         <div class="section-card" data-integro-ui-component="surface"><div id="captacaoUnificadaRoot"></div></div>
       </section>
 
-      <section id="financeiro" class="screen integro-shared-screen" data-permissao="financeiro.ver">
+      <section id="financeiroOperacional" class="screen integro-shared-screen" data-permissao="financeiro.ver">
         <div class="section-card integro-shared-surface" data-integro-ui-component="surface"><div id="financeiroUnificadoRoot"></div></div>
+      </section>
+      <section id="financeiro" class="screen integro-shared-screen" data-permissao="controleFinanceiro.ver">
+        <div class="section-card integro-shared-surface" data-integro-ui-component="surface"><div id="controleFinanceiroEmpresarialRoot"></div></div>
       </section>
 
       <section id="relatorios" class="screen">
@@ -3138,8 +3141,8 @@ body.integro-data-refreshing .section-card{
 
       <section id="aprovacoesFinanceiro" class="screen" aria-hidden="true">
         <div class="section-card" data-integro-ui-component="surface">
-          <div class="section-header"><div><h2>Aprovações financeiras</h2><p>Este acesso foi centralizado no módulo Financeiro.</p></div></div>
-          <div class="placeholder-dev">Redirecionando para Financeiro → Aprovações...</div>
+          <div class="section-header"><div><h2>Aprovações financeiras</h2><p>Aprovações de ingressos, gastos e retiros do Caixa Operacional.</p></div></div>
+          <div class="placeholder-dev">Redirecionando para Caixa Operacional → Aprovações...</div>
         </div>
       </section>
 
@@ -3222,7 +3225,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/chat-service.js?v=20261105-chat-history-v2"></script>
   <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1"></script>
   <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo"></script>
-  <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2"></script>
+  <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1"></script>
   <script src="js/services/movement-view-service.js?v=20260805-dashboard-caixa-v8"></script>
   <script src="js/utils/validators.js"></script>
   <script src="js/utils/ui-helpers.js"></script>
@@ -3237,8 +3240,8 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2"></script>
   <script src="js/services/master-local-reconciliation.js?v=20261121-v4"></script>
   <script src="js/modules/master-local-reconciliation-ui.js?v=20261121-v6"></script>
-  <script src="js/master-local.js?v=20261121-conciliacao-v6"></script>
-  <script src="js/painel-unificado.js?v=20261123-visibilidade-permissoes"></script>
+  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1"></script>
+  <script src="js/painel-unificado.js?v=20261123-visibilidade-permissoes&separacao=20261213-caixa-v1"></script>
   <script src="js/supervisor-unificado.js?v=20260801-1"></script>
   <script src="js/perfis-unificados.js?v=20261112-vendas-dia-sync-v1&build=20261101-ui-october-safe2&screen=20261123-visibilidade-telas"></script>
   <script src="js/services/realtime-operations-service.js?v=20261123-caixa-pendente"></script>
@@ -9248,7 +9251,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   function botoesSolicitacao(s){
     const id = esc(s.id || s.docId || "");
     if(!id || !isPendente(s)) return "";
-    return `<div class="drawer-mini-actions"><button class="primary-btn" onclick="__abrirSolicitacaoFinanceiro('${id}')">Analisar no Financeiro</button></div>`;
+    return `<div class="drawer-mini-actions"><button class="primary-btn" onclick="__abrirSolicitacaoFinanceiro('${id}')">Analisar no Caixa Operacional</button></div>`;
   }
   function abrirDrawer(titulo, subtitulo, html, acoes=""){
     const drawer = $("drawer");
@@ -21689,7 +21692,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
 
   function moverFinanceiroParaCaixas(){
     const caixas = itemMenuPorModulo("caixas", "caixas");
-    const financeiroOrigem = itemMenuPorModulo("aprovacoesFinanceiro", "financeiro");
+    const financeiroOrigem = itemMenuPorModulo("aprovacoesFinanceiro", "aprovacoesFinanceiro");
     if (!caixas || !financeiroOrigem) return;
 
     const submenusFinanceiro = submenusDoItem(financeiroOrigem);
@@ -25278,13 +25281,13 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261101-ui-october-safe2">
   <script src="js/modules/cliente-360.js?v=20261101-ui-october-safe2"></script>
   <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2"></script>
-  <script src="js/modules/financeiro-unificado.js?v=20260805-producao-otimizada1"></script>
-  <script src="js/modules/movimentacoes-unificadas.js?v=20261105-sync-v3"></script>
+  <script src="js/modules/financeiro-unificado.js?v=20260805-producao-otimizada1&separacao=20261213-caixa-v1"></script>
+  <script src="js/modules/movimentacoes-unificadas.js?v=20261105-sync-v3&separacao=20261213-caixa-v1"></script>
   <script src="js/modules/auditoria-unificada.js?v=20261105-relatorios-auditoria-v1"></script>
   <script src="js/modules/captador-unificado.js?v=20260803-migracao2"></script>
   <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2"></script>
   <script src="js/minha-conta.js?v=20261105-perfil-seguro-v1"></script>
-  <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124"></script>
+  <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124&separacao=20261213-caixa-v1"></script>
   <script src="js/usuarios-permissoes-config.js?v=20261104-permissoes-escopo-v1"></script>
   <script src="js/integro-connectivity-guard.js?v=20261101-ui-october-safe2"></script>
   <script src="js/integro-mobile-navigation.js?v=20260818-v272-perf1&build=20261101-ui-october-safe2&scroll=20261107-directional1&desktop=20261123-padrao2&notificacoes=20261126-topo&seller=20261126-rolagem"></script>
@@ -25315,14 +25318,16 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   }
 
   window.__abrirFinanceiroUnificado = function(tab="resumo", options={}){
-    if(typeof window.trocarTela === "function") window.trocarTela("financeiro", null);
+    if(typeof window.trocarTela === "function" && window.trocarTela("financeiroOperacional", null) === false) return false;
     abrirAposNavegacao(tab, options);
+    return true;
   };
 
   if(typeof trocarTelaAnterior === "function"){
     window.trocarTela = function(tela, el){
       if(tela === "aprovacoesFinanceiro"){
-        const retorno = trocarTelaAnterior.call(this, "financeiro", el);
+        const retorno = trocarTelaAnterior.call(this, "financeiroOperacional", el);
+        if(retorno === false) return false;
         abrirAposNavegacao("aprovacoes", {});
         return retorno;
       }
@@ -25361,7 +25366,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
 </script>
 
   <script src="js/integro-ui.js?v=20260805-v2&layout=20261123-padrao1"></script>
-  <script src="js/integro-interface.js?v=20260806-v20&headers=20261123"></script>
+  <script src="js/integro-interface.js?v=20260806-v20&headers=20261123&separacao=20261213-caixa-v1"></script>
 
   <script src="js/stores/notification-store.js?v=20260813-v25"></script>
   <script src="js/routers/notification-router.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-route-v1"></script>

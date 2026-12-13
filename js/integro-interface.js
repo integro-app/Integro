@@ -252,7 +252,7 @@
 
   const TELAS_ESTRUTURA_COMPARTILHADA = Object.freeze([
     "vendas", "operacao", "cobrancas", "clientes", "movimentacoes",
-    "financeiro", "auditoria", "configuracoes", "minhaConta"
+    "financeiro", "financeiroOperacional", "auditoria", "configuracoes", "minhaConta"
   ]);
 
   function cabecalhoPrincipal(superficie) {
