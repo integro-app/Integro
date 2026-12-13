@@ -79,3 +79,38 @@ test("menu Movimentações aparece para perfis hierárquicos e abre o ledger", (
   assert.match(navigation, /id: "movimentacoes", rotulo: "Movimentações"/);
   assert.match(navigation, /\["gerente", "financeiro", "administrativo", "supervisor", "auditor"\]\.includes\(perfilAtual\)/);
 });
+
+test("resumo e KPI compartilham data operacional, centavos e vendas válidas", () => {
+  const date = "2026-12-13";
+  const venda = (id, extra) => ({ id, clientePlataformaId: "tenant-a", statusVenda: "ATIVA", valorTotalVendaCentavos: 3000, ...extra });
+  let vendas = [
+    venda("operacional-hoje", { dataOperacional: date, dataVenda: "2026-12-12" }),
+    venda("operacional-ontem", { dataOperacional: "2026-12-12", dataVenda: date, valorTotalVendaCentavos: 7000 }),
+    venda("legada-hoje", { data: date, valorTotalVendaCentavos: 105 }),
+    venda("cancelada", { dataOperacional: date, statusVenda: "CANCELADA" }),
+    venda("outro-tenant", { dataOperacional: date, clientePlataformaId: "tenant-b" })
+  ];
+  const metrics = require("../js/services/master-local-metrics");
+  const cells = new Map();
+  const document = {
+    addEventListener() {}, getElementById(id) {
+      if (!cells.has(id)) cells.set(id, { innerText: "", innerHTML: "" });
+      return cells.get(id);
+    }, querySelector() { return null; }, querySelectorAll() { return []; }
+  };
+  const State = { getUsuario: () => ({ authUid: "gestor-a" }), getTenantId: () => "tenant-a", getVendas: () => vendas };
+  const context = { State, document, moeda: n => n.toFixed(2), window: { IntegroMasterLocalMetrics: { ...metrics, hojeSP: () => date, calcular: payload => metrics.calcular(payload, date) } } };
+  vm.runInNewContext(read("js/master-local.js"), context, { filename: "master-local.js" });
+  context.renderDashboardMasterLocal();
+  assert.equal(cells.get("kpiVendasHoje").innerText, "31.05");
+  const summary = cells.get("resumoVendas").innerHTML;
+  assert.match(summary, /<strong>2<\/strong>\s*<div>\s*<strong>Vendas hoje<\/strong>[\s\S]*?<strong>31\.05<\/strong>/);
+  assert.match(summary, /<strong>3<\/strong>\s*<div>\s*<strong>Total carregado<\/strong>[\s\S]*?<strong>101\.05<\/strong>/);
+  vendas = [venda("ontem", { dataOperacional: "2026-12-12", dataVenda: date })];
+  context.renderDashboardMasterLocal();
+  assert.equal(cells.get("kpiVendasHoje").innerText, "0.00");
+  assert.match(cells.get("resumoVendas").innerHTML, /<strong>0<\/strong>\s*<div>\s*<strong>Vendas hoje<\/strong>[\s\S]*?width:0%[\s\S]*?<strong>0\.00<\/strong>/);
+  vendas = [];
+  context.renderDashboardMasterLocal();
+  assert.equal(cells.get("resumoVendas").innerHTML, "Sem dados de vendas para exibir.");
+});
