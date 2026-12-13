@@ -72,7 +72,7 @@ test("navegação e matriz de permissões reconhecem módulos migrados", () => {
   assert.match(panel, /supervisao:\s*["']equipe\.ver["']/);
   assert.match(panel, /captacao:\s*["']indicacoes\.ver_proprio["']/);
   assert.match(panel, /captacao:\s*Object\.freeze\(\[/);
-  assert.match(panel, /financeiro:\s*["']financeiro["']/);
+  assert.match(panel, /financeiro:\s*["']financeiroOperacional["']/);
   assert.match(panel, /auditor:\s*["']auditoria["']/);
   assert.match(panel, /captador:\s*["']captacao["']/);
 

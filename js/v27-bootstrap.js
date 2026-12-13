@@ -5,7 +5,7 @@
   global.__INTEGRO_VERSION__ = "27.2.0-consolidacao";
 
   const loaded = new Map();
-  const VERSION = "20261213-caixa-empresarial-separados-v1";
+  const VERSION = "20261105-sessao-30min-v2";
   const page = String(global.location?.pathname || "").toLowerCase();
 
   function loadScript(src, key = src) {
@@ -46,7 +46,7 @@
       await loadIfMissing(() => Boolean(global.IntegroControleFinanceiro), "js/services/enterprise-finance-service.js", "enterprise-finance-service");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinanceV27Guard), "js/services/enterprise-finance-v27-guard.js", "enterprise-finance-v27-guard");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinancePaymentGuard), "js/services/enterprise-finance-payment-guard.js", "enterprise-finance-payment-guard");
-      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui");
+      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui", "20261213-caixa-empresarial-separados-v1");
       await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroPremium), "js/modules/controle-financeiro-premium.js", "enterprise-finance-premium");
       global.IntegroEnterpriseFinanceV27Guard?.install?.();
       global.IntegroEnterpriseFinancePaymentGuard?.install?.();
