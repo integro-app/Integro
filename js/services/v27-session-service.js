@@ -7,6 +7,7 @@
   const LAST_ACTIVITY_KEY = "integro:v27:last-activity";
   let heartbeatTimer = null;
   let inactivityTimer = null;
+  let stopProfileWatch = null;
   let installed = false;
   let functionLoader = null;
   let localActivity = Date.now();
@@ -123,7 +124,7 @@
   async function end(options = {}) {
     const id = sessionId();
     try {
-      if (id && currentUser()) await callable("encerrarSessaoV27", { sessionId: id });
+      if (!options.localOnly && id && currentUser()) await callable("encerrarSessaoV27", { sessionId: id });
     } catch (error) {
       if (!options.silent) console.warn("[ÍNTEGRO V27] Não foi possível encerrar a sessão no servidor.", error);
     } finally {
@@ -136,14 +137,16 @@
   }
 
   function clearTimers() {
+    stopProfileWatch?.();
+    stopProfileWatch = null;
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (inactivityTimer) clearInterval(inactivityTimer);
     heartbeatTimer = inactivityTimer = null;
   }
 
-  async function expireNow() {
+  async function expireNow(options = {}) {
     if (!currentUser()) return;
-    await end({ silent: true });
+    await end({ silent: true, localOnly: options.localOnly === true });
     try { await global.firebase.auth().signOut(); } catch (_) {}
     global.State?.limparSessao?.();
     if (!/index\.html$|\/$/.test(global.location.pathname)) global.location.href = "index.html?motivo=sessao_expirada";
@@ -162,8 +165,27 @@
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") registerActivity(); });
   }
 
+  function watchProfileSession() {
+    const uid = currentUser()?.uid;
+    const id = sessionId();
+    const profile = uid && id && global.firebase?.firestore?.()?.collection("usuarios").doc(uid);
+    if (!profile?.onSnapshot) return;
+    stopProfileWatch = profile.onSnapshot({ includeMetadataChanges: true }, snapshot => {
+      if (currentUser()?.uid !== uid || sessionId() !== id || !snapshot.exists ||
+          snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) return;
+      const sessao = snapshot.data()?.segurancaSessao;
+      // Perfis ainda não vinculados continuam sob a validação periódica.
+      if (sessao && (sessao.encerrada === true || (sessao.id && sessao.id !== id))) {
+        expireNow({ localOnly: true }).catch(console.warn);
+      }
+    }, () => {
+      // Sem confirmação do servidor, a validação periódica continua ativa.
+    });
+  }
+
   function runTimers() {
     clearTimers();
+    watchProfileSession();
     heartbeatTimer = setInterval(() => {
       heartbeat().then(async valid => {
         if (valid === false) await expireNow();
