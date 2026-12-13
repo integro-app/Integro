@@ -502,7 +502,7 @@ function renderDashboardMasterLocal(){
   renderAtividadesRecentes(M.apenasTenant(State.getLogs?.()||[],tenantId),k.pagamentos,k.vendasValidas);
   renderTopClientes(k.clientes,k.vendasComSaldo);
   renderPerformanceEquipe(k.usuariosDados,k.vendasValidas);
-  renderResumoVendas(k.vendasValidas);
+  renderResumoVendas(k);
   renderAuditoriaCarteiraMasterLocal();
 }
 
@@ -662,14 +662,9 @@ function renderPerformanceEquipe(usuarios = [], vendas = []) {
   panel.appendChild(wrap);
 }
 
-function renderResumoVendas(vendas = []) {
+function renderResumoVendas({ vendasValidas: vendas, vendasHoje, valorVendasHojeCentavos }) {
   const container = document.getElementById("resumoVendas");
   if (!container) return;
-
-  const vendasHoje = vendas.filter(v => dataEhHoje(v.dataVenda || v.criadoEm));
-  const valorHoje = vendasHoje.reduce((total, v) => {
-    return total + window.IntegroMasterLocalMetrics.valorVenda(v)/100;
-  }, 0);
 
   if (!vendas.length) {
     container.innerHTML = "Sem dados de vendas para exibir.";
@@ -678,12 +673,12 @@ function renderResumoVendas(vendas = []) {
 
   container.innerHTML = `
     <div class="ranking-item">
-      <strong>${vendasHoje.length}</strong>
+      <strong>${vendasHoje}</strong>
       <div>
         <strong>Vendas hoje</strong>
-        <div class="bar"><span style="width:${Math.min(100, Math.max(8, vendasHoje.length * 8))}%"></span></div>
+        <div class="bar"><span style="width:${Math.min(100, vendasHoje * 8)}%"></span></div>
       </div>
-      <strong>${moeda(valorHoje)}</strong>
+      <strong>${moedaCentavosMasterLocal(valorVendasHojeCentavos)}</strong>
     </div>
     <div class="ranking-item">
       <strong>${vendas.length}</strong>
@@ -691,7 +686,7 @@ function renderResumoVendas(vendas = []) {
         <strong>Total carregado</strong>
         <div class="bar"><span style="width:100%"></span></div>
       </div>
-      <strong>${moeda(vendas.reduce((total,v)=>total+window.IntegroMasterLocalMetrics.valorVenda(v)/100,0))}</strong>
+      <strong>${moedaCentavosMasterLocal(vendas.reduce((total,v)=>total+window.IntegroMasterLocalMetrics.valorVenda(v),0))}</strong>
     </div>
   `;
 }
