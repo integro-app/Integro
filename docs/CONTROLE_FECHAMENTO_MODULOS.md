@@ -23,6 +23,11 @@
 - **Não fechar formalmente M02 ainda:** faltam homologação autenticada de múltiplos perfis/empresas, teste de revogação em tempo real, comprovação do isolamento operacional e conferência de indicadores reais com estornos/atrasos. Evitar operações financeiras reais para homologar.
 - **Histórico:** menções anteriores neste documento a “sem deploy” ou “HTTP 503” descrevem etapas passadas, já superadas neste marco.
 
+### 13/12/2026 — M02/M03: revogação de sessão no Firestore
+
+- **Em homologação, não publicado:** [PR #121](https://github.com/integro-app/Integro/pull/121), após o #118. Firestore exige sessão V27 válida nos perfis vinculados e mantém leitura do próprio perfil para autenticação e primeira senha. Storage não foi alterado.
+- **Evidência:** 65/65 testes emulando as regras. Navegador concluiu primeira senha e confirmou que a troca de aparelho revoga o acesso direto do anterior ao caixa. Recuperação administrativa e clientes legados ainda em validação.
+
 ## 2. Mapa de todos os módulos
 
 Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de implementação, mas ainda não há fechamento pelo protocolo atual. A coluna "situação observada" é uma triagem, não uma certificação.
@@ -571,8 +576,3 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### Caixa Operacional — envio de lançamento administrativo (13/12/2026)
 - Print em produção: `categoriaId is not defined`. Causa: saveMovement declarava categoryId e usava categoriaId como variável não declarada no payload e metadados. Corrigidos ambos os campos, sem alteração de regra financeira ou layout.
 - Regressão executa a função real de envio para ingresso, gasto, retirada e edição, valida categoria, centavos, caixa, tenant e natureza. Serviço transacional simulado; não certifica gravação autenticada em produção. Publicação pendente de evidência.
-
-### 13/12/2026 — M02/M03: revogação de sessão no Firestore
-
-- **Em homologação, não publicado:** [PR #121](https://github.com/integro-app/Integro/pull/121), após o #118. O Firestore passou a exigir sessão V27 atual e não expirada para os perfis já vinculados, mantendo leitura do próprio perfil para autenticação e primeira senha. Storage não foi alterado.
-- **Evidência:** 65/65 testes das regras do Firestore/Storage no emulador. Ainda faltam primeiro acesso, recuperação, troca de dispositivo e clientes legados em homologação autenticada. Não marcar M02 ou M03 como fechados.
