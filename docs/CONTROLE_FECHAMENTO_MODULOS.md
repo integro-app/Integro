@@ -589,3 +589,10 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - **Reproduzido em homologação:** após confirmar uma nova venda, a aba Cobranças exibia a venda, mas recusava a baixa dizendo que não havia parcela disponível. A atualização parcial reutilizava a lista de parcelas lida antes da venda.
 - **Correção:** recarregar as parcelas sem cache no fluxo de confirmação da venda e atualizar Cobranças se o vendedor tiver mudado de aba durante a leitura. Permissões, transações e layout preservados.
 - **Evidência:** 20 testes focados passaram. No desktop com dados sintéticos: venda de R$ 100 com 20% de juros deixou carteira em R$ 120 e caixa em R$ 400; baixa de R$ 30 deixou carteira em R$ 90 e caixa em R$ 430; divergência de R$ 0,01 foi bloqueada e fechamento de R$ 430 persistiu. Não houve gravação ou aceite em produção.
+
+### 13/12/2026 — M12: regressões das saídas e separação do financeiro empresarial
+
+- O ingresso operacional do [PR #117](https://github.com/integro-app/Integro/pull/117) está em produção desde a [publicação de Hosting 49170546783](https://github.com/integro-app/Integro/actions/runs/49170546783); a anotação anterior registrava a fase de homologação.
+- A suíte passa a proteger a separação decidida pelo proprietário: Movimentações continua operacional; Controle Financeiro opera contas e pagamentos empresariais em coleções próprias; os pontos de entrada da antiga ponte não foram reativados. A regressão anterior exigia uma função já descontinuada e não rodava em `npm test`.
+- A suíte de integração cobre gasto de R$ 12,50 e retirada de R$ 7,50 em um caixa sintético de R$ 50, reenvio sem duplicar e recusa de um débito superior ao saldo em R$ 0,01. Mudanças apenas em testes e documentação. Nenhuma rotina, tela ou dado real alterado.
+- M12 permanece em homologação: conferência em dispositivo físico e aceite da operação ainda pendentes. A escolha do provedor de pagamentos permanece para o fim do fechamento comercial.
