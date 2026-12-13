@@ -567,3 +567,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Evidência do proprietário: tela publicada retorna "Limit value in the structured query is over the maximum value of 10000". Causa localizada: listarLancamentosPorPeriodo envia limit(10001), rejeitado mesmo sem lançamentos.
 - Consulta paginada por ID documental, páginas de até 1000, sempre com filtro de tenant; preservado teto de segurança de 10000 registros com leitura adicional de 1 para detectar excedente. Falha ou duplicidade interrompe o resumo em vez de exibir valores parciais. Asset versionado. Sem alterar dados, regras ou layout.
 - Regressões de caixa vazio, leitura compartilhada, múltiplas páginas, limite exato, excedente e falha de leitura. Publicação e aceite dependem das evidências de execução.
+
+### Validação real do Caixa Operacional (13/12/2026)
+- Hosting da correção b4f21d3 confirmado no run 49150017379. Auditoria de código: 871/871, regressões do limite aprovadas.
+- Run 49150301119 aprovado: JavaScript publicado idêntico ao código corrigido por SHA-256, duas raízes distintas no HTML; serviço publicado executado com adaptador de leitura Admin no Firestore real. Cinco empresas, cinco consultas, máximo de 1000 registros por consulta, contagens independentes coincidentes em todas as empresas; um lançamento, quatro empresas sem lançamentos. Zero gravações.
+- Dois caixas ativos, um com saldo negativo, nenhum saldo indeterminado e nenhuma solicitação operacional encontrada. Não criar ingresso fictício nem alterar a venda anterior sem evidência de movimentação real.
+- Estado: homologação funcional. Consulta real comprovada, mas leitura Admin não testa as Rules de sessão nem os botões autenticados. Aceite pendente: lançamento real autorizado no caixa correto, conciliar vendedor e Master Local e fechar/reabrir conforme regra. Manter Controle Financeiro Empresarial fora deste fechamento.
