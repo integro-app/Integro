@@ -223,16 +223,23 @@ function criarFirestoreMemoria(documentosIniciais) {
 
   const db = {
     collection(nome) {
-      function criarQuery(filtros = [], limite = Infinity) {
+      function criarQuery(filtros = [], limite = Infinity, ordenado = false, cursor = null) {
         return {
           collectionName: nome,
           filtros,
           limite,
           where(campo, operador, valor) {
-            return criarQuery([...filtros, { campo, operador, valor }], limite);
+            return criarQuery([...filtros, { campo, operador, valor }], limite, ordenado, cursor);
           },
           limit(novoLimite) {
-            return criarQuery(filtros, novoLimite);
+            return criarQuery(filtros, novoLimite, ordenado, cursor);
+          },
+          orderBy(campo) {
+            assert.equal(campo, "__name__");
+            return criarQuery(filtros, limite, true, cursor);
+          },
+          startAfter(doc) {
+            return criarQuery(filtros, limite, ordenado, doc.id);
           },
           async get() {
             const docs = [...documentos.entries()]
@@ -244,6 +251,8 @@ function criarFirestoreMemoria(documentosIniciais) {
                 if (filtro.operador === "array-contains") return Array.isArray(doc.dados[filtro.campo]) && doc.dados[filtro.campo].includes(filtro.valor);
                 return false;
               }))
+              .filter(doc => cursor === null || doc.id > cursor)
+              .sort((a,b) => ordenado ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : 0)
               .slice(0, limite)
               .map(doc => ({
                 id: doc.id,
@@ -1921,30 +1930,74 @@ test("fallback local marca cliente sem saldo como inativo", () => {
   assert.match(codigo, /statusCliente: calculo\.novoSaldoClienteCentavos > 0 \? "ATIVO" : "INATIVO"/);
 });
 
+function firestoreLedgerPaginado(dados, {falharPagina=0}={}) {
+  const limites=[], tenants=[];
+  const docs=dados.map((data,i)=>({id:String(i).padStart(8,"0"),data:()=>data}));
+  function consulta(tenant,cursor=null){
+    return {
+      orderBy(campo){assert.equal(campo,"__name__");return consulta(tenant,cursor);},
+      startAfter(doc){return consulta(tenant,doc.id);},
+      limit(n){
+        assert.ok(Number.isInteger(n)&&n>0&&n<=10000,"Limite real de produção");
+        return {get:async()=>{
+          limites.push(n);
+          if(falharPagina===limites.length)throw new Error("Falha de leitura");
+          const page=docs.filter(d=>d.data().clientePlataformaId===tenant&&(cursor===null||d.id>cursor)).slice(0,n);
+          return {docs:page,size:page.length,forEach:fn=>page.forEach(fn)};
+        }};
+      }
+    };
+  }
+  return {limites,tenants,db:{collection(nome){
+    assert.equal(nome,"lancamentos_financeiros");
+    return {where(campo,op,tenant){assert.equal(campo,"clientePlataformaId");assert.equal(op,"==");tenants.push(tenant);return consulta(tenant);}};
+  }}};
+}
+const registroLedger=(tenant="A",data="2026-06-30")=>({clientePlataformaId:tenant,dataOperacional:data,natureza:"CREDITO",tipoLancamento:"PAGAMENTO",valorCentavos:3000});
+
 test("resumo e lista compartilham uma única consulta, sem ler outra empresa", async () => {
-  const svc = global.IntegroFinanceiroOperacional;
-  let reads = 0;
-  const dados = [
-    { clientePlataformaId:"A", dataOperacional:"2026-06-30", natureza:"CREDITO", tipoLancamento:"PAGAMENTO", valorCentavos:3000 },
-    { clientePlataformaId:"B", dataOperacional:"2026-06-30", natureza:"CREDITO", tipoLancamento:"PAGAMENTO", valorCentavos:9000 }
-  ];
-  const db = {collection: () => ({where: (field,op,tenant) => {
-    assert.equal(field,"clientePlataformaId"); assert.equal(op,"==");
-    return {limit:()=>({get:async()=>{reads++;return {forEach: fn=>dados.filter(x=>x.clientePlataformaId===tenant).forEach((x,i)=>fn({id:String(i),data:()=>x}))};}})};
-  }})};
+  const svc=global.IntegroFinanceiroOperacional;
+  const {db,limites,tenants}=firestoreLedgerPaginado([registroLedger(),registroLedger("B")]);
   const options={db,clientePlataformaId:"A",dataInicio:"2026-06-01",dataFim:"2026-06-30"};
   const ledger=svc.listarLancamentosPorPeriodo(options);
   const [lista,resumo]=await Promise.all([ledger,svc.calcularResumoFinanceiroPeriodo(options,ledger)]);
-  assert.equal(reads,1); assert.equal(lista.length,1); assert.equal(resumo.saldoCentavos,3000);
+  assert.deepEqual(limites,[1000]);assert.deepEqual(tenants,["A"]);assert.equal(lista.length,1);assert.equal(resumo.saldoCentavos,3000);
   await assert.rejects(()=>svc.listarLancamentosPorPeriodo({db}),/Empresa obrigatória/);
-  await assert.rejects(()=>svc.calcularResumoFinanceiroPeriodo(options,[dados[1]]),/empresa atual/);
-  assert.equal(reads,1);
+  await assert.rejects(()=>svc.calcularResumoFinanceiroPeriodo(options,[registroLedger("B")]),/empresa atual/);
+  assert.equal(limites.length,1);
 });
 
-test("resumo bloqueia truncamento de lançamentos em vez de mostrar total incorreto",async()=>{
-  const db={collection:()=>({where:()=>({limit:limit=>({get:async()=>({forEach:fn=>{
-    assert.equal(limit,10001);
-    for(let i=0;i<limit;i++)fn({id:String(i),data:()=>({clientePlataformaId:"A",valorCentavos:1})});
-  }})})})})};
-  await assert.rejects(()=>global.IntegroFinanceiroOperacional.listarLancamentosPorPeriodo({db,clientePlataformaId:"A"}),/resumo incompleto bloqueado/);
+test("caixa vazio não solicita limite acima do permitido em produção",async()=>{
+  const {db,limites}=firestoreLedgerPaginado([]);
+  const svc=global.IntegroFinanceiroOperacional;
+  assert.equal((await svc.calcularResumoFinanceiroPeriodo({db,clientePlataformaId:"A"})).saldoCentavos,0);
+  assert.deepEqual(limites,[1000]);
+});
+
+test("paginação por ID preserva todos os lançamentos do período e isola empresas",async()=>{
+  const dados=Array.from({length:2001},()=>registroLedger());
+  dados.push(registroLedger("B"),registroLedger("A","2026-05-01"));
+  const {db,limites}=firestoreLedgerPaginado(dados);
+  const svc=global.IntegroFinanceiroOperacional;
+  const opts={db,clientePlataformaId:"A",dataInicio:"2026-06-01",dataFim:"2026-06-30"};
+  const leitura=svc.listarLancamentosPorPeriodo(opts);
+  const [lista,resumo]=await Promise.all([leitura,svc.calcularResumoFinanceiroPeriodo(opts,leitura)]);
+  assert.equal(lista.length,2001);assert.equal(new Set(lista.map(x=>x.id)).size,2001);
+  assert.equal(resumo.saldoCentavos,2001*3000);assert.deepEqual(limites,[1000,1000,1000]);
+});
+
+test("resumo aceita exatamente 10000 registros e bloqueia o excedente sem truncar",async()=>{
+  const svc=global.IntegroFinanceiroOperacional;
+  const dados=Array.from({length:10000},()=>registroLedger());
+  const exato=firestoreLedgerPaginado(dados);
+  assert.equal((await svc.listarLancamentosPorPeriodo({db:exato.db,clientePlataformaId:"A"})).length,10000);
+  assert.equal(exato.limites.at(-1),1);
+  const excesso=firestoreLedgerPaginado([...dados,registroLedger()]);
+  await assert.rejects(()=>svc.listarLancamentosPorPeriodo({db:excesso.db,clientePlataformaId:"A"}),/resumo incompleto bloqueado/);
+  assert.equal(excesso.limites.at(-1),1);
+});
+
+test("falha na segunda página não retorna saldo parcial",async()=>{
+  const {db}=firestoreLedgerPaginado(Array.from({length:1001},()=>registroLedger()),{falharPagina:2});
+  await assert.rejects(()=>global.IntegroFinanceiroOperacional.calcularResumoFinanceiroPeriodo({db,clientePlataformaId:"A"}),/Falha de leitura/);
 });
