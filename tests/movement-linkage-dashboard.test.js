@@ -140,6 +140,8 @@ test("KPI ativo usa data operacional e centavos na ausência do ledger, e preser
   const periodo={inicio:hoje,fim:hoje};
   assert.equal(ctx.vendasNoPeriodo(periodo).total,31.05);
   assert.equal(ctx.vendasNoPeriodo(periodo).vendas[0].id,"hoje");
+  vendas.push({id:"legado",dataVenda:hoje,valorTotal:"7,50",clienteId:"c"});
+  assert.equal(ctx.vendasNoPeriodo(periodo).total,38.55);
   ledger=[{id:"l1",valor:25}];
   assert.equal(ctx.vendasNoPeriodo(periodo).fonte,"ledger");
   assert.equal(ctx.vendasNoPeriodo(periodo).total,25);
