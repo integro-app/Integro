@@ -1920,3 +1920,31 @@ test("fallback local marca cliente sem saldo como inativo", () => {
   assert.match(codigo, /status: calculo\.novoSaldoClienteCentavos > 0 \? "ATIVO" : "INATIVO"/);
   assert.match(codigo, /statusCliente: calculo\.novoSaldoClienteCentavos > 0 \? "ATIVO" : "INATIVO"/);
 });
+
+test("resumo e lista compartilham uma única consulta, sem ler outra empresa", async () => {
+  const svc = global.IntegroFinanceiroOperacional;
+  let reads = 0;
+  const dados = [
+    { clientePlataformaId:"A", dataOperacional:"2026-06-30", natureza:"CREDITO", tipoLancamento:"PAGAMENTO", valorCentavos:3000 },
+    { clientePlataformaId:"B", dataOperacional:"2026-06-30", natureza:"CREDITO", tipoLancamento:"PAGAMENTO", valorCentavos:9000 }
+  ];
+  const db = {collection: () => ({where: (field,op,tenant) => {
+    assert.equal(field,"clientePlataformaId"); assert.equal(op,"==");
+    return {limit:()=>({get:async()=>{reads++;return {forEach: fn=>dados.filter(x=>x.clientePlataformaId===tenant).forEach((x,i)=>fn({id:String(i),data:()=>x}))};}})};
+  }})};
+  const options={db,clientePlataformaId:"A",dataInicio:"2026-06-01",dataFim:"2026-06-30"};
+  const ledger=svc.listarLancamentosPorPeriodo(options);
+  const [lista,resumo]=await Promise.all([ledger,svc.calcularResumoFinanceiroPeriodo(options,ledger)]);
+  assert.equal(reads,1); assert.equal(lista.length,1); assert.equal(resumo.saldoCentavos,3000);
+  await assert.rejects(()=>svc.listarLancamentosPorPeriodo({db}),/Empresa obrigatória/);
+  await assert.rejects(()=>svc.calcularResumoFinanceiroPeriodo(options,[dados[1]]),/empresa atual/);
+  assert.equal(reads,1);
+});
+
+test("resumo bloqueia truncamento de lançamentos em vez de mostrar total incorreto",async()=>{
+  const db={collection:()=>({where:()=>({limit:limit=>({get:async()=>({forEach:fn=>{
+    assert.equal(limit,10001);
+    for(let i=0;i<limit;i++)fn({id:String(i),data:()=>({clientePlataformaId:"A",valorCentavos:1})});
+  }})})})})};
+  await assert.rejects(()=>global.IntegroFinanceiroOperacional.listarLancamentosPorPeriodo({db,clientePlataformaId:"A"}),/resumo incompleto bloqueado/);
+});

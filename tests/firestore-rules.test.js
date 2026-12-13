@@ -152,6 +152,8 @@ function fechamento(extra = {}) {
 function venda(extra = {}) {
   return tenantFields({
     caixaId: "caixa_a_1",
+    clienteId: "cliente_a_1",
+    clienteOperacionalId: "cliente_a_1",
     vendedorId: profiles.vendedor1.uid,
     vendedorAuthUid: profiles.vendedor1.uid,
     operacaoId: "op_venda_1",
@@ -181,6 +183,8 @@ function parcela(extra = {}) {
 function pagamento(extra = {}) {
   return tenantFields({
     caixaId: "caixa_a_1",
+    clienteId: "cliente_a_1",
+    clienteOperacionalId: "cliente_a_1",
     vendaId: "venda_a_1",
     parcelaId: "parcela_a_1",
     vendedorId: profiles.vendedor1.uid,
@@ -1229,4 +1233,71 @@ test("M02: vínculos multiempresa exclusivos do backend são inacessíveis pelo 
     await assertFails(deleteDoc(documento));
     await assertFails(getDocs(collection(db,colecao)));
   }
+});
+
+test("isolamento: não permite apropriação de registros de outra empresa por update", async () => {
+  const colecoes = ["cargos", "equipes", "permissoes_cargo", "categoriasMovimentacao", "notificacoes"];
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    for (const colecao of colecoes) {
+      await setDoc(doc(db, colecao, "registro_b"), { clientePlataformaId: "tenant_b", nome: "B" });
+    }
+  });
+  const dbA = appDb(profiles.masterA);
+  const dbB = appDb(profiles.masterB);
+  for (const colecao of colecoes) {
+    const refA = doc(dbA, colecao, "registro_b");
+    const refB = doc(dbB, colecao, "registro_b");
+    await assertFails(updateDoc(refA, { clientePlataformaId: "tenant_a", nome: "A" }));
+    await assertFails(getDoc(refA));
+    const original = await assertSucceeds(getDoc(refB));
+    assert.equal(original.data().clientePlataformaId, "tenant_b");
+    assert.equal(original.data().nome, "B");
+  }
+});
+test("isolamento: master local não pode promover usuário a perfil de plataforma nem trocar authUid", async () => {
+  const db = appDb(profiles.masterA);
+  const alvo = doc(db, "usuarios", profiles.vendedor1.uid);
+  await assertFails(updateDoc(alvo, { tipoUsuario: "master_global" }));
+  await assertFails(updateDoc(alvo, { tipoUsuario: "usuario_integro" }));
+  await assertFails(updateDoc(alvo, { tipoUsuario: "MASTER_GLOBAL" }));
+  for (const target of [alvo, doc(db, "usuarios", profiles.masterA.uid)]) {
+    for (const field of ["tipoUsuario", "tipoUsuarioOficial", "cargoChave"]) {
+      for (const role of ["master_global", "usuario_integro", "MASTER_GLOBAL", "USUARIO_INTEGRO"]) {
+        await assertFails(updateDoc(target, { [field]: role }));
+      }
+    }
+  }
+  await assertFails(updateDoc(alvo, { authUid: profiles.masterB.uid }));
+  await assertSucceeds(updateDoc(alvo, { nome: "Vendedor atualizado" }));
+});
+test("isolamento: mesmo CPF pode existir em dois tenants sem leitura cruzada", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "clientes_operacionais", "cpf_a"), clienteOperacional({ documentoNormalizado: "12345678909" }));
+    await setDoc(doc(db, "clientes_operacionais", "cpf_b"), clienteOperacional({ clientePlataformaId: "tenant_b", documentoNormalizado: "12345678909" }));
+  });
+  for (const [perfil,proprio,outro] of [[profiles.masterA,"cpf_a","cpf_b"],[profiles.masterB,"cpf_b","cpf_a"]]) {
+    const db = appDb(perfil);
+    await assertSucceeds(getDoc(doc(db, "clientes_operacionais", proprio)));
+    await assertFails(getDoc(doc(db, "clientes_operacionais", outro)));
+    const resultado = await assertSucceeds(getDocs(query(collection(db,"clientes_operacionais"),where("clientePlataformaId","==",perfil.tenant),where("documentoNormalizado","==","12345678909"))));
+    assert.deepEqual(resultado.docs.map(d=>d.id), [proprio]);
+  }
+});
+
+test("isolamento: venda, parcela e pagamento não aceitam referências de outra empresa", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "clientes_operacionais", "cliente_b_1"), clienteOperacional({ clientePlataformaId: "tenant_b" }));
+    await setDoc(doc(db, "vendas", "venda_b_1"), venda({ clientePlataformaId: "tenant_b", clienteId: "cliente_b_1", clienteOperacionalId: "cliente_b_1" }));
+    await setDoc(doc(db, "parcelas", "parcela_outra"), parcela({ vendaId: "venda_outra" }));
+  });
+  const db = appDb(profiles.masterA);
+  await assertFails(setDoc(doc(db, "vendas", "venda_cruzada"), venda({ clienteId: "cliente_b_1", clienteOperacionalId: "cliente_b_1" })));
+  await assertFails(updateDoc(doc(db, "vendas", "venda_a_1"), { clienteId: "cliente_b_1" }));
+  await assertFails(setDoc(doc(db, "parcelas", "parcela_cruzada"), parcela({ vendaId: "venda_b_1" })));
+  await assertFails(setDoc(doc(db, "pagamentos", "pg_cruzado"), pagamento({ clienteId: "cliente_b_1", clienteOperacionalId: "cliente_b_1" })));
+  await assertFails(setDoc(doc(db, "pagamentos", "pg_parcela_errada"), pagamento({ parcelaId: "parcela_outra" })));
+  await assertSucceeds(setDoc(doc(db, "pagamentos", "pg_correto"), pagamento()));
 });

@@ -695,10 +695,19 @@
     const inicio = texto(dataInicio || "0000-00-00").slice(0, 10);
     const fim = texto(dataFim || "9999-99-99").slice(0, 10);
     const todos = [];
-    const snap = clientePlataformaId
-      ? await db.collection("lancamentos_financeiros").where("clientePlataformaId", "==", clientePlataformaId).limit(10000).get()
-      : await db.collection("lancamentos_financeiros").limit(10000).get();
-    snap.forEach(doc => todos.push({ id: doc.id, ...doc.data() }));
+    const tenantId = texto(clientePlataformaId);
+    if (!tenantId) throw new Error("Empresa obrigatória para consultar lançamentos financeiros.");
+    // Compatibilidade com registros legados: a data pode estar em três campos.
+    // Nunca devolver totais parciais silenciosamente nem consultar sem tenant.
+    const snap = await db.collection("lancamentos_financeiros")
+      .where("clientePlataformaId", "==", tenantId).limit(10001).get();
+    snap.forEach(doc => {
+      const dados = doc.data();
+      if (texto(dados.clientePlataformaId) !== tenantId)
+        throw new Error("Lançamento com vínculo de empresa inconsistente.");
+      todos.push({ ...dados, id: doc.id });
+    });
+    if (todos.length > 10000) throw new Error("Volume de lançamentos exige consulta paginada; resumo incompleto bloqueado.");
     return todos.filter(l => {
       const data = texto(l.dataOperacional || l.data || l.criadoEmTexto).slice(0, 10);
       return (!inicio || data >= inicio) && (!fim || data <= fim);
@@ -720,8 +729,13 @@
     return lista.filter(l => texto(l.vendedorId) === texto(vendedorId) || texto(l.vendedorAuthUid) === texto(vendedorId));
   }
 
-  async function calcularResumoFinanceiroPeriodo(opcoes = {}) {
-    const lista = await listarLancamentosPorPeriodo(opcoes);
+  async function calcularResumoFinanceiroPeriodo(opcoes = {}, leituraCompartilhada) {
+    const lista = leituraCompartilhada === undefined
+      ? await listarLancamentosPorPeriodo(opcoes)
+      : await leituraCompartilhada;
+    const tenantId = texto(opcoes.clientePlataformaId);
+    if (!tenantId || !Array.isArray(lista) || lista.some(l => texto(l.clientePlataformaId) !== tenantId))
+      throw new Error("Resumo financeiro exige lançamentos da empresa atual.");
     const resumo = {
       totalCreditosCentavos: 0,
       totalDebitosCentavos: 0,
@@ -2111,32 +2125,19 @@
       throw erro;
     }
     const encontrados = [];
-    try {
-      const snap = await db.collection(colecao)
-        .where("clientePlataformaId", "==", tenantId)
-        .where("caixaId", "==", caixaId)
-        .limit(limite)
-        .get();
-      snap.forEach(doc => encontrados.push({ id: doc.id, ...doc.data() }));
-    } catch (_) {
-      try {
-        const snap = await db.collection(colecao)
-          .where("clientePlataformaId", "==", tenantId)
-          .limit(limite)
-          .get();
-        snap.forEach(doc => {
-          const item = { id: doc.id, ...doc.data() };
-          if (texto(item.caixaId || item.idCaixa || item.caixaID || item.caixaAtualId) === caixaId) {
-            encontrados.push(item);
-          }
-        });
-      } catch (erroFallback) {
-        const erro = new Error(`Não foi possível consultar ${colecao} para calcular o fechamento.`);
-        erro.code = erroFallback?.code || "ERRO_LEITURA_FECHAMENTO";
-        erro.cause = erroFallback;
-        throw erro;
-      }
-    }
+    // Não mascara falhas de índice/permissão com varredura de toda a empresa.
+    // Caixa canônico e tenant são filtros obrigatórios da consulta.
+    const snap = await db.collection(colecao)
+      .where("clientePlataformaId", "==", tenantId)
+      .where("caixaId", "==", caixaId)
+      .limit(limite + 1).get();
+    snap.forEach(doc => {
+      const dados = doc.data();
+      if (texto(dados.clientePlataformaId) !== tenantId || texto(dados.caixaId) !== caixaId)
+        throw new Error("Registro com vínculo de caixa ou empresa inconsistente.");
+      encontrados.push({ ...dados, id: doc.id });
+    });
+    if (encontrados.length > limite) throw new Error("Consulta excede o limite de conferência; totais parciais bloqueados.");
     return encontrados.filter(item => item.excluido !== true);
   }
 

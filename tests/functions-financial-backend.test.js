@@ -122,7 +122,9 @@ test("backend financeiro localiza cliente operacional e preserva fallback legado
   assert.match(callables, /db\.collection\("clientes_operacionais"\)\.doc\(clienteId\)/);
   assert.match(callables, /db\.collection\("clientes"\)\.doc\(id\)/);
   assert.match(callables, /where\("clienteLegadoId", "==", id\)/);
-  assert.equal((callables.match(/localizarClienteNaTransacao\(transaction, clienteId, entrada\)/g) || []).length, 2);
+  assert.match(callables, /localizarClienteNaTransacao\(transaction, clienteId, entrada, tenantId\)/);
+  assert.match(callables, /localizarClienteNaTransacao\(transaction, clienteDaVenda, \{\}, tenantId\)/);
+  assert.match(callables, /where\("clientePlataformaId", "==", tenantId\)\.where\("clienteLegadoId", "==", id\)/);
 });
 test("backend de venda bloqueia somente por saldo monetario real", () => {
   const callables = ler("functions/financial-callables.js");
@@ -187,4 +189,67 @@ test("fonte principal preserva backend transacional de caixa e proteção de ses
   assert.match(sessao, /integroSessionId/);
   assert.match(adminV27, /createCustomToken/);
   assert.match(adminV27, /Sessão não vinculada ao token/);
+});
+
+test("pagamento usa o cliente persistido na venda e rejeita vínculos divergentes antes de gravar", () => {
+  const codigo = ler("functions/financial-callables.js");
+  assert.match(codigo, /const clienteDaVenda = validarId\(venda\.clienteOperacionalId \|\| venda\.clienteId/);
+  assert.match(codigo, /vinculosCliente\.some\(id => !idsCliente\.has\(id\)\)/);
+  assert.match(codigo, /validarTenant\(legadoSnap\.data\(\), tenantId/);
+});
+
+test("baixa operacional de R$ 30 afeta apenas o cliente e caixa da empresa da venda", async () => {
+  const { criarOperacoesFinanceiras } = require("../functions/financial-callables");
+  const a = { clientePlataformaId: "A", vendedorAuthUid: "seller_a" };
+  const b = { clientePlataformaId: "B", vendedorAuthUid: "seller_b" };
+  const dados = new Map(Object.entries({
+    "usuarios/seller_a": { ...a, authUid: "seller_a", cargoChave: "vendedor", acessoLiberado: true, status: "ATIVO" },
+    "caixas/caixa_a": { ...a, status: "ABERTO", saldoAtualCentavos: 50000, dataOperacional: "2026-12-04" },
+    "caixas/caixa_b": { ...b, status: "ABERTO", saldoAtualCentavos: 20000 },
+    "vendas/venda_a": { ...a, clienteId: "cliente_a", clienteOperacionalId: "cliente_a", saldoDevedorCentavos: 12000, totalPagoCentavos: 0, status: "ATIVA" },
+    "vendas/venda_b": { ...b, clienteId: "cliente_b", saldoDevedorCentavos: 24000 },
+    "parcelas/parcela_a": { ...a, vendaId: "venda_a", clienteId: "cliente_a", valorCentavos: 12000, valorPagoCentavos: 0, vencimento: "2026-12-04" },
+    "clientes_operacionais/cliente_a": { ...a, documentoNormalizado: "12345678909", saldoDevedorCentavos: 12000 },
+    "clientes_operacionais/cliente_b": { ...b, documentoNormalizado: "12345678909", saldoDevedorCentavos: 24000 },
+    "clientes_operacionais/outro_a": { ...a, saldoDevedorCentavos: 9000 }
+  }));
+  let seq = 0;
+  const snap = key => ({ exists: dados.has(key), id: key.split("/").pop(), data: () => dados.get(key) });
+  const db = {
+    collection: nome => ({ doc: (id = "auto_" + (++seq)) => {
+      const key = nome + "/" + id;
+      return { key, get: async () => snap(key) };
+    } }),
+    runTransaction: async fn => {
+      const writes = [];
+      const tx = {
+        get: async ref => snap(ref.key),
+        set: (ref, value, opt) => writes.push([ref.key, value, opt?.merge]),
+        update: (ref, value) => writes.push([ref.key, value, true]),
+        create: (ref, value) => writes.push([ref.key, value, false])
+      };
+      const result = await fn(tx);
+      for (const [key, value, merge] of writes) dados.set(key, merge ? { ...dados.get(key), ...value } : value);
+      return result;
+    }
+  };
+  class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
+  const api = criarOperacoesFinanceiras({ db, functions: { https: { HttpsError } },
+    admin: { firestore: { FieldValue: { serverTimestamp: () => "ts" } } } });
+  const ctx = { auth: { uid: "seller_a" } };
+  const entrada = { caixaId: "caixa_a", vendaId: "venda_a", parcelaId: "parcela_a", valorCentavos: 3000 };
+  for (const clienteId of ["cliente_b", "outro_a"]) {
+    await assert.rejects(api.registrarPagamento({ ...entrada, clienteId }, ctx), /mesmo cliente/);
+    assert.equal(dados.get("caixas/caixa_a").saldoAtualCentavos, 50000);
+  }
+  const resultado = await api.registrarPagamento({ ...entrada, clienteId: "cliente_a" }, ctx);
+  assert.equal(resultado.saldoCaixaCentavos, 53000);
+  assert.equal(resultado.saldoClienteCentavos, 9000);
+  assert.equal(dados.get("vendas/venda_a").saldoDevedorCentavos, 9000);
+  assert.equal(dados.get("caixas/caixa_b").saldoAtualCentavos, 20000);
+  assert.equal(dados.get("clientes_operacionais/cliente_b").saldoDevedorCentavos, 24000);
+  assert.equal(dados.get("vendas/venda_b").saldoDevedorCentavos, 24000);
+  assert.equal(dados.get("clientes_operacionais/outro_a").saldoDevedorCentavos, 9000);
+  await api.registrarPagamento({ ...entrada, clienteId: "cliente_a" }, ctx);
+  assert.equal(dados.get("caixas/caixa_a").saldoAtualCentavos, 53000);
 });

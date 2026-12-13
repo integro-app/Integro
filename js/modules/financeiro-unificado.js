@@ -197,7 +197,9 @@
     el.className = `unified-status${message ? ` show ${type}` : ""}`;
   }
 
+  let loadGeneration = 0;
   async function load() {
+    const generation = ++loadGeneration;
     if (!mount() || !can("ver")) return false;
     const svc = service();
     const database = U().db();
@@ -206,9 +208,11 @@
     setStatus("Carregando dados financeiros reais...");
     const period = currentPeriod();
     try {
+      const options = { dataInicio: period.start, dataFim: period.end, clientePlataformaId: tenant, db: database };
+      const ledger = svc.listarLancamentosPorPeriodo(options);
       const [entries, summary, boxes, closings, users, teams, categories, requests] = await Promise.all([
-        svc.listarLancamentosPorPeriodo({ dataInicio: period.start, dataFim: period.end, clientePlataformaId: tenant, db: database }),
-        svc.calcularResumoFinanceiroPeriodo({ dataInicio: period.start, dataFim: period.end, clientePlataformaId: tenant, db: database }),
+        ledger,
+        svc.calcularResumoFinanceiroPeriodo(options, ledger),
         U().queryTenant(global.CONFIG?.COLECOES?.CAIXAS || "caixas", { limit: 1000 }),
         U().queryTenant("fechamentos_caixa", { limit: 1000 }),
         U().queryTenant(global.CONFIG?.COLECOES?.USUARIOS || "usuarios", { limit: 500 }),
@@ -216,6 +220,7 @@
         U().queryTenant("categoriasMovimentacao", { limit: 500 }),
         U().queryTenant("solicitacoes", { limit: 2500 })
       ]);
+      if (generation !== loadGeneration || U().tenant() !== tenant) return false;
       state.entries = entries || [];
       state.summary = summary || { totalCreditosCentavos: 0, totalDebitosCentavos: 0, saldoCentavos: 0, porTipo: {} };
       state.boxes = boxes || [];
@@ -233,6 +238,7 @@
       document.dispatchEvent(new CustomEvent("integro-financeiro-unificado-carregado", { detail: { period, total: state.entries.length } }));
       return true;
     } catch (error) {
+      if (generation !== loadGeneration || U().tenant() !== tenant) return false;
       console.error("ERRO_FINANCEIRO_UNIFICADO", error);
       setStatus(error.message || "Não foi possível carregar o financeiro.", "err");
       renderError(error.message || "Erro ao carregar dados financeiros.");
