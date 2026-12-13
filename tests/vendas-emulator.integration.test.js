@@ -32,6 +32,16 @@ test("vendedor usuario_cliente cria venda mensal atomica e retry nao duplica led
     status:"ABERTO",saldoInicialCentavos:0,saldoAtualCentavos:0,saldoAtual:0,
     valorAtual:0,caixaAtual:0
   });
+  await assert.rejects(()=>registrar(entrada("cliente-vendedor-1","sem_saldo")),e=>e.code==="failed-precondition"&&/Saldo insuficiente/.test(e.message));
+  assert.equal((await db.collection("vendas").where("operacaoId","==","sem_saldo").get()).size,0);
+  assert.equal((await db.collection("caixas").doc(caixaIsoladoId).get()).data().saldoAtualCentavos,0);
+  const gestor=(await admin.auth().getUserByEmail("master.local.a@homologacao.integro.test")).uid;
+  const cat=await db.collection("categoriasMovimentacao").doc("cat-e2e-ingresso").set({clientePlataformaId:"tenant-a",tipo:"INGRESSO",nome:"Capital",ativo:true});
+  const movement={acaoMovimentacaoCaixa:"CRIAR",caixaId:caixaIsoladoId,tipoLancamento:"INGRESSO",categoriaId:"cat-e2e-ingresso",origemId:"ingresso-e2e",valorCentavos:20000};
+  await assert.rejects(()=>registrar(movement),falhaCodigo("permission-denied"));
+  const credit=await operacoes.registrarVenda(movement,{auth:{uid:gestor}});
+  assert.equal(credit.saldoCaixaCentavos,20000);
+  assert.equal((await operacoes.registrarVenda(movement,{auth:{uid:gestor}})).modo,"IDEMPOTENTE");
   const result=await registrar(entrada("cliente-vendedor-1","venda_homol_1"));
   assert.equal(result.ok,true);
   assert.equal(result.modo,"CRIACAO");
@@ -48,7 +58,7 @@ test("vendedor usuario_cliente cria venda mensal atomica e retry nao duplica led
   assert.equal(cliente.saldoDevedorCentavos,12000);
   assert.equal((await db.collection("lancamentos_financeiros").doc(core.lancamentoVendaId(result.vendaId)).get()).data().valorCentavos,10000);
   const caixa=(await db.collection("caixas").doc(caixaIsoladoId).get()).data();
-  assert.equal(caixa.saldoAtualCentavos,-10000);
+  assert.equal(caixa.saldoAtualCentavos,10000);
   const retry=await registrar(entrada("cliente-vendedor-1","venda_homol_1"));
   assert.equal(retry.modo,"IDEMPOTENTE");
   await assert.rejects(()=>registrar(entrada("cliente-vendedor-1","venda_homol_1",{
@@ -60,7 +70,7 @@ test("vendedor usuario_cliente cria venda mensal atomica e retry nao duplica led
   await assert.rejects(()=>registrar(entrada("cliente-vendedor-1","venda_homol_1",{
     quantidadeParcelas:5
   })),falhaCodigo("already-exists"));
-  assert.equal((await db.collection("caixas").doc(caixaIsoladoId).get()).data().saldoAtualCentavos,-10000);
+  assert.equal((await db.collection("caixas").doc(caixaIsoladoId).get()).data().saldoAtualCentavos,10000);
   assert.equal((await db.collection("parcelas").where("vendaId","==",result.vendaId).get()).size,4);
 });
 
@@ -373,4 +383,30 @@ test("abertura retroativa respeita a data escolhida, herança inicial e não dup
   } finally {
     await refAntigo.delete();
   }
+});
+
+
+test("movimentações confirmadas integram caixa e ledger sem duplicar ou permitir débito excedente",async()=>{
+ const vendedor=await uid(),gestor=(await admin.auth().getUserByEmail("master.local.a@homologacao.integro.test")).uid;
+ const boxId="caixa-mov-e2e",boxRef=db.collection("caixas").doc(boxId);
+ await boxRef.set({clientePlataformaId:"tenant-a",vendedorAuthUid:vendedor,vendedorId:vendedor,equipeId:"equipe-a1",status:"ABERTO",ativo:true,saldoInicialCentavos:0,saldoAtualCentavos:0,dataOperacional:core.hojeSP()});
+ for(const kind of ["INGRESSO","GASTO","RETIRADA"])await db.collection("categoriasMovimentacao").doc("e2e-cat-"+kind).set({clientePlataformaId:"tenant-a",tipo:kind,nome:kind,ativo:true});
+ const request=db.collection("solicitacoes").doc("e2e-ingresso-pendente");
+ await request.set({clientePlataformaId:"tenant-a",caixaId:boxId,vendedorId:vendedor,vendedorAuthUid:vendedor,equipeId:"equipe-a1",tipo:"INGRESSO",status:"PENDENTE",categoriaId:"e2e-cat-INGRESSO",valorCentavos:10000});
+ const approve={acaoMovimentacaoCaixa:"APROVAR",solicitacaoId:request.id};
+ await assert.rejects(()=>registrar(approve),falhaCodigo("permission-denied"));
+ assert.equal((await boxRef.get()).data().saldoAtualCentavos,0);
+ assert.equal((await operacoes.registrarVenda(approve,{auth:{uid:gestor}})).saldoCaixaCentavos,10000);
+ assert.equal((await operacoes.registrarVenda(approve,{auth:{uid:gestor}})).modo,"IDEMPOTENTE");
+ assert.equal((await request.get()).data().status,"APROVADA");
+ const move=(kind,value,op)=>({acaoMovimentacaoCaixa:"CRIAR",caixaId:boxId,tipoLancamento:kind,categoriaId:"e2e-cat-"+kind,origemId:op,valorCentavos:value});
+ assert.equal((await registrar(move("GASTO",2000,"e2e-gasto"))).saldoCaixaCentavos,8000);
+ assert.equal((await registrar(move("RETIRADA",3000,"e2e-retirada"))).saldoCaixaCentavos,5000);
+ await assert.rejects(()=>registrar(move("GASTO",5001,"e2e-sem-saldo")),falhaCodigo("failed-precondition"));
+ const other=(await admin.auth().getUserByEmail("master.local.b@homologacao.integro.test")).uid;
+ await assert.rejects(()=>operacoes.registrarVenda(move("INGRESSO",1000,"e2e-outro"),{auth:{uid:other}}),falhaCodigo("permission-denied"));
+ const box=(await boxRef.get()).data();
+ assert.equal(box.saldoAtualCentavos,5000);assert.equal(box.totalIngressosCentavos,10000);assert.equal(box.totalGastosCentavos,2000);assert.equal(box.totalRetiradasCentavos,3000);
+ const ledger=await db.collection("lancamentos_financeiros").where("caixaId","==",boxId).get();
+ assert.equal(ledger.size,3);assert.equal(ledger.docs.reduce((n,d)=>n+(d.data().natureza==="CREDITO"?1:-1)*d.data().valorCentavos,0),5000);
 });
