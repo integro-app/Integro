@@ -25,6 +25,8 @@ const req=(clienteId,operacaoId,extra={})=>({
 });
 
 test("nova venda com saldo abre pedido, impede alteração silenciosa e isola operações",async()=>{
+  // O caixa precisa ter capital real no cenário de homologação.
+  await db.collection("caixas").doc("caixa-clientes-a1").update({saldoInicialCentavos:50000,saldoAtualCentavos:50000,saldoAtual:500,valorAtual:500,caixaAtual:500});
   await db.collection("configuracoes_empresas").doc("tenant-a").set({
     clientes:{permitirNovaVendaComSaldoAtivo:true}
   });

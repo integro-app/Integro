@@ -5,7 +5,7 @@ const txt=core.texto, up=core.normalizarStatus;
 const safeId=v=>txt(v).replace(/[^a-zA-Z0-9_-]+/g,"_").slice(0,500);
 const kinds=["INGRESSO","GASTO","RETIRADA"];
 const maps={INGRESSO:"totalIngressosCentavos",GASTO:"totalGastosCentavos",RETIRADA:"totalRetiradasCentavos"};
-const tipo=v=>{const n=up(v);return n==="DESPESA"?"GASTO":n==="RETIRO"?"RETIRADA":n;};
+const tipo=v=>{const n=up(v);return ["DESPESA","DESPESAS","GASTOS"].includes(n)?"GASTO":["RETIRO","RETIROS","RETIRADAS"].includes(n)?"RETIRADA":["INGRESSOS","ENTRADA","ENTRADAS"].includes(n)?"INGRESSO":n;};
 const role=u=>[u.tipoUsuario,u.cargoChave,u.perfil,u.cargo].map(up).find(x=>["MASTER_LOCAL","GERENTE","SUPERVISOR","FINANCEIRO","VENDEDOR"].includes(x));
 const has=(u,keys)=>[u.permissoes,u.permissoesCargo,u.permissoesUsuario].some(p=>keys.some(k=>["financeiro","caixas","solicitacoes"].some(g=>p?.[g]?.[k]===true)||p?.[k]===true));
 function saldo(c){

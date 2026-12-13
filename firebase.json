@@ -67,13 +67,19 @@
       {
         "source": "/js/vendedor-unificado.js",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0, must-revalidate"
+          }
         ]
       },
       {
         "source": "/css/vendedor-operacao.css",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0, must-revalidate"
+          }
         ]
       },
       {
@@ -114,6 +120,15 @@
       },
       {
         "source": "/css/integro-chat-mobile.css",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/js/services/financial-operations.js",
         "headers": [
           {
             "key": "Cache-Control",
