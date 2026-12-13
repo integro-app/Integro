@@ -562,3 +562,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Proprietário confirmou: contas a pagar/receber constituem módulo adicional; ingressos, gastos e retiros do vendedor pertencem ao produto operacional principal.
 - Corrigida disputa pela raiz DOM financeiroUnificadoRoot: tela financeiroOperacional exclusiva de caixa/ledger/aprovações e tela financeiro exclusiva de contas empresariais. Atalhos de caixas e aprovações não abrem o empresarial. Perfil financeiro inicia no operacional. Menu empresarial identificado como Controle Financeiro. Sem migração ou alteração de registros.
 - Permissões operacionais separadas de controleFinanceiro.ver; solicitações empresariais excluídas das listas operacionais. Contratação comercial e enforcement de planos no backend dependem de cadastro de entitlement existente ou definição posterior; não inventar campo. Validação integrada e deploy pendentes.
+
+### Caixa Operacional — correção do limite de consulta em produção (13/12/2026)
+- Evidência do proprietário: tela publicada retorna "Limit value in the structured query is over the maximum value of 10000". Causa localizada: listarLancamentosPorPeriodo envia limit(10001), rejeitado mesmo sem lançamentos.
+- Consulta paginada por ID documental, páginas de até 1000, sempre com filtro de tenant; preservado teto de segurança de 10000 registros com leitura adicional de 1 para detectar excedente. Falha ou duplicidade interrompe o resumo em vez de exibir valores parciais. Asset versionado. Sem alterar dados, regras ou layout.
+- Regressões de caixa vazio, leitura compartilhada, múltiplas páginas, limite exato, excedente e falha de leitura. Publicação e aceite dependem das evidências de execução.

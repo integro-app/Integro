@@ -711,15 +711,35 @@
     if (!tenantId) throw new Error("Empresa obrigatória para consultar lançamentos financeiros.");
     // Compatibilidade com registros legados: a data pode estar em três campos.
     // Nunca devolver totais parciais silenciosamente nem consultar sem tenant.
-    const snap = await db.collection("lancamentos_financeiros")
-      .where("clientePlataformaId", "==", tenantId).limit(10001).get();
-    snap.forEach(doc => {
-      const dados = doc.data();
-      if (texto(dados.clientePlataformaId) !== tenantId)
-        throw new Error("Lançamento com vínculo de empresa inconsistente.");
-      todos.push({ ...dados, id: doc.id });
-    });
-    if (todos.length > 10000) throw new Error("Volume de lançamentos exige consulta paginada; resumo incompleto bloqueado.");
+    // O Firestore em produção rejeita limit(10001), mesmo para tenant vazio.
+    // Cursor por ID documental mantém a leitura completa até o limite de segurança.
+    const maxRegistros = 10000;
+    const consulta = db.collection("lancamentos_financeiros")
+      .where("clientePlataformaId", "==", tenantId)
+      .orderBy("__name__");
+    const ids = new Set();
+    let cursor = null;
+    while (true) {
+      const tamanho = Math.min(1000, maxRegistros + 1 - todos.length);
+      const pagina = cursor ? consulta.startAfter(cursor) : consulta;
+      const snap = await pagina.limit(tamanho).get();
+      let ultimo = null;
+      let quantidade = 0;
+      snap.forEach(doc => {
+        const dados = doc.data();
+        if (texto(dados.clientePlataformaId) !== tenantId)
+          throw new Error("Lançamento com vínculo de empresa inconsistente.");
+        if (ids.has(doc.id)) throw new Error("Paginação inconsistente; resumo incompleto bloqueado.");
+        ids.add(doc.id);
+        todos.push({ ...dados, id: doc.id });
+        ultimo = doc;
+        quantidade++;
+      });
+      if (todos.length > maxRegistros)
+        throw new Error("Volume de lançamentos excede o limite de conferência; resumo incompleto bloqueado.");
+      if (quantidade < tamanho) break;
+      cursor = ultimo;
+    }
     return todos.filter(l => {
       const data = texto(l.dataOperacional || l.data || l.criadoEmTexto).slice(0, 10);
       return (!inicio || data >= inicio) && (!fim || data <= fim);
