@@ -2649,6 +2649,7 @@
     return {
       caixaId,
       fechamentoId,
+      saldoCaixaCentavos,
       saldoLedger,
       snapshot,
       divergencias,

@@ -1855,6 +1855,21 @@ test("ledger igual ao caixa não retorna divergência de saldo", async () => {
   assert.equal(diagnostico.divergencias.some(d => d.tipo === "CAIXA_DIFERENTE_DO_LEDGER"), false);
 });
 
+test("diagnóstico histórico devolve saldo gravado no formato legado, sem modificar o caixa", async () => {
+  const original = {
+    status: "FECHADO", clientePlataformaId: "tenant_1", vendedorId: "usuario_1",
+    vendedorAuthUid: "uid_1", equipeId: "equipe_1", dataOperacional: "2026-06-30",
+    saldoInicialCentavos: 10000, saldoAtual: 132.99
+  };
+  const { db, caixaId } = contextoLedgerReconciliacao({ "caixas/caixa_rec": original });
+  const result = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db });
+  assert.equal(result.saldoCaixaCentavos, 13299);
+  assert.equal(result.saldoLedger.saldoLedgerCentavos, 13300);
+  assert.equal(result.snapshot.caixaFinalEsperadoCentavos, 13300);
+  assert.ok(result.divergencias.some(d => d.tipo === "CAIXA_DIFERENTE_DO_LEDGER" && d.caixaCentavos === 13299));
+  assert.deepEqual(db.ler("caixas/caixa_rec"), original);
+});
+
 test("ledger divergente do caixa e fechamento diferente são diagnosticados", async () => {
   const { caixaId } = contextoLedgerReconciliacao({
     "lancamentos_financeiros/lf_pagamento_pag_rec": { lancamentoId: "lf_pagamento_pag_rec", clientePlataformaId: "tenant_1", caixaId: "caixa_rec", tipoLancamento: "PAGAMENTO", natureza: "CREDITO", origemId: "pag_rec", valorCentavos: 4900, statusLancamento: "CONFIRMADO" },
