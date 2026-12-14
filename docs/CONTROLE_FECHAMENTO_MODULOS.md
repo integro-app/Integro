@@ -53,6 +53,11 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 | M22 | Interface/performance/offline | Padronização parcial; mobile, cache, latência e fila exigem prova | A HOMOLOGAR |
 
 
+### M22 — Padrão da operação do vendedor (13/12/2026)
+
+- Cobranças, Vendas e Fechar caixa mantêm os mesmos nomes, ordem e estado selecionado no celular e no desktop. Ícones independentes de fontes externas, orientação breve por aba e foco visível. Setas, Home e End mudam apenas o foco; Enter, Espaço e clique ativam a aba.
+- Regras de caixa e venda, IDs e fluxos aprovados preservados. Busca de vendas continua instantânea; filtros e conferência continuam funcionando. Navegador em homologação com dados simulados, de 320 a 1440 px; celular físico e publicação pendentes.
+
 ### M06 — Dashboard do Vendedor: experiência desktop/mobile (20/11/2026)
 
 - **Correção de causa-raiz (20/11):** o master-local.html ainda reservava 54px e margem de 14px para o cabeçalho global contendo apenas o sino, além de forçar display:grid para o vendedor. O cabeçalho passa a ficar oculto nesse perfil, preservando notificações no menu, e o Dashboard tem padding superior de 16px no desktop, mantendo a distância de segurança do cabeçalho mobile. A versão do vendedor-unificado.js foi renovada no HTML principal. Pendente homologação visual autenticada.

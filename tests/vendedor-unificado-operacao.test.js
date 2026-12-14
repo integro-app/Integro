@@ -21,7 +21,7 @@ test("painel unificado carrega a operação específica do vendedor", () => {
   assert.match(master, /js\/vendedor-operacao\.js\?v=20261107-vendedor-icone-send2/);
   assert.match(master, /js\/vendedor-unificado\.js\?v=20261120-m06-global-header-fix5/);
   assert.match(master, /css\/vendedor-operacao\.css\?v=20261112-vendas-busca-instantanea-v1/);
-  assert.match(unificado, /Clientes com saldo devedor em aberto/);
+  assert.match(unificado, /Encontre o cliente e registre a baixa de hoje/);
   assert.match(unificado, /dataset\.modulo = "cobrancas"/);
 });
 
@@ -643,4 +643,42 @@ test("Fechar caixa abre imediatamente como terceira aba antes da resposta do ser
   assert.doesNotMatch(closeout, /const bloqueado = fechamentoEmAndamento \|\| preparandoFechamento;/);
 
   assert.match(css, /#abaFechamentoCaixa \.integro-fechamento-body/);
+});
+
+test("abas da Operação associam seus painéis e oferecem navegação por teclado sem acionar lançamentos", () => {
+  const vm = require("node:vm");
+  let listener, focused, prevented = false;
+  const buttons = [0, 1, 2].map(index => ({
+    index, tabIndex: index === 0 ? 0 : -1, getClientRects: () => [1],
+    focus() { focused = index; }
+  }));
+  const list = {
+    addEventListener(type, fn) { if (type === "keydown") listener = fn; },
+    querySelectorAll: () => buttons
+  };
+  const screen = { dataset: {}, querySelector: () => list };
+  const context = vm.createContext({
+    document: { addEventListener() {}, getElementById(id) { return id === "cobrancas" ? screen : null; } }
+  });
+  context.window = context;
+  vm.runInContext(unificado, context);
+  context.IntegroVendedorUnificado.montarTela();
+  for (const [id, panel] of [["tabCobrancasBtn", "abaCobrancas"], ["tabVendasDiaBtn", "abaVendasDia"], ["btnFecharCaixaCobrancas", "abaFechamentoCaixa"]]) {
+    assert.match(screen.innerHTML, new RegExp(`id="${id}"[^>]*aria-controls="${panel}"`));
+    assert.match(screen.innerHTML, new RegExp(`id="${panel}"[^>]*role="tabpanel"[^>]*aria-labelledby="${id}"`));
+  }
+  const key = (value, index) => listener({
+    key: value, currentTarget: list, target: buttons[index], preventDefault() { prevented = true; }
+  });
+  key("ArrowRight", 0);
+  assert.equal(focused, 1);
+  assert.equal(prevented, true);
+  assert.deepEqual(buttons.map(b => b.tabIndex), [-1, 0, -1]);
+  buttons[2].disabled = true;
+  key("End", 0);
+  assert.equal(focused, 1);
+  key("Home", 1);
+  assert.equal(focused, 0);
+  key("ArrowLeft", 0);
+  assert.equal(focused, 1);
 });
