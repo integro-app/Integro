@@ -223,3 +223,42 @@ test("auditor consulta clientes e historico, mas nao grava", async () => {
     await close(auditor);
   }
 });
+
+test("Master Local redistribui lead devolvido sem vínculo e novo vendedor o recebe para atendimento", async () => {
+  const master = await session("master.local.a@homologacao.integro.test");
+  const anterior = await session("vendedor.1.a@homologacao.integro.test");
+  const destino = await session("vendedor.2.a@homologacao.integro.test");
+  const outraEmpresa = await session("master.local.b@homologacao.integro.test");
+  const itemId = "qa-lead-devolvido-redistribuicao";
+  try {
+    const { db } = operacoesBackendDeTeste();
+    const admin = require("../functions/node_modules/firebase-admin");
+    class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
+    const { criarTransferenciasV27 } = require("../functions/v27-transferencias");
+    const { transferir } = criarTransferenciasV27({ admin, functions: { https: { HttpsError } }, db });
+    await db.collection("clientes_operacionais").doc(itemId).set({
+      nome: "Lead fictício de homologação", clientePlataformaId: "tenant-a", statusCliente: "LEAD",
+      origem: "LEAD", statusAtendimento: "AGUARDANDO_REDISTRIBUICAO", vendedorId: "", vendedorAuthUid: "",
+      vendedorUid: "", responsavelAuthUid: "", vendedorDocumentoId: "", equipeId: "", excluido: false
+    });
+
+    const result = await transferir({
+      tipo: "CLIENTE", itemId, destinoAuthUid: destino.uid, motivo: "Redistribuição de teste"
+    }, { auth: { uid: master.uid } });
+    assert.equal(result.ok, true);
+    assert.equal(result.pendente, false);
+
+    const cadastro = (await getDoc(doc(destino.db, "clientes_operacionais", itemId))).data();
+    assert.equal(cadastro.statusAtendimento, "AGUARDANDO_ATENDIMENTO");
+    assert.equal(cadastro.vendedorAuthUid, destino.uid);
+    assert.equal(cadastro.equipeId, "equipe-a1");
+    assert.equal(cadastro.clientePlataformaId, "tenant-a");
+    await assert.rejects(getDoc(doc(anterior.db, "clientes_operacionais", itemId)), /permission|insufficient/i);
+    await assert.rejects(getDoc(doc(outraEmpresa.db, "clientes_operacionais", itemId)), /permission|insufficient/i);
+    const avisos = await db.collection("notificacoes").where("entidadeId", "==", itemId).get();
+    assert.equal(avisos.size, 1);
+    assert.equal(avisos.docs[0].data().destinatarioAuthUid, destino.uid);
+  } finally {
+    await Promise.all([close(master), close(anterior), close(destino), close(outraEmpresa)]);
+  }
+});
