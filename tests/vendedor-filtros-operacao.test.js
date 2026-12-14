@@ -134,7 +134,7 @@ test("gaveta aplica rascunho apenas após confirmação, e caixas têm layout mo
 
 
 test("Vendas mantém busca visível e Nova venda no canto inferior direito", () => {
-  const sales = trecho(vendedor, '        <div id="abaVendasDia" style="display:none">', '\n        <div id="abaFechamentoCaixa"');
+  const sales = trecho(vendedor, '        <div id="abaVendasDia" role="tabpanel" aria-labelledby="tabVendasDiaBtn" style="display:none">', '\n        <div id="abaFechamentoCaixa"');
   assert.match(sales, /id="buscaVendaVendedorInput"/);
   assert.match(sales, /oninput="renderVendasDia\(\)"/);
   assert.doesNotMatch(sales, /onclick="buscarVendasVendedor\(\)"/);
@@ -188,7 +188,7 @@ test("Vendas sem resultados exibe área vazia e preserva ação Nova venda no mo
   assert.match(contador.innerHTML, /Vendas exibidas/, "painel mantém indicadores zerados");
   assert.match(contador.innerHTML, /<strong>0<\/strong>/);
   assert.doesNotMatch(lista.innerHTML, /<article class="vendedor-venda-card"/);
-  const painel = trecho(vendedor, '        <div id="abaVendasDia" style="display:none">', '\n        <div id="abaFechamentoCaixa"');
+  const painel = trecho(vendedor, '        <div id="abaVendasDia" role="tabpanel" aria-labelledby="tabVendasDiaBtn" style="display:none">', '\n        <div id="abaFechamentoCaixa"');
   assert.match(painel, /id="btnNovaVendaOperacao"/);
   assert.match(painel, /onclick="abrirListaNovaVendaVendedor\(\)"/);
   assert.match(css, /#abaVendasDia \.vendedor-nova-venda-acoes \{\s*position: fixed !important;/);
