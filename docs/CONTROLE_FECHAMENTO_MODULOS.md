@@ -671,3 +671,13 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Evidência: a regressão reproduziu a falha no código anterior e passou após a correção. 31 verificações focadas e 897 testes do verificador do projeto aprovados. Sem alterações de configuração, pagamentos ou registros reais.
 - Pendente: publicação da versão autorizada e aceite conjunto com os demais fluxos. Confirmação simultânea em sessões diferentes não faz parte deste ajuste de tela.
 - Em Chromium com respostas simuladas, a aba permaneceu aberta após falha de atualização: clique de aprovação em 1440 px e rejeição por toque em 390 px aprovados. Sem teste em aparelho físico.
+
+### 14/12/2026 — M07: vínculo no editor de Equipes
+
+- Homologação local: o editor confirmou a associação de um vendedor à equipe principal, mas o perfil operacional do vendedor manteve a equipe anterior. O documento da equipe e a fonte de autorização ficaram divergentes.
+- O supervisor consultou a equipe e a operação atribuídas, e as listas filtradas pelos dois gestores retornaram as respectivas empresas. Isso não comprova a política inteira de leitura de equipes fora da tela; a regra da coleção precisa de revisão defensiva para compatibilidade com M07-R02.
+- Cenários com função real do editor, Auth e Firestore emulados: 1 passou e 1 reproduziu a divergência; a gravação foi fictícia. Nenhuma migração, mudança de escopo real, merge ou publicação.
+- Próximo passo: localizar o fluxo oficial de mudança de equipe para integrar o editor sem mover caixa, carteira, leads ou histórico implicitamente; bloquear a confirmação enganosa caso não exista transferência segura no escopo.
+
+- **Correção em homologação (14/12):** a seleção é de um vendedor já registrado na equipe, não uma transferência. O editor mostra apenas vínculos compatíveis; o salvamento relê o perfil e a equipe na mesma transação e não confirma seleções incompatíveis. A seleção ou retirada do destaque preserva a lista de demais vendedores. Não foram alterados perfis, permissões, caixa, carteira ou histórico.
+- **Verificação:** 2 integrações no Auth/Firestore locais, 10 testes focados de equipes/perfis e validação de HTML/scripts. As integrações entraram na auditoria de Clientes. A publicação depende de autorização; transferência operacional e o escopo integral da listagem do supervisor seguem como pendências distintas.
