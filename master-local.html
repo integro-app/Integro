@@ -10072,6 +10072,17 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const t = String(u.tipoUsuario || u.cargoNome || u.cargo || "").toLowerCase();
     return t.includes("vendedor");
   }
+  function vendedorOperacionalDaEquipe(u, equipeId, empresaId){
+    const papel = String(u?.cargoChave || u?.perfil || u?.perfilLegado || u?.tipoUsuario || "").trim().toLowerCase();
+    const vendedor = papel === "vendedor" || ((!papel || papel === "usuario_cliente") && /^vendedor$/i.test(String(u?.cargoNome || u?.cargo || "").trim()));
+    if(!u || !equipeId || !empresaId || u.clientePlataformaId !== empresaId || !vendedor ||
+      u.ativo === false || u.excluido === true || u.empresaBloqueada === true || u.acessoLiberado === false ||
+      ["INATIVO","BLOQUEADO","SUSPENSO","EXCLUIDO"].includes(String(u.status || "").toUpperCase())) return false;
+    const principal = String(u.equipeId || "").trim();
+    if(principal) return principal === equipeId;
+    const legadas = [...new Set([u.equipesIds,u.equipeIds].flatMap(ids => Array.isArray(ids) ? ids : []).map(x=>String(x || "").trim()).filter(Boolean))];
+    return legadas.length === 1 && legadas[0] === equipeId;
+  }
   function isSupervisor(u){
     const t = String(u.tipoUsuario || u.cargoNome || u.cargo || "").toLowerCase();
     return t.includes("supervisor") || t.includes("master") || t.includes("gerente");
@@ -10086,7 +10097,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       status,
       ativo: status !== "INATIVA" && status !== "EXCLUIDA" && e.ativo !== false,
       supervisorId: e.supervisorId || "",
-      vendedorId: e.vendedorId || (Array.isArray(e.vendedoresIds) ? e.vendedoresIds[0] : "") || "",
+      vendedorId: e.vendedorId ?? ((Array.isArray(e.vendedoresIds) ? e.vendedoresIds[0] : "") || ""),
       vendedoresIds: Array.isArray(e.vendedoresIds) ? e.vendedoresIds : (e.vendedorId ? [e.vendedorId] : []),
       diasTrabalho:{
         segunda: dt.segunda !== false,
@@ -10379,9 +10390,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     await carregarUsuariosGestao();
     await carregarEquipesGestao();
     const usuarios = window.usuariosGestaoEquipeCache || [];
-    const vendedores = usuarios.filter(isVendedor);
     const supervisores = usuarios.filter(isSupervisor);
     const equipe = id ? normalizarEquipe((window.equipesGestaoEquipeCache || []).find(e => String(e.id) === String(id)) || {}) : normalizarEquipe({status:"ATIVA"});
+    const vendedores = usuarios.filter(u=>vendedorOperacionalDaEquipe(u, String(equipe.id || ""), tenantId()));
+    const vendedorDivergente = equipe.vendedorId && !vendedores.some(u=>String(u.id)===String(equipe.vendedorId));
     const r = equipe.regrasVenda;
     const dtrab = equipe.diasTrabalho;
     const freqs = ["DIARIA","SEMANAL","QUINZENAL","MENSAL"];
@@ -10425,11 +10437,13 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
                 </select>
               </div>
               <div class="form-group full">
-                <label>Vendedor vinculado</label>
-                <select id="equipeGestaoVendedor">
-                  <option value="">Selecionar vendedor</option>
+                <label for="equipeGestaoVendedor">Vendedor vinculado</label>
+                <select id="equipeGestaoVendedor" aria-describedby="equipeGestaoVendedorAjuda" ${id?"":"disabled"}>
+                  <option value="">Sem vendedor selecionado</option>
+                  ${vendedorDivergente ? `<option value="${esc(equipe.vendedorId)}" selected>Vínculo desatualizado: selecione uma opção válida</option>` : ""}
                   ${vendedores.map(u=>`<option value="${esc(u.id)}" ${String(equipe.vendedorId)===String(u.id)?"selected":""}>${esc(u.nome || u.email || "Vendedor")}</option>`).join("")}
                 </select>
+                <p id="equipeGestaoVendedorAjuda">${id?"Somente vendedores já vinculados à equipe no cadastro. Este campo não transfere equipe, caixa ou carteira.":"Salve a equipe primeiro. A seleção não transfere vendedores de outra equipe."}</p>
               </div>
             </div>
           </div>
@@ -10518,17 +10532,22 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
     const usuarios = window.usuariosGestaoEquipeCache || [];
     const supervisor = usuarios.find(u => String(u.id) === String(supervisorId));
-    const vendedor = usuarios.find(u => String(u.id) === String(vendedorId));
+    const empresaId = tenantId();
+    const vinculoInvalido = "O vendedor não está vinculado a esta equipe no cadastro. Escolha um vendedor desta equipe ou deixe a seleção vazia. Nenhuma transferência foi feita.";
+    if(vendedorId && (!id || !empresaId)){
+      notificarIntegro(vinculoInvalido);
+      return;
+    }
 
     const data = {
-      clientePlataformaId: tenantId(),
+      clientePlataformaId: empresaId,
       nome,
       status,
       ativo: status === "ATIVA",
       supervisorId,
       supervisorNome: supervisor?.nome || supervisor?.email || "",
       vendedorId,
-      vendedorNome: vendedor?.nome || vendedor?.email || "",
+      vendedorNome: "",
       vendedoresIds: vendedorId ? [vendedorId] : [],
       diasTrabalho,
       regrasVenda:{
@@ -10557,7 +10576,24 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
     try{
       if(id){
-        await database.collection(COL_EQUIPES).doc(id).set(data,{merge:true});
+        const equipeRef = database.collection(COL_EQUIPES).doc(id);
+        await database.runTransaction(async tx=>{
+          const equipeSnap = await tx.get(equipeRef);
+          if(!equipeSnap.exists || equipeSnap.data().clientePlataformaId !== empresaId){
+            throw new Error("Equipe não encontrada na empresa ativa.");
+          }
+          const atuais = equipeSnap.data().vendedoresIds;
+          const membros = Array.isArray(atuais) ? atuais : [];
+          let vendedorNome = "";
+          if(vendedorId){
+            const vendedorSnap = await tx.get(database.collection(COL_USUARIOS).doc(vendedorId));
+            const vendedorAtual = vendedorSnap.exists ? vendedorSnap.data() : null;
+            if(!vendedorOperacionalDaEquipe(vendedorAtual,id,empresaId)) throw new Error(vinculoInvalido);
+            vendedorNome = vendedorAtual.nome || vendedorAtual.email || "";
+          }
+          const vendedoresIds = vendedorId ? [...new Set([...membros,vendedorId])] : membros;
+          tx.set(equipeRef,{...data,vendedorNome,vendedoresIds},{merge:true});
+        });
         await registrarLog("EDICAO_EQUIPE", `Equipe ${nome} editada.`, {equipeId:id});
       }else{
         data.criadoEm = new Date();
@@ -10570,6 +10606,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       await carregarEquipesGestao(true);
       renderListaEquipesGestao();
     }catch(e){
+      if(e?.message === vinculoInvalido){ notificarIntegro(vinculoInvalido); return; }
       console.error(e);
       notificarIntegro("Não foi possível salvar a equipe.");
     }
