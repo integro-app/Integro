@@ -430,6 +430,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
   const actions=context.IntegroControleFinanceiroUI;
   assert.equal(await actions.load(),true);
   assert.equal(badge.textContent,"1");
+  actions.openTab("aprovacoes");
   await actions.decideRequest("req-1","REJEITAR");
   assert.equal(sent.length,0,"motivo em branco não deve disparar a decisão");
   const approval=actions.decideRequest("req-1","APROVAR");
@@ -440,6 +441,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
   release({ok:true,status:"APROVADA"});
   await Promise.all([approval,repeat]);
   assert.match(panel.innerHTML,/APROVADA/);
+  assert.match(nodes.controleFinanceiroEmpresarialRoot.innerHTML, /data-cfe-view="aprovacoes">/);
   assert.doesNotMatch(panel.innerHTML,/decideRequest/);
   assert.equal(badge.hidden,true);
   assert.ok(notice.some(message=>/aprovada.*recarregar/i.test(message)));
