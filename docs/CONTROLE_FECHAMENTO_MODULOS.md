@@ -641,3 +641,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 - **Em homologação, sem publicação:** o filtro por nome aceita pesquisa sem acentos; o filtro numérico encontra documento e telefone com ou sem máscara, inclusive em leads sem ficha. Preservados escopo existente, filtros, layout e gravações.
 - **Evidência:** os dois testes novos falharam na versão anterior e passaram com a correção. Renderização da tabela e dos cards testada com dados sintéticos; cliente de outro vendedor ausente. 52 testes direcionados aprovados. Falta aceite em aparelho físico.
+
+### 14/12/2026 — Clientes: redistribuir lead devolvido sem vendedor
+
+- **Em homologação, sem publicação:** a transferência partia de um vendedor mesmo quando o lead devolvido não tinha mais vínculo, impedindo a redistribuição. A ausência de vendedor de origem agora é tratada, e a transferência do cadastro devolvido reabre o atendimento para o novo responsável. O fluxo de publicação existente observará o arquivo correspondente.
+- **Evidência:** regressão nova falhou na versão anterior com a origem vazia e passou após o ajuste. Nove integrações Auth/Firestore passaram com dados fictícios. Na nova integração, Master Local redistribuiu o lead, o novo vendedor recebeu o cadastro e um aviso, e o vendedor anterior e a outra empresa não conseguiram ler o cadastro. Sem alterações de dados reais.

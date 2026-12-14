@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/clientes-functions-deploy.yml"
       - "functions/v27-client-operations.js"
+      - "functions/v27-transferencias.js"
       - "functions/index.js"
       - "tests/clientes-backend.test.js"
       - "js/services/clientes-service.js"
@@ -28,7 +29,7 @@ jobs:
       - name: Verify entire application, including client transactions
         run: npm run verify
       - name: Validate functions syntax
-        run: node --check functions/v27-client-operations.js
+        run: node --check functions/v27-client-operations.js && node --check functions/v27-transferencias.js
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
