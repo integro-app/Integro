@@ -234,3 +234,42 @@ test("relatorios usam os campos de periodo da aba ativa e pagamentos do conjunto
   assert.match(ui, /\(state\.filters\.start\|\|state\.filters\.end\)&&!data/);
   assert.match(ui, /r=reportData\(rows\)\.r;summary\.addRows/);
 });
+
+test("baixa empresarial bloqueia clique simultâneo e reutiliza a chave após resposta perdida", async () => {
+  const vm = require("node:vm");
+  const nodes = new Map([["cfePagValor", {value:"30,00"}], ["cfeConfirmarBaixa", {}]]);
+  const payments = new Map();
+  let sends = 0, credits = 0, ids = 0, closed = 0;
+  const callable = async ({entrada}) => {
+    sends++;
+    if (!payments.has(entrada.operacaoId)) {
+      payments.set(entrada.operacaoId, entrada.valorPagoCentavos);
+      credits += entrada.valorPagoCentavos;
+    }
+    if (sends === 1) throw Object.assign(new Error("Resposta perdida"), {code:"functions/unavailable"});
+    return {data:{pagamentoId:"pagamento-qa"}};
+  };
+  const context = vm.createContext({
+    document:{getElementById:id => nodes.get(id), addEventListener() {}},
+    setTimeout() {},
+    crypto:{randomUUID:() => String(++ids)},
+    firebase:{functions() {}, app:() => ({functions:() => ({httpsCallable:() => callable})})},
+    IntegroModuloUtils:{closeDrawer() { closed++; }, notify() {}},
+    IntegroControleFinanceiro:{registrarPagamento() {}}
+  });
+  context.window=context;
+  vm.runInContext(paymentGuard, context);
+  vm.runInContext(ui, context);
+  const save=context.IntegroControleFinanceiroUI.savePayment;
+  await Promise.all([save("conta-qa"),save("conta-qa")]);
+  assert.equal(sends,1);
+  nodes.get("cfePagValor").value="35,00";
+  await save("conta-qa");
+  assert.equal(sends,1,"resposta incerta não autoriza nova baixa com dados alterados");
+  nodes.get("cfePagValor").value="30,00";
+  await save("conta-qa");
+  assert.equal(sends,2);
+  assert.equal(credits,3000);
+  assert.equal(payments.size,1);
+  assert.equal(closed,1);
+});
