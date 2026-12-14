@@ -1315,3 +1315,23 @@ test("perfis com acesso suspenso, desativado ou excluído não leem dados do pr�
     await assertFails(getDoc(caixaRef));
   }
 });
+
+
+test("sessão vinculada preserva entrada no painel e bloqueia leitura depois de revogar ou expirar", async () => {
+  const perfil = profiles.vendedor1;
+  const id = "sessao-homologacao";
+  const session = { id, clientePlataformaId: perfil.tenant, encerrada: false, expiresAtMs: Date.now() + 300000 };
+  const setSession = async value => testEnv.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "usuarios", perfil.uid), { ...userDoc(perfil), segurancaSessao: value });
+  });
+  const vinculado = testEnv.authenticatedContext(perfil.uid, { integroSessionId: id }).firestore();
+  const entry = db => doc(db, "caixas", "caixa_a_1");
+  await setSession(session);
+  await assertSucceeds(getDoc(entry(vinculado)));
+  await assertSucceeds(getDoc(doc(appDb(perfil), "usuarios", perfil.uid)));
+  await assertFails(getDoc(entry(appDb(perfil))));
+  await setSession({ ...session, encerrada: true });
+  await assertFails(getDoc(entry(vinculado)));
+  await setSession({ ...session, expiresAtMs: 1 });
+  await assertFails(getDoc(entry(vinculado)));
+});

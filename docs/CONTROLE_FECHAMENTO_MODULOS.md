@@ -23,6 +23,13 @@
 - **Não fechar formalmente M02 ainda:** faltam homologação autenticada de múltiplos perfis/empresas, teste de revogação em tempo real, comprovação do isolamento operacional e conferência de indicadores reais com estornos/atrasos. Evitar operações financeiras reais para homologar.
 - **Histórico:** menções anteriores neste documento a “sem deploy” ou “HTTP 503” descrevem etapas passadas, já superadas neste marco.
 
+### 13/12/2026 — M02/M03: revogação de sessão no Firestore
+
+- **Em homologação, não publicado:** [PR #121](https://github.com/integro-app/Integro/pull/121). Firestore exige sessão V27 válida nos perfis vinculados e mantém leitura do próprio perfil para autenticação e primeira senha. Storage não foi alterado.
+- **Evidência:** 65/65 testes emulando regras. Em navegador autenticado, primeira senha, troca de aparelho e redefinição por Master Local passaram. Requisição nova ao Firestore pelo aparelho anterior foi negada após revogação; exibição imediata de dados já carregados não foi certificada. Validar perfis legados e revisar antes de publicar.
+
+- **14/12 — candidato #126 sobre a base do CSV:** mantém a consulta ao próprio perfil no primeiro acesso e, ao receber confirmação do servidor de que outra sessão assumiu, encerra a tela anterior. Não altera as regras de Storage nem configurações de cobrança. Publicação pendente de aceite; conferir o Hosting e as regras de Firestore separadamente.
+
 ## 2. Mapa de todos os módulos
 
 Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de implementação, mas ainda não há fechamento pelo protocolo atual. A coluna "situação observada" é uma triagem, não uma certificação.

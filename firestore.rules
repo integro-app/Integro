@@ -117,6 +117,8 @@ service cloud.firestore {
       // Uma única leitura do perfil evita estourar o limite de avaliacao das Rules
       // em operações que validam caixa/ledger e permissões de supervisores.
       let usuarioAtual = userDoc();
+      let sessao = usuarioAtual.get("segurancaSessao", {});
+      let sessaoToken = isAuthenticated() ? request.auth.token.get("integroSessionId", "") : "";
       return isAuthenticated() &&
         exists(userPath()) &&
         usuarioAtual.get("authUid", "") == currentUid() &&
@@ -125,7 +127,13 @@ service cloud.firestore {
         usuarioAtual.get("ativo", true) != false &&
         usuarioAtual.get("excluido", false) != true &&
         !(usuarioAtual.get("status", "") in ["BLOQUEADO", "INATIVO", "SUSPENSO"]) &&
-        usuarioAtual.get("acessoLiberado", false) == true;
+        usuarioAtual.get("acessoLiberado", false) == true &&
+        ((!("segurancaSessao" in usuarioAtual) && sessaoToken == "") ||
+          (sessaoToken is string && sessaoToken.size() > 0 &&
+            sessao.get("id", "") == sessaoToken &&
+            sessao.get("clientePlataformaId", "") == usuarioAtual.get("clientePlataformaId", "") &&
+            sessao.get("encerrada", true) == false &&
+            sessao.get("expiresAtMs", 0) > request.time.toMillis()));
     }
 
 
@@ -612,6 +620,7 @@ service cloud.firestore {
       ) || canCreatePendingTenantUser(request.resource.data);
       allow update: if (
         isOwnActiveAuthProfile(resource.data) &&
+        isActiveUser() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nome", "nomeCompleto", "telefone", "fotoUrl", "atualizadoEm"]) &&
         request.resource.data.get("authUid", "") == resource.data.get("authUid", "") &&
         request.resource.data.get("clientePlataformaId", "") == resource.data.get("clientePlataformaId", "")
@@ -620,7 +629,7 @@ service cloud.firestore {
           isMasterGlobal() ||
           (isMasterLocal() && isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() &&
             isLocalProfile(resource.data) && isLocalProfile(request.resource.data) &&
-            unchanged(["authUid"]))
+            unchanged(["authUid", "segurancaSessao", "empresaBloqueada"]))
         )
       );
       allow delete: if false;
