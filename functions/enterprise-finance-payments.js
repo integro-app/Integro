@@ -139,7 +139,7 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
       }
     }
 
-    return db.runTransaction(async transaction => {
+    const gravarPagamento = async transaction => {
       const [contaSnap, pagamentoSnap] = await Promise.all([transaction.get(contaRef), transaction.get(pagamentoRef)]);
       if (!contaSnap.exists) erro("not-found", "Conta empresarial não encontrada.");
       const conta = { id: contaId, ...contaSnap.data() };
@@ -148,6 +148,8 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
 
       if (pagamentoSnap.exists) {
         const existente = pagamentoSnap.data() || {};
+        if (opcoes.aprovacaoInterna === true && texto(existente.aprovacaoSolicitacaoId) !== texto(opcoes.aprovacaoSolicitacaoId))
+          erro("already-exists", "O pagamento existente não pertence à solicitação de aprovação.");
         if (texto(existente.contaId) !== contaId || Number(existente.valorPagoCentavos || 0) !== valorPagoCentavos || texto(existente.clientePlataformaId) !== tenantId) erro("already-exists", "Conflito na chave idempotente deste pagamento.");
         return { ok: true, modo: "IDEMPOTENTE", pagamentoId, contaId, valorPagoCentavos, saldoCentavos: Number(conta.saldoCentavos || 0), status: texto(conta.status), saldoReprogramadoContaId: texto(existente.saldoReprogramadoContaId) };
       }
@@ -258,7 +260,9 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
         saldoAntesCentavos, saldoCentavos: saldoDepoisCentavos, status: novoStatus,
         diferencaQuitacaoCentavos, saldoReprogramadoContaId, pagamento
       };
-    });
+    };
+    // Quando a baixa é uma decisão, as duas gravações pertencem à mesma transação.
+    return opcoes.transaction ? gravarPagamento(opcoes.transaction) : db.runTransaction(gravarPagamento);
   }
 
   async function registrarPagamento(dadosRecebidos, contexto) { return executarPagamento(dadosRecebidos, contexto, { aprovacaoInterna:false }); }
