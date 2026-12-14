@@ -626,3 +626,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - **Reproduzido em homologação:** após confirmar uma nova venda, a aba Cobranças exibia a venda, mas recusava a baixa dizendo que não havia parcela disponível. A atualização parcial reutilizava a lista de parcelas lida antes da venda.
 - **Correção:** recarregar as parcelas sem cache no fluxo de confirmação da venda e atualizar Cobranças se o vendedor tiver mudado de aba durante a leitura. Permissões, transações e layout preservados.
 - **Evidência:** 20 testes focados passaram. No desktop com dados sintéticos: venda de R$ 100 com 20% de juros deixou carteira em R$ 120 e caixa em R$ 400; baixa de R$ 30 deixou carteira em R$ 90 e caixa em R$ 430; divergência de R$ 0,01 foi bloqueada e fechamento de R$ 430 persistiu. Não houve gravação ou aceite em produção.
+
+### 14/12/2026 — Caixa operacional: lançamentos do perfil Administrativo
+
+- **Em homologação, sem publicação:** Movimentações mantém o submenu aberto no celular, a gaveta aplica os filtros ao extrato e a consulta de Administrativo não apresenta ação de estorno. Nenhuma mudança de layout, regra do Firestore ou registro real.
+- **Evidência:** Chromium desktop e Android simulado, com autenticação e dados sintéticos nos emuladores. O menu abriu o extrato, exibiu R$ 12,49 de gasto e R$ 30,00 de ingresso, excluiu os R$ 99,00 de outra empresa, filtrou por responsável e abriu o detalhe sem edição, exclusão ou estorno. 39 regressões focadas e 888 testes automatizados aprovados. Pendente aceite e publicação.

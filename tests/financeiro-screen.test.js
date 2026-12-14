@@ -298,3 +298,39 @@ test("CSV do relatório operacional concilia com a tela apesar do filtro de lan�
   assert.equal(saldoCsv, app.state.summary.saldoCentavos);
   assert.equal(saldoCsv + app.state.boxes[0].saldoInicialCentavos, app.state.boxes[0].saldoAtualCentavos);
 });
+
+test("gaveta de lançamentos entrega os filtros à tela sem depender do texto do botão Buscar", async () => {
+  const vm = require("node:vm");
+  const file = fs.readFileSync(path.join(root, "js", "integro-filter-drawer.js"), "utf8");
+  const seller = { id: "finVendedor", value: "" };
+  const search = { id: "finBusca", value: "" };
+  let used;
+  const window = { IntegroFinanceiroUnificado: { readFilters: () => { used = [seller.value, search.value]; } } };
+  const instrumented = file.replace("global.IntegroFilterDrawer={scan,close,apply,", "global.IntegroFilterDrawer={scan,close,apply,execute,");
+  vm.runInNewContext(instrumented, {
+    window,
+    document: { readyState: "loading", addEventListener() {}, querySelectorAll: () => [] },
+    requestAnimationFrame() {}
+  });
+  const source = { matches: () => false, querySelectorAll: () => [{ textContent: "searchBuscar" }] };
+  await window.IntegroFilterDrawer.execute({ sources: [source] }, [
+    { original: seller, initial: { value: "" }, value: { value: "qa-alfa" } },
+    { original: search, initial: { value: "" }, value: { value: "despesa" } }
+  ]);
+  assert.deepEqual(used, ["qa-alfa", "despesa"]);
+});
+
+test("consulta administrativa não habilita estorno no detalhe nem no comando da tela", () => {
+  const vm = require("node:vm");
+  const window = {
+    IntegroModuloUtils: { access: () => ({ perfil }), can: () => true }
+  };
+  let perfil = "administrativo";
+  const code = financeiroUnificado.replace("  function canManageMovements()", "  global.canReverseLedger = canReverseLedger;\n  function canManageMovements()");
+  vm.runInNewContext(code, { window, document: { addEventListener() {} } });
+  assert.equal(window.canReverseLedger(), false);
+  perfil = "master_local";
+  assert.equal(window.canReverseLedger(), true);
+  assert.match(financeiroUnificado, /const canReverse = canReverseLedger\(\)/);
+  assert.match(financeiroUnificado, /if \(!canReverseLedger\(\) \|\| state\.locks\.has/);
+});

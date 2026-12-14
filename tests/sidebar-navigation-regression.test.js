@@ -688,3 +688,17 @@ test("Configurações oferece Cargos com a autorização e a rota existentes", (
   const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../js/integro-menu-categorias.js"), "utf8");
   assert.match(source, /if\(parent==='configuracoes'\)\{[\s\S]*?temAcessoModuloIntegro\?\.\('cargos'\)!==true[\s\S]*?key:'configuracoes:cargos'[\s\S]*?navegarEstruturaConfiguracoesIntegro\('cargos'\)/);
 });
+
+test("o fechamento legado do menu no master preserva expansão e mantém o fechamento de rotas", () => {
+  const script = read("master-local.html").match(/document\.addEventListener\('click', function\(ev\)\{\s*if\(!isMobile\(\)\) return;\s*const item = ev\.target\.closest[^]*?window\.toggleSidebar\(false\);[^]*?\n  \}\);/);
+  assert.ok(script);
+  let handler;
+  let closed = 0;
+  const window = { setTimeout: fn => fn(), toggleSidebar(value) { assert.equal(value, false); closed++; } };
+  vm.runInNewContext(script[0], { window, document: { addEventListener: (_, fn) => { handler = fn; } }, isMobile: () => true });
+  const target = { closest: selector => selector.includes("#sidebar") ? {} : null };
+  handler({ target, defaultPrevented: true });
+  assert.equal(closed, 0);
+  handler({ target, defaultPrevented: false });
+  assert.equal(closed, 1);
+});

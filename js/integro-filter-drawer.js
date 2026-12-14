@@ -94,6 +94,8 @@
         const ui=global.IntegroControleFinanceiroUI;for(const [source,target] of [["cfePremiumStatus","cfeStatusFiltro"],["cfePremiumStart","cfeInicio"],["cfePremiumEnd","cfeFim"]]){const original=document.getElementById(source),dest=document.getElementById(target);if(dest&&original)dest.value=original.value;}ui.readFilters();
       }else if(values.some(p=>p.original.id==="finPeriodo")&&global.IntegroFinanceiroUnificado){
         const period=values.find(p=>p.original.id==="finPeriodo").value.value;global.IntegroFinanceiroUnificado.setPeriod(period);if(period==="custom")global.IntegroFinanceiroUnificado.applyCustomPeriod();
+      }else if(values.some(p=>p.original.id==="finBusca")&&global.IntegroFinanceiroUnificado){
+        global.IntegroFinanceiroUnificado.readFilters();
       }else if(values.some(p=>p.original.id==="audSearch")&&global.IntegroAuditoriaUnificada){
         const ui=global.IntegroAuditoriaUnificada;ui.readFilters();ui.state.start=document.getElementById("audStart")?.value||"";ui.state.end=document.getElementById("audEnd")?.value||"";await ui.load();
       }else if(action)action.click();
