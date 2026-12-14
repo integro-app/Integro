@@ -45,6 +45,11 @@
     return U().can(`financeiro.${permission}`) || U().can(permission);
   }
 
+  function canReverseLedger() {
+    // O acesso de leitura do módulo não torna o Administrativo um operador de estorno.
+    return ["master_local", "financeiro", "supervisor"].includes(U().access().perfil) && can("estornar");
+  }
+
   function canManageMovements() {
     const profile = U().access().perfil;
     if (profile === "master_local") return true;
@@ -632,7 +637,7 @@
     const box = state.boxes.find(current => String(current.id) === String(item.caixaId));
     const openBox = box && ["ABERTO", "REABERTO"].includes(U().upper(box.status || box.statusCaixa));
     const editable = canManageMovements() && openBox && status === "CONFIRMADO" && ["INGRESSO", "GASTO", "RETIRADA"].includes(type);
-    const canReverse = can("estornar") && type !== "ESTORNO" && !["ESTORNADO", "CANCELADO"].includes(status);
+    const canReverse = canReverseLedger() && type !== "ESTORNO" && !["ESTORNADO", "CANCELADO"].includes(status);
     const actions = [];
     if (editable) {
       actions.push(`<button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openEditMovement('${U().esc(itemId)}')">Editar</button>`);
@@ -782,7 +787,7 @@
   }
 
   async function reverse(id) {
-    if (!can("estornar") || state.locks.has(`reverse:${id}`)) return;
+    if (!canReverseLedger() || state.locks.has(`reverse:${id}`)) return;
     const reason = global.prompt?.("Informe o motivo do estorno:") || "";
     if (!reason.trim()) return;
     state.locks.add(`reverse:${id}`);
