@@ -197,6 +197,18 @@
     el.className = `unified-status${message ? ` show ${type}` : ""}`;
   }
 
+  // O Administrativo já pode consultar movimentos, mas não a lista da coleção
+  // de usuários. Os nomes/filtros vêm apenas dos registros operacionais autorizados.
+  function responsaveisDosRegistros(entries, boxes, requests) {
+    const byId = new Map();
+    for (const item of [...entries, ...boxes, ...requests]) {
+      const id = String(item.vendedorId || item.vendedorAuthUid || item.usuarioId || "");
+      const nome = String(item.vendedorNome || item.solicitanteNome || "");
+      if (id && nome && !byId.has(id)) byId.set(id, { id, authUid: item.vendedorAuthUid || id, nome });
+    }
+    return [...byId.values()];
+  }
+
   let loadGeneration = 0;
   async function load() {
     const generation = ++loadGeneration;
@@ -207,6 +219,7 @@
     if (!svc || !database || !tenant) { setStatus("Financeiro indisponível: tenant ou serviço não carregado.", "err"); return false; }
     setStatus("Carregando dados financeiros reais...");
     const period = currentPeriod();
+    const perfilAdministrativo = U().access().perfil === "administrativo";
     try {
       const options = { dataInicio: period.start, dataFim: period.end, clientePlataformaId: tenant, db: database };
       const ledger = svc.listarLancamentosPorPeriodo(options);
@@ -215,7 +228,7 @@
         svc.calcularResumoFinanceiroPeriodo(options, ledger),
         U().queryTenant(global.CONFIG?.COLECOES?.CAIXAS || "caixas", { limit: 1000 }),
         U().queryTenant("fechamentos_caixa", { limit: 1000 }),
-        U().queryTenant(global.CONFIG?.COLECOES?.USUARIOS || "usuarios", { limit: 500 }),
+        perfilAdministrativo ? [] : U().queryTenant(global.CONFIG?.COLECOES?.USUARIOS || "usuarios", { limit: 500 }),
         U().queryTenant(global.CONFIG?.COLECOES?.EQUIPES || "equipes", { limit: 300 }),
         U().queryTenant("categoriasMovimentacao", { limit: 500 }),
         U().queryTenant("solicitacoes", { limit: 2500 })
@@ -225,7 +238,7 @@
       state.summary = summary || { totalCreditosCentavos: 0, totalDebitosCentavos: 0, saldoCentavos: 0, porTipo: {} };
       state.boxes = boxes || [];
       state.closings = closings || [];
-      state.users = users || [];
+      state.users = perfilAdministrativo ? responsaveisDosRegistros(state.entries, state.boxes, requests || []) : (users || []);
       state.teams = teams || [];
       state.categories = categories || [];
       state.requests = (requests || []).filter(isFinancialRequest);
