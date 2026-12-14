@@ -397,3 +397,52 @@ test("fila de aprovações consulta somente vínculos permitidos, deduplica e or
   await serviceApi.listarSolicitacoes({todas:true});
   assert.deepEqual(used.at(-1), [["clientePlataformaId","==","tenant"]]);
 });
+
+test("aprovação empresarial impede duplo envio e mantém decisão confirmada se a lista não recarregar", async () => {
+  const vm = require("node:vm");
+  const notice = [], sent = [];
+  const panel = {innerHTML:""};
+  const badge = {hidden:true,textContent:""};
+  const nodes = {
+    financeiro:{classList:{contains:()=>true}},
+    controleFinanceiroEmpresarialRoot:{},
+    cfeAprovacoes:panel,
+    cfeAprovacoesPendentes:badge,
+    cfeRejectReason:{value:" "}
+  };
+  let queueFails=false, release;
+  const service = new Proxy({
+    listarSolicitacoes() {
+      if (queueFails) throw new Error("Sem conexão para atualizar a fila");
+      return [{id:"req-1",status:"PENDENTE",tipo:"EDICAO",contaId:"conta-1"}];
+    }
+  }, {get:(target,key)=>target[key] || (()=>[])});
+  const context = vm.createContext({
+    document:{getElementById:id=>nodes[id],addEventListener(){},querySelectorAll:()=>[],dispatchEvent(){}},
+    CustomEvent:class {},console:{error(){}},
+    usuarioLogado:{tipoUsuario:"master_local",authUid:"master-qa",clientePlataformaId:"tenant-qa"},
+    IntegroControleFinanceiro:service,
+    IntegroV27FinanceWorkflows:{tenant:()=>"tenant-qa",decidir(...args){sent.push(args);return new Promise(resolve=>{release=resolve;});}},
+    IntegroModuloUtils:{closeDrawer(){},notify(message){notice.push(message);}}
+  });
+  context.window=context;
+  vm.runInContext(ui,context);
+  const actions=context.IntegroControleFinanceiroUI;
+  assert.equal(await actions.load(),true);
+  assert.equal(badge.textContent,"1");
+  await actions.decideRequest("req-1","REJEITAR");
+  assert.equal(sent.length,0,"motivo em branco não deve disparar a decisão");
+  const approval=actions.decideRequest("req-1","APROVAR");
+  const repeat=actions.decideRequest("req-1","APROVAR");
+  assert.equal(sent.length,1,"uma solicitação em andamento deve emitir uma única decisão");
+  assert.match(panel.innerHTML,/Enviando decisão/);
+  queueFails=true;
+  release({ok:true,status:"APROVADA"});
+  await Promise.all([approval,repeat]);
+  assert.match(panel.innerHTML,/APROVADA/);
+  assert.doesNotMatch(panel.innerHTML,/decideRequest/);
+  assert.equal(badge.hidden,true);
+  assert.ok(notice.some(message=>/aprovada.*recarregar/i.test(message)));
+  await actions.decideRequest("req-1","APROVAR");
+  assert.equal(sent.length,1,"falha ao reler não torna pendente uma decisão já confirmada");
+});

@@ -658,3 +658,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - **Em homologação, sem publicação:** o diagnóstico de caixa encerrado chamava a conferência operacional do vendedor, o que podia impedir a leitura de caixas antigos ou comparar com a carteira atual. O diagnóstico histórico consulta o fechamento gravado, confronta com os lançamentos e distingue valor esperado, informado, diferença e ausência de registro. Para caixa aberto, o fluxo de conferência continua o mesmo.
 - **Evidência:** três regressões financeiras falharam no código anterior (vendedor antigo indisponível, fechamento ausente e valor zero); passaram após a correção. A tela também foi testada: R$ 0,00 não vira ausência e fechamento ausente não é exibido como conferido. 101 verificações direcionadas passaram. Somente dados fictícios; não houve alteração de saldo, fechamento, permissão ou lançamento.
 - **Próximo passo:** publicar a correção e, em etapa separada e autorizada, conferir caixas reais de uma empresa e período definidos, somente em leitura.
+
+### 14/12/2026 — M15: retorno de aprovação no Financeiro Empresarial
+
+- Em homologação: a tela de Aprovações não bloqueava reenvio enquanto a decisão era processada, e o contador podia ficar desatualizado após a carga. Agora mostra envio em andamento, atualiza o contador e não reabre uma solicitação confirmada quando falha a releitura da fila. Rejeição sem motivo não é enviada. Permissões e transações de servidor ficam inalteradas.
+- Evidência: a regressão reproduziu a falha no código anterior e passou após a correção. 31 verificações focadas e 897 testes do verificador do projeto aprovados. Sem alterações de configuração, pagamentos ou registros reais.
+- Pendente: publicação da versão autorizada e aceite conjunto com os demais fluxos. Confirmação simultânea em sessões diferentes não faz parte deste ajuste de tela.
