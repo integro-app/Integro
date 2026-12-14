@@ -43,9 +43,10 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     if (!target || text(target.clientePlataformaId) !== tenantId || !active(target)) error("failed-precondition", "Responsável selecionado está inativo ou fora da empresa.");
     return target;
   }
-  async function accountById(id, tenantId) {
+  async function accountById(id, tenantId, transaction = null) {
     const accountId = text(id); if (!accountId || accountId.includes("/")) error("invalid-argument", "Conta inválida.");
-    const snap = await db.collection("financeiro_contas").doc(accountId).get();
+    const ref = db.collection("financeiro_contas").doc(accountId);
+    const snap = await (transaction ? transaction.get(ref) : ref.get());
     if (!snap.exists) error("not-found", "Conta financeira não encontrada.");
     const account = { id: accountId, ...snap.data() };
     if (text(account.clientePlataformaId) !== tenantId) error("permission-denied", "Conta fora da empresa atual.");
@@ -139,37 +140,45 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
   async function decide(data, context) {
     const { uid, user, tenantId } = await session(context); if (!canApprove(user)) error("permission-denied", "Usuário sem permissão de aprovação financeira.");
     const requestId = text(data?.solicitacaoId); if (!requestId || requestId.includes("/")) error("invalid-argument", "Solicitação inválida.");
-    const ref = db.collection("financeiro_solicitacoes").doc(requestId); const snap = await ref.get(); if (!snap.exists) error("not-found", "Solicitação não encontrada.");
-    const req = { id:requestId, ...snap.data() }; if (text(req.clientePlataformaId) !== tenantId) error("permission-denied", "Solicitação fora da empresa atual."); if (norm(req.status) !== "PENDENTE") error("failed-precondition", "Solicitação já foi decidida.");
     const decision = norm(data?.decisao); if (!["APROVAR","REJEITAR"].includes(decision)) error("invalid-argument", "Decisão inválida.");
     const reason = text(data?.motivo); if (decision === "REJEITAR" && reason.length < 3) error("invalid-argument", "Informe o motivo da rejeição.");
-    const account = await accountById(req.contaId, tenantId);
-    let pagamentoAprovado = null;
-    if (decision === "APROVAR" && norm(req.tipo) === "PAGAMENTO_RETROATIVO") {
-      if (!pagamentosFinanceirosEmpresariais?.registrarPagamentoAprovado) error("failed-precondition", "Serviço de pagamento aprovado indisponível.");
-      pagamentoAprovado = await pagamentosFinanceirosEmpresariais.registrarPagamentoAprovado(req.pagamentoEntrada || {}, context, {
-        aprovacaoSolicitacaoId:requestId, solicitanteOriginalAuthUid:text(req.solicitanteAuthUid), solicitanteOriginalNome:text(req.solicitanteNome),
-        aprovadoPorAuthUid:uid, aprovadoPorNome:text(user.nome || user.nomeCompleto || user.email)
-      });
-    }
-    const batch = db.batch();
-    if (decision === "APROVAR") {
-      if (norm(req.tipo) === "ATRIBUICAO") batch.set(db.collection("financeiro_contas").doc(account.id), { responsavelAuthUid:req.responsavelNovoAuthUid, responsavelNome:req.responsavelNovoNome, responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atribuicaoStatus:"APROVADA", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
-      else if (["CANCELAMENTO","EXCLUSAO"].includes(norm(req.tipo))) {
-        if(Number(account.valorPagoCentavos||0)>0)error("failed-precondition","Lançamento com pagamento não pode ser cancelado.");
-        batch.set(db.collection("financeiro_contas").doc(account.id),{status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:text(req.motivo||"Cancelamento aprovado"),canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText(),atualizadoEm:ts(),atualizadoEmTexto:nowText()},{merge:true});
-      } else if (norm(req.tipo) === "PAGAMENTO_RETROATIVO") {
-        // O pagamento já foi aplicado de forma idempotente pelo serviço seguro acima.
-      } else {
-        const patch = safePatch(req.patch || {}); if (patch.valorCentavos !== undefined) { const paid=Number(account.valorPagoCentavos||0); if(Number(patch.valorCentavos)<paid) error("failed-precondition","Valor não pode ser menor que o já pago."); patch.saldoCentavos=Number(patch.valorCentavos)-paid; }
-        batch.set(db.collection("financeiro_contas").doc(account.id), { ...patch, atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
+    const ref = db.collection("financeiro_solicitacoes").doc(requestId);
+    return db.runTransaction(async tx => {
+      const snap = await tx.get(ref); if (!snap.exists) error("not-found", "Solicitação não encontrada.");
+      const req = { id:requestId, ...snap.data() }; if (text(req.clientePlataformaId) !== tenantId) error("permission-denied", "Solicitação fora da empresa atual."); if (norm(req.status) !== "PENDENTE") error("failed-precondition", "Solicitação já foi decidida.");
+      const account = await accountById(req.contaId, tenantId, tx);
+      let pagamentoAprovado = null;
+      const retroativo = norm(req.tipo) === "PAGAMENTO_RETROATIVO";
+      if (retroativo && decision === "REJEITAR") {
+        const aplicado = await tx.get(db.collection("financeiro_pagamentos").where("aprovacaoSolicitacaoId", "==", requestId).limit(1));
+        if (!aplicado.empty) error("failed-precondition", "Já existe uma baixa vinculada. Confira a solicitação antes de rejeitar.");
       }
-    } else if (norm(req.tipo) === "ATRIBUICAO") batch.set(db.collection("financeiro_contas").doc(account.id), { responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atribuicaoStatus:"REJEITADA", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
-    batch.set(ref, { status:decision === "APROVAR" ? "APROVADA" : "REJEITADA", decisaoPorAuthUid:uid, decisaoPorNome:text(user.nome || user.email), motivoDecisao:reason, pagamentoId:text(pagamentoAprovado?.pagamentoId), decididoEmTexto:nowText(), decididoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts() }, { merge:true });
-    const requester = text(req.solicitanteAuthUid); if (requester) batch.set(notifyRef(requester, `${requestId}_decision`), notification(tenantId, requester, { tipo:decision === "APROVAR" ? "FINANCEIRO_APROVADO" : "FINANCEIRO_REJEITADO", titulo:decision === "APROVAR" ? "Solicitação aprovada" : "Solicitação rejeitada", mensagem:decision === "APROVAR" ? `A solicitação sobre ${account.descricao || "o lançamento"} foi aprovada.` : `A solicitação foi rejeitada: ${reason}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId }), { merge:true });
-    if (decision === "APROVAR" && norm(req.tipo) === "ATRIBUICAO" && req.responsavelNovoAuthUid) batch.set(notifyRef(req.responsavelNovoAuthUid, `${requestId}_assigned`), notification(tenantId, req.responsavelNovoAuthUid, { tipo:"FINANCEIRO_ATRIBUIDO", titulo:"Lançamento atribuído a você", mensagem:`${account.descricao || "Um lançamento"} agora está sob sua responsabilidade.`, entidadeId:account.id }), { merge:true });
-    batch.set(db.collection("financeiro_auditoria").doc(`audit_${idSafe(requestId)}_${Date.now()}`), { clientePlataformaId:tenantId, acao:`SOLICITACAO_${decision}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId, antes:req, depois:{...req,status:decision}, usuarioAuthUid:uid, usuarioNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts() });
-    await batch.commit(); return { ok:true, status:decision === "APROVAR" ? "APROVADA" : "REJEITADA" };
+      if (decision === "APROVAR" && retroativo) {
+        if (text(req.pagamentoEntrada?.contaId) !== text(req.contaId)) error("failed-precondition", "Conta da baixa não corresponde à solicitação.");
+        if (!pagamentosFinanceirosEmpresariais?.registrarPagamentoAprovado) error("failed-precondition", "Serviço de pagamento aprovado indisponível.");
+        pagamentoAprovado = await pagamentosFinanceirosEmpresariais.registrarPagamentoAprovado(req.pagamentoEntrada || {}, context, {
+          transaction:tx, aprovacaoSolicitacaoId:requestId, solicitanteOriginalAuthUid:text(req.solicitanteAuthUid), solicitanteOriginalNome:text(req.solicitanteNome),
+          aprovadoPorAuthUid:uid, aprovadoPorNome:text(user.nome || user.nomeCompleto || user.email)
+        });
+      }
+      if (decision === "APROVAR") {
+        if (norm(req.tipo) === "ATRIBUICAO") tx.set(db.collection("financeiro_contas").doc(account.id), { responsavelAuthUid:req.responsavelNovoAuthUid, responsavelNome:req.responsavelNovoNome, responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atribuicaoStatus:"APROVADA", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
+        else if (["CANCELAMENTO","EXCLUSAO"].includes(norm(req.tipo))) {
+          if(Number(account.valorPagoCentavos||0)>0)error("failed-precondition","Lançamento com pagamento não pode ser cancelado.");
+          tx.set(db.collection("financeiro_contas").doc(account.id),{status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:text(req.motivo||"Cancelamento aprovado"),canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText(),atualizadoEm:ts(),atualizadoEmTexto:nowText()},{merge:true});
+        } else if (norm(req.tipo) === "PAGAMENTO_RETROATIVO") {
+          // O pagamento foi preparado na mesma transação pelo serviço acima.
+        } else {
+          const patch = safePatch(req.patch || {}); if (patch.valorCentavos !== undefined) { const paid=Number(account.valorPagoCentavos||0); if(Number(patch.valorCentavos)<paid) error("failed-precondition","Valor não pode ser menor que o já pago."); patch.saldoCentavos=Number(patch.valorCentavos)-paid; }
+          tx.set(db.collection("financeiro_contas").doc(account.id), { ...patch, atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
+        }
+      } else if (norm(req.tipo) === "ATRIBUICAO") tx.set(db.collection("financeiro_contas").doc(account.id), { responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atribuicaoStatus:"REJEITADA", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
+      tx.set(ref, { status:decision === "APROVAR" ? "APROVADA" : "REJEITADA", decisaoPorAuthUid:uid, decisaoPorNome:text(user.nome || user.email), motivoDecisao:reason, pagamentoId:text(pagamentoAprovado?.pagamentoId), decididoEmTexto:nowText(), decididoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts() }, { merge:true });
+      const requester = text(req.solicitanteAuthUid); if (requester) tx.set(notifyRef(requester, `${requestId}_decision`), notification(tenantId, requester, { tipo:decision === "APROVAR" ? "FINANCEIRO_APROVADO" : "FINANCEIRO_REJEITADO", titulo:decision === "APROVAR" ? "Solicitação aprovada" : "Solicitação rejeitada", mensagem:decision === "APROVAR" ? `A solicitação sobre ${account.descricao || "o lançamento"} foi aprovada.` : `A solicitação foi rejeitada: ${reason}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId }), { merge:true });
+      if (decision === "APROVAR" && norm(req.tipo) === "ATRIBUICAO" && req.responsavelNovoAuthUid) tx.set(notifyRef(req.responsavelNovoAuthUid, `${requestId}_assigned`), notification(tenantId, req.responsavelNovoAuthUid, { tipo:"FINANCEIRO_ATRIBUIDO", titulo:"Lançamento atribuído a você", mensagem:`${account.descricao || "Um lançamento"} agora está sob sua responsabilidade.`, entidadeId:account.id }), { merge:true });
+      tx.set(db.collection("financeiro_auditoria").doc(`audit_${idSafe(requestId)}_${Date.now()}`), { clientePlataformaId:tenantId, acao:`SOLICITACAO_${decision}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId, antes:req, depois:{...req,status:decision === "APROVAR" ? "APROVADA" : "REJEITADA"}, usuarioAuthUid:uid, usuarioNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts() });
+      return { ok:true, status:decision === "APROVAR" ? "APROVADA" : "REJEITADA" };
+    });
   }
 
   async function reversePayment(data, context) {

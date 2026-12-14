@@ -1,0 +1,36 @@
+name: Deploy seguro - Aprovações do Financeiro Empresarial
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/financeiro-aprovacoes-functions-deploy.yml"
+      - "functions/v27-finance-workflows.js"
+      - "functions/enterprise-finance-payments.js"
+permissions:
+  contents: read
+concurrency:
+  group: integro-financeiro-aprovacoes-functions
+  cancel-in-progress: false
+jobs:
+  validar_publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm --prefix functions ci
+      - name: Verificar aprovações com dados fictícios
+        run: npx --yes firebase-tools@latest emulators:exec --only auth,firestore --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test tests/financeiro-aprovacoes-emulator.integration.test.js"
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Atualizar somente as duas funções afetadas
+        run: npx firebase deploy --only functions:decidirSolicitacaoFinanceiraV27,functions:registrarPagamentoFinanceiroEmpresarial --project integro-novo --non-interactive
