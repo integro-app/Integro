@@ -501,6 +501,20 @@
     return indicacoesConsultaEmAndamento;
   }
 
+  function normalizarTextoPesquisaCliente(valor) {
+    return texto(valor).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+  }
+
+  function criterioPesquisaCliente() {
+    const termo = normalizarTextoPesquisaCliente(document.getElementById("buscaClientesVendedorInput")?.value);
+    const digitos = /^[\d\s().+\/-]+$/.test(termo) ? termo.replace(/\D/g, "") : "";
+    return (nomes, contatos) => !termo || (
+      digitos
+        ? contatos.some(valor => texto(valor).replace(/\D/g, "").includes(digitos))
+        : normalizarTextoPesquisaCliente(nomes.join(" ")).includes(termo)
+    );
+  }
+
   function indicacoesSemClienteVisivel() {
     const usuario = usuarioAtual || State.getUsuario?.() || {};
     const uid = texto(window.firebase?.auth?.()?.currentUser?.uid || usuario.authUid || usuario.uid);
@@ -513,7 +527,7 @@
     const idsIndicacao = new Set(clientes.flatMap(c => [c.indicacaoId,c.leadId]).filter(Boolean).map(String));
     const documentos = new Set(clientes.map(c=>texto(c.documentoNormalizado||c.documento||c.cpfCnpj).replace(/\D/g,"")).filter(Boolean));
     const telefone = new Set(clientes.map(c=>texto(c.telefoneNormalizado||c.telefonePrincipal||c.telefone).replace(/\D/g,"")).filter(Boolean));
-    const busca = texto(document.getElementById("buscaClientesVendedorInput")?.value).toLowerCase();
+    const corresponde = criterioPesquisaCliente();
     const rapidos = filtroRapidoClientesVendedor;
     return indicacoesRecebidasDaCarteira.filter(lead => {
       if (idsIndicacao.has(texto(lead.id)) || idsCliente.has(texto(lead.clienteOperacionalId||lead.clienteId))) return false;
@@ -526,8 +540,9 @@
       if (rapidos === "atendimento" && !["EM_ATENDIMENTO","TENTATIVA_CONTATO"].includes(status)) return false;
       if (rapidos === "retorno" && status !== "RETORNO_AGENDADO") return false;
       if (rapidos === "encerrados" && !["NAO_CONVERTIDA","NAO_CONVERTIDO","RECUSADA","RECUSADO","SEM_RETORNO"].includes(status)) return false;
-      const base = [lead.nomeClienteSnapshot,lead.nomeCliente,lead.nome,documento,numero].join(" ").toLowerCase();
-      return !busca || base.includes(busca);
+      return corresponde([lead.nomeClienteSnapshot, lead.nomeCliente, lead.nome], [
+        documento, lead.documentoCliente, lead.documento, numero, lead.telefoneCliente, lead.telefone
+      ]);
     });
   }
 
@@ -648,7 +663,7 @@
   }
 
   function clientesFiltradosVendedor() {
-    const termo = texto(document.getElementById("buscaClientesVendedorInput")?.value).toLowerCase();
+    const corresponde = criterioPesquisaCliente();
     const filtros = filtrosClientesVendedor();
     return clientesDoVendedor().filter(cliente => {
       const ativo = clientePossuiVendaAtiva(cliente);
@@ -663,8 +678,11 @@
       if (filtros.dataFim && dataCliente && dataCliente > filtros.dataFim) return false;
       if (filtros.algum && !((filtros.leads && veioLeads) || (filtros.criados && criado) || (filtros.ativos && ativo) || (filtros.inativos && inativo))) return false;
       if (!aplicaFiltroRapidoCliente(cliente)) return false;
-      const busca = [cliente.nome, cliente.nomeCompleto, cliente.apelido, cliente.documento, cliente.cpfCnpj, cliente.telefone, cliente.telefonePrincipal, cliente.celular].join(" ").toLowerCase();
-      return !termo || busca.includes(termo);
+      return corresponde([cliente.nome, cliente.nomeCompleto, cliente.apelido], [
+        cliente.documento, cliente.cpfCnpj, cliente.documentoNormalizado,
+        cliente.telefone, cliente.telefonePrincipal, cliente.celular, cliente.telefoneNormalizado,
+        ...(Array.isArray(cliente.telefonesNormalizados) ? cliente.telefonesNormalizados : [])
+      ]);
     }).sort((a, b) => texto(a.apelido || a.nome || a.nomeCompleto).localeCompare(texto(b.apelido || b.nome || b.nomeCompleto), "pt-BR"));
   }
 

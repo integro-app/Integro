@@ -221,3 +221,45 @@ test("notificação abre lead exato do vendedor e inicia atendimento com valida�
   assert.match(vendedor, /abrirDrawerCliente\(clienteId\)/);
   assert.match(indicacoes, /statusAtendimento:\s*"EM_ATENDIMENTO"/);
 });
+
+function telaBuscaVendedor() {
+  const vm = require('node:vm');
+  const busca = { value: '' };
+  const tela = { children: [], dataset: {}, querySelector: () => null, querySelectorAll: () => [] };
+  const usuario = { authUid: 'vendedor-qa', clientePlataformaId: 'tenant-qa' };
+  const clientes = [
+    { id: 'cliente-qa', vendedorAuthUid: 'vendedor-qa', clientePlataformaId: 'tenant-qa', nome: 'João da Conceição QA', documento: '123.456.789-00', telefonePrincipal: '(11) 98888-7766' },
+    { id: 'outro-qa', vendedorAuthUid: 'outro-vendedor', clientePlataformaId: 'tenant-qa', nome: 'João Oculto QA', telefonePrincipal: '(11) 98888-7766' }
+  ];
+  const lead = { id: 'lead-qa', nomeCliente: 'Márcia de Sá QA', vendedorAuthUid: 'vendedor-qa', clientePlataformaId: 'tenant-qa', documentoNormalizado: '30000000001', telefoneNormalizado: '11900002001', statusIndicacao: 'ATRIBUIDA' };
+  const query = { where: () => query, limit: () => query, get: async () => ({ docs: [{ id: lead.id, data: () => lead }] }) };
+  const window = { db: { collection: () => query }, IntegroAcesso: { acessoUsuario: () => ({ perfil: 'vendedor' }) }, IntegroIndicacoes: { usuarioNoEscopoIndicacao: () => true } };
+  const document = { addEventListener() {}, getElementById(id) { return id === 'clientes' ? tela : id === 'buscaClientesVendedorInput' ? busca : null; } };
+  vm.runInNewContext(js, { window, document, State: { getUsuario: () => usuario, getClientes: () => clientes }, MutationObserver: class { observe() {} }, setTimeout() {}, console });
+  return { abrir: aba => window.trocarAbaClientesVendedor(aba), buscar(termo) { busca.value = termo; window.executarPesquisaClientesVendedor(); }, html: () => tela.innerHTML };
+}
+
+test('busca do vendedor encontra a carteira por nome sem acento, CPF e telefone com ou sem máscara', () => {
+  const ui = telaBuscaVendedor();
+  ui.abrir('carteira');
+  for (const termo of ['joao da conceicao', '12345678900', '123.456.789-00', '11988887766', '(11) 98888-7766']) {
+    ui.buscar(termo);
+    const html = ui.html();
+    assert.match(html, /vendedor-clientes-table[\s\S]*João da Conceição QA/, 'tabela: ' + termo);
+    assert.match(html, /vendedor-clientes-mobile[\s\S]*João da Conceição QA/, 'cards: ' + termo);
+    assert.doesNotMatch(html, /João Oculto QA/);
+  }
+  ui.buscar('XYZ11988887766');
+  assert.match(ui.html(), /Nenhum resultado encontrado/);
+});
+
+test('busca do vendedor encontra leads sem ficha por nome e números formatados', async () => {
+  const ui = telaBuscaVendedor();
+  ui.abrir('leads');
+  for (const termo of ['marcia de sa', '300.000.000-01', '(11) 90000-2001']) {
+    ui.buscar(termo);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.match(ui.html(), /Márcia de Sá QA/, termo);
+    assert.doesNotMatch(ui.html(), /João da Conceição QA|João Oculto QA/);
+  }
+});
