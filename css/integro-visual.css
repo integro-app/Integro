@@ -215,7 +215,7 @@ html body[data-integro-page] #integroSidebarMenu :is(.menu-item,.iv-nav-child) {
 html body[data-integro-page] #integroSidebarMenu button:focus-visible { outline:2px solid #ffbd66; outline-offset:2px; }
 html body[data-integro-page] :is(.integro-shared-surface,.screen,.unified-profile-module) :is(.integro-shared-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.vendedor-operacao-tabs,[data-dashboard-navigation]).iv-in-sidebar,
 html body[data-integro-page] .screen .movu-tabs.iv-in-sidebar { display:none !important; }
-html body[data-integro-page] .sidebar.collapsed #integroSidebarMenu .iv-sidebar-children { display:none !important; }
+html body[data-integro-page]:not(.integro-desktop-nav-ready) .sidebar.collapsed #integroSidebarMenu .iv-sidebar-children { display:none !important; }
 
 html body[data-integro-page] #integroSidebarMenu .iv-nav-child .material-symbols-rounded { width:20px; text-align:center; }
 

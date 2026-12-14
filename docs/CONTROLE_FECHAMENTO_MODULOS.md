@@ -60,6 +60,10 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 - Em homologação: arquivos gerados e reabertos com dados sintéticos. Não publicado; aceite em ambiente real e demais relatórios continuam pendentes.
 - Comparativo: as baixas são somadas nas datas do respectivo intervalo; estornos não entram. Sem movimento no período anterior, a interface informa que não há base, sem exibir percentual enganoso.
 
+### M22 — Abertura de submenus no desktop (13/12/2026)
+
+- A regra do menu antigo escondia os submenus mesmo quando o menu atual marcava o grupo como expandido. A interface passa a respeitar o controle desktop atual, mantendo a regra antiga onde ele não está ativo. Sem alterações a dados, permissões ou ações de menu.
+
 ### M06 — Dashboard do Vendedor: experiência desktop/mobile (20/11/2026)
 
 - **Correção de causa-raiz (20/11):** o master-local.html ainda reservava 54px e margem de 14px para o cabeçalho global contendo apenas o sino, além de forçar display:grid para o vendedor. O cabeçalho passa a ficar oculto nesse perfil, preservando notificações no menu, e o Dashboard tem padding superior de 16px no desktop, mantendo a distância de segurança do cabeçalho mobile. A versão do vendedor-unificado.js foi renovada no HTML principal. Pendente homologação visual autenticada.
