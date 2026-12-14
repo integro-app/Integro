@@ -156,8 +156,106 @@
   async function ensurePdf(){if(global.IntegroSimplePdf)return;await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="js/utils/simple-pdf.js?v=20260817-v27-2";s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}
   async function ensureExcel(){if(global.ExcelJS)return;await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="js/vendor/exceljs.min.js";s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}
   function openExport(){if(!access().canExport){notify("Exportação disponível ao Responsável Financeiro, Gerente ou Master Local.","err");return;}U().openDrawer("Exportar relatório","Escolha o formato.",`<div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportPdf()">PDF</button><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportExcel()">Excel</button></div>`);}
-  async function exportPdf(){try{await ensurePdf();const rows=filteredAccounts(),lines=[`Emitido em: ${new Date().toLocaleString("pt-BR")}`,`Periodo: ${state.filters.start||"inicio"} a ${state.filters.end||"hoje"}`,"",...rows.map(a=>`${a.tipoMovimento==="RECEBER"?"RECEBER":"PAGAR"} | ${a.descricao} | ${a.vencimento} | ${money(a.valorCentavos)} | ${labelStatus(statusOf(a))}`)];global.IntegroSimplePdf.download("INTEGRO - Relatorio Financeiro",lines,`integro-financeiro-${today()}.pdf`);await S().registrarExportacao("PDF",state.filters,rows.length);notify("PDF gerado.");}catch(e){notify(e.message,"err");}}
-  async function exportExcel(){try{await ensureExcel();const rows=filteredAccounts(),wb=new global.ExcelJS.Workbook(),summary=wb.addWorksheet("Resumo"),details=wb.addWorksheet("Detalhado"),r=reportData(rows).r;summary.addRows([["ÍNTEGRO - Controle Financeiro"],["Emitido em",new Date().toLocaleString("pt-BR")],["Em aberto",r.totalAbertoCentavos/100],["A pagar",r.aPagarCentavos/100],["A receber",r.aReceberCentavos/100],["Pago",r.totalPagoCentavos/100]]);details.columns=[{header:"Tipo",key:"tipo"},{header:"Descrição",key:"descricao",width:35},{header:"Fornecedor",key:"fornecedor",width:25},{header:"Categoria",key:"categoria",width:22},{header:"Centro de custo",key:"centro",width:22},{header:"Vencimento",key:"vencimento"},{header:"Valor",key:"valor"},{header:"Pago",key:"pago"},{header:"Saldo",key:"saldo"},{header:"Status",key:"status"}];rows.forEach(a=>details.addRow({tipo:a.tipoMovimento||"PAGAR",descricao:a.descricao,fornecedor:a.fornecedorNome,categoria:a.categoriaNome,centro:a.centroCustoNome,vencimento:a.vencimento,valor:Number(a.valorCentavos||0)/100,pago:Number(a.valorPagoCentavos||0)/100,saldo:Number(a.saldoCentavos||0)/100,status:labelStatus(statusOf(a))}));const buffer=await wb.xlsx.writeBuffer(),blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`integro-financeiro-${today()}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);await S().registrarExportacao("EXCEL",state.filters,rows.length);notify("Excel gerado.");}catch(e){notify(e.message,"err");}}
+  function exportSnapshot() {
+    if (!access().canExport) throw new Error("Exportação disponível ao Responsável Financeiro, Gerente ou Master Local.");
+    const user = currentUser();
+    const tenant = String(user.clientePlataformaId || "").trim();
+    const uid = authUid();
+    if (!uid || !tenant) throw new Error("Abra o relatório com uma empresa e uma sessão válidas.");
+    const filters = { ...state.filters };
+    const rows = filteredAccounts().map(account => ({ ...account }));
+    const { payments, r } = reportData(rows);
+    if ([...rows, ...payments].some(item => item.clientePlataformaId !== tenant)) {
+      throw new Error("A empresa ativa mudou. Atualize o relatório antes de exportar.");
+    }
+    return {
+      uid, tenant, filters, rows, total: r,
+      operator: user.nome || user.nomeCompleto || user.email || uid,
+      issued: new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
+      period: `${filters.start || "Sem data inicial"} a ${filters.end || "Sem data final"}`
+    };
+  }
+
+  function assertExportScope(snapshot) {
+    if (!access().canExport || authUid() !== snapshot.uid || currentUser().clientePlataformaId !== snapshot.tenant) {
+      throw new Error("A sessão ou empresa mudou. Atualize o relatório antes de exportar.");
+    }
+  }
+
+  async function auditExport(snapshot, format) {
+    assertExportScope(snapshot);
+    await S().registrarExportacao(format, snapshot.filters, snapshot.rows.length);
+    assertExportScope(snapshot);
+  }
+
+  function reportTotals(total) {
+    return [
+      ["Em aberto", total.totalAbertoCentavos], ["A pagar", total.aPagarCentavos],
+      ["A receber", total.aReceberCentavos], ["Pago no período", total.totalPagoCentavos]
+    ];
+  }
+
+  async function exportPdf() {
+    try {
+      const snapshot = exportSnapshot();
+      await ensurePdf();
+      const pdfMoney = value => money(value).replace(/\s/g, " ");
+      const lines = [
+        `Empresa: ${snapshot.tenant}`, `Responsável: ${snapshot.operator}`,
+        `Emitido em: ${snapshot.issued}`, `Período: ${snapshot.period}`, "",
+        ...reportTotals(snapshot.total).map(([label, value]) => `${label}: ${pdfMoney(value)}`), "",
+        ...snapshot.rows.flatMap(account => [
+          `${account.tipoMovimento === "RECEBER" ? "RECEBER" : "PAGAR"} | ${account.vencimento || "-"} | ${labelStatus(statusOf(account))}`,
+          ...(String(account.descricao || "").replace(/\s+/g, " ").match(/.{1,85}/g) || []),
+          `Valor: ${pdfMoney(account.valorCentavos)} | Pago acumulado: ${pdfMoney(account.valorPagoCentavos)} | Saldo: ${pdfMoney(account.saldoCentavos)}`, ""
+        ])
+      ];
+      await auditExport(snapshot, "PDF");
+      global.IntegroSimplePdf.download("ÍNTEGRO - Relatório Financeiro", lines, `integro-financeiro-${today()}.pdf`);
+      notify("PDF gerado.");
+    } catch (e) { notify(e.message, "err"); }
+  }
+
+  async function exportExcel() {
+    try {
+      const snapshot = exportSnapshot();
+      await ensureExcel();
+      const wb = new global.ExcelJS.Workbook();
+      const summary = wb.addWorksheet("Resumo"), details = wb.addWorksheet("Detalhado");
+      [
+        ["ÍNTEGRO - Controle Financeiro"],
+        ["Empresa", snapshot.tenant], ["Responsável", snapshot.operator],
+        ["Emitido em", snapshot.issued], ["Período", snapshot.period],
+        ...reportTotals(snapshot.total).map(([label, value]) => [label, Number(value || 0) / 100])
+      ].forEach((row, index) => row.forEach((value, column) => { summary.getCell(index + 1, column + 1).value = value; }));
+      summary.getColumn(1).width = 27;
+      summary.getColumn(2).width = 38;
+      for (let row = 6; row <= 9; row++) summary.getCell(row, 2).numFmt = '"R$" #,##0.00';
+      details.columns = [
+        {header:"Tipo",key:"tipo"},{header:"Descrição",key:"descricao",width:35},
+        {header:"Fornecedor",key:"fornecedor",width:25},{header:"Categoria",key:"categoria",width:22},
+        {header:"Centro de custo",key:"centro",width:22},{header:"Vencimento",key:"vencimento",width:15},
+        {header:"Valor",key:"valor",width:15},{header:"Pago acumulado",key:"pago",width:18},
+        {header:"Saldo",key:"saldo",width:15},{header:"Status",key:"status",width:24}
+      ];
+      snapshot.rows.forEach(a => details.addRow({
+        tipo:a.tipoMovimento || "PAGAR", descricao:a.descricao, fornecedor:a.fornecedorNome,
+        categoria:a.categoriaNome, centro:a.centroCustoNome, vencimento:a.vencimento,
+        valor:Number(a.valorCentavos || 0)/100, pago:Number(a.valorPagoCentavos || 0)/100,
+        saldo:Number(a.saldoCentavos || 0)/100, status:labelStatus(statusOf(a))
+      }));
+      ["valor", "pago", "saldo"].forEach(key => { details.getColumn(key).numFmt = '"R$" #,##0.00'; });
+      const buffer = await wb.xlsx.writeBuffer();
+      await auditExport(snapshot, "EXCEL");
+      const blob = new Blob([buffer], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url;
+      link.download = `integro-financeiro-${today()}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notify("Excel gerado.");
+    } catch (e) { notify(e.message, "err"); }
+  }
   function exportCsv(){openExport();}
 
   function activate(){if(profile()!=="financeiro"&&!access().canView)return false;if(!global.__integroFinanceiroModo)global.__integroFinanceiroModo="empresarial";if(isOperationalMode())return false;if(document.getElementById("financeiro")?.classList.contains("active"))return load();return mount();}
