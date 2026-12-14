@@ -358,3 +358,37 @@ test("detalhe da conciliação histórica mostra o caixa gravado separado do sal
   assert.equal(dados.saldoCaixaCentavos, 13299);
   assert.equal(dados.saldoLedgerCentavos, 13300);
 });
+
+test("diagnóstico distingue valor informado de zero e de fechamento que não existe", async () => {
+  const vm = require("node:vm");
+  let html;
+  let result;
+  const window = {
+    IntegroModuloUtils: {
+      db: () => ({}), tenant: () => "tenant_1", detailsHtml: () => "",
+      moneyCents: valor => (valor / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
+      upper: valor => String(valor).toUpperCase(), esc: String, access: () => ({ perfil: "master_local" }),
+      openDrawer: (_titulo, _subtitulo, corpo) => { html = corpo; }
+    },
+    IntegroFinanceiroOperacional: { reconciliarLedgerCaixaSomenteLeitura: async () => result }
+  };
+  vm.runInNewContext(financeiroUnificado, { window, document: { addEventListener() {} } });
+  const ui = window.IntegroFinanceiroUnificado;
+  ui.state.boxes = [{ id: "historico", status: "FECHADO" }];
+  result = {
+    fechamentoHistorico: { saldoEsperadoCentavos: 13300, saldoInformadoCentavos: 0 },
+    divergencias: []
+  };
+  await ui.openBox("historico");
+  assert.match(html, /Valor esperado: <strong>R\$\s*133,00/);
+  assert.match(html, /Valor informado: <strong>R\$\s*0,00/);
+  assert.match(html, /Diferença \(informado menos esperado\): <strong>-R\$\s*133,00/);
+  result = {
+    fechamentoHistorico: { saldoEsperadoCentavos: null, saldoInformadoCentavos: null },
+    divergencias: [{ tipo: "FECHAMENTO_HISTORICO_AUSENTE" }]
+  };
+  await ui.openBox("historico");
+  assert.match(html, /Valor informado: <strong>Não registrado/);
+  assert.match(html, /Registro de fechamento não encontrado/);
+  assert.doesNotMatch(html, /class="unified-badge ok">Conferido/);
+});

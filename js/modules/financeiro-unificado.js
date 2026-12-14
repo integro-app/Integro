@@ -806,7 +806,18 @@
       const divergences = result.divergencias || [];
       const saldoLedgerCentavos = Number(result.saldoLedger?.saldoLedgerCentavos || 0);
       const saldoCaixaCentavos = result.saldoCaixaCentavos;
-      const body = `${U().detailsHtml({ caixaId: id, status: box.status, saldoLedgerCentavos, saldoCaixaCentavos, totalLancamentos: result.lancamentos?.length || 0 })}<div class="unified-panel" style="margin-top:14px"><div class="unified-panel-head"><div><h3>Resultado da reconciliação</h3><p>${divergences.length ? `${divergences.length} divergência(s) detectada(s).` : "Sem divergências detectadas."}</p></div></div>${divergences.length ? `<div class="unified-card-list">${divergences.map(item => `<div class="unified-record-card"><div><h4>${U().esc(item.tipo)}</h4><p>${U().esc(JSON.stringify(item))}</p></div></div>`).join("")}</div>` : '<span class="unified-badge ok">Conferido</span>'}</div>${can("regularizar") && divergentBoxes().some(item => String(item.id) === String(id)) ? `<div class="drawer-actions"><button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.regularize('${U().esc(id)}')">Registrar regularização</button></div>` : ""}`;
+      const historico = result.fechamentoHistorico;
+      const moeda = valor => Number.isSafeInteger(valor) ? U().moneyCents(valor) : "Não registrado";
+      const diferenca = historico && Number.isSafeInteger(historico.saldoEsperadoCentavos) && Number.isSafeInteger(historico.saldoInformadoCentavos)
+        ? historico.saldoInformadoCentavos - historico.saldoEsperadoCentavos : null;
+      const fechamentoHtml = historico ? `<div class="unified-panel" style="margin-top:14px"><h3>Fechamento registrado</h3><p>Valor esperado: <strong>${moeda(historico.saldoEsperadoCentavos)}</strong></p><p>Valor informado: <strong>${moeda(historico.saldoInformadoCentavos)}</strong></p><p>Diferença (informado menos esperado): <strong>${moeda(diferenca)}</strong></p></div>` : "";
+      const rotulos = {
+        FECHAMENTO_HISTORICO_AUSENTE: "Registro de fechamento não encontrado",
+        FECHAMENTO_HISTORICO_INCOMPLETO: "Registro de fechamento incompleto",
+        CAIXA_DIFERENTE_DO_LEDGER: "Saldo gravado diferente dos lançamentos",
+        FECHAMENTO_DIFERENTE_DO_LEDGER: "Fechamento diferente dos lançamentos"
+      };
+      const body = `${U().detailsHtml({ caixaId: id, status: box.status, saldoLedgerCentavos, saldoCaixaCentavos, totalLancamentos: result.lancamentos?.length || 0 })}${fechamentoHtml}<div class="unified-panel" style="margin-top:14px"><div class="unified-panel-head"><div><h3>Resultado da reconciliação</h3><p>${divergences.length ? `${divergences.length} divergência(s) detectada(s).` : "Sem divergências detectadas."}</p></div></div>${divergences.length ? `<div class="unified-card-list">${divergences.map(item => `<div class="unified-record-card"><div><h4>${U().esc(rotulos[item.tipo] || item.tipo)}</h4><p>${U().esc(JSON.stringify(item))}</p></div></div>`).join("")}</div>` : '<span class="unified-badge ok">Conferido</span>'}</div>${can("regularizar") && divergentBoxes().some(item => String(item.id) === String(id)) ? `<div class="drawer-actions"><button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.regularize('${U().esc(id)}')">Registrar regularização</button></div>` : ""}`;
       U().openDrawer("Diagnóstico do caixa", box.vendedorNome || box.id, body);
     } catch (error) { U().openDrawer("Diagnóstico do caixa", box.vendedorNome || box.id, `<div class="unified-status show err">${U().esc(error.message || "Erro de reconciliação")}</div>`); }
   }

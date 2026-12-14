@@ -2565,15 +2565,40 @@
     );
   }
 
+  function valorHistoricoOpcional(registro, camposCentavos, camposReais) {
+    for (const campo of camposCentavos) {
+      if (Number.isSafeInteger(registro?.[campo])) return registro[campo];
+    }
+    for (const campo of camposReais) {
+      const valor = registro?.[campo];
+      const moeda = typeof valor === "string" && valor.trim().replace(/^R\$\s*/, "");
+      if (typeof valor === "number" && Number.isFinite(valor)) {
+        const centavos = Math.round(valor * 100);
+        if (Number.isSafeInteger(centavos)) return centavos;
+      }
+      if (moeda && /^-?(?:\d+(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3})+,\d{1,2})$/.test(moeda)) {
+        const decimal = moeda.includes(",") ? moeda.replace(/\./g, "").replace(",", ".") : moeda;
+        const [inteiro, fracao = ""] = decimal.replace(/^-/, "").split(".");
+        const centavos = (Number(inteiro) * 100 + Number(fracao.padEnd(2, "0"))) * (decimal.startsWith("-") ? -1 : 1);
+        if (Number.isSafeInteger(centavos)) return centavos;
+      }
+    }
+    return null;
+  }
+
   async function reconciliarLedgerCaixaSomenteLeitura(caixaId, opcoes = {}) {
     const db = opcoes.db || getDb();
     const caixaSnap = await db.collection("caixas").doc(texto(caixaId)).get();
     if (!caixaSnap.exists) throw new Error("Caixa não encontrado.");
     const caixa = { id: caixaId, ...caixaSnap.data() };
     const tenantId = texto(caixa.clientePlataformaId || caixa.tenantId || caixa.empresaId || "");
+    if (!tenantId) throw new Error("Caixa sem empresa identificada.");
+    if (opcoes.clientePlataformaId) validarTenant(caixa, opcoes.clientePlataformaId, "Caixa");
+    const caixaEncerrado = ["FECHADO", "FECHADA", "DIVERGENTE"].includes(normalizarStatus(caixa.status || caixa.statusCaixa));
     const fechamentoId = fechamentoIdDeterministico(caixaId);
-    const [snapshot, saldoLedger, vendas, pagamentos, solicitacoes, fechamentoSnap, lancamentosCaixa] = await Promise.all([
-      prepararSnapshotFechamentoCaixa({ caixaId, db, clientePlataformaId: tenantId, ignorarPendencias: true }),
+    const [snapshotAtual, saldoLedger, vendas, pagamentos, solicitacoes, fechamentoSnap, lancamentosCaixa] = await Promise.all([
+      // Histórico deve refletir o fechamento original, não a carteira atual do vendedor.
+      caixaEncerrado ? null : prepararSnapshotFechamentoCaixa({ caixaId, db, clientePlataformaId: tenantId, ignorarPendencias: true }),
       calcularSaldoLedgerCaixa(caixaId, { db, clientePlataformaId: tenantId }),
       listarPorCaixa(db, "vendas", caixaId, tenantId),
       listarPorCaixa(db, "pagamentos", caixaId, tenantId),
@@ -2628,13 +2653,28 @@
     if (saldoLedger.saldoLedgerCentavos !== saldoCaixaCentavos) {
       adicionar("CAIXA_DIFERENTE_DO_LEDGER", { caixaCentavos: saldoCaixaCentavos, ledgerCentavos: saldoLedger.saldoLedgerCentavos });
     }
-    if (saldoLedger.saldoLedgerCentavos !== snapshot.caixaFinalEsperadoCentavos) {
-      adicionar("LEDGER_DIFERENTE_DO_SNAPSHOT", { ledgerCentavos: saldoLedger.saldoLedgerCentavos, snapshotCentavos: snapshot.caixaFinalEsperadoCentavos });
+    if (snapshotAtual && saldoLedger.saldoLedgerCentavos !== snapshotAtual.caixaFinalEsperadoCentavos) {
+      adicionar("LEDGER_DIFERENTE_DO_SNAPSHOT", { ledgerCentavos: saldoLedger.saldoLedgerCentavos, snapshotCentavos: snapshotAtual.caixaFinalEsperadoCentavos });
     }
-    if (fechamentoSnap.exists) {
-      const fechamento = fechamentoSnap.data();
-      const esperadoFechamento = centavosDe(fechamento, "caixaFinalEsperadoCentavos", ["valorEsperado", "valorCalculadoFechamento"]);
-      if (esperadoFechamento !== saldoLedger.saldoLedgerCentavos) {
+    const fechamento = fechamentoSnap.exists ? fechamentoSnap.data() : null;
+    if (fechamento) {
+      validarTenant(fechamento, tenantId, "Fechamento");
+      if (fechamento.caixaId && texto(fechamento.caixaId) !== texto(caixaId)) {
+        throw new Error("Fechamento não pertence ao caixa consultado.");
+      }
+    }
+    const esperadoFechamento = valorHistoricoOpcional(fechamento,
+      ["caixaFinalEsperadoCentavos", "valorEsperadoCentavos"], ["valorEsperado", "valorCalculadoFechamento"]);
+    const informadoFechamento = valorHistoricoOpcional(fechamento,
+      ["caixaFinalInformadoCentavos", "valorInformadoCentavos"], ["valorInformado", "valorConferido"]);
+    if (caixaEncerrado) {
+      if (!fechamento) adicionar("FECHAMENTO_HISTORICO_AUSENTE", { fechamentoId });
+      else if (esperadoFechamento === null || informadoFechamento === null) {
+        adicionar("FECHAMENTO_HISTORICO_INCOMPLETO", { fechamentoId });
+      }
+    }
+    if (fechamento) {
+      if (esperadoFechamento !== null && esperadoFechamento !== saldoLedger.saldoLedgerCentavos) {
         adicionar("FECHAMENTO_DIFERENTE_DO_LEDGER", { fechamentoCentavos: esperadoFechamento, ledgerCentavos: saldoLedger.saldoLedgerCentavos });
       }
       if (fechamento.divergenciaAceita === true || fechamento.tratamentoDivergencia?.decisao === "ACEITAR_DIVERGENCIA") {
@@ -2651,7 +2691,12 @@
       fechamentoId,
       saldoCaixaCentavos,
       saldoLedger,
-      snapshot,
+      snapshot: caixaEncerrado
+        ? (fechamento ? { caixaFinalEsperadoCentavos: esperadoFechamento } : null)
+        : snapshotAtual,
+      fechamentoHistorico: caixaEncerrado ? {
+        saldoEsperadoCentavos: esperadoFechamento, saldoInformadoCentavos: informadoFechamento
+      } : null,
       divergencias,
       lancamentos
     };

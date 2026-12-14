@@ -2016,3 +2016,52 @@ test("falha na segunda página não retorna saldo parcial",async()=>{
   const {db}=firestoreLedgerPaginado(Array.from({length:1001},()=>registroLedger()),{falharPagina:2});
   await assert.rejects(()=>global.IntegroFinanceiroOperacional.calcularResumoFinanceiroPeriodo({db,clientePlataformaId:"A"}),/Falha de leitura/);
 });
+
+test("caixa encerrado usa fechamento gravado mesmo sem conferência operacional do vendedor", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao({
+    "fechamentos_caixa/fechamento_caixa_rec": {
+      caixaId: "caixa_rec", clientePlataformaId: "tenant_1",
+      valorEsperadoCentavos: 13300, valorInformadoCentavos: 13299
+    }
+  });
+  global.firebase.functions = () => {};
+  let chamadas = 0;
+  global.firebase.app = () => ({ functions: () => ({
+    httpsCallable: () => async () => {
+      chamadas++;
+      throw Error("Vendedor antigo não localizado.");
+    }
+  }) });
+  try {
+    const resultado = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db, clientePlataformaId: "tenant_1" });
+    assert.equal(chamadas, 0);
+    assert.equal(resultado.snapshot.caixaFinalEsperadoCentavos, 13300);
+    assert.equal(resultado.fechamentoHistorico.saldoInformadoCentavos, 13299);
+    assert.equal(resultado.fechamentoHistorico.saldoEsperadoCentavos, 13300);
+    assert.equal(resultado.divergencias.some(d => d.tipo === "LEDGER_DIFERENTE_DO_SNAPSHOT"), false);
+  } finally {
+    delete global.firebase.functions;
+    delete global.firebase.app;
+  }
+});
+
+test("ausência de fechamento histórico não vira zero nem caixa conferido", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao({ "fechamentos_caixa/fechamento_caixa_rec": undefined });
+  const resultado = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db, clientePlataformaId: "tenant_1" });
+  assert.equal(resultado.snapshot, null);
+  assert.equal(resultado.fechamentoHistorico.saldoEsperadoCentavos, null);
+  assert.ok(resultado.divergencias.some(d => d.tipo === "FECHAMENTO_HISTORICO_AUSENTE"));
+});
+
+test("fechamento comprovado com valor zero é válido e não se confunde com ausência", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao({
+    "fechamentos_caixa/fechamento_caixa_rec": {
+      caixaId: "caixa_rec", clientePlataformaId: "tenant_1",
+      caixaFinalEsperadoCentavos: 0, valorEsperadoCentavos: 13300, valorInformado: "R$ 0,00"
+    }
+  });
+  const resultado = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db, clientePlataformaId: "tenant_1" });
+  assert.equal(resultado.fechamentoHistorico.saldoEsperadoCentavos, 0);
+  assert.equal(resultado.fechamentoHistorico.saldoInformadoCentavos, 0);
+  assert.ok(resultado.divergencias.some(d => d.tipo === "FECHAMENTO_DIFERENTE_DO_LEDGER"));
+});
