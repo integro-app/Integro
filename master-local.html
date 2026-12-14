@@ -16989,7 +16989,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function caixaDataISO(c){
-    return isoLocal(toDate(c?.dataAbertura || c?.abertoEm || c?.dataCaixa || c?.dataOperacional || c?.data || c?.criadoEm || c?.createdAt));
+    const data = c?.dataOperacional || c?.dataCaixa || c?.dataAbertura || c?.abertoEm || c?.data || c?.criadoEm || c?.createdAt;
+    return window.IntegroMasterLocalMetrics?.diaSP?.(data) || isoLocal(toDate(data));
   }
 
   function caixaAtualDashboard(){
@@ -17094,7 +17095,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return cache("caixas").filter(c => {
       const st = status(c);
       const aberto = !isCancelado(c) && !isCaixaFechado(c) && (st.includes("ABERTO") || st.includes("REABERTO") || c?.aberto === true);
-      return aberto && estaNoPeriodo(caixaDataISO(c), periodo);
+      return aberto && c.ativo !== false && estaNoPeriodo(caixaDataISO(c), periodo);
     });
   }
 
@@ -17120,7 +17121,32 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return cache("vendas").reduce((s,v)=>s+Math.max(0,num(v?.saldoDevedor ?? v?.saldo ?? v?.valorEmAberto)),0);
   }
 
+  function carteiraAtualMasterLocal(){
+    if(!["MASTER_LOCAL","MASTER LOCAL"].includes(role())) return undefined;
+    const conta = (lista, centavos, reais) => {
+      let total = 0, temSaldo = false;
+      for(const item of cache(lista)){
+        if(!belongsTenant(item) || isCancelado(item) || item.ativo === false || item.estornado === true ||
+          item.cancelado === true || item.quitado === true || /QUITAD|ESTORN/.test(status(item))) continue;
+        const exato = item[centavos];
+        const temCentavos = exato != null && exato !== "" && Number.isSafeInteger(Number(exato));
+        const saldo = reais.map(chave => item[chave]).find(valor => valor != null && valor !== "");
+        if(!temCentavos && saldo === undefined) continue;
+        temSaldo = true;
+        total += Math.max(0, temCentavos ? Number(exato) : Math.round(num(saldo) * 100));
+      }
+      return temSaldo ? total / 100 : undefined;
+    };
+    return conta("vendas", "saldoDevedorCentavos", ["saldoDevedor","saldoAtual","saldo","valorEmAberto"])
+      ?? conta("clientes", "saldoDevedorCentavos", ["saldoDevedor","saldoAtual","saldo","valorEmAberto"])
+      ?? 0;
+  }
+
   function snapshotCarteiraAte(iso){
+    if(iso >= todayISO()){
+      const atual = carteiraAtualMasterLocal();
+      if(atual !== undefined) return atual;
+    }
     const caixas = cache("caixas")
       .filter(c => !isCancelado(c) && isCaixaFechado(c) && valorCarteiraCaixa(c) > 0)
       .filter(c => dateISO(c) && dateISO(c) <= iso);
@@ -17252,6 +17278,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function valorCaixaAtual(c){
+    if(c?.saldoAtualCentavos != null && c.saldoAtualCentavos !== "" && Number.isSafeInteger(Number(c.saldoAtualCentavos))){
+      return Number(c.saldoAtualCentavos) / 100;
+    }
     return num(c?.calculado ?? c?.saldoAtual ?? c?.saldoCaixa ?? c?.valorAtual ?? c?.valorEmCaixa ??
       c?.totalCaixa ?? c?.saldo ?? c?.valorFinal ?? c?.valorDisponivel);
   }
@@ -17501,11 +17530,13 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
 
   function renderCarteira(tipo="7d", ini="", fim=""){
     const datas = datasPeriodo(tipo, ini, fim);
-    const atual = snapshotCarteiraAte(todayISO());
-    const anterior = snapshotCarteiraAte(addDays(todayISO(),-1));
+    const periodo = periodoAtual();
+    const atual = snapshotCarteiraAte(periodo.fim);
+    const anterior = snapshotCarteiraAte(periodoAnterior(periodo).fim);
     const diff = atual - anterior;
-    openDrawer("Carteira Final", "Evolução real da carteira pelo último caixa fechado de cada equipe/vendedor da empresa do usuário logado.", `
-      <div class="integro-data-alert">Fonte: caixas fechados filtrados por clientePlataformaId/empresaId/tenantId e permissões do usuário.</div>
+    const fonteAtual = periodo.fim >= todayISO() && carteiraAtualMasterLocal() !== undefined;
+    openDrawer("Carteira Final", `Saldo em ${brData(periodo.fim)} e histórico da carteira da empresa.`, `
+      <div class="integro-data-alert">${fonteAtual ? "Saldo atual das vendas em aberto. As datas anteriores usam os valores dos caixas fechados." : "Saldo histórico registrado nos caixas fechados."}</div>
       <div class="insight-filters">
         <select id="realCarteiraPeriodo"><option value="7d" ${tipo==="7d"?"selected":""}>Últimos 7 dias</option><option value="30d" ${tipo==="30d"?"selected":""}>Últimos 30 dias</option><option value="mes" ${tipo==="mes"?"selected":""}>Mês atual</option><option value="custom" ${tipo==="custom"?"selected":""}>Personalizado</option></select>
         <input type="date" id="realCarteiraIni" value="${ini || datas[0] || todayISO()}">
@@ -17625,6 +17656,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   window.atualizarDashboardGerencialReal = refreshRealDashboard;
+  window.obterCarteiraAtualDashboardMasterLocal = carteiraAtualMasterLocal;
   window.renderizarDashboardGerencialComCache = refreshDashboardFromCache;
 
   document.addEventListener("integro-operacoes-tempo-real-atualizadas", event => {
@@ -25161,7 +25193,9 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
     const single=period.start===period.end;
     const label=single ? "último dia de trabalho" : "período útil anterior";
 
-    const walletCurrent=snapshotWallet(period.end);
+    const hoje=window.IntegroMasterLocalMetrics?.hojeSP?.() || new Date().toISOString().slice(0,10);
+    const carteiraAtual=period.end>=hoje ? window.obterCarteiraAtualDashboardMasterLocal?.() : undefined;
+    const walletCurrent=carteiraAtual ?? snapshotWallet(period.end);
     const walletPrevious=snapshotWallet(previousDates[previousDates.length-1]);
 
     const definitions=[
