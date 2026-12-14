@@ -232,7 +232,7 @@ test("relatorios usam os campos de periodo da aba ativa e pagamentos do conjunto
   assert.match(ui, /const ids=new Set\(rows\.map\(a=>a\.id\)\)/);
   assert.match(ui, /!ids\.has\(p\.contaId\)/);
   assert.match(ui, /\(state\.filters\.start\|\|state\.filters\.end\)&&!data/);
-  assert.match(ui, /r=reportData\(rows\)\.r;summary\.addRows/);
+  assert.match(ui, /const \{ payments, r \} = reportData\(rows\)/);
 });
 
 test("baixa empresarial bloqueia clique simultâneo e reutiliza a chave após resposta perdida", async () => {
@@ -272,4 +272,74 @@ test("baixa empresarial bloqueia clique simultâneo e reutiliza a chave após re
   assert.equal(credits,3000);
   assert.equal(payments.size,1);
   assert.equal(closed,1);
+});
+
+test("PDF e Excel do Financeiro Empresarial registram a mesma empresa, período, responsável e totais", async () => {
+  const vm = require("node:vm");
+  const ExcelJS = require("exceljs");
+  const exportsFound = new Map(), audit = [], notices = [];
+  const reportView = {};
+  let pendingBlob;
+  const context = vm.createContext({
+    Blob, ExcelJS, setTimeout() {},
+    usuarioLogado:{tipoUsuario:"master_local",clientePlataformaId:"empresa-qa",authUid:"uid-qa",nome:"Operador QA"},
+    IntegroModuloUtils:{notify(m,type){if(type==="err") notices.push(m);}},
+    document:{
+      addEventListener(){},getElementById:id=>id==="cfeRelatorios"?reportView:null,querySelectorAll:()=>[],
+      createElement(){return {click(){exportsFound.set(this.download.split(".").at(-1),pendingBlob);}};}
+    },
+    URL:{createObjectURL(blob){pendingBlob=blob;return "blob:qa";},revokeObjectURL(){}}
+  });
+  context.window=context;
+  vm.runInContext(service,context);
+  context.IntegroControleFinanceiro={...context.IntegroControleFinanceiro,
+    registrarExportacao:async (format,filters,count)=>{audit.push([format,JSON.parse(JSON.stringify(filters)),count]);}
+  };
+  vm.runInContext(fs.readFileSync(path.join(root,"js/utils/simple-pdf.js"),"utf8"),context);
+  vm.runInContext(ui,context);
+  const app=context.IntegroControleFinanceiroUI;
+  const conta=(id,descricao,vencimento,valorCentavos,saldoCentavos,tipoMovimento)=>({
+    id,descricao,vencimento,valorCentavos,saldoCentavos,tipoMovimento,clientePlataformaId:"empresa-qa"
+  });
+  app.state.accounts=[
+    {...conta("a","Conta A","2026-12-04",10000,7000,"PAGAR"),valorPagoCentavos:3000},
+    conta("b","Conta B","2026-12-07",2000,2000,"RECEBER"),
+    conta("fora","Conta excluída pelo período","2026-11-30",99999,99999,"PAGAR")
+  ];
+  app.state.payments=[
+    {contaId:"a",clientePlataformaId:"empresa-qa",dataPagamento:"2026-12-03",valorEfetivoCentavos:3000},
+    {contaId:"a",clientePlataformaId:"empresa-qa",dataPagamento:"2026-12-05",valorEfetivoCentavos:9000,estornado:true},
+    {contaId:"a",clientePlataformaId:"empresa-qa",dataPagamento:"2026-11-30",valorEfetivoCentavos:8000}
+  ];
+  Object.assign(app.state.filters,{start:"2026-12-01",end:"2026-12-09"});
+  await app.exportPdf();
+  await app.exportExcel();
+  const pdf=await exportsFound.get("pdf").text();
+  assert.match(pdf,/^%PDF-1\.4/);
+  for(const line of ["Empresa: empresa-qa","Responsavel: Operador QA","Periodo: 2026-12-01 a 2026-12-09","Em aberto: R$ 90,00","Pago no periodo: R$ 30,00"]) assert.ok(pdf.includes(line),line);
+  assert.doesNotMatch(pdf,/Conta excluida/);
+  const wb=new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(await exportsFound.get("xlsx").arrayBuffer()));
+  const values=new Map();
+  wb.getWorksheet("Resumo").eachRow(row=>values.set(row.getCell(1).value,row.getCell(2).value));
+  assert.equal(values.get("Empresa"),"empresa-qa");
+  assert.equal(values.get("Responsável"),"Operador QA");
+  assert.equal(values.get("Período"),"2026-12-01 a 2026-12-09");
+  assert.equal(values.get("Em aberto"),90);
+  assert.equal(values.get("A pagar"),70);
+  assert.equal(values.get("A receber"),20);
+  assert.equal(values.get("Pago no período"),30);
+  assert.equal(wb.getWorksheet("Detalhado").rowCount,3);
+  assert.deepEqual(audit.map(([f,x,c])=>[f,x.start,x.end,c]),[
+    ["PDF","2026-12-01","2026-12-09",2],["EXCEL","2026-12-01","2026-12-09",2]
+  ]);
+  assert.deepEqual(notices,[]);
+  context.usuarioLogado.clientePlataformaId="outra-empresa-qa";
+  exportsFound.clear();
+  await app.exportPdf();
+  await app.exportExcel();
+  assert.equal(exportsFound.size,0);
+  assert.equal(audit.length,2);
+  assert.equal(notices.length,2);
+  assert.match(notices[0],/empresa ativa mudou/);
 });

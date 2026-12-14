@@ -53,6 +53,12 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 | M22 | Interface/performance/offline | Padronização parcial; mobile, cache, latência e fila exigem prova | A HOMOLOGAR |
 
 
+### M18 — Exportação empresarial por período (13/12/2026)
+
+- PDF e Excel usam o mesmo recorte do relatório e identificam empresa, responsável, período e horário de emissão. Ambos mostram os totais em aberto, a pagar, a receber e pagos no período. O detalhamento distingue baixa acumulada da baixa contabilizada no período.
+- A exportação é registrada antes do download e não é emitida se a sessão ou empresa ativa mudar. Nenhuma alteração nos cálculos do caixa, no layout das telas, nos acessos ou no provedor de pagamento.
+- Em homologação: arquivos gerados e reabertos com dados sintéticos. Não publicado; aceite em ambiente real e demais relatórios continuam pendentes.
+
 ### M06 — Dashboard do Vendedor: experiência desktop/mobile (20/11/2026)
 
 - **Correção de causa-raiz (20/11):** o master-local.html ainda reservava 54px e margem de 14px para o cabeçalho global contendo apenas o sino, além de forçar display:grid para o vendedor. O cabeçalho passa a ficar oculto nesse perfil, preservando notificações no menu, e o Dashboard tem padding superior de 16px no desktop, mantendo a distância de segurança do cabeçalho mobile. A versão do vendedor-unificado.js foi renovada no HTML principal. Pendente homologação visual autenticada.
