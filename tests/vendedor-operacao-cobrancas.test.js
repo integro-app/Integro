@@ -10,8 +10,8 @@ const unificado = fs.readFileSync(path.join(root, 'js', 'vendedor-unificado.js')
 
  test('menu do vendedor apresenta Operação com abas Cobranças e Vendas', () => {
   assert.match(html, /data-modulo="cobrancas"[\s\S]*?<span class="menu-label">Operação<\/span>/);
-  assert.match(unificado, /id="tabCobrancasBtn"[\s\S]*?>Cobranças<\/button>/);
-  assert.match(unificado, /id="tabVendasDiaBtn"[\s\S]*?>Vendas<\/button>/);
+  assert.match(unificado, /id="tabCobrancasBtn"[\s\S]*?>Cobranças<\/span><\/button>/);
+  assert.match(unificado, /id="tabVendasDiaBtn"[\s\S]*?>Vendas<\/span><\/button>/);
 });
 
 test('cobranças exibe clientes com saldo devedor em aberto', () => {

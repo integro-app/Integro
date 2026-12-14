@@ -907,26 +907,26 @@
         <div class="section-header vendedor-operacao-header">
           <div>
             <h2 id="vendedorOperacaoTitulo">Cobranças</h2>
-            <p id="vendedorOperacaoSubtitulo">Clientes com saldo devedor em aberto.</p>
           </div>
         </div>
 
         <div class="vendedor-operacao-topbar">
           <div class="operacao-tabs-clean vendedor-operacao-tabs" role="tablist" aria-label="Operação do vendedor">
-            <button id="tabCobrancasBtn" class="btn tab-operacao-clean active" type="button" role="tab" aria-selected="true" aria-controls="abaCobrancas" onclick="abrirAbaVendasCobrancas('cobrancas')">Cobranças</button>
-            <button id="tabVendasDiaBtn" class="btn tab-operacao-clean" type="button" role="tab" aria-selected="false" aria-controls="abaVendasDia" onclick="abrirAbaVendasCobrancas('vendas')">Vendas</button>
-            <button class="btn tab-operacao-clean vendedor-fechar-caixa-topo" id="btnFecharCaixaCobrancas" onclick="abrirAbaVendasCobrancas('fechamento')" type="button" role="tab" aria-selected="false" aria-controls="abaFechamentoCaixa" aria-label="Consultar e conferir caixa"><span>Fechar caixa</span></button>
+            <button id="tabCobrancasBtn" class="btn tab-operacao-clean active" type="button" role="tab" aria-selected="true" aria-controls="abaCobrancas" tabindex="0" onclick="abrirAbaVendasCobrancas('cobrancas')"><svg class="vendedor-operacao-aba-icone" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1-2 1-2-1-2 1-2-1-2 1V3Z"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg><span>Cobranças</span></button>
+            <button id="tabVendasDiaBtn" class="btn tab-operacao-clean" type="button" role="tab" aria-selected="false" aria-controls="abaVendasDia" tabindex="-1" onclick="abrirAbaVendasCobrancas('vendas')"><svg class="vendedor-operacao-aba-icone" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 12 9-9h7l2 2v7l-9 9-9-9Z"/><circle cx="16" cy="8" r="1"/></svg><span>Vendas</span></button>
+            <button class="btn tab-operacao-clean vendedor-fechar-caixa-topo" id="btnFecharCaixaCobrancas" onclick="abrirAbaVendasCobrancas('fechamento')" type="button" role="tab" aria-selected="false" aria-controls="abaFechamentoCaixa" tabindex="-1"><svg class="vendedor-operacao-aba-icone" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h11v6H5zM4 11h14l2 6v3H3v-3l1-6Zm3 6h9"/><path d="M8 8h5"/></svg><span>Fechar caixa</span></button>
           </div>
+          <p id="vendedorOperacaoSubtitulo">Encontre o cliente e registre a baixa de hoje.</p>
         </div>
 
-        <div id="abaCobrancas">
+        <div id="abaCobrancas" role="tabpanel" aria-labelledby="tabCobrancasBtn">
           <div class="vendedor-operacao-barra">
             <label class="vendedor-operacao-busca" for="buscaCobrancaInput">
               <span class="material-symbols-rounded">search</span>
-              <input id="buscaCobrancaInput" type="search" placeholder="Buscar por nome, apelido ou telefone" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarCobrancasVendedor()}">
+              <input id="buscaCobrancaInput" aria-label="Buscar cliente em cobranças" type="search" placeholder="Buscar por nome, apelido ou telefone" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarCobrancasVendedor()}">
             </label>
-            <button class="ghost-btn vendedor-filtro-btn" type="button" onclick="toggleFiltrosCobrancasVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
-            <button class="primary-btn vendedor-buscar-btn" type="button" onclick="buscarCobrancasVendedor()"><span class="material-symbols-rounded">search</span>Buscar</button>
+            <button class="ghost-btn vendedor-filtro-btn" type="button" aria-label="Filtros de cobranças" onclick="toggleFiltrosCobrancasVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
+            <button class="primary-btn vendedor-buscar-btn" type="button" aria-label="Buscar cobranças" onclick="buscarCobrancasVendedor()"><span class="material-symbols-rounded">search</span>Buscar</button>
           </div>
           <div id="filtrosCobrancasVendedor" class="vendedor-filtros-panel" hidden>
             <div class="vendedor-filtros-grid">
@@ -947,13 +947,13 @@
           <div class="fechamento-status-clean vendedor-fechamento-status" id="statusFechamentoCobrancasFinal" role="status" aria-live="polite"></div>
         </div>
 
-        <div id="abaVendasDia" style="display:none">
+        <div id="abaVendasDia" role="tabpanel" aria-labelledby="tabVendasDiaBtn" style="display:none">
           <div class="vendedor-operacao-barra vendedor-vendas-barra">
             <label class="vendedor-operacao-busca" for="buscaVendaVendedorInput">
               <span class="material-symbols-rounded">search</span>
-              <input id="buscaVendaVendedorInput" type="search" placeholder="Buscar por cliente, documento ou código da venda" oninput="renderVendasDia()" autocomplete="off">
+              <input id="buscaVendaVendedorInput" aria-label="Buscar nas vendas do dia" type="search" placeholder="Buscar por cliente, documento ou código da venda" oninput="renderVendasDia()" autocomplete="off">
             </label>
-            <button class="ghost-btn vendedor-filtro-btn" type="button" onclick="toggleFiltrosVendasVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
+            <button class="ghost-btn vendedor-filtro-btn" type="button" aria-label="Filtros de vendas" onclick="toggleFiltrosVendasVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
           </div>
           <div id="filtrosVendasVendedor" class="vendedor-filtros-panel" hidden>
             <div class="vendedor-filtros-grid">
@@ -975,7 +975,7 @@
           </div>
         </div>
 
-        <div id="abaFechamentoCaixa" class="vendedor-fechamento-painel" role="tabpanel" aria-label="Conferência do caixa" style="display:none">
+        <div id="abaFechamentoCaixa" class="vendedor-fechamento-painel" role="tabpanel" aria-labelledby="btnFecharCaixaCobrancas" style="display:none">
           <div class="vendedor-fechamento-abertura">
             <h3>Conferência do caixa</h3>
             <p>Consulte o saldo, os movimentos e as visitas do seu caixa atual.</p>
@@ -984,6 +984,7 @@
       </div>`;
     // Este botão é recriado ao mudar de módulo: revalidar o estado do DOM
     // imediatamente, independentemente da janela inicial do observer.
+    tela.querySelector(".vendedor-operacao-tabs")?.addEventListener("keydown", navegarAbasOperacaoVendedor);
     window.IntegroVendedorFechamentoCaixa?.atualizarBotaoFechamento?.();
     return tela;
   }
@@ -1231,7 +1232,7 @@
         '<span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>',
         '<strong>', filtrosAtivos ? 'Nenhuma venda corresponde à pesquisa' : 'Nenhuma venda registrada hoje', '</strong>',
         '<p>', filtrosAtivos ? 'Revise os filtros ou limpe a busca para conferir as vendas do dia.' :
-          'As vendas confirmadas no Firebase aparecerão aqui. Utilize Nova venda para iniciar uma operação.', '</p>',
+          'Selecione Nova venda para começar. As vendas do dia aparecem aqui após a confirmação.', '</p>',
         '</div>'
       ].join("");
       return;
@@ -1298,6 +1299,21 @@
     return "";
   }
 
+  function navegarAbasOperacaoVendedor(evento) {
+    const tecla = evento.key;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(tecla) || evento.altKey || evento.ctrlKey || evento.metaKey) return;
+    const abas = Array.from(evento.currentTarget.querySelectorAll('[role="tab"]'))
+      .filter(aba => !aba.hidden && !aba.disabled && aba.getClientRects().length);
+    const atual = abas.indexOf(evento.target);
+    if (atual < 0 || abas.length < 2) return;
+    evento.preventDefault();
+    const proximo = tecla === "Home" ? 0 : tecla === "End" ? abas.length - 1 :
+      (atual + (tecla === "ArrowRight" ? 1 : -1) + abas.length) % abas.length;
+    abas.forEach((aba, indice) => { aba.tabIndex = indice === proximo ? 0 : -1; });
+    abas[proximo].focus();
+    // Ativação fica para Enter, Espaço ou clique, sem disparar consultas na navegação.
+  }
+
   function abrirAba(aba = "cobrancas") {
     abaAtual = abaDisponivelVendedor(aba);
     const cobrancas = document.getElementById("abaCobrancas");
@@ -1312,13 +1328,14 @@
     for (const [botao, alvo] of [[btnC, "cobrancas"], [btnV, "vendas"], [btnF, "fechamento"]]) {
       botao?.classList.toggle("active", abaAtual === alvo);
       botao?.setAttribute("aria-selected", String(abaAtual === alvo));
+      if (botao) botao.tabIndex = abaAtual === alvo ? 0 : -1;
     }
     const titulo = document.getElementById("vendedorOperacaoTitulo");
     const subtitulo = document.getElementById("vendedorOperacaoSubtitulo");
     if (titulo) titulo.textContent = abaAtual === "cobrancas" ? "Cobranças" : abaAtual === "vendas" ? "Vendas" : "Conferência do caixa";
-    if (subtitulo) subtitulo.textContent = abaAtual === "cobrancas" ? "Clientes com saldo devedor em aberto."
-      : abaAtual === "vendas" ? "Vendas realizadas hoje e confirmadas para o vendedor logado."
-      : "Consulte os valores do caixa antes de finalizar o expediente.";
+    if (subtitulo) subtitulo.textContent = abaAtual === "cobrancas" ? "Encontre o cliente e registre a baixa de hoje."
+      : abaAtual === "vendas" ? "Consulte as vendas de hoje ou crie uma nova."
+      : "Confira o saldo e os movimentos antes de encerrar o expediente.";
     if (!abaAtual) {
       if (titulo) titulo.textContent = "Operação indisponível";
       if (subtitulo) subtitulo.textContent = "Seu perfil não possui acesso a Cobranças ou Vendas.";
