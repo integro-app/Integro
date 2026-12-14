@@ -626,6 +626,10 @@
   }
 
   async function retornarClienteParaLeads(clienteId, entrada = {}, usuario = {}, opcoes = {}) {
+    const chamada = operacaoRemota("operarClienteV27", {
+      acao: "DEVOLUCAO", clienteId, motivo: texto(entrada.motivo)
+    }, opcoes);
+    if (chamada) return chamada;
     const db = opcoes.db || getDb();
     const cliente = await obterCliente(db, clienteId);
     if (cargoUsuario(usuario) !== "vendedor") throw new Error("Somente o vendedor responsavel pode retornar o cliente para leads.");

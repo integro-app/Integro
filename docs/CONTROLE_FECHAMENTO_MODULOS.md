@@ -646,3 +646,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 - **Em homologação, sem publicação:** a transferência partia de um vendedor mesmo quando o lead devolvido não tinha mais vínculo, impedindo a redistribuição. A ausência de vendedor de origem agora é tratada, e a transferência do cadastro devolvido reabre o atendimento para o novo responsável. O fluxo de publicação existente observará o arquivo correspondente.
 - **Evidência:** regressão nova falhou na versão anterior com a origem vazia e passou após o ajuste. Nove integrações Auth/Firestore passaram com dados fictícios. Na nova integração, Master Local redistribuiu o lead, o novo vendedor recebeu o cadastro e um aviso, e o vendedor anterior e a outra empresa não conseguiram ler o cadastro. Sem alterações de dados reais.
+
+### 14/12/2026 — Clientes: devolver lead sem indicação vinculada e redistribuir
+
+- **Em homologação, sem publicação:** a devolução deixava o identificador do responsável anterior. O serviço da tela passa a usar a operação autenticada de Clientes, que remove os vínculos ativos e registra o motivo na mesma transação. Preservados os fluxos de indicação e as regras do Firestore.
+- **Evidência:** o teste do serviço da tela com Auth/Firestore locais falhou no código anterior com o vínculo ainda preenchido. Com a correção, o vendedor devolveu o lead fictício, o gestor o redistribuiu e o novo vendedor recebeu um aviso. Validados motivo obrigatório, bloqueio por histórico sinalizado, acesso do vendedor anterior no cenário testado e separação entre empresas. Nove integrações aprovadas, sem acesso a dados reais.
+- **Próximo passo:** publicar serviço da tela e callable em conjunto, após autorização específica; a validação do menu em celular físico segue pendente.
