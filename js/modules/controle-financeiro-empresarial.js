@@ -68,9 +68,69 @@
 
   function paymentRows(accountId){const rows=state.payments.filter(p=>p.contaId===accountId);if(!rows.length)return'<div class="unified-empty"><strong>Nenhum pagamento.</strong></div>';return`<div class="unified-table-wrap"><table class="unified-table"><tbody>${rows.map(p=>`<tr><td>${dateLabel(p.dataPagamento)}</td><td>${money(p.valorPagoCentavos)}</td><td>${esc(p.formaPagamento||"-")}</td><td>${p.estornado?'<span class="unified-badge erro">Estornado</span>':access().manager?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openReversePayment('${esc(p.id)}')">Estornar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`;}
   function openDetail(id){const a=state.accounts.find(x=>x.id===id);if(!a)return;const final=["PAGO","CANCELADA"].includes(statusOf(a));U().openDrawer(a.descricao,`${labelStatus(statusOf(a))} • ${dateLabel(a.vencimento)}`,`<div class="unified-details"><div><strong>Tipo</strong><span>${a.tipoMovimento==="RECEBER"?"Conta a receber":"Conta a pagar"}</span></div><div><strong>Responsável</strong><span>${esc(a.responsavelNome||a.criadoPorNome||"-")}</span></div><div><strong>Categoria</strong><span>${esc(a.categoriaNome||"-")}</span></div><div><strong>Centro de custo</strong><span>${esc(a.centroCustoNome||"-")}</span></div><div><strong>Valor previsto</strong><span>${money(a.valorCentavos)}</span></div><div><strong>Valor pago</strong><span>${money(a.valorPagoCentavos)}</span></div><div><strong>Saldo</strong><span>${money(a.saldoCentavos)}</span></div><div><strong>Forma prevista</strong><span>${esc(a.formaPagamentoPrevista||"-")}</span></div></div><div class="drawer-actions">${access().canPay&&!final?`<button class="primary-btn" onclick="IntegroControleFinanceiroUI.openPayment('${esc(id)}')">${a.tipoMovimento==="RECEBER"?"Registrar recebimento":"Registrar pagamento"}</button>`:""}${access().canEdit&&!final?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openAccount('${esc(id)}')">Editar</button><button class="danger-btn" onclick="IntegroControleFinanceiroUI.askCancel('${esc(id)}')">Cancelar</button>`:""}${access().canAttach?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openAttachment('${esc(id)}')">Anexar</button>`:""}</div><div class="unified-panel" style="margin-top:16px"><h3>Pagamentos</h3>${paymentRows(id)}</div>`);}
-  function openPayment(id){const a=state.accounts.find(x=>x.id===id);if(!a||!access().canPay)return;const forms=(config().financeiro?.formasPagamento||[]).filter(x=>x.ativo!==false);U().openDrawer(a.tipoMovimento==="RECEBER"?"Registrar recebimento":"Registrar pagamento",a.descricao,`<div class="unified-filterbar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label>Valor real pago<input id="cfePagValor" inputmode="decimal" value="${(Number(a.saldoCentavos||0)/100).toFixed(2).replace(".",",")}"></label><label>Data<input id="cfePagData" type="date" value="${today()}"></label><label>Intenção<select id="cfePagModo" onchange="IntegroControleFinanceiroUI.togglePaymentMode()"><option value="NORMAL">Baixa normal</option><option value="QUITAR_VALOR_REAL">Quitar com o valor informado</option><option value="PARCIAL_REPROGRAMAR">Pagamento parcial + novo saldo</option></select></label><label id="cfePagNovoVencBox" hidden>Novo vencimento do saldo<input id="cfePagNovoVenc" type="date"></label><label>Forma<select id="cfePagForma"><option value="">Selecione</option>${forms.map(x=>`<option value="${esc(x.chave)}">${esc(x.nome)}</option>`).join("")}</select></label><label>Conta/Banco<select id="cfePagBanco"><option value="">Selecione</option>${optionList(state.bankAccounts)}</select></label><label>Juros<input id="cfePagJuros" inputmode="decimal"></label><label>Multa<input id="cfePagMulta" inputmode="decimal"></label><label>Desconto<input id="cfePagDesconto" inputmode="decimal"></label><label>Motivo da diferença<select id="cfePagMotivo"><option value="">Não se aplica</option><option value="JUROS">Juros</option><option value="MULTA">Multa</option><option value="DESCONTO">Desconto</option><option value="CORRECAO">Correção</option><option value="OUTRO">Outro</option></select></label><label style="grid-column:1/-1">Comprovante ${config().financeiro?.comprovantePagamentoObrigatorio?"*":""}<input id="cfePagArquivo" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"></label><label style="grid-column:1/-1">Observação<textarea id="cfePagObs"></textarea></label></div><div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.savePayment('${esc(id)}')">Confirmar baixa</button></div>`);}
+  function openPayment(id){const a=state.accounts.find(x=>x.id===id);if(!a||!access().canPay)return;const forms=(config().financeiro?.formasPagamento||[]).filter(x=>x.ativo!==false);U().openDrawer(a.tipoMovimento==="RECEBER"?"Registrar recebimento":"Registrar pagamento",a.descricao,`<div class="unified-filterbar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label>Valor real pago<input id="cfePagValor" inputmode="decimal" value="${(Number(a.saldoCentavos||0)/100).toFixed(2).replace(".",",")}"></label><label>Data<input id="cfePagData" type="date" value="${today()}"></label><label>Intenção<select id="cfePagModo" onchange="IntegroControleFinanceiroUI.togglePaymentMode()"><option value="NORMAL">Baixa normal</option><option value="QUITAR_VALOR_REAL">Quitar com o valor informado</option><option value="PARCIAL_REPROGRAMAR">Pagamento parcial + novo saldo</option></select></label><label id="cfePagNovoVencBox" hidden>Novo vencimento do saldo<input id="cfePagNovoVenc" type="date"></label><label>Forma<select id="cfePagForma"><option value="">Selecione</option>${forms.map(x=>`<option value="${esc(x.chave)}">${esc(x.nome)}</option>`).join("")}</select></label><label>Conta/Banco<select id="cfePagBanco"><option value="">Selecione</option>${optionList(state.bankAccounts)}</select></label><label>Juros<input id="cfePagJuros" inputmode="decimal"></label><label>Multa<input id="cfePagMulta" inputmode="decimal"></label><label>Desconto<input id="cfePagDesconto" inputmode="decimal"></label><label>Motivo da diferença<select id="cfePagMotivo"><option value="">Não se aplica</option><option value="JUROS">Juros</option><option value="MULTA">Multa</option><option value="DESCONTO">Desconto</option><option value="CORRECAO">Correção</option><option value="OUTRO">Outro</option></select></label><label style="grid-column:1/-1">Comprovante ${config().financeiro?.comprovantePagamentoObrigatorio?"*":""}<input id="cfePagArquivo" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"></label><label style="grid-column:1/-1">Observação<textarea id="cfePagObs"></textarea></label></div><div class="drawer-actions"><button id="cfeConfirmarBaixa" type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.savePayment('${esc(id)}')">Confirmar baixa</button></div>`);}
   function togglePaymentMode(){const box=document.getElementById("cfePagNovoVencBox");if(box)box.hidden=document.getElementById("cfePagModo")?.value!=="PARCIAL_REPROGRAMAR";}
-  async function savePayment(id){try{const receipt=document.getElementById("cfePagArquivo")?.files?.[0];if(config().financeiro?.comprovantePagamentoObrigatorio&&!receipt)throw new Error("O comprovante é obrigatório nesta empresa.");const mode=document.getElementById("cfePagModo")?.value||"NORMAL";const p=await S().registrarPagamento(id,{valorPago:document.getElementById("cfePagValor")?.value,dataPagamento:document.getElementById("cfePagData")?.value,formaPagamento:document.getElementById("cfePagForma")?.value,bancoContaId:document.getElementById("cfePagBanco")?.value,juros:document.getElementById("cfePagJuros")?.value,multa:document.getElementById("cfePagMulta")?.value,desconto:document.getElementById("cfePagDesconto")?.value,observacao:document.getElementById("cfePagObs")?.value,modoPagamento:mode,quitarIntegralmente:mode==="QUITAR_VALOR_REAL",reprogramarSaldo:mode==="PARCIAL_REPROGRAMAR",novoVencimentoSaldo:document.getElementById("cfePagNovoVenc")?.value,motivoDiferenca:document.getElementById("cfePagMotivo")?.value});if(p?.pendente){U().closeDrawer();await load(state.forceAccess);notify("Pagamento retroativo enviado para aprovação.");return;}if(receipt&&p.id)await S().anexarArquivo(id,receipt,{pagamentoId:p.id,tipo:"COMPROVANTE_PAGAMENTO"});U().closeDrawer();await load(state.forceAccess);notify("Pagamento registrado.");}catch(e){notify(e.message||"Não foi possível registrar o pagamento.","err");}}
+  const paymentDrafts = new WeakMap();
+  async function savePayment(id) {
+    const field = document.getElementById("cfePagValor");
+    if (!field) return;
+    const button = document.getElementById("cfeConfirmarBaixa");
+    let draft = paymentDrafts.get(field);
+    if (draft?.busy || draft?.finished) return;
+
+    const receipt = document.getElementById("cfePagArquivo")?.files?.[0];
+    if (config().financeiro?.comprovantePagamentoObrigatorio && !receipt) {
+      notify("O comprovante é obrigatório nesta empresa.", "err");
+      return;
+    }
+    const value = name => document.getElementById(name)?.value;
+    const mode = value("cfePagModo") || "NORMAL";
+    const input = {
+      valorPago: field.value, dataPagamento: value("cfePagData"), formaPagamento: value("cfePagForma"),
+      bancoContaId: value("cfePagBanco"), juros: value("cfePagJuros"), multa: value("cfePagMulta"),
+      desconto: value("cfePagDesconto"), observacao: value("cfePagObs"), modoPagamento: mode,
+      quitarIntegralmente: mode === "QUITAR_VALOR_REAL", reprogramarSaldo: mode === "PARCIAL_REPROGRAMAR",
+      novoVencimentoSaldo: value("cfePagNovoVenc"), motivoDiferenca: value("cfePagMotivo")
+    };
+    const signature = JSON.stringify([id, authUid(), currentUser().clientePlataformaId, input]);
+    if (draft && draft.signature !== signature) {
+      notify(draft.payment ? "A baixa já foi registrada. Reenvie apenas o comprovante." :
+        "A baixa anterior ainda não foi confirmada. Restaure os dados enviados para tentar novamente ou confira o histórico da conta antes de lançar outra baixa.", "err");
+      return;
+    }
+    // O serviço grava a chave no objeto enviado; conservar o objeto mantém a chave no reenvio.
+    if (!draft) {
+      draft = { signature, input };
+      paymentDrafts.set(field, draft);
+    }
+    draft.busy = true;
+    if (button) button.disabled = true;
+    try {
+      const p = draft.payment || await S().registrarPagamento(id, draft.input);
+      draft.payment = p;
+      if (!p?.pendente && receipt && p?.id) {
+        try {
+          await S().anexarArquivo(id, receipt, { pagamentoId: p.id, tipo: "COMPROVANTE_PAGAMENTO" });
+        } catch {
+          notify("Baixa registrada. Falhou apenas o envio do comprovante. Confirme novamente para reenviar o arquivo.", "err");
+          return;
+        }
+      }
+      draft.finished = true;
+      if (document.getElementById("cfePagValor") === field) U().closeDrawer();
+      await load(state.forceAccess);
+      notify(p?.pendente ? "Pagamento retroativo enviado para aprovação." : "Pagamento registrado.");
+    } catch (e) {
+      const code = String(e?.code || "").replace(/^functions\//, "");
+      if (!draft.payment && (!draft.input.operacaoId || ["invalid-argument", "failed-precondition", "permission-denied", "unauthenticated", "not-found"].includes(code))) {
+        paymentDrafts.delete(field);
+      }
+      notify(e.message || "Não foi possível confirmar a baixa.", "err");
+    } finally {
+      draft.busy = false;
+      if (button) button.disabled = draft.finished === true;
+    }
+  }
   function askCancel(id){U().openDrawer("Cancelar lançamento","No mesmo dia o criador pode cancelar; depois, a solicitação segue para aprovação.",`<label>Motivo<textarea id="cfeCancelMotivo" rows="4"></textarea></label><div class="drawer-actions"><button class="danger-btn" onclick="IntegroControleFinanceiroUI.confirmCancel('${esc(id)}')">Confirmar</button></div>`);}
   async function confirmCancel(id){try{const reason=document.getElementById("cfeCancelMotivo")?.value||"";if(reason.trim().length<3)throw new Error("Informe o motivo.");const result=await W().solicitarAlteracao(id,{},"CANCELAMENTO",reason);U().closeDrawer();await load(state.forceAccess);notify(result.aprovado?"Lançamento cancelado.":"Cancelamento enviado para aprovação.");}catch(e){notify(e.message,"err");}}
 
