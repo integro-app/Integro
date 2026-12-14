@@ -257,15 +257,32 @@ test("fechamento do vendedor usa baixas persistidas, confere saldo e grava statu
     "não deve haver divergência financeira após baixas transacionais");
   assert.equal(conferencia.caixaFinalEsperadoCentavos,ultimoSaldo);
   assert.ok(conferencia.conferenciaId);
+  const fechamentoRef=db.collection("fechamentos_caixa").doc("fechamento_"+boxId);
+  assert.ok(ultimoSaldo>0);
+  await assert.rejects(()=>lifecycle.fechar({
+    caixaId:boxId,conferenciaId:conferencia.conferenciaId,
+    valorInformadoCentavos:ultimoSaldo-1,encerramentoGerencial:false
+  },contexto),err=>err.code==="invalid-argument" && /justificativa/.test(err.message));
+  assert.equal((await boxRef.get()).data().status,"ABERTO");
+  assert.equal((await fechamentoRef.get()).exists,false);
   const finalizado=await lifecycle.fechar({
     caixaId:boxId,conferenciaId:conferencia.conferenciaId,
     valorInformadoCentavos:ultimoSaldo,encerramentoGerencial:false
   },contexto);
   assert.equal(finalizado.statusFechamento,"FECHADO");
   assert.equal((await boxRef.get()).data().status,"FECHADO");
-  const registro=await db.collection("fechamentos_caixa").doc("fechamento_"+boxId).get();
+  const registro=await fechamentoRef.get();
   assert.equal(registro.exists,true);
   assert.equal(registro.data().statusFechamento,"FECHADO");
+  assert.equal(registro.data().caixaFinalInformadoCentavos,ultimoSaldo);
+  assert.equal(registro.data().diferencaCentavos,0);
+  const repeticao=await lifecycle.fechar({
+    caixaId:boxId,conferenciaId:conferencia.conferenciaId,
+    valorInformadoCentavos:ultimoSaldo,encerramentoGerencial:false
+  },contexto);
+  assert.equal(repeticao.modo,"IDEMPOTENTE");
+  assert.equal(repeticao.fechamentoId,registro.id);
+  assert.deepEqual((await fechamentoRef.get()).data(),registro.data());
   await assert.rejects(()=>lifecycle.fechar({
     caixaId:boxId,conferenciaId:conferencia.conferenciaId,
     valorInformadoCentavos:ultimoSaldo+1,encerramentoGerencial:false

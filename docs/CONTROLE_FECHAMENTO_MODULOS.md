@@ -658,3 +658,10 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - **Em homologação, sem publicação:** o diagnóstico de caixa encerrado chamava a conferência operacional do vendedor, o que podia impedir a leitura de caixas antigos ou comparar com a carteira atual. O diagnóstico histórico consulta o fechamento gravado, confronta com os lançamentos e distingue valor esperado, informado, diferença e ausência de registro. Para caixa aberto, o fluxo de conferência continua o mesmo.
 - **Evidência:** três regressões financeiras falharam no código anterior (vendedor antigo indisponível, fechamento ausente e valor zero); passaram após a correção. A tela também foi testada: R$ 0,00 não vira ausência e fechamento ausente não é exibido como conferido. 101 verificações direcionadas passaram. Somente dados fictícios; não houve alteração de saldo, fechamento, permissão ou lançamento.
 - **Próximo passo:** publicar a correção e, em etapa separada e autorizada, conferir caixas reais de uma empresa e período definidos, somente em leitura.
+
+### 14/12/2026 — M12: reconferência do fechamento do vendedor
+
+- A conferência histórica do PR #147 foi publicada (Hosting e auditoria integrada aprovados; os três arquivos públicos conferidos). Não houve reprocessamento de caixas reais.
+- Regressão integrada: uma diferença de R$ 0,01 sem justificativa não fecha o caixa nem cria o registro de fechamento. O saldo correto fecha; repetir a confirmação retorna o mesmo registro, sem modificá-lo.
+- Evidência: 9 integrações de vendas e caixa aprovadas em Auth/Firestore locais, incluindo a baixa de R$ 30 (carteira −R$ 30, caixa +R$ 30, sem duplicidade), e 80 testes de pré-acesso e transações aprovados. Sem alterações na aplicação ou em dados reais.
+- Aceite do proprietário será consolidado no teste final. Navegador e celular físico não foram revalidados nesta etapa.
