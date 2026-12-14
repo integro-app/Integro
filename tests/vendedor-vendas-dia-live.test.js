@@ -124,7 +124,7 @@ test("filtro do dia mostra só hoje e não atribui venda de outro vendedor por t
 });
 
 test("Vendas usa pesquisa dinâmica e apenas Filtros, sem botão Buscar gerado no mobile",()=>{
-  const source=bloco('        <div id="abaVendasDia" style="display:none">','\n        <div id="abaFechamentoCaixa"');
+  const source=bloco('        <div id="abaVendasDia" role="tabpanel" aria-labelledby="tabVendasDiaBtn" style="display:none">','\n        <div id="abaFechamentoCaixa"');
   const toolbar=source.split('class="vendedor-operacao-barra vendedor-vendas-barra">')[1].split("</div>")[0];
   assert.match(toolbar,/oninput="renderVendasDia\(\)"/);
   assert.doesNotMatch(toolbar,/vendedor-buscar-btn|buscarVendasVendedor/);
