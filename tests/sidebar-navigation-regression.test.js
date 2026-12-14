@@ -676,3 +676,10 @@ test("o controlador desktop reposiciona o sino pela central ao mudar de modo", (
   media.callback();
   assert.deepEqual(syncs, [true, false, true]);
 });
+
+test("a classe legada collapsed não esconde submenus controlados pelo menu desktop", () => {
+  const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "../css/integro-visual.css"), "utf8");
+  assert.match(css, /body\[data-integro-page\]:not\(\.integro-desktop-nav-ready\) \.sidebar\.collapsed #integroSidebarMenu \.iv-sidebar-children\s*\{\s*display:none !important/);
+  assert.doesNotMatch(css, /body\[data-integro-page\] \.sidebar\.collapsed #integroSidebarMenu \.iv-sidebar-children/);
+  assert.match(css, /\.iv-sidebar-children\[hidden\]\s*\{\s*display:none !important/);
+});
