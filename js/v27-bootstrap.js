@@ -46,7 +46,7 @@
       await loadIfMissing(() => Boolean(global.IntegroControleFinanceiro), "js/services/enterprise-finance-service.js", "enterprise-finance-service");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinanceV27Guard), "js/services/enterprise-finance-v27-guard.js", "enterprise-finance-v27-guard");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinancePaymentGuard), "js/services/enterprise-finance-payment-guard.js", "enterprise-finance-payment-guard");
-      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui", "20261213-caixa-empresarial-separados-v1");
+      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui", "20261213-financeiro-comparativo-v1");
       await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroPremium), "js/modules/controle-financeiro-premium.js", "enterprise-finance-premium");
       global.IntegroEnterpriseFinanceV27Guard?.install?.();
       global.IntegroEnterpriseFinancePaymentGuard?.install?.();

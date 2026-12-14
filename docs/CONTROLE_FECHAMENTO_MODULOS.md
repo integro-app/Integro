@@ -41,7 +41,7 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 | M10 | Cobranças | Visita/não pagamento; testar atualização sem sumir ao navegar | A HOMOLOGAR |
 | M11 | Pagamentos | Idempotência prevista; confirmar baixa persistente e latência real | A HOMOLOGAR |
 | M12 | Caixas | Duplicidade e layout corrigidos em commits; fechar fluxos reais pendentes | A HOMOLOGAR |
-| M13 | Financeiro | Ledger e financeiro empresarial; conciliar dados e homologar exportações | A HOMOLOGAR |
+| M13 | Financeiro | Baixa empresarial: confirmação simultânea bloqueada, reenvio no mesmo formulário mantém a chave da baixa e erro do comprovante não reenvia pagamento já confirmado. Correção em homologação, sem alterar caixa, regras, provedor ou dados de produção. Exportações e aceite comercial continuam pendentes. | EM HOMOLOGAÇÃO |
 | M14 | Leads | Emissão segura no backend; confirmar rollout frontend e fluxo completo | A HOMOLOGAR |
 | M15 | Solicitações/transferências | Confirmar autorizações, motivo, atualização de saldo e avisos | A HOMOLOGAR |
 | M16 | Notificações | Deduplicação/sino corrigidos; testar chegada e navegação real | A HOMOLOGAR |
@@ -52,6 +52,13 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 | M21 | Assinaturas SaaS | Issue #14 aberta; integração comercial ainda não homologada | A HOMOLOGAR |
 | M22 | Interface/performance/offline | Padronização parcial; mobile, cache, latência e fila exigem prova | A HOMOLOGAR |
 
+
+### M18 — Exportação empresarial por período (13/12/2026)
+
+- PDF e Excel usam o mesmo recorte do relatório e identificam empresa, responsável, período e horário de emissão. Ambos mostram os totais em aberto, a pagar, a receber e pagos no período. O detalhamento distingue baixa acumulada da baixa contabilizada no período.
+- A exportação é registrada antes do download e não é emitida se a sessão ou empresa ativa mudar. Nenhuma alteração nos cálculos do caixa, no layout das telas, nos acessos ou no provedor de pagamento.
+- Em homologação: arquivos gerados e reabertos com dados sintéticos. Não publicado; aceite em ambiente real e demais relatórios continuam pendentes.
+- Comparativo: as baixas são somadas nas datas do respectivo intervalo; estornos não entram. Sem movimento no período anterior, a interface informa que não há base, sem exibir percentual enganoso.
 
 ### M06 — Dashboard do Vendedor: experiência desktop/mobile (20/11/2026)
 
