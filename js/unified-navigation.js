@@ -36,6 +36,7 @@
     aprovacoesFinanceiro: "operacao", solicitacoes: "operacao", captacao: "operacao",
     supervisao: "operacao", equipes: "operacao", caixas: "operacao",
     relatorios: "financeiro", financeiro: "financeiro", financeiroOperacional: "movimentacoes",
+    cargos: "configuracoes",
     notificacoes: "notificacoes", minhaConta: "minhaConta",
     chat: "chatInterno", chatInterno: "chatInterno",
     indicacoes: "clientes", adicionarCliente: "clientes"
