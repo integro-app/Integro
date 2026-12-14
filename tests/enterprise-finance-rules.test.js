@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { doc, getDoc, setDoc, updateDoc } = require("firebase/firestore");
+const { collection, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, where } = require("firebase/firestore");
 const { ref, uploadBytes } = require("firebase/storage");
 
 const projectId = "integro-novo";
@@ -197,4 +197,34 @@ test("Storage financeiro rejeita tipo de arquivo não permitido", async () => {
 test("master local mantém acesso empresarial sem depender de caixas", async () => {
   const snap = await assertSucceeds(getDoc(doc(ctx(profiles.master).firestore(), "financeiro_contas", "conta_a")));
   assert.equal(snap.exists(), true);
+});
+
+test("fila empresarial restringe consultas ao tenant e ao vínculo de quem não aprova", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    for (const [id, tenant, requester, recipient] of [
+      ["propria", "tenant_a", profiles.finance.uid, ""],
+      ["atribuida", "tenant_a", profiles.viewer.uid, profiles.finance.uid],
+      ["alheia", "tenant_a", profiles.editor.uid, profiles.viewer.uid],
+      ["outra_empresa", "tenant_b", profiles.finance.uid, ""]
+    ]) {
+      await setDoc(doc(db, "financeiro_solicitacoes", id), {
+        clientePlataformaId: tenant, solicitanteAuthUid: requester,
+        responsavelNovoAuthUid: recipient, criadoEmTexto: "2026-12-13T20:00:00Z"
+      });
+    }
+  });
+  const list = (profile, tenant, field) => {
+    const constraints = [where("clientePlataformaId", "==", tenant)];
+    if (field) constraints.push(where(field, "==", profile.uid));
+    return getDocs(query(collection(ctx(profile).firestore(), "financeiro_solicitacoes"),
+      ...constraints, orderBy("criadoEmTexto", "desc")));
+  };
+  const ids = snap => snap.docs.map(row => row.id).sort();
+  assert.deepEqual(ids(await assertSucceeds(list(profiles.finance, "tenant_a", "solicitanteAuthUid"))), ["propria"]);
+  assert.deepEqual(ids(await assertSucceeds(list(profiles.finance, "tenant_a", "responsavelNovoAuthUid"))), ["atribuida"]);
+  assert.deepEqual(ids(await assertSucceeds(list(profiles.master, "tenant_a"))), ["alheia", "atribuida", "propria"]);
+  await assertFails(list(profiles.finance, "tenant_a"));
+  await assertFails(list(profiles.finance, "tenant_b", "solicitanteAuthUid"));
+  await assertFails(list(profiles.blocked, "tenant_a", "solicitanteAuthUid"));
 });

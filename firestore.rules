@@ -1836,15 +1836,21 @@ service cloud.firestore {
 
     // V27.2: aprovações são escritas exclusivamente pelo backend privilegiado.
     match /financeiro_solicitacoes/{id} {
-      // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
-      function canApproveEnterpriseFinance(data) {
-        return isActiveUser() &&
-          data.get("clientePlataformaId", "") == userTenantId() &&
-          (isMasterLocal() || isGerente() || isSupervisorFinanceiro() || isResponsavelFinanceiro() || controlFinanceMap().get("aprovar", false) == true);
+      // O escopo ativo e a empresa já foram validados por canReadEnterpriseFinance.
+      // Evite reavaliar o perfil a cada predicado em consultas da coleção.
+      function canApproveEnterpriseFinance() {
+        let profile = userDoc();
+        let profileType = profile.get("tipoUsuario", "");
+        let profileRole = profile.get("cargoChave", "");
+        return profileType in ["master_local", "gerente", "supervisor_financeiro"] ||
+          profileRole in ["gerente", "supervisor_financeiro"] ||
+          ((profileType == "supervisor" || profileRole == "supervisor") && profile.get("departamento", "") == "FINANCEIRO") ||
+          profile.get("responsavelFinanceiro", false) == true ||
+          profile.get("permissoes", {}).get("controleFinanceiro", {}).get("aprovar", false) == true;
       }
 
       allow read: if canReadEnterpriseFinance(resource.data) &&
-        (canApproveEnterpriseFinance(resource.data) || resource.data.get("solicitanteAuthUid", "") == currentUid() || resource.data.get("responsavelNovoAuthUid", "") == currentUid());
+        (resource.data.get("solicitanteAuthUid", "") == currentUid() || resource.data.get("responsavelNovoAuthUid", "") == currentUid() || canApproveEnterpriseFinance());
       allow create, update, delete: if false;
     }
 
