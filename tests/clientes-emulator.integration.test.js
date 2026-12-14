@@ -1,6 +1,8 @@
 "use strict";
 
 const test = require("node:test");
+const fs = require("node:fs");
+const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const { initializeApp, deleteApp } = require("firebase/app");
 const {
@@ -224,23 +226,66 @@ test("auditor consulta clientes e historico, mas nao grava", async () => {
   }
 });
 
-test("Master Local redistribui lead devolvido sem vínculo e novo vendedor o recebe para atendimento", async () => {
+test("Vendedor devolve lead sem indicação e Master Local redistribui para novo atendimento", async () => {
   const master = await session("master.local.a@homologacao.integro.test");
   const anterior = await session("vendedor.1.a@homologacao.integro.test");
   const destino = await session("vendedor.2.a@homologacao.integro.test");
   const outraEmpresa = await session("master.local.b@homologacao.integro.test");
-  const itemId = "qa-lead-devolvido-redistribuicao";
+  const itemId = "qa-lead-devolvido-redistribuicao-" + Date.now();
   try {
-    const { db } = operacoesBackendDeTeste();
+    const { db, executar } = operacoesBackendDeTeste();
     const admin = require("../functions/node_modules/firebase-admin");
     class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
     const { criarTransferenciasV27 } = require("../functions/v27-transferencias");
     const { transferir } = criarTransferenciasV27({ admin, functions: { https: { HttpsError } }, db });
-    await db.collection("clientes_operacionais").doc(itemId).set({
+    const ref = db.collection("clientes_operacionais").doc(itemId);
+    await ref.set({
       nome: "Lead fictício de homologação", clientePlataformaId: "tenant-a", statusCliente: "LEAD",
-      origem: "LEAD", statusAtendimento: "AGUARDANDO_REDISTRIBUICAO", vendedorId: "", vendedorAuthUid: "",
-      vendedorUid: "", responsavelAuthUid: "", vendedorDocumentoId: "", equipeId: "", excluido: false
+      origem: "LEAD", statusAtendimento: "EM_ATENDIMENTO", vendedorId: anterior.uid,
+      vendedorAuthUid: anterior.uid, vendedorUid: anterior.uid, responsavelAuthUid: anterior.uid,
+      vendedorDocumentoId: anterior.uid, equipeId: "equipe-a1", excluido: false
     });
+    const usuario = (await getDoc(doc(anterior.db, "usuarios", anterior.uid))).data();
+    const campoTimestamp = () => serverTimestamp();
+    const window = { firebase: {
+      firestore: { FieldValue: { serverTimestamp: campoTimestamp } },
+      app: () => ({ functions: () => ({ httpsCallable: nome => async dados => {
+        assert.equal(nome, "transferirResponsabilidadeV27");
+        const { __integroRota, ...operacao } = dados;
+        assert.equal(__integroRota, "CLIENTES_OPERACAO_V27");
+        return { data: await executar(operacao, { auth: { uid: anterior.uid } }) };
+      } }) })
+    } };
+    vm.runInNewContext(fs.readFileSync(require.resolve("../js/services/clientes-service.js"), "utf8"), { window, firebase: window.firebase });
+    const plain = valor => valor?.constructor?.name === "Object"
+      ? Object.fromEntries(Object.entries(valor).map(([chave, dado]) => [chave, plain(dado)])) : valor;
+    const dbNavegador = { collection: nome => ({
+      doc: id => ({
+        get: async () => {
+          const snap = await getDoc(doc(anterior.db, nome, id));
+          return { exists: snap.exists(), id, data: () => snap.data() };
+        },
+        set: (dados, opcoes) => setDoc(doc(anterior.db, nome, id), plain(dados), opcoes)
+      }),
+      add: dados => setDoc(doc(collection(anterior.db, nome)), plain(dados))
+    }) };
+    const devolver = motivo => window.ClientesService.retornarClienteParaLeads(itemId, { motivo }, usuario, { db: dbNavegador });
+
+    await assert.rejects(devolver(""), /motivo/i);
+    await ref.update({ possuiHistoricoVenda: true });
+    await assert.rejects(devolver("Não é possível devolver"), /hist[oó]rico/i);
+    assert.equal((await ref.get()).data().statusAtendimento, "EM_ATENDIMENTO");
+    await ref.update({ possuiHistoricoVenda: false });
+    await devolver("Lead pediu atendimento posterior");
+    const devolvido = (await getDoc(doc(master.db, "clientes_operacionais", itemId))).data();
+    assert.equal(devolvido.statusAtendimento, "AGUARDANDO_REDISTRIBUICAO");
+    for (const chave of ["vendedorId", "vendedorAuthUid", "vendedorUid", "responsavelAuthUid", "vendedorDocumentoId", "equipeId"]) {
+      assert.equal(devolvido[chave], "", chave);
+    }
+    await assert.rejects(getDoc(doc(anterior.db, "clientes_operacionais", itemId)), /permission|insufficient/i);
+    const log = await db.collection("logs").where("clienteId", "==", itemId).where("tipo", "==", "CLIENTE_RETORNADO_LEADS").get();
+    assert.equal(log.size, 1);
+    assert.equal(log.docs[0].data().dados.motivo, "Lead pediu atendimento posterior");
 
     const result = await transferir({
       tipo: "CLIENTE", itemId, destinoAuthUid: destino.uid, motivo: "Redistribuição de teste"

@@ -55,7 +55,7 @@ function criarOperacoesClientesV27({ admin, functions, db }) {
     const actor=await profile(ctx);
     const clientId=str(data?.clienteId),action=up(data?.acao),next=up(data?.status||data?.statusAtendimento);
     if(!validId(clientId)) error("invalid-argument","Identificador de cliente inválido.");
-    if(!["ATENDIMENTO","CONVERSAO","RETRABALHO"].includes(action))
+    if(!["ATENDIMENTO","CONVERSAO","RETRABALHO","DEVOLUCAO"].includes(action))
       error("invalid-argument","Operação de cliente inválida.");
     if(action==="ATENDIMENTO"&&!statusOptions.has(next))
       error("invalid-argument","Status de atendimento não permitido.");
@@ -65,6 +65,9 @@ function criarOperacoesClientesV27({ admin, functions, db }) {
     const reason=str(data?.motivo);
     if((action==="RETRABALHO" || (action==="ATENDIMENTO" && ["NAO_CONVERTIDO","RECUSADO"].includes(next))) &&
       reason.length<3)error("invalid-argument","Motivo obrigatório.");
+    if(action==="DEVOLUCAO" && !reason) error("invalid-argument","Motivo obrigatório para devolver o lead.");
+    if(action==="DEVOLUCAO" && actor.role!=="VENDEDOR")
+      error("permission-denied","Somente o vendedor responsável pode devolver o lead.");
     const returnDate=str(data?.dataRetorno);
     if(action==="ATENDIMENTO"&&next==="RETORNO_AGENDADO"&&!/^\d{4}-\d{2}-\d{2}/.test(returnDate))
       error("invalid-argument","Data de retorno obrigatória.");
@@ -81,7 +84,7 @@ function criarOperacoesClientesV27({ admin, functions, db }) {
       const client=clientSnap.data()||{};
       if(!authorized(actor,client,action))error("permission-denied","Cliente fora da carteira ou equipe.");
       const oldStatus=up(client.statusAtendimento||"AGUARDANDO_ATENDIMENTO");
-      if(action!=="RETRABALHO" && terminal.has(oldStatus) && !(action==="CONVERSAO" && oldStatus==="CONVERTIDO"))
+      if(!["RETRABALHO","DEVOLUCAO"].includes(action) && terminal.has(oldStatus) && !(action==="CONVERSAO" && oldStatus==="CONVERTIDO"))
         error("failed-precondition","Atendimento encerrado; novo ciclo exige retrabalho autorizado.");
       const ciclo=Number(client.cicloAtendimentoAtual||1);
       if(!Number.isSafeInteger(ciclo)||ciclo<1) error("failed-precondition","Ciclo do cliente inválido.");
@@ -101,6 +104,25 @@ function criarOperacoesClientesV27({ admin, functions, db }) {
         eventData={statusAnterior:oldStatus,statusNovo:next,canal:channel,motivo:reason,
           observacao:comment,dataRetorno:returnDate,resultado:str(data?.resultado).slice(0,500),
           proximaAcao:str(data?.proximaAcao).slice(0,500)};
+      }else if(action==="DEVOLUCAO"){
+        const canonical=str(client.vendedorAuthUid||client.vendedorUid||client.responsavelAuthUid);
+        const ids=[actor.uid,str(actor.user.usuarioId)].filter(Boolean);
+        if(canonical && !ids.includes(canonical)) error("permission-denied","Lead fora da carteira.");
+        if(client.excluido===true || up(client.statusCliente||client.status)!=="LEAD")
+          error("failed-precondition","Somente um lead ativo pode ser devolvido.");
+        if(client.convertido===true || client.vendaId || client.vendaAtivaId || client.ultimaVendaId ||
+          client.possuiVendaAtiva===true || client.possuiHistoricoVenda===true ||
+          Number(client.totalVendas||0)>0 || Number(client.vendasRealizadas||0)>0 ||
+          (Array.isArray(client.vendasIds) && client.vendasIds.length) ||
+          (Array.isArray(client.historicoVendas) && client.historicoVendas.length))
+          error("failed-precondition","Cliente com histórico de venda não pode retornar para leads.");
+        eventType="CLIENTE_RETORNADO_LEADS";
+        patch={statusAtendimento:"AGUARDANDO_REDISTRIBUICAO",
+          vendedorId:"",vendedorAuthUid:"",vendedorUid:"",vendedorDocumentoId:"",vendedorNome:"",
+          responsavelId:"",responsavelAuthUid:"",responsavelNome:"",equipeId:"",equipeNome:"",
+          atualizadoPor:actor.uid,atualizadoPorNome:str(actor.user.nome||actor.user.nomeCompleto),
+          atualizadoEmTexto:moment,atualizadoEm:stamp()};
+        eventData={statusAnterior:oldStatus,statusNovo:patch.statusAtendimento,motivo:reason.slice(0,1500)};
       }else if(action==="CONVERSAO"){
         const saleRef=db.collection("vendas").doc(saleId);
         const saleSnap=await tx.get(saleRef);
@@ -160,6 +182,7 @@ function criarOperacoesClientesV27({ admin, functions, db }) {
         clientePlataformaId:actor.tenant,clienteId:clientId,
         tipo:eventType,tipoAcao:eventType,usuarioId:actor.uid,usuarioAuthUid:actor.uid,
         origem:"clientes-backend-v27",referenciaId:eventRef.id,
+        ...(action==="DEVOLUCAO"?{dados:{clienteId:clientId,motivo:eventData.motivo}}:{}),
         criadoEm:stamp(),dataHoraTexto:moment
       });
       if(additional)tx.set(additional.ref,additional.patch,{merge:true});
