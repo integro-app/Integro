@@ -60,6 +60,11 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 - Em homologação: arquivos gerados e reabertos com dados sintéticos. Não publicado; aceite em ambiente real e demais relatórios continuam pendentes.
 - Comparativo: as baixas são somadas nas datas do respectivo intervalo; estornos não entram. Sem movimento no período anterior, a interface informa que não há base, sem exibir percentual enganoso.
 
+### M18 — Escopo da fila de aprovações (13/12/2026)
+
+- O perfil Financeiro sem permissão de aprovar carregava a fila da empresa inteira; a consulta bloqueada pelas regras interrompia o restante do painel. Agora o serviço consulta apenas solicitações próprias ou atribuídas e deduplica; quem pode aprovar continua com visão da empresa autorizada.
+- Firestore mantém os mesmos critérios de permissão e tenant. Teste com regras emuladas cobre consulta própria, atribuída, aprovada pelo gestor e negativas para consulta indevida, outra empresa e usuário bloqueado. Publicação depende dos índices compostos e da validação da versão final.
+
 ### M06 — Dashboard do Vendedor: experiência desktop/mobile (20/11/2026)
 
 - **Correção de causa-raiz (20/11):** o master-local.html ainda reservava 54px e margem de 14px para o cabeçalho global contendo apenas o sino, além de forçar display:grid para o vendedor. O cabeçalho passa a ficar oculto nesse perfil, preservando notificações no menu, e o Dashboard tem padding superior de 16px no desktop, mantendo a distância de segurança do cabeçalho mobile. A versão do vendedor-unificado.js foi renovada no HTML principal. Pendente homologação visual autenticada.
