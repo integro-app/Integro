@@ -46,7 +46,7 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 | M15 | Solicitações/transferências | Confirmar autorizações, motivo, atualização de saldo e avisos | A HOMOLOGAR |
 | M16 | Notificações | Deduplicação/sino corrigidos; testar chegada e navegação real | A HOMOLOGAR |
 | M17 | Chat | Editor recuperado em commits; envio/anexo/contador aguardam teste real | A HOMOLOGAR |
-| M18 | Relatórios | Verificar totais, escopo e exportações reais | A HOMOLOGAR |
+| M18 | Relatórios | Resumo e CSV operacional conciliados com dados sintéticos; manter validação autenticada e publicação do CSV pendentes. | EM HOMOLOGAÇÃO |
 | M19 | Auditoria | Trilhas em código; conferir integridade e somente leitura | A HOMOLOGAR |
 | M20 | Configurações | Conjunto v27.2; testar persistência e efeito em módulos | A HOMOLOGAR |
 | M21 | Assinaturas SaaS | Issue #14 aberta; integração comercial ainda não homologada | A HOMOLOGAR |

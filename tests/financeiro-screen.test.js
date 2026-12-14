@@ -243,3 +243,58 @@ test("caixa do Administrativo carrega movimentos sem listar perfis não autoriza
   assert.match(financeiroUnificado, /perfilAdministrativo\s*\?\s*\[\]\s*:\s*U\(\)\.queryTenant\(global\.CONFIG\?\.COLECOES\?\.USUARIOS/);
   assert.match(financeiroUnificado, /responsaveisDosRegistros\(state\.entries, state\.boxes, requests \|\| \[\]\)/);
 });
+
+test("CSV do relatório operacional concilia com a tela apesar do filtro de lançamentos", async () => {
+  const vm = require("node:vm");
+  const nodes = new Map();
+  const node = id => {
+    if (!nodes.has(id)) nodes.set(id, {});
+    return nodes.get(id);
+  };
+  const download = {};
+  const today = "2026-12-13";
+  const upper = value => String(value ?? "").toUpperCase();
+  const context = vm.createContext({
+    Blob, setTimeout() {}, CustomEvent: class {},
+    URL: { createObjectURL(blob) { download.blob = blob; return "blob:test"; }, revokeObjectURL() {} },
+    document: {
+      addEventListener() {}, dispatchEvent() {}, getElementById: node, querySelectorAll: () => [],
+      createElement: () => ({ click() { download.filename = this.download; } })
+    },
+    IntegroModuloUtils: {
+      today: () => today, db: () => ({}), tenant: () => "tenant-qa", access: () => ({ perfil: "master_local" }),
+      can: () => true, upper, key: value => String(value ?? "").toLowerCase(),
+      dateValue: item => item.dataOperacional, dateLabel: item => item.dataOperacional,
+      esc: value => String(value ?? ""), moneyCents: value => String(value),
+      queryTenant: async name => name === "caixas" ? [{ id: "qa", saldoInicialCentavos: 50000, saldoAtualCentavos: 51751 }] : []
+    }
+  });
+  context.window = context;
+  vm.runInContext(financeiroService, context);
+  const base = { clientePlataformaId: "tenant-qa", dataOperacional: today, caixaId: "qa", natureza: "DEBITO", tipoLancamento: "GASTO", statusLancamento: "CONFIRMADO" };
+  context.IntegroFinanceiroOperacional.listarLancamentosPorPeriodo = async () => [
+    { ...base, origemId: "baixa-valida", tipoLancamento: "PAGAMENTO", natureza: "CREDITO", valorCentavos: 3000 },
+    { ...base, origemId: "gasto-valido", valorCentavos: 1249 },
+    { ...base, origemId: "pendente", valorCentavos: 9900, statusLancamento: "PENDENTE" },
+    { ...base, origemId: "estornado", valorCentavos: 7700, statusLancamento: "ESTORNADO" },
+    { ...base, origemId: "estorno-efetivo", tipoLancamento: "ESTORNO", natureza: "CREDITO", valorCentavos: 1 },
+    { ...base, origemId: "ajuste-debito", valorCentavos: 1 }
+  ];
+  vm.runInContext(financeiroUnificado, context);
+  const app = context.IntegroFinanceiroUnificado;
+  assert.equal(await app.load(), true);
+  node("finNatureza").value = "DEBITO";
+  app.readFilters();
+  assert.equal(app.state.filtered.length, 4);
+  app.openTab("relatorios");
+  assert.match(node("finViewRelatorios").innerHTML, />Saldo<\/h4><p>1751<\/p>/);
+  app.exportCsv();
+  assert.equal(download.filename, "integro-financeiro-2026-12-01-2026-12-13.csv");
+  const rows = (await download.blob.text()).trim().split("\n").slice(1).map(line => line.split(";").map(v => v.replace(/^"|"$/g, "")));
+  assert.deepEqual(rows.map(row => row[3]), ["baixa-valida", "gasto-valido", "estorno-efetivo", "ajuste-debito"]);
+  const saldoCsv = rows.reduce((s, row) => s + (row[2] === "CREDITO" ? 1 : -1) * Number(row[6]), 0);
+  assert.equal(rows.filter(row => row[2] === "CREDITO").reduce((sum, row) => sum + Number(row[6]), 0), app.state.summary.totalCreditosCentavos);
+  assert.equal(rows.filter(row => row[2] === "DEBITO").reduce((sum, row) => sum + Number(row[6]), 0), app.state.summary.totalDebitosCentavos);
+  assert.equal(saldoCsv, app.state.summary.saldoCentavos);
+  assert.equal(saldoCsv + app.state.boxes[0].saldoInicialCentavos, app.state.boxes[0].saldoAtualCentavos);
+});
