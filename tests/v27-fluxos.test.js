@@ -162,3 +162,38 @@ test("V27 especificação consolidada acompanha o build", () => {
   assert.match(spec, /Controle Financeiro Empresarial é independente/i);
   assert.match(spec, /Transferido para você/);
 });
+
+test("revogação encerra apenas a sessão observada e só com confirmação do servidor", async () => {
+  const vm = require("node:vm");
+  const source = read("js", "services", "v27-session-service.js");
+  const i = source.indexOf("  function watchProfileSession()");
+  const j = source.indexOf("  function runTimers()", i);
+  assert.ok(i >= 0 && j > i);
+  let id = "sessao-atual";
+  let listener;
+  const encerramentos = [];
+  const ctx = vm.createContext({
+    currentUser:()=>({uid:"vendedor-local"}), sessionId:()=>id, stopProfileWatch:null,
+    expireNow:async options=>encerramentos.push(options.localOnly), console,
+    global:{firebase:{firestore:()=>({collection(nome){
+      assert.equal(nome,"usuarios");
+      return {doc(uid){
+        assert.equal(uid,"vendedor-local");
+        return {onSnapshot(opcoes, handler){ assert.equal(opcoes.includeMetadataChanges,true);listener=handler;return ()=>{}; }};
+      }};
+    }})}}
+  });
+  vm.runInContext(source.slice(i,j),ctx);
+  ctx.watchProfileSession();
+  const snap = (sessao,meta={}) => ({exists:true,metadata:meta,data:()=>({segurancaSessao:sessao})});
+  listener(snap({id:"outra"},{fromCache:true}));
+  listener(snap({id:"outra"},{hasPendingWrites:true}));
+  listener(snap({id:"sessao-atual",encerrada:false}));
+  assert.deepEqual(encerramentos, []);
+  id = "novo-login";
+  listener(snap({id:"outra",encerrada:true}));
+  assert.deepEqual(encerramentos, []);
+  id = "sessao-atual";
+  listener(snap({id:"outra",encerrada:false}));
+  assert.deepEqual(encerramentos, [true]);
+});
