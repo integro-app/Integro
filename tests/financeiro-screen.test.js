@@ -334,3 +334,27 @@ test("consulta administrativa não habilita estorno no detalhe nem no comando da
   assert.match(financeiroUnificado, /const canReverse = canReverseLedger\(\)/);
   assert.match(financeiroUnificado, /if \(!canReverseLedger\(\) \|\| state\.locks\.has/);
 });
+
+test("detalhe da conciliação histórica mostra o caixa gravado separado do saldo dos lançamentos", async () => {
+  const vm = require("node:vm");
+  let dados;
+  const foto = { caixaFinalEsperadoCentavos: 13300 };
+  const window = {
+    IntegroModuloUtils: {
+      db: () => ({}), tenant: () => "tenant_1", detailsHtml: valor => { dados = valor; return ""; },
+      esc: String, access: () => ({ perfil: "master_local" }), openDrawer() {}
+    },
+    IntegroFinanceiroOperacional: {
+      reconciliarLedgerCaixaSomenteLeitura: async () => ({
+        saldoCaixaCentavos: 13299, saldoLedger: { saldoLedgerCentavos: 13300 },
+        snapshot: foto, lancamentos: [{}, {}], divergencias: [{ tipo: "CAIXA_DIFERENTE_DO_LEDGER" }]
+      })
+    }
+  };
+  vm.runInNewContext(financeiroUnificado, { window, document: { addEventListener() {} } });
+  const ui = window.IntegroFinanceiroUnificado;
+  ui.state.boxes = [{ id: "qa-caixa-antigo", status: "FECHADO", saldoAtual: 132.99 }];
+  await ui.openBox("qa-caixa-antigo");
+  assert.equal(dados.saldoCaixaCentavos, 13299);
+  assert.equal(dados.saldoLedgerCentavos, 13300);
+});

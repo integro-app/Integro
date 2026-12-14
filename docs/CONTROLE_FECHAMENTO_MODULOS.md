@@ -631,3 +631,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 - **Em homologação, sem publicação:** Movimentações mantém o submenu aberto no celular, a gaveta aplica os filtros ao extrato e a consulta de Administrativo não apresenta ação de estorno. Nenhuma mudança de layout, regra do Firestore ou registro real.
 - **Evidência:** Chromium desktop e Android simulado, com autenticação e dados sintéticos nos emuladores. O menu abriu o extrato, exibiu R$ 12,49 de gasto e R$ 30,00 de ingresso, excluiu os R$ 99,00 de outra empresa, filtrou por responsável e abriu o detalhe sem edição, exclusão ou estorno. 39 regressões focadas e 888 testes automatizados aprovados. Pendente aceite e publicação.
+
+### 14/12/2026 — Caixa operacional: saldo exibido na conciliação histórica
+
+- **Em homologação, sem publicação:** o detalhe do diagnóstico de caixas legados podia exibir o saldo esperado no lugar do saldo gravado. O detalhe usa agora o saldo gravado normalizado pelo mesmo serviço que calcula a divergência. Não altera regras, fórmulas, permissões ou registros.
+- **Evidência:** dois testes de regressão reproduziram a falha antes da correção e passaram depois: caixa encerrado com R$ 132,99 gravados em formato legado contra R$ 133,00 de lançamentos, divergência de R$ 0,01 visível e caixa preservado. 97 testes direcionados aprovados. A conciliação do histórico real e o teste físico permanecem pendentes.
