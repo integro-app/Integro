@@ -636,3 +636,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 - **Em homologação, sem publicação:** o detalhe do diagnóstico de caixas legados podia exibir o saldo esperado no lugar do saldo gravado. O detalhe usa agora o saldo gravado normalizado pelo mesmo serviço que calcula a divergência. Não altera regras, fórmulas, permissões ou registros.
 - **Evidência:** dois testes de regressão reproduziram a falha antes da correção e passaram depois: caixa encerrado com R$ 132,99 gravados em formato legado contra R$ 133,00 de lançamentos, divergência de R$ 0,01 visível e caixa preservado. 97 testes direcionados aprovados. A conciliação do histórico real e o teste físico permanecem pendentes.
+
+### 14/12/2026 — Clientes do vendedor: busca na carteira e nos leads
+
+- **Em homologação, sem publicação:** o filtro por nome aceita pesquisa sem acentos; o filtro numérico encontra documento e telefone com ou sem máscara, inclusive em leads sem ficha. Preservados escopo existente, filtros, layout e gravações.
+- **Evidência:** os dois testes novos falharam na versão anterior e passaram com a correção. Renderização da tabela e dos cards testada com dados sintéticos; cliente de outro vendedor ausente. 52 testes direcionados aprovados. Falta aceite em aparelho físico.
