@@ -371,3 +371,29 @@ test("comparativo empresarial usa as baixas de cada período e ignora estornos",
   app.openTab("relatorios");
   assert.match(view.innerHTML,/>Pago<\/small><strong>R\$\s*30,00<\/strong><span>Sem valor no período anterior<\/span>/);
 });
+
+test("fila de aprovações consulta somente vínculos permitidos, deduplica e ordena", async () => {
+  const vm = require("node:vm");
+  const used = [];
+  const rows = { solicitanteAuthUid: [{id:"dupla",criadoEmTexto:"2026-12-01"}],
+    responsavelNovoAuthUid: [{id:"nova",criadoEmTexto:"2026-12-13"},{id:"dupla",criadoEmTexto:"2026-12-01"}] };
+  const db = { collection(name) {
+    assert.equal(name, "financeiro_solicitacoes");
+    const conditions = [];
+    const ref = {
+      where(field, op, value) {conditions.push([field,op,value]);return ref;},
+      orderBy(){ return ref; }, limit(){ return ref; },
+      async get(){used.push(conditions);return {docs:(rows[conditions[1]?.[0]]||[]).map(row=>({id:row.id,data:()=>row}))};}
+    };
+    return ref;
+  }};
+  const window = {db,usuarioLogado:{clientePlataformaId:"tenant"},firebase:{auth:()=>({currentUser:{uid:"financeiro-qa"}})}};
+  vm.runInNewContext(service, {window,console});
+  const serviceApi = window.IntegroControleFinanceiro;
+  const items = await serviceApi.listarSolicitacoes();
+  assert.deepEqual(Array.from(items,item=>item.id), ["nova","dupla"]);
+  assert.deepEqual(used, ["solicitanteAuthUid","responsavelNovoAuthUid"].map(field=>
+    [["clientePlataformaId","==","tenant"],[field,"==","financeiro-qa"]]));
+  await serviceApi.listarSolicitacoes({todas:true});
+  assert.deepEqual(used.at(-1), [["clientePlataformaId","==","tenant"]]);
+});
