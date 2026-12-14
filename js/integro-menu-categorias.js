@@ -42,6 +42,14 @@
       const base=current.length?current:[{key:'clientes:carteira',label:'Clientes',icon:'groups',active:active==='clientes',run:()=>navigation().abrirPorId('clientes')}];
       return [...base,{key:'captacao',label:'Leads e captação',icon:'campaign',active:active==='captacao'||active==='indicacoes',run:()=>navigation().abrirPorId('captacao')}];
     }
+    if(parent==='configuracoes'){
+      const items=mirrored(parent);
+      if(global.temAcessoModuloIntegro?.('cargos')!==true ||
+        typeof global.navegarEstruturaConfiguracoesIntegro!=='function')return items;
+      return [...items,{key:'configuracoes:cargos',label:'Cargos e permissões',icon:'admin_panel_settings',
+        active:document.getElementById('cargos')?.classList.contains('active')===true,
+        run:()=>global.navegarEstruturaConfiguracoesIntegro('cargos')}];
+    }
     if(parent==='financeiro'){
       document.querySelectorAll('[data-controle-financeiro-empresarial]>.unified-profile-tabs').forEach(b=>{if(!b.classList.contains('iv-in-sidebar'))b.classList.add('iv-in-sidebar');});
       const current=global.IntegroControleFinanceiroUI?.state?.tab||'dashboard';

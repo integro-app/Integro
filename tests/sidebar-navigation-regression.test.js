@@ -683,3 +683,8 @@ test("a classe legada collapsed não esconde submenus controlados pelo menu desk
   assert.doesNotMatch(css, /body\[data-integro-page\] \.sidebar\.collapsed #integroSidebarMenu \.iv-sidebar-children/);
   assert.match(css, /\.iv-sidebar-children\[hidden\]\s*\{\s*display:none !important/);
 });
+
+test("Configurações oferece Cargos com a autorização e a rota existentes", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../js/integro-menu-categorias.js"), "utf8");
+  assert.match(source, /if\(parent==='configuracoes'\)\{[\s\S]*?temAcessoModuloIntegro\?\.\('cargos'\)!==true[\s\S]*?key:'configuracoes:cargos'[\s\S]*?navegarEstruturaConfiguracoesIntegro\('cargos'\)/);
+});

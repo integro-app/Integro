@@ -66,6 +66,7 @@
   async function list(name, options = {}) {
     assertBase();
     let query = tenantRef(name);
+    if (options.ownerField) query = query.where(options.ownerField, "==", authUid());
     if (options.orderBy) query = query.orderBy(options.orderBy, options.direction || "asc");
     if (options.limit) query = query.limit(options.limit);
     const snap = await query.get();
@@ -118,7 +119,15 @@
   async function listarRecorrencias() { return list(COLLECTIONS.recorrencias, { orderBy: "proximaGeracao", direction: "asc", limit: 1000 }); }
   async function listarLembretes() { return list(COLLECTIONS.lembretes, { orderBy: "dataLembrete", direction: "asc", limit: 3000 }); }
   async function listarAuditoria() { return list(COLLECTIONS.auditoria, { orderBy: "criadoEmTexto", direction: "desc", limit: 3000 }); }
-  async function listarSolicitacoes() { return list(COLLECTIONS.solicitacoes, { orderBy: "criadoEmTexto", direction: "desc", limit: 1000 }); }
+  async function listarSolicitacoes({ todas = false } = {}) {
+    const options = { orderBy: "criadoEmTexto", direction: "desc", limit: 1000 };
+    if (todas) return list(COLLECTIONS.solicitacoes, options);
+    const lists = await Promise.all(["solicitanteAuthUid", "responsavelNovoAuthUid"]
+      .map(ownerField => list(COLLECTIONS.solicitacoes, { ...options, ownerField })));
+    return [...new Map(lists.flat().map(request => [request.id, request])).values()]
+      .sort((a, b) => String(b.criadoEmTexto || "").localeCompare(String(a.criadoEmTexto || "")) || String(a.id).localeCompare(String(b.id)))
+      .slice(0, options.limit);
+  }
   async function listarOrcamentos() { return list(COLLECTIONS.orcamentos, { orderBy: "periodoInicio", direction: "desc", limit: 1000 }); }
   async function listarResponsaveis() {
     assertBase();
