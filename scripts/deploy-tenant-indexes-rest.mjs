@@ -1,4 +1,4 @@
-// Publicação exclusivamente aditiva dos sete índices da auditoria de isolamento. Sem DELETE ou escrita de documentos.
+// Publicação exclusivamente aditiva dos três índices da fila de aprovações. Sem DELETE ou escrita de documentos.
 // Evita depender da compilação das Rules para um deploy somente de índices.
 // Usa exclusivamente a conta de serviço do GitHub Actions; não grava credenciais.
 import fs from 'node:fs';
@@ -26,19 +26,12 @@ if (!oauth.ok || !access.access_token) throw new Error('Falha de autenticação 
 const headers={Authorization:'Bearer '+access.access_token,'Content-Type':'application/json'};
 
 const settings=JSON.parse(fs.readFileSync('firestore.indexes.json','utf8'));
-const wanted=[
-  ['clientes_operacionais','clienteLegadoId'],
-  ['lancamentos_financeiros','caixaId'],
-  ['historicoCobrancas','caixaId'],
-  ['pagamentos','caixaId'],
-  ['parcelas','vendaId'],
-  ['vendas','caixaId'],
-  ['solicitacoes','caixaId']
-].map(([group,field]) => {
-  const index=settings.indexes.find(i=>i.collectionGroup===group &&
-    i.fields?.length===2 && i.fields[0].fieldPath==='clientePlataformaId' &&
-    i.fields[1].fieldPath===field);
-  if (!index) throw new Error('Índice não declarado: '+group+'/'+field);
+const wanted=[[],['solicitanteAuthUid'],['responsavelNovoAuthUid']].map(ownerFields => {
+  const fields=[['clientePlataformaId','ASCENDING'],...ownerFields.map(x=>[x,'ASCENDING']),['criadoEmTexto','DESCENDING']];
+  const index=settings.indexes.find(i=>i.collectionGroup==='financeiro_solicitacoes' &&
+    i.queryScope==='COLLECTION' && i.fields?.length===fields.length &&
+    i.fields.every((f,n)=>f.fieldPath===fields[n][0] && f.order===fields[n][1]));
+  if(!index) throw new Error('Índice exato não declarado: '+fields.map(x=>x.join(':')).join(', '));
   return index;
 });
 
@@ -115,7 +108,7 @@ while(true){
   const bad=result.find(x=>x?.state==='NEEDS_REPAIR');
   if(bad) throw new Error('Índice exige reparo: '+bad.name);
   if(result.every(x=>x?.state==='READY')){
-    console.log('ÍNDICES FIRESTORE CONFIRMADOS: sete índices READY em',project);
+    console.log('ÍNDICES FIRESTORE CONFIRMADOS: três índices da fila de aprovações READY em',project);
     break;
   }
   if(Date.now()-start>360000){
