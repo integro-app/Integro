@@ -58,6 +58,7 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 - PDF e Excel usam o mesmo recorte do relatório e identificam empresa, responsável, período e horário de emissão. Ambos mostram os totais em aberto, a pagar, a receber e pagos no período. O detalhamento distingue baixa acumulada da baixa contabilizada no período.
 - A exportação é registrada antes do download e não é emitida se a sessão ou empresa ativa mudar. Nenhuma alteração nos cálculos do caixa, no layout das telas, nos acessos ou no provedor de pagamento.
 - Em homologação: arquivos gerados e reabertos com dados sintéticos. Não publicado; aceite em ambiente real e demais relatórios continuam pendentes.
+- Comparativo: as baixas são somadas nas datas do respectivo intervalo; estornos não entram. Sem movimento no período anterior, a interface informa que não há base, sem exibir percentual enganoso.
 
 ### M06 — Dashboard do Vendedor: experiência desktop/mobile (20/11/2026)
 
