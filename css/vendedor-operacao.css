@@ -1879,3 +1879,52 @@ html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #a
     gap: 4px;
   }
 }
+
+/* Operação: rótulos sempre visíveis e o mesmo foco para as três abas. */
+html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar .tab-operacao-clean {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 46px !important;
+  white-space: normal !important;
+  text-align: center;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar .tab-operacao-clean[hidden] {
+  display: none !important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar .tab-operacao-clean:focus-visible {
+  outline: 2px solid #0f2f52 !important;
+  outline-offset: 2px !important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar .vendedor-operacao-aba-icone {
+  font-size: 18px !important;
+  line-height: 1 !important;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar .tab-operacao-clean {
+    flex-direction: column !important;
+    gap: 3px !important;
+    min-height: 50px !important;
+    font-size: clamp(11px, 3.2vw, 13px) !important;
+    padding: 5px 3px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar .tab-operacao-clean {
+    transition: none !important;
+  }
+}
+html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar > #vendedorOperacaoSubtitulo {
+  display: block !important;
+  margin: 8px 0 0 !important;
+  color: #50647a !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1.45 !important;
+}
