@@ -671,3 +671,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Evidência: a regressão reproduziu a falha no código anterior e passou após a correção. 31 verificações focadas e 897 testes do verificador do projeto aprovados. Sem alterações de configuração, pagamentos ou registros reais.
 - Pendente: publicação da versão autorizada e aceite conjunto com os demais fluxos. Confirmação simultânea em sessões diferentes não faz parte deste ajuste de tela.
 - Em Chromium com respostas simuladas, a aba permaneceu aberta após falha de atualização: clique de aprovação em 1440 px e rejeição por toque em 390 px aprovados. Sem teste em aparelho físico.
+
+### 14/12/2026 — M06: Carteira vigente e Caixa do Master Local
+
+- Em homologação: o saldo histórico do último caixa fechado prevalecia no visor atual, ocultando baixas do dia. A data operacional em YYYY-MM-DD também podia virar o dia anterior em São Paulo, zerando o Caixa do dia. O painel e as gavetas agora usam o saldo em aberto atual, preservam a referência histórica, somam apenas caixas ativos da data e priorizam centavos.
+- Em Chromium desktop (1440 px) e mobile simulado (390 px), com sessão Master Local no Auth emulado e documentos Firestore fictícios, uma baixa real do handler de R$ 30,00 mudou Carteira de R$ 195,00 para R$ 165,00 e Caixa de R$ 625,00 para R$ 655,00. O recebido exibiu R$ 30,00; as duas gavetas bateram com os cartões e o histórico anterior continuou em R$ 195,00. Registro de outra empresa não compôs os valores. A interface isolada usou o componente real do painel, não uma navegação completa após login.
+- Regressões direcionadas: 19 aprovadas; incluem saldo zerado, caixa inativo, centavos e data operacional. Sem alteração em Firestore Rules, Functions, dados reais ou produção. Próximo: CI, publicação autorizada e validação final no aparelho.
