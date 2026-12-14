@@ -827,7 +827,9 @@
 
   function exportCsv() {
     const header = ["data","tipo","natureza","origem","caixa","vendedor","valorCentavos","status"];
-    const rows = state.filtered.map(item => [item.dataOperacional || "", item.tipoLancamento || "", item.natureza || "", item.origemId || item.origem || "", item.caixaId || "", item.vendedorId || item.criadoPorId || "", item.valorCentavos || 0, item.statusLancamento || "CONFIRMADO"].map(value => `"${String(value).replace(/"/g, '""')}"`).join(";"));
+    // O relatório usa o resumo do período, não os filtros da aba Lançamentos.
+    const rows = state.entries.filter(item => item.excluido !== true && realtimeEntryImpact(item) !== 0)
+      .map(item => [item.dataOperacional || "", item.tipoLancamento || "", item.natureza || "", item.origemId || item.origem || "", item.caixaId || "", item.vendedorId || item.criadoPorId || "", Math.abs(realtimeEntryImpact(item)), item.statusLancamento || "CONFIRMADO"].map(value => `"${String(value).replace(/"/g, '""')}"`).join(";"));
     const blob = new Blob([[header.join(";"), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `integro-financeiro-${currentPeriod().start}-${currentPeriod().end}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
