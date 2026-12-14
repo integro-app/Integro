@@ -78,6 +78,11 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 
 - O menu novo reaproveitava as abas de Configurações, mas não trazia o acesso da Estrutura a Cargos. Adicionada a opção apenas quando o mesmo controle de acesso já permite abrir o módulo. Mantida a rota existente, sem modificar permissões ou dados.
 
+### Caixa Operacional — acesso do Administrativo (14/12/2026)
+
+- A consulta de perfis, não permitida para o Administrativo, interrompia a tela inteira. Esse acesso agora usa somente nomes já presentes nos movimentos, caixas e solicitações autorizados, sem ampliar permissões.
+- Homologado no navegador com R$12,49 de gasto da empresa ativa; lançamento de outra empresa não apareceu no extrato ou no filtro. Não publicado.
+
 ### M06 — Dashboard do Vendedor: experiência desktop/mobile (20/11/2026)
 
 - **Correção de causa-raiz (20/11):** o master-local.html ainda reservava 54px e margem de 14px para o cabeçalho global contendo apenas o sino, além de forçar display:grid para o vendedor. O cabeçalho passa a ficar oculto nesse perfil, preservando notificações no menu, e o Dashboard tem padding superior de 16px no desktop, mantendo a distância de segurança do cabeçalho mobile. A versão do vendedor-unificado.js foi renovada no HTML principal. Pendente homologação visual autenticada.

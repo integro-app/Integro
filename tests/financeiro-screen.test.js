@@ -237,3 +237,9 @@ test("caixa valida valores em reais e repete o mesmo identificador após falha d
   assert.equal(calls[2].valorCentavos, 100000);
   assert.notEqual(calls[2].operacaoId, calls[1].operacaoId);
 });
+
+test("caixa do Administrativo carrega movimentos sem listar perfis não autorizados", () => {
+  assert.match(financeiroUnificado, /perfilAdministrativo\s*=\s*U\(\)\.access\(\)\.perfil\s*===\s*"administrativo"/);
+  assert.match(financeiroUnificado, /perfilAdministrativo\s*\?\s*\[\]\s*:\s*U\(\)\.queryTenant\(global\.CONFIG\?\.COLECOES\?\.USUARIOS/);
+  assert.match(financeiroUnificado, /responsaveisDosRegistros\(state\.entries, state\.boxes, requests \|\| \[\]\)/);
+});
