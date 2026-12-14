@@ -659,6 +659,12 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - **Evidência:** três regressões financeiras falharam no código anterior (vendedor antigo indisponível, fechamento ausente e valor zero); passaram após a correção. A tela também foi testada: R$ 0,00 não vira ausência e fechamento ausente não é exibido como conferido. 101 verificações direcionadas passaram. Somente dados fictícios; não houve alteração de saldo, fechamento, permissão ou lançamento.
 - **Próximo passo:** publicar a correção e, em etapa separada e autorizada, conferir caixas reais de uma empresa e período definidos, somente em leitura.
 
+### 14/12/2026 — M15: decisão única de aprovação no servidor
+
+- Em homologação: duas decisões concorrentes podiam ser aceitas para a mesma solicitação. Agora a decisão, efeitos sobre lançamento, auditoria, notificação e eventual baixa retroativa são gravados na mesma transação. Uma rejeição não substitui baixa legada já vinculada. Permissões, regras do Firestore e caixa operacional não foram alterados.
+- Antes da correção, dois cenários concorrentes falharam no emulador. Depois, 28 integrações de Financeiro/Vendas e os 896 testes do verificador passaram, com dados fictícios. No teste de saldo, uma baixa de R$ 30 deixou R$ 70 dos R$ 100 iniciais, sem duplicação.
+- Pendente: revisão de CI, autorização específica de publicação, verificação da função publicada e aceite conjunto. Não houve leitura, conciliação ou ajuste de registros reais.
+
 ### 14/12/2026 — M15: retorno de aprovação no Financeiro Empresarial
 
 - Em homologação: a tela de Aprovações não bloqueava reenvio enquanto a decisão era processada, e o contador podia ficar desatualizado após a carga. Agora mostra envio em andamento, atualiza o contador e não reabre uma solicitação confirmada quando falha a releitura da fila. Rejeição sem motivo não é enviada. Permissões e transações de servidor ficam inalteradas.
