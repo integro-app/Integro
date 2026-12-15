@@ -688,3 +688,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Ao abrir um aviso `SOLICITACAO_VENDA` de origem indisponível, a lista podia abrir sem a solicitação e o aviso sumia da contagem de não lidos. O roteador agora só confirma a abertura se a Central de Gestão destacar o cartão da solicitação indicada; sem cartão ou sem ID, não registra a leitura. Links gerais de Aprovações continuam abrindo a lista.
 - Chromium com Auth e Firestore emulados, sino e Central reais em página de teste: a solicitação correta recebeu foco e a leitura ficou salva (1440 e 390 px). Com origem inexistente, a interface avisou da falha e preservou o aviso como não lido. 28 regressões direcionadas passaram.
 - Em homologação, sem publicação. Escopo: abertura de aviso já recebido, não emissão. Não foram usados dados reais nem aparelhos físicos. Próximo passo: validar a prévia da correção após autorização.
+
+### 14/12/2026 — M17: primeira mensagem em conversa direta
+
+- Em Chromium com contas sintéticas Master Local e Gerente da mesma empresa, a primeira abertura falhou: o cliente tentava ler, antes de criar, um documento ainda sem participantes. Ajustado apenas o cliente: quando essa leitura é negada, a criação segue pelas regras existentes; se a outra sessão já tiver criado a conversa, o cliente tenta reabri-la sem limpar o histórico. Erro de conexão não dispara criação.
+- Passaram 19 testes focados. A primeira abertura passou a carregar o compositor no Chromium, mas o envio e a confirmação da leitura nas duas contas não passaram de forma consistente: o emulador retornou negação na consulta e, em outra rodada, na gravação. A correção não altera Rules, não foi publicada e não fecha o M17.
+- Próximo passo: isolar, no emulador, a negação do caminho legítimo para as mesmas contas e só avançar a publicação quando a primeira mensagem, o recebimento e o contador persistido passarem juntos. Anexos, outros perfis e aparelhos físicos não foram testados.
