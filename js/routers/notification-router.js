@@ -93,7 +93,14 @@
     const type = text(notification.entidadeTipo || notification.origemTipo || notification.tipo).toUpperCase();
     closeCenter();
     const action=text(route.acao).toUpperCase(),entityId=text(route.entidadeId||notification.entidadeId||notification.solicitacaoId||notification.origemId);
-    if(action==='APROVACOES'||type==='SOLICITACAO_TRANSFERENCIA'||type==='SOLICITACAO_VENDA'){
+    if(type==='SOLICITACAO_VENDA'){
+      const central=global.IntegroCentralGestao;
+      if(!entityId||typeof central?.openRequest!=='function')return false;
+      activateScreen('dashboard');
+      if(central.render?.()!==true)return false;
+      return (await central.openRequest(entityId))===true;
+    }
+    if(action==='APROVACOES'||type==='SOLICITACAO_TRANSFERENCIA'){
       activateScreen('dashboard');global.IntegroCentralGestao?.render?.();
       if(entityId&&global.IntegroCentralGestao?.openRequest)await global.IntegroCentralGestao.openRequest(entityId);else global.IntegroCentralGestao?.openView?.('approvals');return true;
     }

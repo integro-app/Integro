@@ -426,3 +426,32 @@ test("status de lead notifica apenas o criador canônico após mudança persisti
   await assert.rejects(a.service.emitir({ indicacaoId: "lead-1", tipo: "LEAD_EM_ATENDIMENTO" },
     a.context), { code: "failed-precondition" });
 });
+
+test('aviso de venda só confirma a abertura da solicitação específica', async () => {
+  const vm = require('node:vm');
+  const calls = [];
+  let opened = false;
+  const window = {
+    trocarTela: screen => calls.push(screen),
+    IntegroCentralGestao: {
+      render: () => true,
+      openRequest: async id => { calls.push(id); return opened; },
+      openView: name => calls.push(name)
+    }
+  };
+  vm.runInNewContext(read('js/routers/notification-router.js'), {window, document:{querySelector:()=>null}});
+  const router = window.IntegroNotificationRouter;
+  const route = id => ({tipo:'SOLICITACAO_VENDA', rota:{acao:'APROVACOES', entidadeId:id}});
+  assert.equal(await router.open(route('venda-indisponivel')), false);
+  assert.deepEqual(calls.splice(0), ['dashboard','venda-indisponivel']);
+  opened = true;
+  assert.equal(await router.open(route('venda-alvo')), true);
+  assert.deepEqual(calls.splice(0), ['dashboard','venda-alvo']);
+  assert.equal(await router.open(route('')), false);
+  assert.deepEqual(calls.splice(0), []);
+  window.IntegroCentralGestao.render = () => false;
+  assert.equal(await router.open(route('venda-alvo')), false);
+  assert.deepEqual(calls.splice(0), ['dashboard']);
+  assert.equal(await router.open({rota:{acao:'APROVACOES'}}),true);
+  assert.deepEqual(calls,['dashboard','approvals']);
+});

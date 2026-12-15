@@ -677,3 +677,14 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Em homologação: o saldo histórico do último caixa fechado prevalecia no visor atual, ocultando baixas do dia. A data operacional em YYYY-MM-DD também podia virar o dia anterior em São Paulo, zerando o Caixa do dia. O painel e as gavetas agora usam o saldo em aberto atual, preservam a referência histórica, somam apenas caixas ativos da data e priorizam centavos.
 - Em Chromium desktop (1440 px) e mobile simulado (390 px), com sessão Master Local no Auth emulado e documentos Firestore fictícios, uma baixa real do handler de R$ 30,00 mudou Carteira de R$ 195,00 para R$ 165,00 e Caixa de R$ 625,00 para R$ 655,00. O recebido exibiu R$ 30,00; as duas gavetas bateram com os cartões e o histórico anterior continuou em R$ 195,00. Registro de outra empresa não compôs os valores. A interface isolada usou o componente real do painel, não uma navegação completa após login.
 - Regressões direcionadas: 19 aprovadas; incluem saldo zerado, caixa inativo, centavos e data operacional. Sem alteração em Firestore Rules, Functions, dados reais ou produção. Próximo: CI, publicação autorizada e validação final no aparelho.
+
+### 14/12/2026 — M16: sino, contador e leitura de avisos
+
+- Homologação isolada com os componentes reais do sino e da gaveta no Chromium (1440 px e 390 px), Auth e Firestore emulados: Master Local de duas empresas fictícias abriu a gaveta com um clique/toque e viu só o aviso da própria conta. «Marcar lidas» atualizou o registro no Firestore e removeu o badge; fechar devolveu foco ao sino e um novo aviso reapareceu no contador sem atualizar a página.
+- 27 regressões automatizadas de notificações passaram. Nenhuma mudança no produto ou na produção. Não equivale a teste de rotas, lixeira, aparelhos físicos ou do histórico real.
+
+### 14/12/2026 — M16: abertura do aviso de solicitação de venda
+
+- Ao abrir um aviso `SOLICITACAO_VENDA` de origem indisponível, a lista podia abrir sem a solicitação e o aviso sumia da contagem de não lidos. O roteador agora só confirma a abertura se a Central de Gestão destacar o cartão da solicitação indicada; sem cartão ou sem ID, não registra a leitura. Links gerais de Aprovações continuam abrindo a lista.
+- Chromium com Auth e Firestore emulados, sino e Central reais em página de teste: a solicitação correta recebeu foco e a leitura ficou salva (1440 e 390 px). Com origem inexistente, a interface avisou da falha e preservou o aviso como não lido. 28 regressões direcionadas passaram.
+- Em homologação, sem publicação. Escopo: abertura de aviso já recebido, não emissão. Não foram usados dados reais nem aparelhos físicos. Próximo passo: validar a prévia da correção após autorização.
