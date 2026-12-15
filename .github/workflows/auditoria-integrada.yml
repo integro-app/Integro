@@ -80,7 +80,7 @@ jobs:
           java-version: "21"
       - run: npm ci
       - run: npm --prefix functions ci
-      - run: npx --yes firebase-tools@latest emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 --test-timeout=60000 tests/clientes-emulator.integration.test.js"
+      - run: npx --yes firebase-tools@latest emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 --test-timeout=60000 tests/equipes-vinculo-emulator.integration.test.js tests/clientes-emulator.integration.test.js"
   vendas:
     name: Integracao Vendas e Financeiro
     runs-on: ubuntu-latest

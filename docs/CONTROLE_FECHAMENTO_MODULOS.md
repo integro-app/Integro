@@ -688,3 +688,15 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Ao abrir um aviso `SOLICITACAO_VENDA` de origem indisponível, a lista podia abrir sem a solicitação e o aviso sumia da contagem de não lidos. O roteador agora só confirma a abertura se a Central de Gestão destacar o cartão da solicitação indicada; sem cartão ou sem ID, não registra a leitura. Links gerais de Aprovações continuam abrindo a lista.
 - Chromium com Auth e Firestore emulados, sino e Central reais em página de teste: a solicitação correta recebeu foco e a leitura ficou salva (1440 e 390 px). Com origem inexistente, a interface avisou da falha e preservou o aviso como não lido. 28 regressões direcionadas passaram.
 - Em homologação, sem publicação. Escopo: abertura de aviso já recebido, não emissão. Não foram usados dados reais nem aparelhos físicos. Próximo passo: validar a prévia da correção após autorização.
+
+### 14/12/2026 — M07: vínculo no editor de Equipes
+
+- Homologação local: o editor confirmou a associação de um vendedor à equipe principal, mas o perfil operacional do vendedor manteve a equipe anterior. O documento da equipe e a fonte de autorização ficaram divergentes.
+- O supervisor consultou a equipe e a operação atribuídas, e as listas filtradas pelos dois gestores retornaram as respectivas empresas. Isso não comprova a política inteira de leitura de equipes fora da tela; a regra da coleção precisa de revisão defensiva para compatibilidade com M07-R02.
+- Cenários com função real do editor, Auth e Firestore emulados: 1 passou e 1 reproduziu a divergência; a gravação foi fictícia. Nenhuma migração, mudança de escopo real, merge ou publicação.
+- Próximo passo: localizar o fluxo oficial de mudança de equipe para integrar o editor sem mover caixa, carteira, leads ou histórico implicitamente; bloquear a confirmação enganosa caso não exista transferência segura no escopo.
+
+- **Correção em homologação (14/12):** a seleção é de um vendedor já registrado na equipe, não uma transferência. O editor mostra apenas vínculos compatíveis; o salvamento relê o perfil e a equipe na mesma transação e não confirma seleções incompatíveis. A seleção ou retirada do destaque preserva a lista de demais vendedores. Não foram alterados perfis, permissões, caixa, carteira ou histórico.
+- **Verificação:** 2 integrações no Auth/Firestore locais, 10 testes focados de equipes/perfis e validação de HTML/scripts. As integrações entraram na auditoria de Clientes. A publicação depende de autorização; transferência operacional e o escopo integral da listagem do supervisor seguem como pendências distintas.
+
+- **Revalidação sobre a versão publicada (14/12, horário de Brasília):** “Vendedor em destaque” distingue exibição de transferência. No editor real isolado em Chromium (1440 e 390 px), com Auth/Firestore emulados, o vínculo legado divergente foi rejeitado; a escolha válida persistiu ao reabrir e não mudou os demais membros nem o perfil do vendedor. Duas integrações e 27 regressões direcionadas passaram. Sem publicação, sem uso de dados reais. Próximo passo: publicar só após autorização explícita para Equipes.
