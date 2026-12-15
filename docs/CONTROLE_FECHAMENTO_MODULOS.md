@@ -688,3 +688,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Ao abrir um aviso `SOLICITACAO_VENDA` de origem indisponível, a lista podia abrir sem a solicitação e o aviso sumia da contagem de não lidos. O roteador agora só confirma a abertura se a Central de Gestão destacar o cartão da solicitação indicada; sem cartão ou sem ID, não registra a leitura. Links gerais de Aprovações continuam abrindo a lista.
 - Chromium com Auth e Firestore emulados, sino e Central reais em página de teste: a solicitação correta recebeu foco e a leitura ficou salva (1440 e 390 px). Com origem inexistente, a interface avisou da falha e preservou o aviso como não lido. 28 regressões direcionadas passaram.
 - Em homologação, sem publicação. Escopo: abertura de aviso já recebido, não emissão. Não foram usados dados reais nem aparelhos físicos. Próximo passo: validar a prévia da correção após autorização.
+
+### 15/12/2026 — M10: permanência de Não pago na Operação do vendedor
+
+- Com o histórico já em cache, o servidor registrava «Não pago», mas o cartão voltava a exibir a baixa como pendente ao alternar Cobranças → Vendas → Cobranças. A confirmação agora força nova consulta do histórico, mesmo quando existe uma atualização anterior em andamento, e repõe o cache.
+- No Chromium, com módulos reais do cartão e das abas, conta de vendedor e Firestore emulados, o estado permaneceu ao trocar abas no desktop (1440 px) e ao reabrir em sessão móvel simulada (390 px). Houve um histórico e nenhum pagamento; o caixa manteve R$400,00 e a carteira R$120,00, sem novo lançamento no ledger. Passaram 42 regressões focadas.
+- A correção é de exibição/atualização, sem mudar cálculo, regras, dados reais ou produção. Próximo passo: publicar após autorização específica.
