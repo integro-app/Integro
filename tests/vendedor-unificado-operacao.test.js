@@ -682,3 +682,35 @@ test("abas da Operação associam seus painéis e oferecem navegação por tecla
   key("ArrowLeft", 0);
   assert.equal(focused, 1);
 });
+
+test("registro de não pagamento atualiza o histórico sem reaproveitar cache anterior", async () => {
+  const vm = require("node:vm");
+  const code = unificado.match(/  async function refreshOperacaoVendedorParcial[\s\S]*?(?=\n  function idCliente)/)?.[0];
+  assert.ok(code);
+  const visita = {id:"visita-confirmada",tipo:"NAO_PAGAMENTO"};
+  const chamadas = [];
+  let historico = [];
+  const svc = {
+    carregarColecaoPorPerfil: async (nome,_,opcoes) => {
+      if(nome!=="historicoCobrancas")return [];
+      chamadas.push(Boolean(opcoes?.forcar));
+      return opcoes?.forcar?[visita]:[];
+    }
+  };
+  const context = {
+    window:{IntegroPerfisUnificados:svc},
+    State:{getClientes:()=>[],setHistoricoCobrancas:lista=>{historico=lista;}},
+    document:{dispatchEvent:()=>{}},
+    CustomEvent:function(){},
+    refreshOperacaoPromessa:null,abaAtual:"cobrancas",
+    mesclarVendasConfirmadas:lista=>lista,caches:()=>{},recalcularDashboardVendedor:()=>{}
+  };
+  vm.runInNewContext(code,context);
+  await Promise.all([
+    context.refreshOperacaoVendedorParcial({render:"cobrancas"}),
+    context.refreshOperacaoVendedorParcial({render:"cobrancas",atualizarHistorico:true})
+  ]);
+  assert.deepEqual(chamadas,[false,true]);
+  assert.deepEqual(historico,[visita]);
+  assert.match(unificado,/agendarRefreshOperacaoVendedor\(\{ render: "cobrancas", atualizarHistorico: true \}\)/);
+});

@@ -330,8 +330,13 @@
     }, Number(opcoes.delayMs ?? 20));
   }
 
-  async function refreshOperacaoVendedorParcial({ render = "cobrancas", clientes = true } = {}) {
-    if (refreshOperacaoPromessa) return refreshOperacaoPromessa;
+  async function refreshOperacaoVendedorParcial({ render = "cobrancas", clientes = true, atualizarHistorico = false } = {}) {
+    if (refreshOperacaoPromessa) {
+      if (!atualizarHistorico) return refreshOperacaoPromessa;
+      // Uma atualização iniciada antes da gravação não confirma a visita nova.
+      try { await refreshOperacaoPromessa; } catch (_) {}
+      return refreshOperacaoVendedorParcial({ render, clientes, atualizarHistorico });
+    }
     const svc = window.IntegroPerfisUnificados;
     if (!svc?.carregarColecaoPorPerfil) {
       await svc?.carregarTudo?.();
@@ -361,7 +366,8 @@
         // as parcelas que a transação acabou de criar.
         svc.carregarColecaoPorPerfil(colecoes.PARCELAS || "parcelas", limites.PARCELAS || 1200,
           render === "vendas" ? { cacheMs: 0, forcar: true } : undefined),
-        svc.carregarColecaoPorPerfil(colecoes.HISTORICO_COBRANCAS || "historicoCobrancas", limites.HISTORICO_COBRANCAS || 600)
+        svc.carregarColecaoPorPerfil(colecoes.HISTORICO_COBRANCAS || "historicoCobrancas",
+          limites.HISTORICO_COBRANCAS || 600, atualizarHistorico ? { forcar: true } : undefined)
       ]);
       State.setClientes?.(listaClientes);
       State.setCaixas?.(caixas);
@@ -2823,7 +2829,7 @@
         rollback: () => window.renderCobrancas?.()
       });
       fecharModal();
-      agendarRefreshOperacaoVendedor({ render: "cobrancas" });
+      agendarRefreshOperacaoVendedor({ render: "cobrancas", atualizarHistorico: true });
       UIHelpers?.alerta?.("Não pagamento registrado.");
     } catch (erro) {
       console.error(erro);
