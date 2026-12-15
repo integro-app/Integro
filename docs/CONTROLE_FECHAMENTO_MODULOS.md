@@ -688,3 +688,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Ao abrir um aviso `SOLICITACAO_VENDA` de origem indisponível, a lista podia abrir sem a solicitação e o aviso sumia da contagem de não lidos. O roteador agora só confirma a abertura se a Central de Gestão destacar o cartão da solicitação indicada; sem cartão ou sem ID, não registra a leitura. Links gerais de Aprovações continuam abrindo a lista.
 - Chromium com Auth e Firestore emulados, sino e Central reais em página de teste: a solicitação correta recebeu foco e a leitura ficou salva (1440 e 390 px). Com origem inexistente, a interface avisou da falha e preservou o aviso como não lido. 28 regressões direcionadas passaram.
 - Em homologação, sem publicação. Escopo: abertura de aviso já recebido, não emissão. Não foram usados dados reais nem aparelhos físicos. Próximo passo: validar a prévia da correção após autorização.
+
+### 14/12/2026 — M19: período e detalhe no painel do Auditor
+
+- O filtro cortava o dia em UTC, enquanto os eventos são operacionais em São Paulo. Assim, um evento às 22h30 de 14/12 podia sumir do dia 14. Apagar as datas também não limpava o filtro. A consulta agora usa o dia de São Paulo para exibir e filtrar eventos e aceita campos vazios para remover os limites.
+- Chromium com Auth e Firestore emulados, perfil Auditor e componentes reais na página de teste: 1440 e 390 px, com fusos do navegador diferentes. A consulta exibiu os dois eventos da empresa fictícia, separou corretamente as duas datas, limpou o recorte e abriu o detalhe sem controles de edição. Duas regressões focadas passaram.
+- Em homologação, sem alterar regras de acesso, registros reais, exportação ou produção. Próximo passo: publicar mediante autorização específica, sem confundir este teste com a validação de todas as abas ou aparelhos físicos.

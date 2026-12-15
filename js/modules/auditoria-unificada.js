@@ -22,8 +22,8 @@
   function status(message="",type="info"){ const el=document.getElementById("audStatus"); if(!el)return; el.textContent=message; el.className=`unified-status${message?` show ${type}`:""}`; }
   async function load(force=false){
     if(!mount()||!canView())return false;
-    state.start=document.getElementById("audStart")?.value||state.start;
-    state.end=document.getElementById("audEnd")?.value||state.end;
+    state.start=document.getElementById("audStart")?.value??"";
+    state.end=document.getElementById("audEnd")?.value??"";
     if(state.loading)return state.loading;
     if(!force&&state.lastLoadedAt&&Date.now()-state.lastLoadedAt<30000){render();return true;}
     status("Carregando registros de auditoria...");
@@ -49,13 +49,32 @@
   }
   function itemType(item){return item.tipoLancamento||item.tipoAcao||item.tipo||item.acao||item.cargoChave||item.statusIndicacao||item.status||"-";}
   function itemStatus(item){return item.statusLancamento||item.statusIndicacao||item.status||item.natureza||"-";}
-  function filtered(){ const term=U().key(state.search); return (state.data[state.tab]||[]).filter(item=>{const date=U().dateValue(item).slice(0,10);if((state.start||state.end)&&!date)return false;if(state.start&&date<state.start)return false;if(state.end&&date>state.end)return false;if(state.type&&String(itemType(item))!==String(state.type))return false;if(term&&!U().key(JSON.stringify(item)).includes(term))return false;return true;}); }
+  const auditDaySP = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
+  const auditLabelSP = new Intl.DateTimeFormat("pt-BR", {timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"medium"});
+  const auditLabelCivil = new Intl.DateTimeFormat("pt-BR", {timeZone:"UTC",dateStyle:"short",timeStyle:"medium"});
+  function auditDate(item){
+    const candidates=[item.dataOperacional,item.data,item.dataHora,item.criadoEmTexto,item.createdAt,item.criadoEm,item.atualizadoEm,item.atualizadoEmTexto];
+    for(const value of candidates){
+      if(!value)continue;
+      const raw=typeof value==="string"?value.trim():"";
+      // Datas sem fuso são registros civis. Não interprete no fuso do aparelho.
+      const civil=raw.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/);
+      const local=civil?civil[1]+"T"+(civil[2]||"12:00:00"):/^\d{2}\/\d{2}\/\d{4}/.test(raw)?U().timestamp(raw):"";
+      const date=new Date(local?local+"Z":U().timestamp(value));
+      if(Number.isNaN(date.getTime()))continue;
+      if(local)return {day:local.slice(0,10),label:auditLabelCivil.format(date)};
+      const parts=Object.fromEntries(auditDaySP.formatToParts(date).map(({type,value})=>[type,value]));
+      return {day:`${parts.year}-${parts.month}-${parts.day}`,label:auditLabelSP.format(date)};
+    }
+    return {day:"",label:""};
+  }
+  function filtered(){ const term=U().key(state.search); return (state.data[state.tab]||[]).filter(item=>{const date=state.start||state.end?auditDate(item).day:"";if((state.start||state.end)&&!date)return false;if(state.start&&date<state.start)return false;if(state.end&&date>state.end)return false;if(state.type&&String(itemType(item))!==String(state.type))return false;if(term&&!U().key(JSON.stringify(item)).includes(term))return false;return true;}); }
   function populateTypes(){const select=document.getElementById("audType");if(!select)return;const current=state.type;const types=[...new Set((state.data[state.tab]||[]).map(itemType).filter(v=>v&&v!=="-"))].sort();select.innerHTML='<option value="">Todos os tipos</option>'+types.map(v=>`<option value="${U().esc(v)}"${String(v)===String(current)?" selected":""}>${U().esc(v)}</option>`).join("");}
   function render(){
     document.getElementById("audTitle").textContent=titles[state.tab]; populateTypes(); const all=filtered(); const host=document.getElementById("audContent"); if(!host)return;
     if(!all.length){host.innerHTML='<div class="unified-empty"><div><span class="material-symbols-rounded">manage_search</span><strong>Nenhum registro encontrado para o tenant e filtros atuais.</strong></div></div>';return;}
     const totalPages=Math.max(1,Math.ceil(all.length/state.pageSize)); state.page=Math.min(Math.max(state.page,1),totalPages); const offset=(state.page-1)*state.pageSize; const list=all.slice(offset,offset+state.pageSize);
-    host.innerHTML=`<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Data</th><th>Tipo</th><th>Origem</th><th>Responsável</th><th>Status</th></tr></thead><tbody>${list.map((item,index)=>`<tr onclick="IntegroAuditoriaUnificada.openDetail(${offset+index})"><td data-label="Data">${U().esc(U().dateLabel(item, true)||"-")}</td><td data-label="Tipo">${U().esc(itemType(item))}</td><td data-label="Origem">${U().esc(item.origem||item.origemId||item.caixaId||item.vendaId||item.id)}</td><td data-label="Responsável">${U().esc(item.usuarioNome||item.responsavelNome||item.vendedorNome||item.nome||item.email||"-")}</td><td data-label="Status"><span class="unified-badge">${U().esc(itemStatus(item))}</span></td></tr>`).join("")}</tbody></table></div><div class="unified-profile-actions" style="justify-content:space-between;margin-top:12px"><span>${offset+1}-${Math.min(offset+state.pageSize,all.length)} de ${all.length}</span><div><button class="ghost-btn" type="button" ${state.page<=1?"disabled":""} onclick="IntegroAuditoriaUnificada.changePage(-1)">Anterior</button><button class="ghost-btn" type="button" ${state.page>=totalPages?"disabled":""} onclick="IntegroAuditoriaUnificada.changePage(1)">Próxima</button></div></div>`;
+    host.innerHTML=`<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Data</th><th>Tipo</th><th>Origem</th><th>Responsável</th><th>Status</th></tr></thead><tbody>${list.map((item,index)=>`<tr onclick="IntegroAuditoriaUnificada.openDetail(${offset+index})"><td data-label="Data">${U().esc(auditDate(item).label||"-")}</td><td data-label="Tipo">${U().esc(itemType(item))}</td><td data-label="Origem">${U().esc(item.origem||item.origemId||item.caixaId||item.vendaId||item.id)}</td><td data-label="Responsável">${U().esc(item.usuarioNome||item.responsavelNome||item.vendedorNome||item.nome||item.email||"-")}</td><td data-label="Status"><span class="unified-badge">${U().esc(itemStatus(item))}</span></td></tr>`).join("")}</tbody></table></div><div class="unified-profile-actions" style="justify-content:space-between;margin-top:12px"><span>${offset+1}-${Math.min(offset+state.pageSize,all.length)} de ${all.length}</span><div><button class="ghost-btn" type="button" ${state.page<=1?"disabled":""} onclick="IntegroAuditoriaUnificada.changePage(-1)">Anterior</button><button class="ghost-btn" type="button" ${state.page>=totalPages?"disabled":""} onclick="IntegroAuditoriaUnificada.changePage(1)">Próxima</button></div></div>`;
   }
   function openTab(tab){state.tab=collections[tab]?tab:"logs";state.type="";state.page=1;document.querySelectorAll("[data-aud-tab]").forEach(button=>button.classList.toggle("active",button.dataset.audTab===state.tab));render();}
   function readFilters(){state.search=document.getElementById("audSearch")?.value||"";state.type=document.getElementById("audType")?.value||"";state.page=1;render();}
