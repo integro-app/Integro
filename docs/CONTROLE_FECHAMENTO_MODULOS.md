@@ -694,3 +694,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Com o histórico já em cache, o servidor registrava «Não pago», mas o cartão voltava a exibir a baixa como pendente ao alternar Cobranças → Vendas → Cobranças. A confirmação agora força nova consulta do histórico, mesmo quando existe uma atualização anterior em andamento, e repõe o cache.
 - No Chromium, com módulos reais do cartão e das abas, conta de vendedor e Firestore emulados, o estado permaneceu ao trocar abas no desktop (1440 px) e ao reabrir em sessão móvel simulada (390 px). Houve um histórico e nenhum pagamento; o caixa manteve R$400,00 e a carteira R$120,00, sem novo lançamento no ledger. Passaram 42 regressões focadas.
 - A correção é de exibição/atualização, sem mudar cálculo, regras, dados reais ou produção. Próximo passo: publicar após autorização específica.
+
+### 15/12/2026 — M12: isola o cenário de fechamento na auditoria integrada
+
+- A auditoria conjunta do PR #154 contabilizava uma cobrança fictícia a mais quando a aprovação concorrente terminava em aprovação. Os testes de aprovação e fechamento compartilhavam o vendedor; a venda de aprovação no outro caixa gerava primeira parcela pendente em 15/12. Reproduzido localmente selecionando temporariamente esse desfecho válido, sem retirar a concorrência do teste final.
+- O cenário de fechamento tem agora vendedor sintético exclusivo. Continua a conferir zero pendências de cobrança e zero diferenças financeiras antes de fechar; não fecha caixas de outros cenários nem altera qualquer regra do sistema.
+- Os quatro arquivos da auditoria passaram juntos (28 testes) tanto no desfecho controlado quanto após restaurar o teste concorrente original. Nenhum código de produção, permissão, cálculo ou dado real foi alterado. O próximo passo é validar a correção no CI do repositório antes de considerar a auditoria integrada resolvida no GitHub.
