@@ -78,3 +78,61 @@ test("abrir Usuários e permissões restaura a visibilidade após a seleção de
   assert.equal(renderCount, 1);
   assert.equal(usuarios.hidden, false);
 });
+
+test("grava preferências do Dashboard somente na empresa do administrador", async () => {
+  const { criarConfiguracoesV27 } = require("../functions/v27-config");
+  const profiles = {
+    adminA: {perfil:"master_local", clientePlataformaId:"tenant-a"},
+    adminB: {perfil:"master_local", clientePlataformaId:"tenant-b"},
+    vendedor: {perfil:"vendedor", clientePlataformaId:"tenant-a"}
+  };
+  const configs = { "tenant-a":{dashboard:{periodoPadrao:"HOJE", legado:true}}, "tenant-b":{dashboard:{periodoPadrao:"MES_ATUAL"}} };
+  const writes = [];
+  class HttpsError extends Error {constructor(code,message){super(message);this.code=code;}}
+  const db = {collection(name){return {doc(id){return {
+    async get(){const data=(name==="usuarios"?profiles:configs)[id];return {id,exists:!!data,data:()=>data};},
+    async set(patch){writes.push(id);configs[id]={...configs[id],...patch};}
+  };}};}};
+  const salvar = criarConfiguracoesV27({db,functions:{https:{HttpsError}},admin:{firestore:{FieldValue:{serverTimestamp:()=>null}}}}).salvar;
+  const response = await salvar({config:{dashboard:{periodoPadrao:"7_DIAS",insightsAtivos:false}}},{auth:{uid:"adminA"}});
+  assert.equal(response.config.dashboard.periodoPadrao,"7_DIAS");
+  assert.equal(configs["tenant-a"].dashboard.insightsAtivos,false);
+  assert.equal(configs["tenant-a"].dashboard.legado,true);
+  assert.equal(configs["tenant-b"].dashboard.periodoPadrao,"MES_ATUAL");
+  assert.deepEqual(writes,["tenant-a"]);
+  await assert.rejects(salvar({config:{dashboard:{periodoPadrao:"QUALQUER"}}},{auth:{uid:"adminA"}}), {code:"invalid-argument"});
+  await assert.rejects(salvar({config:{dashboard:{periodoPadrao:"HOJE"}}},{auth:{uid:"vendedor"}}), {code:"permission-denied"});
+  assert.deepEqual(writes,["tenant-a"]);
+});
+
+test("o Dashboard aplica o período salvo da empresa sem substituir filtros manuais", () => {
+  const start=master.indexOf("  const DASHBOARD_PERIODO = {");
+  const end=master.indexOf("  function normalizarPeriodo(",start);
+  assert.ok(start>=0&&end>start);
+  const elements={dashboardDataInicio:{},dashboardDataFim:{}};
+  let tenantId="tenant-a";
+  let vendedor=false;
+  const window={
+    configuracoesEmpresa:{clientePlataformaId:"tenant-a",dashboard:{periodoPadrao:"7_DIAS"}},
+    IntegroMasterLocalMetrics:{hojeSP:()=>"2026-12-16"}
+  };
+  const context=vm.createContext({window,tenantPrincipal:()=>tenantId,authUid:()=>"qa",isVendedor:()=>vendedor,
+    todayISO:()=>"2026-12-17",addDays:(x,n)=>{const d=new Date(x);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);},
+    byId:id=>elements[id],atualizarRotulosPeriodo:()=>{}});
+  vm.runInContext(master.slice(start,end)+"\nwindow.sync=sincronizarPeriodoPadraoGerencial;window.periodo=DASHBOARD_PERIODO;",context);
+  assert.equal(window.sync(),true);
+  assert.equal(elements.dashboardDataInicio.value,"2026-12-10");
+  assert.equal(elements.dashboardDataFim.value,"2026-12-16");
+  window.periodo.filtroManual=true;
+  elements.dashboardDataInicio.value="2026-12-12";
+  assert.equal(window.sync(),false);
+  assert.equal(elements.dashboardDataInicio.value,"2026-12-12");
+  tenantId="tenant-b";
+  assert.equal(window.sync(),true);
+  assert.equal(elements.dashboardDataInicio.value,"2026-12-16");
+  window.configuracoesEmpresa={clientePlataformaId:"tenant-b",dashboard:{periodoPadrao:"MES_ATUAL"}};
+  assert.equal(window.sync(),true);
+  assert.equal(elements.dashboardDataInicio.value,"2026-12-01");
+  vendedor=true;
+  assert.equal(window.sync(),false);
+});

@@ -56,6 +56,19 @@ function criarConfiguracoesV27({ admin, functions, db }) {
     const allowed = ["operacao", "seguranca", "notificacoes", "chat", "financeiro", "relatorios", "regrasOperacionais", "clientes", "leads", "transferencias", "auditoria"];
     const patch = { versao: 27 };
     allowed.forEach(key => { if (input[key] && typeof input[key] === "object") patch[key] = input[key]; });
+    if (input.dashboard != null) {
+      const dash = input.dashboard;
+      if (typeof dash !== "object" || Array.isArray(dash))
+        fail("invalid-argument", "Preferências do dashboard inválidas.");
+      const periodo = dash.periodoPadrao;
+      if (periodo !== undefined && !["HOJE", "7_DIAS", "MES_ATUAL"].includes(periodo))
+        fail("invalid-argument", "Escolha Hoje, Últimos 7 dias ou Mês atual.");
+      if (dash.insightsAtivos !== undefined && typeof dash.insightsAtivos !== "boolean")
+        fail("invalid-argument", "Preferência de insights inválida.");
+      patch.dashboard = { ...(current.dashboard || {}) };
+      if (periodo !== undefined) patch.dashboard.periodoPadrao = periodo;
+      if (dash.insightsAtivos !== undefined) patch.dashboard.insightsAtivos = dash.insightsAtivos;
+    }
 
     // Dados cadastrais sensíveis continuam sob gestão do suporte ÍNTEGRO.
     const incomingCompany = input.empresa || {};
