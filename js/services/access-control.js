@@ -83,7 +83,7 @@
 
   function permissoesExplicitas(usuario = {}) {
     usuario = usuario && typeof usuario === "object" ? usuario : {};
-    const origem = usuario.permissoesUsuario || usuario.permissoes || usuario.permissoesCargo || {};
+    const origens = [usuario.permissoesCargo, usuario.permissoes, usuario.permissoesUsuario];
     const permitidas = new Set();
     const negadas = new Set();
 
@@ -94,12 +94,13 @@
       }
       if (!valor || typeof valor !== "object" || Array.isArray(valor)) return;
       Object.entries(valor).forEach(([chave, filho]) => {
-        const proximo = caminho ? `${caminho}.${normalizarChave(chave)}` : normalizarChave(chave);
+        const parte = chave.split(".").map(normalizarChave).join(".");
+        const proximo = caminho ? `${caminho}.${parte}` : parte;
         visitar(filho, proximo);
       });
     }
 
-    visitar(origem);
+    origens.forEach(origem => visitar(origem));
     return { permitidas, negadas };
   }
 
@@ -114,21 +115,27 @@
   function pode(usuario = {}, permissao = "", contexto = {}) {
     if (!usuario || !permissao) return false;
     const acesso = acessoUsuario(usuario);
+    if (!Object.values(PERFIS).includes(acesso.perfil) || usuario.acessoLiberado === false ||
+      usuario.ativo === false || usuario.excluido === true || usuario.empresaBloqueada === true ||
+      usuario.acessoEmpresaLiberado === false || ["bloqueado", "inativo", "suspenso"].includes(normalizarChave(usuario.status))) return false;
     if (!acesso.tenantId && acesso.perfil !== "master_global") return false;
 
     const tenantContexto = texto(contexto.clientePlataformaId || contexto.tenantId || contexto.empresaId);
     if (tenantContexto && acesso.tenantId && tenantContexto !== acesso.tenantId) return false;
 
     const chave = texto(permissao).toLowerCase();
+    if (acesso.perfil === PERFIS.AUDITOR && !["ver", "ver_proprio", "reconciliar", "exportar"].includes(chave.split(".").at(-1))) return false;
     const explicitas = permissoesExplicitas(usuario);
     const aliases = aliasesPermissao(chave);
     if (aliases.some(item => explicitas.negadas.has(item))) return false;
-    if (aliases.some(item => explicitas.permitidas.has(item))) return validarEscopo(acesso, contexto);
+    // Leitura não é autorização para escrita. Um booleano no módulo inteiro
+    // continua sendo concessão explícita, respeitando as negativas e o perfil.
+    if ([chave, chave.split(".")[0]].some(item => explicitas.permitidas.has(item))) return validarEscopo(acesso, contexto);
 
     // Quando o cargo/usuario possui uma matriz salva, ela passa a ser a fonte oficial.
     // Permissoes ausentes deixam de herdar silenciosamente o perfil padrao.
-    const origemExplicita = usuario.permissoesUsuario || usuario.permissoes || usuario.permissoesCargo;
-    const matrizConfigurada = Boolean(origemExplicita && typeof origemExplicita === "object" && Object.keys(origemExplicita).length);
+    const matrizConfigurada = [usuario.permissoesUsuario, usuario.permissoes, usuario.permissoesCargo]
+      .some(origem => origem && typeof origem === "object" && Object.keys(origem).length);
     if (matrizConfigurada) return false;
 
     const padrao = MATRIZ_PADRAO[acesso.perfil] || [];
@@ -145,6 +152,7 @@
     const equipeId = texto(contexto.equipeId || contexto.equipeDestinoId);
 
     if (acesso.perfil === PERFIS.VENDEDOR) {
+      if (vendedorAuthUid) return vendedorAuthUid === acesso.authUid;
       return Boolean(
         (!vendedorId && !vendedorAuthUid) ||
         (vendedorId && vendedorId === acesso.usuarioId) ||
@@ -152,9 +160,12 @@
       );
     }
     if (acesso.perfil === PERFIS.SUPERVISOR) {
-      return !equipeId || acesso.equipeIds.includes(equipeId);
+      const destinoId = texto(contexto.equipeDestinoId);
+      return (!equipeId || acesso.equipeIds.includes(equipeId)) && (!destinoId || acesso.equipeIds.includes(destinoId));
     }
     if (acesso.perfil === PERFIS.CAPTADOR) {
+      const captadorUid = texto(contexto.captadorAuthUid || contexto.indicadoPorAuthUid || contexto.criadoPorAuthUid || contexto.criadoPorUid);
+      if (captadorUid) return captadorUid === acesso.authUid;
       const captadorId = texto(contexto.captadorId || contexto.indicadoPorId || contexto.criadoPor);
       return !captadorId || captadorId === acesso.usuarioId || captadorId === acesso.authUid;
     }

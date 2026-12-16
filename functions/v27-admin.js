@@ -75,9 +75,9 @@ function criarAdministracaoV27({ admin, functions, db }) {
 
   function canManage(actor, target, action = "") {
     if (!actor || !target) return false;
-    const permissions = actor.permissoesUsuario || actor.permissoes || actor.permissoesCargo || {};
-    if (permissions.usuarios === false || permissions[`usuarios.${action}`] === false ||
-        permissions.usuarios?.[action] === false) return false;
+    const matrices = [actor.permissoesCargo, actor.permissoes, actor.permissoesUsuario].filter(Boolean);
+    if (matrices.some(permissions => permissions.usuarios === false || permissions["usuarios.ver"] === false ||
+        permissions.usuarios?.ver === false || permissions[`usuarios.${action}`] === false || permissions.usuarios?.[action] === false)) return false;
     const r = role(actor), targetRole = role(target);
     if (r === "master_global") return ["master_local", "usuario_integro"].includes(targetRole);
     if (!tenant(actor) || tenant(actor) !== tenant(target) || ["master_global", "usuario_integro"].includes(targetRole)) return false;
@@ -306,11 +306,12 @@ function criarAdministracaoV27({ admin, functions, db }) {
       const snap = await tx.get(ref);
       if (!snap.exists) error("failed-precondition", "Sessão não registrada.", { code: "SESSION_MISSING" });
       const current = snap.data() || {}, now = nowMs();
-      if (current.encerrada === true || text(current.sessionId) !== sessionId || Number(current.expiresAtMs || 0) <= now ||
+      if (current.encerrada === true || text(current.sessionId) !== sessionId || !Number.isFinite(current.expiresAtMs) || current.expiresAtMs <= now ||
           text(current.clientePlataformaId) !== tenant(actor)) {
         error("failed-precondition", "Sessão expirada ou substituída.", { code: "SESSION_INVALID" });
       }
       const inactivity = Math.max(5, Math.min(Number(current.inactivityMinutes || 15), 720));
+      if (!Number.isFinite(inactivity)) error("failed-precondition", "Prazo de sessão inválido.", { code: "SESSION_INVALID" });
       const expiresAtMs = now + inactivity * 60 * 1000;
       tx.set(db.collection("usuarios").doc(actor.id), { segurancaSessao: { id: sessionId, clientePlataformaId: tenant(actor), expiresAtMs, encerrada: false } }, { merge: true });
       tx.set(ref, { ultimaAtividadeEmTexto: new Date(now).toISOString(), expiresAtMs, atualizadoEm: serverTimestamp() }, { merge: true });

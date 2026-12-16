@@ -82,6 +82,7 @@
   }
 
   async function bindServerSession(result, expectedUid, fallbackId) {
+    if (currentUser()?.uid !== expectedUid) throw new Error("Autenticação alterada durante a criação da sessão.");
     const serverId = text(result?.sessionId || fallbackId);
     if (!serverId) throw new Error("Servidor não retornou uma sessão válida.");
     if (result?.customToken) {
@@ -91,6 +92,7 @@
         throw new Error("Token de sessão retornado para outro usuário.");
       }
     }
+    if (currentUser()?.uid !== expectedUid) throw new Error("Autenticação alterada durante a criação da sessão.");
     persistStartedSession(serverId);
     caixaIdValidado = text(result?.caixaId);
     return { ...result, sessionId: serverId };
@@ -106,6 +108,7 @@
       const result = await callable("iniciarSessaoV27", payload);
       return await bindServerSession(result, expectedUid, id);
     } catch (error) {
+      if (currentUser()?.uid !== expectedUid) throw error;
       if (!isActiveSessionError(error)) throw error;
       const result = await callable("iniciarSessaoV27", { ...payload, forceReplace: true });
       const bound = await bindServerSession(result, expectedUid, id);
@@ -115,23 +118,34 @@
 
   async function heartbeat() {
     const id = sessionId();
-    if (!id || !currentUser()) return false;
-    const result = await callable("validarSessaoV27", { sessionId: id });
+    const uid = currentUser()?.uid;
+    if (!id || !uid) return false;
+    let result;
+    try {
+      result = await callable("validarSessaoV27", { sessionId: id });
+    } catch (error) {
+      if (currentUser()?.uid !== uid || sessionId() !== id) return null;
+      throw error;
+    }
+    if (currentUser()?.uid !== uid || sessionId() !== id) return null;
     if (result?.ok === true) caixaIdValidado = text(result.caixaId);
     return result?.ok === true;
   }
 
   async function end(options = {}) {
     const id = sessionId();
+    const uid = currentUser()?.uid;
     try {
       if (!options.localOnly && id && currentUser()) await callable("encerrarSessaoV27", { sessionId: id });
     } catch (error) {
       if (!options.silent) console.warn("[ÍNTEGRO V27] Não foi possível encerrar a sessão no servidor.", error);
     } finally {
-      setSessionId("");
-      caixaIdValidado = "";
-      global.localStorage?.removeItem(LAST_ACTIVITY_KEY);
-      clearTimers();
+      if (currentUser()?.uid === uid && sessionId() === id) {
+        setSessionId("");
+        caixaIdValidado = "";
+        global.localStorage?.removeItem(LAST_ACTIVITY_KEY);
+        clearTimers();
+      }
     }
     return true;
   }
@@ -146,8 +160,11 @@
 
   async function expireNow(options = {}) {
     if (!currentUser()) return;
+    const uid = currentUser().uid;
     await end({ silent: true, localOnly: options.localOnly === true });
+    if (currentUser()?.uid !== uid || sessionId()) return;
     try { await global.firebase.auth().signOut(); } catch (_) {}
+    if (currentUser()) return;
     global.State?.limparSessao?.();
     if (!/index\.html$|\/$/.test(global.location.pathname)) global.location.href = "index.html?motivo=sessao_expirada";
   }
@@ -170,10 +187,23 @@
     const id = sessionId();
     const profile = uid && id && global.firebase?.firestore?.()?.collection("usuarios").doc(uid);
     if (!profile?.onSnapshot) return;
+    let previousAccess = null;
     stopProfileWatch = profile.onSnapshot({ includeMetadataChanges: true }, snapshot => {
       if (currentUser()?.uid !== uid || sessionId() !== id || !snapshot.exists ||
           snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) return;
-      const sessao = snapshot.data()?.segurancaSessao;
+      const user = snapshot.data() || {};
+      const sessao = user.segurancaSessao;
+      const blocked = user.acessoLiberado === false || user.ativo === false || user.excluido === true ||
+        user.trocaSenhaObrigatoria === true || user.empresaBloqueada === true || user.acessoEmpresaLiberado === false ||
+        (user.authUid && user.authUid !== uid) || ["BLOQUEADO", "INATIVO", "SUSPENSO"].includes(String(user.status || "").trim().toUpperCase());
+      const access = JSON.stringify(["clientePlataformaId", "tipoUsuario", "perfil", "cargo", "cargoId", "cargoChave", "cargoNome",
+        "equipeId", "equipeIds", "equipesIds", "permissoes", "permissoesCargo", "permissoesUsuario", "responsavelFinanceiro"]
+        .map(key => user[key] ?? null));
+      if (blocked || (previousAccess !== null && access !== previousAccess)) {
+        expireNow({ localOnly: true }).catch(console.warn);
+        return;
+      }
+      previousAccess = access;
       // Perfis ainda não vinculados continuam sob a validação periódica.
       if (sessao && (sessao.encerrada === true || (sessao.id && sessao.id !== id))) {
         expireNow({ localOnly: true }).catch(console.warn);
