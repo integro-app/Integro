@@ -21,9 +21,8 @@
     return Array.from(bytes).map(v => v.toString(16).padStart(2, "0")).join("") || `${Date.now()}_${Math.random().toString(36).slice(2)}`;
   }
   function currentUser() { return global.firebase?.auth?.().currentUser || null; }
-  function config() { return global.configuracoesEmpresa || global.configEmpresa || {}; }
   function inactivityMinutes() {
-    return Math.max(5, Math.min(Number(config()?.seguranca?.sessaoInatividadeMinutos || config()?.operacao?.sessaoMinutos || 30), 720));
+    return 30;
   }
   function sessionId() { return text(global.localStorage?.getItem(STORAGE_KEY)); }
   function setSessionId(value) {

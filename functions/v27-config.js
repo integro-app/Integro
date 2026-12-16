@@ -56,6 +56,11 @@ function criarConfiguracoesV27({ admin, functions, db }) {
     const allowed = ["operacao", "seguranca", "notificacoes", "chat", "financeiro", "relatorios", "regrasOperacionais", "clientes", "leads", "transferencias", "auditoria"];
     const patch = { versao: 27 };
     allowed.forEach(key => { if (input[key] && typeof input[key] === "object") patch[key] = input[key]; });
+    // Prazo único aprovado; configurações antigas não substituem a política.
+    if (patch.operacao || patch.seguranca) {
+      patch.operacao = { ...(current.operacao || {}), ...(patch.operacao || {}), sessaoMinutos: 30 };
+      patch.seguranca = { ...(current.seguranca || {}), ...(patch.seguranca || {}), sessaoInatividadeMinutos: 30 };
+    }
     if (input.dashboard != null) {
       const dash = input.dashboard;
       if (typeof dash !== "object" || Array.isArray(dash))

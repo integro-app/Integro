@@ -68,7 +68,7 @@
 - M03-R02 [REGRA] Firebase Auth vinculado ao usuário canônico, status, perfil e empresa; falhar fechado ante identidade divergente, usuário bloqueado ou acesso não liberado.
 - M03-R03 [REGRA] Sessão única ativa por usuário, revogação/expiração aplicada nas operações protegidas.
 - M03-R04 [REGRA] Bloqueio por cinco tentativas malsucedidas, com recuperação/reset por autoridade habilitada, sem atalhos inseguros.
-- M03-R05 [CONFLITO] Inatividade aparece como **30 minutos** em decisão anterior e **15 minutos** na matriz v27.2. Conferir política final com usuário antes de marcar 100%.
+- M03-R05 [REGRA] Inatividade de sessão fixada em **30 minutos**, conforme decisão expressa do proprietário em 16/12/2026. Navegador, início e renovação no servidor aplicam o mesmo prazo, independentemente de valores antigos da configuração. Sessões já expiradas ou revogadas não são reativadas. Sem migração de dados históricos.
 - M03-R06 [REGRA] Login e transições de tela rápidos, sem espera desnecessária em 93%, sem flashes nem perda de validações.
 - M03-R07 [REGRA] Bloqueios por caixa fechado, inadimplência SaaS e segurança devem ter mensagens e causas distintas.
 
@@ -317,11 +317,11 @@
 5. **M21:** cobrança SaaS fica bloqueada até segurança operacional e provedor serem homologados.
 6. **M22:** UI/tempo/offline são critérios transversais de todos os módulos, não só tarefa final de cosmética.
 
-## 24. Divergências e decisões ainda não encerradas
+## 24. Registro de divergências e decisões
 
 | ID | Divergência/questão | Regra segura enquanto não resolvida |
 |---|---|---|
-| D-01 | Timeout da sessão 30 min (histórico) x 15 min (matriz v27.2) | Não alterar valor em produção por dedução; auditar configuração e confirmar padrão de produto no tópico M03 |
+| D-01 — RESOLVIDA em 16/12/2026 | Prazo único aprovado: 30 minutos de inatividade | Aplicar 30 minutos no navegador, início e renovação da sessão; configurações antigas não substituem a regra. Não reativar sessões expiradas nem migrar históricos. |
 | D-02 | Bloqueio absoluto de duplicidade x política configurável bloquear/permitir/autorizar | Respeitar política mais recente quando explicitamente aprovada; testar em M08 |
 | D-03 | Tratamento de cobranças pendentes no fechamento supervisionado | Não apagar pendências; validar autorização, justificativa e registro auditável da PR #2 em M12 |
 | D-04 | Regra histórica de 'saldo >1' para bloquear venda | Confirmar unidade/centavos e exceção formal na homologação M09 |

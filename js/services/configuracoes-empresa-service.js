@@ -212,7 +212,7 @@
         diasTrabalho: [...new Set((Array.isArray(operacao.diasTrabalho) ? operacao.diasTrabalho : base.operacao.diasTrabalho).map(Number).filter(dia => dia >= 0 && dia <= 6))].sort(),
         horarioInicio: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(operacao.horarioInicio || "")) ? operacao.horarioInicio : base.operacao.horarioInicio,
         horarioFim: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(operacao.horarioFim || "")) ? operacao.horarioFim : base.operacao.horarioFim,
-        sessaoMinutos: inteiro(operacao.sessaoMinutos ?? seguranca.sessaoInatividadeMinutos, 30, 5, 720)
+        sessaoMinutos: 30
       },
       dashboard: {
         ...base.dashboard, ...dashboard,
@@ -223,7 +223,7 @@
       seguranca: {
         ...base.seguranca, ...seguranca,
         sessaoUnica: seguranca.sessaoUnica !== false,
-        sessaoInatividadeMinutos: inteiro(seguranca.sessaoInatividadeMinutos ?? operacao.sessaoMinutos, 30, 5, 720),
+        sessaoInatividadeMinutos: 30,
         maxTentativasLogin: inteiro(seguranca.maxTentativasLogin, 5, 1, 20),
         recuperacaoSenhaViaSuperior: true,
         trocaSenhaEncerraSessoes: true

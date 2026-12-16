@@ -29,7 +29,7 @@
     const nome = dados.nome || dados.nomeCompleto || "Usuário ÍNTEGRO";
     const foto = dados.fotoUrl || dados.avatarUrl || dados.fotoPerfil || "";
     const device = global.IntegroV27Session?.device?.() || { tipo: "Dispositivo atual" };
-    const inactivity = global.IntegroV27Session?.inactivityMinutes?.() || 15;
+    const inactivity = global.IntegroV27Session?.inactivityMinutes?.() || 30;
 
     root.innerHTML = `
       <div class="account-profile-grid">

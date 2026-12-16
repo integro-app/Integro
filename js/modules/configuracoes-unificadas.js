@@ -102,7 +102,7 @@
         <label>Fuso horário<input value="${esc(config.empresa?.fusoHorario || "America/Sao_Paulo")}" disabled></label>
         <label>Horário inicial<input id="cfgHorarioInicio" type="time" value="${esc(config.operacao?.horarioInicio || "08:00")}" ${edit ? "" : "disabled"}></label>
         <label>Horário final<input id="cfgHorarioFim" type="time" value="${esc(config.operacao?.horarioFim || "20:00")}" ${edit ? "" : "disabled"}></label>
-        <label>Inatividade da sessão<input value="${Number(config.seguranca?.sessaoInatividadeMinutos || config.operacao?.sessaoMinutos || 30)} minutos" disabled></label>
+        <label>Inatividade da sessão<input value="30 minutos" disabled></label>
         <label>Moeda<input value="BRL" disabled></label>
       </div>
       <div class="config-block" style="margin-top:14px"><strong>Dias de trabalho</strong><div class="config-inline-actions" style="margin-top:10px;flex-wrap:wrap">

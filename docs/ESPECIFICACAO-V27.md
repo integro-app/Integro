@@ -145,7 +145,7 @@ A empresa escolhe a política para cadastro/venda duplicada: bloquear, permitir 
 
 - Uma única sessão ativa por usuário, independentemente do dispositivo.
 - Se já existe sessão ativa, um segundo login é negado; informar de forma segura horário do último login e tipo de dispositivo.
-- Inatividade padrão: 15 minutos, configurável por empresa.
+- Inatividade da sessão: 30 minutos, prazo único aprovado pelo proprietário em 16/12/2026. Aplicado no navegador e no início/renovação pelo servidor, sem substituição por configuração legada da empresa. Sessões expiradas ou revogadas não são reativadas.
 - Logout manual, bloqueio administrativo e alteração/reset de senha encerram a sessão ativa.
 - Após 5 tentativas inválidas, usuário entra em bloqueio de acesso; superior autorizado e vinculado pode desbloquear.
 - Recuperação de senha não é autônoma por e-mail. Usuário solicita ao superior.

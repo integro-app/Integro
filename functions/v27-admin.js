@@ -240,8 +240,8 @@ function criarAdministracaoV27({ admin, functions, db }) {
     const uid = context.auth.uid;
     const tenantId = tenant(actor);
     if (!tenantId && !["master_global", "usuario_integro"].includes(lower(actor.tipoUsuario))) error("failed-precondition", "Empresa não identificada.");
-    const [caixaAcesso, config] = await Promise.all([exigirCaixaVendedor(actor, uid), configForTenant(tenantId)]);
-    const inactivity = Math.max(5, Math.min(Number(config?.seguranca?.sessaoInatividadeMinutos || config?.operacao?.sessaoMinutos || 30), 720));
+    const caixaAcesso = await exigirCaixaVendedor(actor, uid);
+    const inactivity = 30;
     if (Number(actor.tentativasLoginFalhas || 0) > 0) {
       await db.collection("usuarios").doc(actor.id || uid).set({ tentativasLoginFalhas:0, ultimaAutenticacaoValidaEm:serverTimestamp() }, { merge:true });
     }
@@ -310,11 +310,10 @@ function criarAdministracaoV27({ admin, functions, db }) {
           text(current.clientePlataformaId) !== tenant(actor)) {
         error("failed-precondition", "Sessão expirada ou substituída.", { code: "SESSION_INVALID" });
       }
-      const inactivity = Math.max(5, Math.min(Number(current.inactivityMinutes || 15), 720));
-      if (!Number.isFinite(inactivity)) error("failed-precondition", "Prazo de sessão inválido.", { code: "SESSION_INVALID" });
+      const inactivity = 30;
       const expiresAtMs = now + inactivity * 60 * 1000;
       tx.set(db.collection("usuarios").doc(actor.id), { segurancaSessao: { id: sessionId, clientePlataformaId: tenant(actor), expiresAtMs, encerrada: false } }, { merge: true });
-      tx.set(ref, { ultimaAtividadeEmTexto: new Date(now).toISOString(), expiresAtMs, atualizadoEm: serverTimestamp() }, { merge: true });
+      tx.set(ref, { ultimaAtividadeEmTexto: new Date(now).toISOString(), inactivityMinutes: inactivity, expiresAtMs, atualizadoEm: serverTimestamp() }, { merge: true });
       return { ok: true, expiresAtMs, inactivityMinutes: inactivity };
     });
     return { ...sessao, caixaId: caixaAcesso?.caixaId || null };
