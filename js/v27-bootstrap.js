@@ -61,7 +61,7 @@
     // Evita carregar/pollear código administrativo em vendedor, supervisor, captador e auditor.
     if (!page.endsWith("/master-local.html")) return false;
     try {
-      await loadIfMissing(() => Boolean(global.IntegroV27UserLifecycle), "js/services/v27-user-lifecycle.js", "user-lifecycle");
+      await loadIfMissing(() => Boolean(global.IntegroV27UserLifecycle), "js/services/v27-user-lifecycle.js", "user-lifecycle", "20261216-operational-flows");
       global.IntegroV27UserLifecycle?.install?.();
       return true;
     } catch (error) {

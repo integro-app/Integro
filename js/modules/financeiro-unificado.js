@@ -18,6 +18,9 @@
     requests: [],
     approvalFilters: { status: "PENDENTE", type: "", seller: "", team: "", box: "", search: "" },
     summary: null,
+    reportContext: "",
+    reportPeriod: null,
+    reportReady: false,
     page: 1,
     pageSize: 50,
     sort: "recentes",
@@ -27,6 +30,11 @@
 
   function root() { return document.getElementById("financeiroUnificadoRoot"); }
   function service() { return global.IntegroFinanceiroOperacional; }
+  function context() {
+    const access = U().access();
+    return JSON.stringify([U().tenant(), access.authUid || U().user?.()?.authUid,
+      access.perfil, [...(access.equipeIds || [])].sort()]);
+  }
   function currentPeriod() {
     const today = U().today();
     if (state.period === "hoje") return { start: today, end: today };
@@ -43,6 +51,9 @@
   function can(permission) {
     if (U().access().perfil === "master_local") return true;
     return U().can(`financeiro.${permission}`) || U().can(permission);
+  }
+  function canViewModule() {
+    return can("ver") || U().can("caixas.ver") || U().can("financeiro.movimentacoes") || U().can("solicitacoes.aprovar");
   }
 
   function canReverseLedger() {
@@ -217,10 +228,18 @@
   let loadGeneration = 0;
   async function load() {
     const generation = ++loadGeneration;
-    if (!mount() || !(can("ver") || U().can("caixas.ver") || U().can("financeiro.movimentacoes") || U().can("solicitacoes.aprovar"))) return false;
+    state.reportReady = false;
+    if (!mount() || !canViewModule()) return false;
     const svc = service();
     const database = U().db();
     const tenant = U().tenant();
+    const scope = context();
+    if (state.reportContext !== scope) {
+      state.entries = []; state.filtered = []; state.boxes = []; state.closings = [];
+      state.users = []; state.teams = []; state.categories = []; state.requests = [];
+      state.summary = null; state.reportPeriod = null;
+      document.querySelectorAll("[data-fin-view]").forEach(view => { view.innerHTML = ""; });
+    }
     if (!svc || !database || !tenant) { setStatus("Financeiro indisponível: tenant ou serviço não carregado.", "err"); return false; }
     setStatus("Carregando dados financeiros reais...");
     const period = currentPeriod();
@@ -238,7 +257,7 @@
         U().queryTenant("categoriasMovimentacao", { limit: 500 }),
         U().queryTenant("solicitacoes", { limit: 2500 })
       ]);
-      if (generation !== loadGeneration || U().tenant() !== tenant) return false;
+      if (generation !== loadGeneration || context() !== scope) return false;
       state.entries = entries || [];
       state.summary = summary || { totalCreditosCentavos: 0, totalDebitosCentavos: 0, saldoCentavos: 0, porTipo: {} };
       state.boxes = boxes || [];
@@ -247,6 +266,9 @@
       state.teams = teams || [];
       state.categories = categories || [];
       state.requests = (requests || []).filter(isFinancialRequest);
+      state.reportContext = scope;
+      state.reportPeriod = period;
+      state.reportReady = true;
       const newButton = document.getElementById("finNovoLancamento");
       if (newButton) newButton.hidden = !canManageMovements();
       state.page = 1;
@@ -256,7 +278,7 @@
       document.dispatchEvent(new CustomEvent("integro-financeiro-unificado-carregado", { detail: { period, total: state.entries.length } }));
       return true;
     } catch (error) {
-      if (generation !== loadGeneration || U().tenant() !== tenant) return false;
+      if (generation !== loadGeneration || context() !== scope) return false;
       console.error("ERRO_FINANCEIRO_UNIFICADO", error);
       setStatus(error.message || "Não foi possível carregar o financeiro.", "err");
       renderError(error.message || "Erro ao carregar dados financeiros.");
@@ -296,18 +318,40 @@
     return summary;
   }
 
+  function mergeRealtimeRows(previous, incoming, tenant) {
+    const rows = new Map(previous.map((item, index) => [String(item.id || item.lancamentoId || "existing-" + index), item]));
+    const version = item => {
+      const value = item?.atualizadoEm || item?.atualizadoEmTexto || item?.criadoEm || item?.criadoEmTexto;
+      return value ? Date.parse(U().timestamp ? U().timestamp(value) : value) : NaN;
+    };
+    for (const item of Array.isArray(incoming) ? incoming : []) {
+      const itemTenant = String(item.clientePlataformaId || item.tenantId || item.empresaId || "");
+      if (itemTenant !== tenant || !(item.id || item.lancamentoId)) continue;
+      const id = String(item.id || item.lancamentoId);
+      const previousVersion = version(rows.get(id)), incomingVersion = version(item);
+      if (Number.isFinite(previousVersion) && (!Number.isFinite(incomingVersion) || incomingVersion < previousVersion)) continue;
+      rows.set(id, item);
+    }
+    return [...rows.values()].filter(item => item.excluido !== true);
+  }
+
   function applyRealtimeData(detail = {}) {
-    if (!mount() || !can("ver")) return false;
+    if (!mount() || !canViewModule()) return false;
     const period = currentPeriod();
-    const allEntries = Array.isArray(global.lancamentosFinanceirosCache) ? global.lancamentosFinanceirosCache : [];
+    const tenant = U().tenant();
+    if (!state.reportReady || state.reportContext !== context() || !state.reportPeriod ||
+        state.reportPeriod.start !== period.start || state.reportPeriod.end !== period.end ||
+        (detail.tenantId && detail.tenantId !== tenant) ||
+        (detail.vendedorAuthUid && U().access().authUid && detail.vendedorAuthUid !== U().access().authUid)) return false;
+    const allEntries = mergeRealtimeRows(state.entries, global.lancamentosFinanceirosCache, tenant);
     state.entries = allEntries.filter(item => {
       const date = String(item.dataOperacional || item.data || item.criadoEmTexto || "").slice(0, 10);
       return (!date || (date >= period.start && date <= period.end)) && item.excluido !== true;
     });
-    state.boxes = Array.isArray(global.caixasCache) ? global.caixasCache : state.boxes;
-    state.requests = (Array.isArray(global.solicitacoesCache) ? global.solicitacoesCache : state.requests).filter(isFinancialRequest);
-    state.users = Array.isArray(global.usuariosCache) ? global.usuariosCache : state.users;
-    state.teams = Array.isArray(global.equipesCache) ? global.equipesCache : state.teams;
+    state.boxes = mergeRealtimeRows(state.boxes, global.caixasCache, tenant);
+    state.requests = mergeRealtimeRows(state.requests, global.solicitacoesCache, tenant).filter(isFinancialRequest);
+    state.users = mergeRealtimeRows(state.users, global.usuariosCache, tenant);
+    state.teams = mergeRealtimeRows(state.teams, global.equipesCache, tenant);
     state.summary = realtimeSummary(state.entries);
     state.page = 1;
     applyFilters();
@@ -610,8 +654,22 @@
     if (tab === "lancamentos") renderEntries();
     if (tab === "caixas") renderBoxes();
   }
-  function setPeriod(period) { state.period = period; document.getElementById("finCustomPeriod").hidden = period !== "custom"; if (period !== "custom") load(); }
-  function applyCustomPeriod() { state.start = document.getElementById("finDataInicio")?.value || ""; state.end = document.getElementById("finDataFim")?.value || ""; load(); }
+  function setPeriod(period) {
+    state.period = period;
+    state.reportReady = false;
+    document.getElementById("finCustomPeriod").hidden = period !== "custom";
+    if (period !== "custom") return load();
+  }
+  function applyCustomPeriod() {
+    const start = document.getElementById("finDataInicio")?.value || "";
+    const end = document.getElementById("finDataFim")?.value || "";
+    if (start && end && start > end) {
+      setStatus("A data inicial deve ser anterior ou igual à data final.", "err");
+      return false;
+    }
+    state.start = start; state.end = end;
+    return load();
+  }
   function readFilters() {
     state.filters.search = document.getElementById("finBusca")?.value || "";
     state.filters.type = document.getElementById("finTipo")?.value || "";
@@ -838,12 +896,19 @@
   }
 
   function exportCsv() {
+    const period = currentPeriod();
+    if (!state.reportReady || state.reportContext !== context() || !canViewModule() ||
+        state.reportPeriod?.start !== period.start || state.reportPeriod?.end !== period.end) {
+      setStatus("Atualize o relatório da empresa e período selecionados antes de exportar.", "err");
+      return false;
+    }
     const header = ["data","tipo","natureza","origem","caixa","vendedor","valorCentavos","status"];
     // O relatório usa o resumo do período, não os filtros da aba Lançamentos.
     const rows = state.entries.filter(item => item.excluido !== true && realtimeEntryImpact(item) !== 0)
-      .map(item => [item.dataOperacional || "", item.tipoLancamento || "", item.natureza || "", item.origemId || item.origem || "", item.caixaId || "", item.vendedorId || item.criadoPorId || "", Math.abs(realtimeEntryImpact(item)), item.statusLancamento || "CONFIRMADO"].map(value => `"${String(value).replace(/"/g, '""')}"`).join(";"));
+      .map(item => [item.dataOperacional || "", item.tipoLancamento || "", item.natureza || "", item.origemId || item.origem || "", item.caixaId || "", item.vendedorId || item.criadoPorId || "", Math.abs(realtimeEntryImpact(item)), item.statusLancamento || "CONFIRMADO"].map(value => `"${String(value).replace(/^[\s]*([=+@-])/u, "'$1").replace(/"/g, '""')}"`).join(";"));
     const blob = new Blob([[header.join(";"), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
-    const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `integro-financeiro-${currentPeriod().start}-${currentPeriod().end}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `integro-financeiro-${state.reportPeriod.start}-${state.reportPeriod.end}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    return true;
   }
 
   function activate(user) {

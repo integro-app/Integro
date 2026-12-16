@@ -9,6 +9,100 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const moduleJs = read("js/modules/configuracoes-unificadas.js");
 const master = read("master-local.html");
 
+function telaConfiguracoes(options = {}) {
+  const session = { tenant: "tenant-a", uid: "admin-a", role: "master_local" };
+  const elements = new Map(), writes = [], messages = [], events = [];
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, {
+      value: "", innerHTML: "", style: {}, isConnected: true,
+      classList: { add() {}, remove() {} }, setAttribute() {}
+    });
+    return elements.get(id);
+  };
+  const config = tenant => ({ clientePlataformaId: tenant, empresa: { nomeExibicao: "Empresa " + tenant }, operacao: {}, clientes: {} });
+  const window = {
+    State: { getTenantId: () => session.tenant, getUsuario: () => ({ authUid: session.uid }) },
+    IntegroAcesso: { acessoUsuario: () => ({ perfil: session.role, authUid: session.uid }) },
+    UIHelpers: { alerta: message => messages.push(message) },
+    IntegroConfiguracoesEmpresa: {
+      carregar: tenant => options.load ? options.load(tenant) : Promise.resolve(config(tenant)),
+      salvar: async (tenant, value, actor) => {
+        writes.push({ tenant, value, actor });
+        if (options.save) await options.save(tenant);
+        return { ...value, clientePlataformaId: tenant };
+      }
+    }
+  };
+  const document = { getElementById: element, querySelectorAll: () => [], addEventListener() {}, dispatchEvent: event => events.push(event) };
+  vm.runInNewContext(moduleJs, {
+    window, document, console, setTimeout,
+    CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } }
+  });
+  return { api: window.IntegroConfiguracoesUnificadas, session, element, writes, messages, events, config };
+}
+
+test("Configurações não grava o formulário da empresa anterior na empresa recém-selecionada", async () => {
+  const app = telaConfiguracoes();
+  await app.api.open("empresa");
+  app.element("cfgEmpresaNome").value = "Nome antigo de A";
+  app.session.tenant = "tenant-b";
+  assert.equal(await app.api.saveEmpresa(), false);
+  assert.equal(app.writes.length, 0);
+  await app.api.open("empresa");
+  app.element("cfgEmpresaNome").value = "Nome de B";
+  assert.equal(await app.api.saveEmpresa(), true);
+  assert.equal(app.writes[0].tenant, "tenant-b");
+  assert.equal(app.writes[0].value.empresa.nomeExibicao, "Nome de B");
+});
+
+test("cargas de Configurações de empresas distintas não compartilham a mesma promessa", async () => {
+  const pending = new Map(), calls = [];
+  const app = telaConfiguracoes({ load: tenant => { calls.push(tenant); return new Promise(resolve => pending.set(tenant, resolve)); } });
+  const first = app.api.load();
+  app.session.tenant = "tenant-b";
+  const second = app.api.load();
+  pending.get("tenant-a")(app.config("tenant-a"));
+  assert.equal(await first, null);
+  const third = app.api.load();
+  assert.deepEqual(calls, ["tenant-a", "tenant-b"]);
+  pending.get("tenant-b")(app.config("tenant-b"));
+  assert.equal((await second).clientePlataformaId, "tenant-b");
+  assert.equal((await third).clientePlataformaId, "tenant-b");
+});
+
+test("erro atrasado de Configurações não substitui o formulário da empresa atual", async () => {
+  let rejectOld;
+  const app = telaConfiguracoes({ load: tenant => tenant === "tenant-a" ? new Promise((resolve, reject) => { rejectOld = reject; }) : Promise.resolve({ empresa: { nomeExibicao: "Empresa atual" } }) });
+  const first = app.api.open("empresa");
+  app.session.tenant = "tenant-b";
+  await app.api.open("empresa");
+  rejectOld(new Error("Falha antiga"));
+  assert.equal(await first, false);
+  assert.match(app.element("configEmpresaBox").innerHTML, /Empresa atual/);
+  assert.doesNotMatch(app.element("configEmpresaBox").innerHTML, /Falha antiga/);
+});
+
+test("salvamento antigo não publica evento nem desbloqueia o salvamento da empresa atual", async () => {
+  const pending = new Map();
+  const app = telaConfiguracoes({ save: tenant => new Promise(resolve => pending.set(tenant, resolve)) });
+  await app.api.open("empresa");
+  const first = app.api.saveEmpresa();
+  await new Promise(resolve => setImmediate(resolve));
+  app.session.tenant = "tenant-b";
+  await app.api.open("empresa");
+  const second = app.api.saveEmpresa();
+  await new Promise(resolve => setImmediate(resolve));
+  pending.get("tenant-a")();
+  await first;
+  assert.equal(app.events.length, 0);
+  assert.equal(await app.api.saveEmpresa(), false);
+  assert.equal(app.writes.length, 2);
+  pending.get("tenant-b")();
+  await second;
+  assert.equal(app.events.length, 1);
+  assert.equal(app.events[0].detail.tenantId, "tenant-b");
+});
+
 test("Configurações possui roteador real para Empresa, Usuários, Financeiro e Regras", () => {
   assert.match(moduleJs, /global\.abrirAbaConfiguracoes/);
   assert.match(moduleJs, /global\.abrirPaginaConfiguracaoIntegro/);

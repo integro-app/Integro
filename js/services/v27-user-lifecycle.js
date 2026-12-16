@@ -2,6 +2,7 @@
   "use strict";
 
   let installed = false;
+  const decisions = new Set();
   const text = value => String(value ?? "").trim();
   const upper = value => text(value).toUpperCase();
   function db() { return global.db || global.firebase?.firestore?.(); }
@@ -10,6 +11,12 @@
   function tenant() { const u = currentUser(); return text(global.State?.getTenantId?.() || u.clientePlataformaId || u.tenantId || u.empresaId); }
   function profile(user = currentUser()) { return global.IntegroV27Policy?.profile?.(user) || text(user.tipoUsuario).toLowerCase(); }
   function userId(user = {}) { return text(user.authUid || user.uid || user.id || user.usuarioId); }
+  function context() { return JSON.stringify([tenant(), currentUid(), profile()]); }
+  function validateTenantUser(target) {
+    if (!target || !tenant() || text(target.clientePlataformaId || target.tenantId || target.empresaId) !== tenant())
+      throw new Error("Usuário fora da empresa selecionada.");
+    return target;
+  }
   function userActive(user = {}) { return user.acessoLiberado !== false && !["INATIVO", "BLOQUEADO", "SUSPENSO"].includes(upper(user.status || "ATIVO")); }
   function moneyCents(value) { return global.IntegroV27Policy?.moneyCents?.(value) ?? Math.round(Number(value || 0) * 100); }
   function serverTimestamp() { return global.firebase?.firestore?.FieldValue?.serverTimestamp?.() || new Date(); }
@@ -33,28 +40,37 @@
     return moneyCents(client.saldoDevedor ?? client.saldoAtual ?? 0);
   }
 
-  async function tenantRows(collection, limit = 2500) {
+  async function tenantRows(collection) {
     const database = db(); const t = tenant();
-    if (!database || !t) return [];
-    const snap = await database.collection(collection).where("clientePlataformaId", "==", t).limit(limit).get();
-    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    if (!database || !t) throw new Error("Consulta de responsabilidades indisponível.");
+    if (!global.IntegroModuloUtils?.queryTenant) throw new Error("Aguarde o carregamento da consulta operacional.");
+    return global.IntegroModuloUtils.queryTenant(collection, { db: database, tenantId: t, paginate: true, pageSize: 500 });
   }
 
   async function getUser(targetId) {
+    const scope = context();
     const fromState = global.State?.encontrarUsuarioPorId?.(targetId);
-    if (fromState) return fromState;
+    if (fromState) return validateTenantUser(fromState);
     const snap = await db().collection("usuarios").doc(targetId).get();
-    if (snap.exists) return { id: snap.id, ...snap.data() };
+    if (scope !== context()) throw new Error("Sessão ou empresa alterada durante a consulta.");
+    if (snap.exists) return validateTenantUser({ ...snap.data(), id: snap.id });
     const query = await db().collection("usuarios").where("authUid", "==", targetId).limit(1).get();
-    return query.empty ? null : { id: query.docs[0].id, ...query.docs[0].data() };
+    if (scope !== context()) throw new Error("Sessão ou empresa alterada durante a consulta.");
+    return query.empty ? null : validateTenantUser({ ...query.docs[0].data(), id: query.docs[0].id });
   }
 
   async function obligations(targetUser) {
+    validateTenantUser(targetUser);
+    const scope = context();
     const targetIds = idsOf(targetUser);
-    const [clients, leads] = await Promise.all([tenantRows("clientes_operacionais"), tenantRows("indicacoes")]);
-    const debtClients = clients.filter(c => clientBelongs(c, targetIds) && clientDebt(c) > 1);
+    const [clients, leads, boxes] = await Promise.all([tenantRows("clientes_operacionais"), tenantRows("indicacoes"), tenantRows("caixas")]);
+    if (scope !== context()) throw new Error("Sessão ou empresa alterada durante a consulta.");
+    const debtClients = clients.filter(c => clientBelongs(c, targetIds) && (clientDebt(c) > 1 ||
+      (upper(c.statusCliente) === "LEAD" && ["", "NOVO", "RECEBIDA", "ATRIBUIDA", "AGUARDANDO_ATENDIMENTO", "EM_ATENDIMENTO"].includes(upper(c.statusAtendimento)))));
     const pendingLeads = leads.filter(l => leadBelongs(l, targetIds) && unansweredLead(l));
-    return { clients: debtClients, leads: pendingLeads, blocked: debtClients.length + pendingLeads.length > 0 };
+    const openBoxes = boxes.filter(box => box.ativo !== false && ["ABERTO", "REABERTO"].includes(upper(box.status || box.statusCaixa)) &&
+      [box.vendedorAuthUid, box.vendedorId, box.usuarioId, box.uid].some(value => targetIds.includes(text(value))));
+    return { clients: debtClients, leads: pendingLeads, boxes: openBoxes, blocked: debtClients.length + pendingLeads.length + openBoxes.length > 0 };
   }
 
   function managerCanTransferClients() { return ["master_local", "gerente"].includes(profile()); }
@@ -96,29 +112,38 @@
 
   async function transferBatch({ sourceUser, destinationUser, clients = [], leads = [], reason = "Redistribuição de responsabilidades" }) {
     if (!sourceUser || !destinationUser) throw new Error("Origem e destino são obrigatórios.");
+    validateTenantUser(sourceUser); validateTenantUser(destinationUser);
+    const scope = context();
     if (userId(sourceUser) === userId(destinationUser)) throw new Error("Origem e destino não podem ser o mesmo usuário.");
     const results=[];
-    for (const client of clients) results.push(await transferClient(client, sourceUser, destinationUser, reason));
-    for (const lead of leads) results.push(await transferLead(lead, sourceUser, destinationUser, reason));
+    for (const client of clients) {
+      if (scope !== context()) throw new Error("Sessão ou empresa alterada. As próximas transferências foram interrompidas.");
+      results.push(await transferClient(client, sourceUser, destinationUser, reason));
+    }
+    for (const lead of leads) {
+      if (scope !== context()) throw new Error("Sessão ou empresa alterada. As próximas transferências foram interrompidas.");
+      results.push(await transferLead(lead, sourceUser, destinationUser, reason));
+    }
     return { countClients: clients.length, countLeads: leads.length, pendentes: results.filter(r=>r?.pendente).length };
   }
 
   function activeUsersExcept(targetUser) {
     const targetIds = idsOf(targetUser);
-    return (global.State?.getUsuarios?.() || []).filter(u => userActive(u) && !idsOf(u).some(id => targetIds.includes(id)));
+    return (global.State?.getUsuarios?.() || []).filter(u => text(u.clientePlataformaId || u.tenantId || u.empresaId) === tenant() && userActive(u) && !idsOf(u).some(id => targetIds.includes(id)));
   }
 
   async function openDeactivationSanitation(targetId) {
     const targetUser = await getUser(targetId);
     if (!targetUser) throw new Error("Usuário não encontrado.");
     const pending = await obligations(targetUser);
+    if (pending.boxes.length) throw new Error("Feche os caixas abertos do usuário antes de inativar.");
     if (!pending.blocked) return finalizeInactivation(targetUser);
     const destinations = activeUsersExcept(targetUser);
     if (!destinations.length) throw new Error("Não há usuário ativo disponível para receber as responsabilidades.");
     const options = destinations.map(u => `<option value="${escapeHtml(u.id || userId(u))}">${escapeHtml(u.nome || u.nomeCompleto || u.email)} • ${escapeHtml(u.equipeNome || u.cargoNome || u.tipoUsuario || "")}</option>`).join("");
     const clientRows = pending.clients.map(c => `<label style="display:flex;gap:8px;align-items:center;padding:8px 0"><input type="checkbox" data-v27-transfer-client value="${escapeHtml(c.id)}" checked><span>${escapeHtml(c.nome || c.nomeCompleto || c.documento || "Cliente")} • saldo ${(clientDebt(c)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</span></label>`).join("");
     const leadRows = pending.leads.map(l => `<label style="display:flex;gap:8px;align-items:center;padding:8px 0"><input type="checkbox" data-v27-transfer-lead value="${escapeHtml(l.id)}" checked><span>${escapeHtml(l.nomeClienteSnapshot || l.nome || "Lead")}</span></label>`).join("");
-    const html = `<div class="usuario-form-section"><h3>Responsabilidades pendentes</h3><p>O usuário só poderá ser inativado após redistribuir as obrigações atuais.</p><div class="form-group"><label>Novo responsável *</label><select id="v27DestinoSaneamento"><option value="">SELECIONE</option>${options}</select></div><div class="form-group"><label>Motivo *</label><input id="v27MotivoSaneamento" value="Inativação de usuário" maxlength="240"></div>${pending.clients.length ? `<h4>Clientes com saldo devedor</h4>${clientRows}` : ""}${pending.leads.length ? `<h4>Leads sem resposta</h4>${leadRows}` : ""}</div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="fecharDrawer()">Cancelar</button><button class="primary-btn" type="button" onclick="IntegroV27UserLifecycle.confirmarSaneamento('${escapeHtml(targetUser.id || targetId)}')">Transferir e inativar</button></div>`;
+    const html = `<div class="usuario-form-section"><h3>Responsabilidades pendentes</h3><p>O usuário só poderá ser inativado após redistribuir as obrigações atuais.</p><div class="form-group"><label>Novo responsável *</label><select id="v27DestinoSaneamento"><option value="">SELECIONE</option>${options}</select></div><div class="form-group"><label>Motivo *</label><input id="v27MotivoSaneamento" value="Inativação de usuário" maxlength="240"></div>${pending.clients.length ? `<h4>Clientes e leads operacionais</h4>${clientRows}` : ""}${pending.leads.length ? `<h4>Leads sem resposta</h4>${leadRows}` : ""}</div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="fecharDrawer()">Cancelar</button><button class="primary-btn" type="button" onclick="IntegroV27UserLifecycle.confirmarSaneamento('${escapeHtml(targetUser.id || targetId)}')">Transferir e inativar</button></div>`;
     if (typeof global.abrirDrawer === "function") global.abrirDrawer("Redistribuir antes de inativar", "Escolha o destino das responsabilidades pendentes.", html);
     else if (typeof global.abrirDrawerMaster === "function") global.abrirDrawerMaster("Redistribuir antes de inativar", "Escolha o destino das responsabilidades pendentes.", html);
     else throw new Error("Drawer administrativo indisponível.");
@@ -146,10 +171,18 @@
   }
 
   async function finalizeInactivation(targetUser) {
+    validateTenantUser(targetUser);
+    const scope = context();
     const targetUid = userId(targetUser);
+    if (!targetUid || targetUid === currentUid()) throw new Error("Não é permitido inativar a conta atualmente autenticada.");
+    const pending = await obligations(targetUser);
+    if (pending.boxes.length) throw new Error("Feche os caixas abertos do usuário antes de inativar.");
+    if (pending.blocked) throw new Error("Redistribua as responsabilidades pendentes antes de inativar.");
     await global.IntegroV27Session?.invalidateUserSessions?.(targetUid).catch(() => {});
+    if (scope !== context()) throw new Error("Sessão ou empresa alterada durante a inativação.");
     const ref = db().collection("usuarios").doc(targetUser.id || targetUid);
     await ref.set({ status: "INATIVO", acessoLiberado: false, inativadoPorUid: currentUid(), inativadoEm: serverTimestamp(), inativadoEmTexto: new Date().toISOString() }, { merge: true });
+    if (scope !== context()) return true;
     global.UIHelpers?.alerta?.("Usuário inativado. O histórico foi preservado.");
     await global.carregarTudoMasterLocal?.();
     return true;
@@ -188,9 +221,8 @@
   }
 
   async function listarSolicitacoesTransferencia() {
-    if (!db() || !tenant()) return [];
-    const snap=await db().collection("transferencias_solicitacoes").where("clientePlataformaId","==",tenant()).limit(500).get();
-    return snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.criadoEmTexto||"").localeCompare(String(a.criadoEmTexto||"")));
+    const rows = await tenantRows("transferencias_solicitacoes");
+    return rows.sort((a,b)=>String(b.criadoEmTexto||"").localeCompare(String(a.criadoEmTexto||"")));
   }
   async function abrirSolicitacoesTransferencia() {
     if (!managerCanTransferClients()) throw new Error("Somente Gerente ou Master Local acessa aprovações de transferência.");
@@ -198,7 +230,19 @@
     const html=`<div class="unified-panel"><h3>Solicitações de transferência de clientes</h3>${rows.length?`<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Solicitante</th><th>Destino</th><th>Motivo</th><th>Status</th><th>Ação</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(r.solicitanteNome||r.solicitanteAuthUid)}</td><td>${escapeHtml(r.destinoNome||r.destinoAuthUid)}</td><td>${escapeHtml(r.motivo||"")}</td><td>${escapeHtml(r.status||"")}</td><td>${r.status==="PENDENTE"?`<button class="ghost-btn" onclick="IntegroV27UserLifecycle.decidirTransferencia('${escapeHtml(r.id)}','APROVAR')">Aprovar</button><button class="ghost-btn" onclick="IntegroV27UserLifecycle.pedirMotivoRejeicao('${escapeHtml(r.id)}')">Rejeitar</button>`:"-"}</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhuma solicitação.</strong></div>'}</div>`;
     if(typeof global.abrirDrawerMaster==="function")global.abrirDrawerMaster("Aprovações de transferência","Supervisor solicita; Gerente/Master Local decide.",html);else global.abrirDrawer?.("Aprovações de transferência","",html);
   }
-  async function decidirTransferencia(id, decisao, motivo="") { const result=await callBackend("decidirTransferenciaClienteV27",{solicitacaoId:id,decisao,motivo}); global.UIHelpers?.alerta?.(decisao==="APROVAR"?"Transferência aprovada e executada.":"Transferência rejeitada."); await abrirSolicitacoesTransferencia(); return result; }
+  async function decidirTransferencia(id, decisao, motivo="") {
+    const scope=context(),key=scope+":"+id;
+    if(decisions.has(key))return;
+    decisions.add(key);
+    try {
+      const result=await callBackend("decidirTransferenciaClienteV27",{solicitacaoId:id,decisao,motivo});
+      if(scope!==context())return result;
+      global.UIHelpers?.alerta?.(decisao==="APROVAR"?"Transferência aprovada e executada.":"Transferência rejeitada.");
+      try { await abrirSolicitacoesTransferencia(); }
+      catch(error){if(scope===context())global.UIHelpers?.alerta?.("Decisão confirmada. Atualize a lista: "+error.message);}
+      return result;
+    } finally { decisions.delete(key); }
+  }
   function pedirMotivoRejeicao(id){const motivo=global.prompt?.("Motivo da rejeição:")||"";if(motivo.trim().length<3)return;decidirTransferencia(id,"REJEITAR",motivo).catch(e=>global.UIHelpers?.alerta?.(e.message));}
   function installTransferApprovalButton(){ if(!managerCanTransferClients()||document.getElementById("v272TransferApprovalButton"))return; const host=document.querySelector("#usuarios .unified-profile-actions, #usuarios .module-actions, [data-tela='usuarios'] .unified-profile-actions"); if(!host)return; const b=document.createElement("button");b.id="v272TransferApprovalButton";b.className="ghost-btn";b.type="button";b.innerHTML='<span class="material-symbols-rounded">approval</span>Aprovar transferências';b.onclick=()=>abrirSolicitacoesTransferencia().catch(e=>global.UIHelpers?.alerta?.(e.message));host.appendChild(b); }
 

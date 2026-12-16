@@ -1,7 +1,7 @@
 (function (global) {
   "use strict";
 
-  const state = { active: "empresa", config: null, loading: null, saving: false };
+  const state = { active: "empresa", config: null, loading: null, saving: false, scope: "", formScope: "" };
   const DAYS = [
     [0, "Dom"], [1, "Seg"], [2, "Ter"], [3, "Qua"], [4, "Qui"], [5, "Sex"], [6, "Sáb"]
   ];
@@ -11,6 +11,7 @@
   function access() { return global.IntegroAcesso?.acessoUsuario?.(user()) || {}; }
   function tenant() { return String(global.State?.getTenantId?.() || access().tenantId || user().clientePlataformaId || "").trim(); }
   function canEdit() { return access().perfil === "master_local"; }
+  function context() { return JSON.stringify([tenant(), access().authUid || user().authUid || user().uid, access().perfil]); }
   function esc(value) { return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function clone(value) { return JSON.parse(JSON.stringify(value || {})); }
   function notify(message, type = "info") {
@@ -68,21 +69,27 @@
   async function load(force = false) {
     const tenantId = tenant();
     if (!tenantId) throw new Error("Empresa não identificada para carregar configurações.");
+    const scope = context();
+    if (state.scope !== scope) {
+      state.scope = scope;
+      state.config = null;
+      state.loading = null;
+      state.formScope = "";
+    }
     if (state.loading) return state.loading;
     if (state.config && !force && String(state.config.clientePlataformaId || tenantId) === tenantId) return state.config;
     if (!service()?.carregar) throw new Error("Serviço de configurações indisponível.");
     const tenantAtLoad = tenantId;
-    state.loading = (async () => {
-      try {
-        const config = await service().carregar(tenantAtLoad);
-        if (tenantAtLoad !== tenant()) return null;
-        state.config = config;
-        return config;
-      } finally {
-        state.loading = null;
-      }
+    const loading = (async () => {
+      const config = await service().carregar(tenantAtLoad);
+      if (tenantAtLoad !== tenant()) return null;
+      if (scope !== context()) return null;
+      state.config = config;
+      return config;
     })();
-    return state.loading;
+    state.loading = loading;
+    try { return await loading; }
+    finally { if (state.loading === loading) state.loading = null; }
   }
 
   function empresaHtml(config) {
@@ -133,6 +140,7 @@
 
   async function renderPage(page) {
     const selected = setVisiblePage(page);
+    const scope = context();
     if (selected === "usuariosPermissoes") return true;
     if (selected === "catalogos") {
       global.renderCategoriasMovimentacaoMasterLocal?.();
@@ -143,11 +151,13 @@
     host.innerHTML = loadingHtml();
     try {
       const config = await load(false);
-      if (!config) return false;
+      if (!config || scope !== context()) return false;
       if (selected !== state.active) return true;
       host.innerHTML = selected === "regras" ? regrasHtml(config) : empresaHtml(config);
+      state.formScope = scope;
       return true;
     } catch (error) {
+      if (scope !== context()) return false;
       console.error("[ÍNTEGRO Configurações]", error);
       host.innerHTML = errorHtml(error);
       return false;
@@ -165,32 +175,39 @@
     return renderPage(state.active);
   }
 
-  async function save(next, buttonId) {
-    if (!canEdit() || state.saving) return false;
+  async function save(next, buttonId, scope) {
+    if (!canEdit() || scope !== context() || state.formScope !== scope || state.saving?.scope === scope) return false;
     const tenantId = tenant();
     if (!tenantId || !service()?.salvar) return false;
     const button = document.getElementById(buttonId);
-    state.saving = true;
+    const operation = { scope };
+    state.saving = operation;
     if (button) button.disabled = true;
     try {
-      state.config = await service().salvar(tenantId, next, user());
+      const config = await service().salvar(tenantId, next, user());
+      if (scope !== context()) return true;
+      state.config = config;
       document.dispatchEvent(new CustomEvent("integro-configuracoes-atualizadas", { detail: { tenantId, config: state.config } }));
       notify("Configurações atualizadas.", "ok");
       await renderPage(state.active);
       return true;
     } catch (error) {
+      if (scope !== context()) return false;
       console.error("[ÍNTEGRO Configurações]", error);
       notify(error.message || "Não foi possível salvar as configurações.", "err");
       return false;
     } finally {
-      state.saving = false;
+      if (state.saving === operation) state.saving = false;
       if (button?.isConnected) button.disabled = false;
     }
   }
 
   async function saveEmpresa() {
-    if (!state.config) await load();
-    const next = clone(state.config);
+    if (!canEdit()) return false;
+    const scope = context();
+    const config = await load();
+    if (!config || scope !== context() || state.formScope !== scope) return false;
+    const next = clone(config);
     next.empresa = { ...(next.empresa || {}), nomeExibicao: String(document.getElementById("cfgEmpresaNome")?.value || "").trim() };
     next.operacao = {
       ...(next.operacao || {}),
@@ -198,12 +215,15 @@
       horarioFim: document.getElementById("cfgHorarioFim")?.value || next.operacao?.horarioFim || "20:00",
       diasTrabalho: [...document.querySelectorAll("[data-cfg-workday]:checked")].map(input => Number(input.value))
     };
-    return save(next, "cfgSalvarEmpresa");
+    return save(next, "cfgSalvarEmpresa", scope);
   }
 
   async function saveRegras() {
-    if (!state.config) await load();
-    const next = clone(state.config);
+    if (!canEdit()) return false;
+    const scope = context();
+    const config = await load();
+    if (!config || scope !== context() || state.formScope !== scope) return false;
+    const next = clone(config);
     next.regrasOperacionais = { ...(next.regrasOperacionais || {}) };
     document.querySelectorAll("[data-cfg-rule]").forEach(input => {
       next.regrasOperacionais[input.dataset.cfgRule] = input.checked === true;
@@ -213,7 +233,7 @@
     next.clientes.atraso.laranjaDias = Number(document.getElementById("cfgAtrasoLaranja")?.value || 0);
     next.clientes.atraso.vermelhoDias = Number(document.getElementById("cfgAtrasoVermelho")?.value || 0);
     next.clientes.atraso.inadimplenteDias = Number(document.getElementById("cfgInadimplenteDias")?.value || 0);
-    return save(next, "cfgSalvarRegras");
+    return save(next, "cfgSalvarRegras", scope);
   }
 
   async function renderConfiguracoesMasterLocal() {

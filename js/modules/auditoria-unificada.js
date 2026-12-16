@@ -1,12 +1,25 @@
 (function (global) {
   "use strict";
   const U = () => global.IntegroModuloUtils;
-  const state = { mounted:false, tab:"logs", data:{ logs:[], usuarios:[], financeiro:[], caixas:[], vendas:[], indicacoes:[] }, search:"", type:"", start:"", end:"", page:1, pageSize:100, loading:null, lastLoadedAt:0 };
+  const state = { mounted:false, tab:"logs", data:{ logs:[], usuarios:[], financeiro:[], caixas:[], vendas:[], indicacoes:[] }, search:"", type:"", start:"", end:"", page:1, pageSize:100, loading:null, lastLoadedAt:0, scope:"", generation:0, ready:false };
   const collections = { logs:"logs", usuarios:"usuarios", financeiro:"lancamentos_financeiros", caixas:"caixas", vendas:"vendas", indicacoes:"indicacoes" };
   const titles = { logs:"Logs e eventos", usuarios:"Usuários", financeiro:"Ledger financeiro", caixas:"Caixas", vendas:"Vendas", indicacoes:"Leads e indicações" };
 
   function root(){ return document.getElementById("auditoriaUnificadaRoot"); }
   function canView(){ const a=U().access(); return a.perfil === "master_local" || U().can("logs.ver") || U().can("auditoria.ver"); }
+  function context(){return JSON.stringify([U().tenant(),U().access().authUid,U().access().perfil]);}
+  function ensureContext(){
+    const scope=context(), allowed=canView();
+    if(state.scope!==scope || (!allowed && state.ready)){
+      state.scope=scope;state.generation++;state.ready=false;state.loading=null;state.lastLoadedAt=0;
+      state.search="";state.type="";state.page=1;
+      Object.keys(collections).forEach(key=>{state.data[key]=[];});
+      ["audSearch","audType"].forEach(id=>{const node=document.getElementById(id);if(node)node.value="";});
+      ["audKpiLogs","audKpiUsuarios","audKpiFinanceiro","audKpiCaixas"].forEach(id=>{const node=document.getElementById(id);if(node)node.textContent="—";});
+      const content=document.getElementById("audContent");if(content)content.innerHTML="";
+    }
+    return allowed;
+  }
   function mount(){
     const host=root(); if(!host || state.mounted) return Boolean(host);
     host.innerHTML=`<div class="unified-profile-module integro-shared-module" data-somente-leitura>
@@ -21,29 +34,31 @@
   }
   function status(message="",type="info"){ const el=document.getElementById("audStatus"); if(!el)return; el.textContent=message; el.className=`unified-status${message?` show ${type}`:""}`; }
   async function load(force=false){
-    if(!mount()||!canView())return false;
+    if(!mount()||!ensureContext())return false;
     state.start=document.getElementById("audStart")?.value??"";
     state.end=document.getElementById("audEnd")?.value??"";
     if(state.loading)return state.loading;
-    if(!force&&state.lastLoadedAt&&Date.now()-state.lastLoadedAt<30000){render();return true;}
+    if(!force&&state.ready&&state.lastLoadedAt&&Date.now()-state.lastLoadedAt<30000){render();return true;}
     status("Carregando registros de auditoria...");
-    const tenant=U().tenant();
+    const tenant=U().tenant(),scope=state.scope,generation=state.generation;
+    state.ready=false;
     state.loading=(async()=>{
       try{
-        const results=await Promise.all(Object.entries(collections).map(async([key,name])=>[key,await U().queryTenant(name,{paginate:true,pageSize:key==="logs"?500:300})]));
-        if(tenant!==U().tenant())return false;
+        const results=await Promise.all(Object.entries(collections).map(async([key,name])=>[key,await U().queryTenant(name,{paginate:true,pageSize:key==="logs"?500:300,tenantId:tenant})]));
+        if(scope!==context()||generation!==state.generation||!canView())return false;
         results.forEach(([key,list])=>{state.data[key]=list;});
         document.getElementById("audKpiLogs").textContent=state.data.logs.length;
         document.getElementById("audKpiUsuarios").textContent=state.data.usuarios.length;
         document.getElementById("audKpiFinanceiro").textContent=state.data.financeiro.length;
         document.getElementById("audKpiCaixas").textContent=state.data.caixas.length;
-        state.lastLoadedAt=Date.now();
+        state.ready=true;state.lastLoadedAt=Date.now();
         status("");render();return true;
       }catch(error){
+        if(scope!==context()||generation!==state.generation)return false;
         console.error("ERRO_AUDITORIA_UNIFICADA",error);
         status(error.message||"Não foi possível carregar a auditoria.","err");
         return false;
-      }finally{state.loading=null;}
+      }finally{if(scope===state.scope&&generation===state.generation)state.loading=null;}
     })();
     return state.loading;
   }
@@ -71,6 +86,8 @@
   function filtered(){ const term=U().key(state.search); return (state.data[state.tab]||[]).filter(item=>{const date=state.start||state.end?auditDate(item).day:"";if((state.start||state.end)&&!date)return false;if(state.start&&date<state.start)return false;if(state.end&&date>state.end)return false;if(state.type&&String(itemType(item))!==String(state.type))return false;if(term&&!U().key(JSON.stringify(item)).includes(term))return false;return true;}); }
   function populateTypes(){const select=document.getElementById("audType");if(!select)return;const current=state.type;const types=[...new Set((state.data[state.tab]||[]).map(itemType).filter(v=>v&&v!=="-"))].sort();select.innerHTML='<option value="">Todos os tipos</option>'+types.map(v=>`<option value="${U().esc(v)}"${String(v)===String(current)?" selected":""}>${U().esc(v)}</option>`).join("");}
   function render(){
+    if(!ensureContext())return;
+    if(!state.ready){const host=document.getElementById("audContent");if(host)host.innerHTML='<div class="unified-empty" role="status">Atualize a consulta para visualizar os registros.</div>';return;}
     document.getElementById("audTitle").textContent=titles[state.tab]; populateTypes(); const all=filtered(); const host=document.getElementById("audContent"); if(!host)return;
     if(!all.length){host.innerHTML='<div class="unified-empty"><div><span class="material-symbols-rounded">manage_search</span><strong>Nenhum registro encontrado para o tenant e filtros atuais.</strong></div></div>';return;}
     const totalPages=Math.max(1,Math.ceil(all.length/state.pageSize)); state.page=Math.min(Math.max(state.page,1),totalPages); const offset=(state.page-1)*state.pageSize; const list=all.slice(offset,offset+state.pageSize);
@@ -79,9 +96,9 @@
   function openTab(tab){state.tab=collections[tab]?tab:"logs";state.type="";state.page=1;document.querySelectorAll("[data-aud-tab]").forEach(button=>button.classList.toggle("active",button.dataset.audTab===state.tab));render();}
   function readFilters(){state.search=document.getElementById("audSearch")?.value||"";state.type=document.getElementById("audType")?.value||"";state.page=1;render();}
   function changePage(delta){state.page=Math.max(1,state.page+Number(delta||0));render();}
-  function openDetail(index){const item=filtered()[index];if(!item)return;U().openDrawer(itemType(item),item.id||"",U().detailsHtml(item));}
-  function exportCsv(){const list=filtered();if(!list.length)return status("Não há dados para exportar.","info");const keys=[...new Set(list.flatMap(item=>Object.keys(item)))].filter(key=>!key.startsWith("_"));const safe=value=>{const raw=String(typeof value==="object"&&value!==null?JSON.stringify(value):value??"").replace(/^[\s]*([=+@-])/u,"\'$1");return `"${raw.replace(/"/g,'""')}"`;};const rows=[keys.map(safe).join(";"),...list.map(item=>keys.map(key=>safe(item[key])).join(";"))];const blob=new Blob(["\uFEFF",rows.join("\r\n")],{type:"text/csv;charset=utf-8;"});const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download=`integro-auditoria-${state.tab}-${U().today()}.csv`;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);status("Exportação CSV iniciada.","ok");}
-  function activate(user){const profile=global.IntegroAcesso?.acessoUsuario?.(user||U().user())?.perfil;if(!["master_local","gerente","financeiro","auditor","supervisor"].includes(profile))return false;mount();if(document.getElementById("auditoria")?.classList.contains("active"))load();return true;}
+  function openDetail(index){if(!ensureContext()||!state.ready)return;const item=filtered()[index];if(!item)return;U().openDrawer(itemType(item),item.id||"",U().detailsHtml(item));}
+  function exportCsv(){if(!ensureContext()||!state.ready)return status("Atualize a consulta antes de exportar.","err");const list=filtered();if(!list.length)return status("Não há dados para exportar.","info");const keys=[...new Set(list.flatMap(item=>Object.keys(item)))].filter(key=>!key.startsWith("_"));const safe=value=>{const raw=String(typeof value==="object"&&value!==null?JSON.stringify(value):value??"").replace(/^[\s]*([=+@-])/u,"\'$1");return `"${raw.replace(/"/g,'""')}"`;};const rows=[keys.map(safe).join(";"),...list.map(item=>keys.map(key=>safe(item[key])).join(";"))];const blob=new Blob(["\uFEFF",rows.join("\r\n")],{type:"text/csv;charset=utf-8;"});const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download=`integro-auditoria-${state.tab}-${U().today()}.csv`;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);status("Exportação CSV iniciada.","ok");}
+  function activate(user){if(!ensureContext())return false;const profile=global.IntegroAcesso?.acessoUsuario?.(user||U().user())?.perfil;if(!["master_local","gerente","financeiro","auditor","supervisor"].includes(profile))return false;mount();if(document.getElementById("auditoria")?.classList.contains("active"))load();return true;}
   document.addEventListener("usuario-validado",event=>setTimeout(()=>activate(event.detail),0));document.addEventListener("integro-painel-permissoes-aplicadas",event=>setTimeout(()=>activate(event.detail?.usuario),0));document.addEventListener("integro-tela-alterada",event=>{if(event.detail?.tela==="auditoria")load();});document.addEventListener("DOMContentLoaded",()=>setTimeout(()=>activate(U()?.user?.()),0));
   global.IntegroAuditoriaUnificada=Object.freeze({mount,load,openTab,readFilters,changePage,openDetail,exportCsv,get state(){return state;}});
 })(window);

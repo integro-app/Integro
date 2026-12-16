@@ -634,6 +634,23 @@ const FirestoreService = {
   // ===============================
   // ATUALIZAR USUÁRIO
   // ===============================
+  async validarInativacaoUsuario(usuarioId) {
+    const tenantId = String(State.getTenantId?.() || "");
+    const actorUid = State.getUsuario?.()?.authUid || State.authUid || "";
+    const snap = await db.collection(CONFIG.COLECOES.USUARIOS).doc(usuarioId).get();
+    if (!snap.exists || !tenantId || String(snap.data().clientePlataformaId || "") !== tenantId)
+      throw new Error("Usuário fora da empresa selecionada.");
+    if (String(snap.data().authUid || snap.id) === String(actorUid))
+      throw new Error("Não é permitido inativar a conta atualmente autenticada.");
+    const lifecycle = window.IntegroV27UserLifecycle;
+    if (!lifecycle?.obligations) throw new Error("Aguarde o carregamento da consulta de responsabilidades.");
+    const pending = await lifecycle.obligations({ ...snap.data(), id: snap.id });
+    if (tenantId !== String(State.getTenantId?.() || "") || actorUid !== (State.getUsuario?.()?.authUid || State.authUid || ""))
+      throw new Error("Sessão ou empresa alterada durante a consulta.");
+    if (pending.boxes?.length) throw new Error("Feche os caixas abertos do usuário antes de inativar.");
+    if (pending.blocked) throw new Error("Redistribua as responsabilidades pendentes antes de inativar.");
+  },
+
   async atualizarUsuario(usuarioId, dadosAtualizacao) {
     try {
       if (!usuarioId) {
@@ -653,6 +670,8 @@ const FirestoreService = {
       if (!nome) {
         throw new Error("Nome é obrigatório.");
       }
+      if (String(status || "").toUpperCase() === "INATIVO")
+        await FirestoreService.validarInativacaoUsuario(usuarioId);
 // Buscar cargo e equipe do estado
       const cargo = State.encontrarCargoPorId(cargoId);
       const equipe = State.encontrarEquipePorId(equipeId);
@@ -753,6 +772,8 @@ const FirestoreService = {
       if (!usuarioId) {
         throw new Error("ID do usuário é obrigatório.");
       }
+
+      await FirestoreService.validarInativacaoUsuario(usuarioId);
 
       await db.collection(CONFIG.COLECOES.USUARIOS).doc(usuarioId).update({
         excluido: true,

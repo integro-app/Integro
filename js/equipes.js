@@ -7,7 +7,16 @@
 // CARREGAR EQUIPES
 // ===============================
 
+let carregamentoEquipes = 0;
+let formularioEquipeAtual = null;
+function contextoEquipes() {
+  const usuario = State.getUsuario?.() || {};
+  return JSON.stringify([State.getTenantId?.(), usuario.authUid || usuario.uid || usuario.id]);
+}
+
 async function carregarEquipes() {
+  const generation = ++carregamentoEquipes;
+  const context = contextoEquipes();
   try {
     const tenantId = String(State.getTenantId?.() || "");
     if (!tenantId) {
@@ -16,12 +25,13 @@ async function carregarEquipes() {
       return;
     }
     const snap = await db.collection("equipes").where("clientePlataformaId", "==", tenantId).get();
-    if (String(State.getTenantId?.() || "") !== tenantId) return;
+    if (generation !== carregamentoEquipes || context !== contextoEquipes()) return;
     const equipes = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
       .filter(e => String(e.clientePlataformaId || "") === tenantId && e.excluido !== true);
     State.setEquipes?.(equipes);
     renderEquipes();
   } catch (erro) {
+    if (generation !== carregamentoEquipes || context !== contextoEquipes()) return;
     console.error("Erro ao carregar equipes:", erro);
     State.setEquipes?.([]);
     renderEquipes();
@@ -128,6 +138,7 @@ function renderEquipes() {
 // ===============================
 
 function abrirNovaEquipe() {
+  formularioEquipeAtual = { context: contextoEquipes(), id: "", ref: db.collection("equipes").doc(), saving: false };
   abrirDrawer(
     "Nova equipe",
     "Crie uma equipe, unidade ou grupo operacional.",
@@ -143,6 +154,8 @@ function abrirEditarEquipe(id) {
     notificarIntegro("Equipe não encontrada.");
     return;
   }
+
+  formularioEquipeAtual = { context: contextoEquipes(), id: String(id), ref: db.collection("equipes").doc(id), saving: false };
 
   abrirDrawer(
     "Editar equipe",
@@ -194,6 +207,15 @@ function formularioEquipe(equipe = null) {
 }
 
 async function salvarEquipe(id = null) {
+  const form = formularioEquipeAtual;
+  if (!form || form.context !== contextoEquipes() || form.id !== String(id || "")) {
+    notificarIntegro("Reabra o formulário na empresa selecionada antes de salvar.");
+    return false;
+  }
+  if (form.saving) return false;
+  const button = document.getElementById("salvarEquipeBtn");
+  form.saving = true;
+  if (button) button.disabled = true;
   try {
     const usuario = State.getUsuario ? State.getUsuario() : {};
     const tenantId = String(State.getTenantId?.() || "");
@@ -226,11 +248,18 @@ async function salvarEquipe(id = null) {
       atualizadoPorNome: usuario?.nome || usuario?.email || ""
     };
 
-    if (id) {
-      await db.collection("equipes").doc(id).update(dados);
-      notificarIntegro("Equipe atualizada com sucesso.");
-    } else {
-      await db.collection("equipes").add({
+    const created = await db.runTransaction(async tx => {
+      if (form.context !== contextoEquipes()) throw new Error("Sessão ou empresa alterada durante o salvamento.");
+      const snap = await tx.get(form.ref);
+      if (form.context !== contextoEquipes()) throw new Error("Sessão ou empresa alterada durante o salvamento.");
+      if (snap.exists) {
+        if (String(snap.data().clientePlataformaId || "") !== tenantId || snap.data().excluido === true)
+          throw new Error("Equipe fora do escopo da empresa selecionada.");
+        tx.update(form.ref, dados);
+        return false;
+      }
+      if (id) throw new Error("Equipe não encontrada.");
+      tx.set(form.ref, {
         ...dados,
         supervisorId: "",
         supervisorNome: "",
@@ -241,16 +270,34 @@ async function salvarEquipe(id = null) {
         criadoPorUid: usuario?.authUid || "",
         criadoPorNome: usuario?.nome || usuario?.email || ""
       });
-
-      notificarIntegro("Equipe criada com sucesso.");
-    }
+      return true;
+    }).catch(async error => {
+      // A leitura de uma equipe ainda inexistente pode ser negada pelas
+      // Rules. O create continua protegido e usa o mesmo ID na retentativa.
+      if (id || String(error.code || "").replace(/^firestore\//, "") !== "permission-denied") throw error;
+      if (form.context !== contextoEquipes()) throw new Error("Sessão ou empresa alterada durante o salvamento.");
+      // Não escrever vínculos vazios em um create de resultado incerto.
+      await form.ref.set({
+        ...dados, criadoEm: firebase.firestore.FieldValue.serverTimestamp(),
+        criadoPorUid: usuario?.authUid || "", criadoPorNome: usuario?.nome || usuario?.email || ""
+      }, { merge: true });
+      return true;
+    });
+    if (formularioEquipeAtual !== form || form.context !== contextoEquipes()) return true;
+    notificarIntegro(created ? "Equipe criada com sucesso." : "Equipe atualizada com sucesso.");
 
     fecharDrawer();
     await carregarEquipes();
+    return true;
 
   } catch (erro) {
+    if (formularioEquipeAtual !== form || form.context !== contextoEquipes()) return false;
     console.error("Erro ao salvar equipe:", erro);
     notificarIntegro("Erro ao salvar equipe: " + erro.message);
+    return false;
+  } finally {
+    form.saving = false;
+    if (button?.isConnected) button.disabled = false;
   }
 }
 

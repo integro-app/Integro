@@ -74,6 +74,11 @@
     const database = options.db || db();
     const tenantId = options.tenantId || tenant();
     if (!database || !tenantId) return [];
+    const initialTenant = tenant(), initialUid = access().authUid;
+    const checkSession = () => {
+      if (tenant() !== initialTenant || access().authUid !== initialUid)
+        throw new Error("Sessão ou empresa alterada durante a consulta. Atualize a tela.");
+    };
     let ref = database.collection(collection).where("clientePlataformaId", "==", tenantId);
     if (options.where) {
       for (const [field, operator, value] of options.where) {
@@ -83,6 +88,7 @@
     }
     if (options.paginate !== true) {
       const snap = await ref.limit(options.limit || 1000).get();
+      checkSession();
       return snap.docs.map(docData).filter(item => item.excluido !== true);
     }
     const documentId = global.firebase?.firestore?.FieldPath?.documentId?.();
@@ -91,9 +97,11 @@
     const docs = [];
     let last = null;
     while (true) {
+      checkSession();
       let pageRef = ref.orderBy(documentId).limit(pageSize);
       if (last) pageRef = pageRef.startAfter(last);
       const snap = await pageRef.get();
+      checkSession();
       docs.push(...snap.docs);
       if (snap.size < pageSize) break;
       last = snap.docs[snap.docs.length - 1];
@@ -103,27 +111,42 @@
 
   async function queryScope(collection, options = {}) {
     const a = access();
-    if (a.perfil === "vendedor") {
-      const variants = [["vendedorAuthUid", a.authUid], ["vendedorUid", a.authUid], ["uid", a.authUid], ["vendedorId", a.usuarioId], ["usuarioId", a.usuarioId]].filter(([, value]) => value);
-      const map = new Map();
-      for (const [field, value] of variants) { try { (await queryTenant(collection, { ...options, where: [[field, "==", value]] })).forEach(item => map.set(item.id, item)); } catch (_) {} }
-      return [...map.values()];
-    }
-    if (a.perfil === "supervisor" && a.equipeIds?.length) {
-      const map = new Map();
-      for (let i = 0; i < a.equipeIds.length; i += 10) {
-        const block = a.equipeIds.slice(i, i + 10);
-        try { const found = await queryTenant(collection, { ...options, where: [["equipeId", block.length === 1 ? "==" : "in", block.length === 1 ? block[0] : block]] }); found.forEach(item => map.set(item.id, item)); } catch (_) {}
+    let scopes;
+    if (a.perfil === "vendedor") scopes = [
+      ["vendedorAuthUid", "==", a.authUid], ["vendedorUid", "==", a.authUid],
+      ["uid", "==", a.authUid], ["vendedorId", "==", a.usuarioId], ["usuarioId", "==", a.usuarioId]
+    ].filter(([, , value]) => value);
+    else if (a.perfil === "supervisor") {
+      scopes = [];
+      const teams = a.equipeIds || [];
+      for (let i = 0; i < teams.length; i += 10) {
+        const block = teams.slice(i, i + 10);
+        scopes.push(["equipeId", block.length === 1 ? "==" : "in", block.length === 1 ? block[0] : block]);
       }
-      return [...map.values()];
+    } else if (a.perfil === "captador") scopes = [
+      ["captadorId", "==", a.usuarioId], ["indicadoPorId", "==", a.usuarioId], ["criadoPor", "==", a.usuarioId],
+      ["captadorId", "==", a.authUid], ["indicadoPorId", "==", a.authUid], ["criadoPor", "==", a.authUid]
+    ].filter(([, , value]) => value);
+    else return queryTenant(collection, options);
+    const tenantId = options.tenantId || tenant();
+    const map = new Map();
+    let completed = 0, denied = null;
+    for (const scope of scopes) {
+      if (tenant() !== tenantId || access().authUid !== a.authUid)
+        throw new Error("Sessão ou empresa alterada durante a consulta. Atualize a tela.");
+      try {
+        const rows = await queryTenant(collection, { ...options, tenantId, where: [...(options.where || []), scope] });
+        rows.forEach(item => map.set(item.id, item));
+        completed++;
+      } catch (error) {
+        // Alguns aliases legados são negados pelas Rules. Uma falha de
+        // rede ou índice interrompe a leitura em vez de gerar total parcial.
+        if (a.perfil === "supervisor" || String(error.code || "").replace(/^firestore\//, "") !== "permission-denied") throw error;
+        denied = error;
+      }
     }
-    if (a.perfil === "captador") {
-      const variants = [["captadorId", a.usuarioId], ["indicadoPorId", a.usuarioId], ["criadoPor", a.usuarioId], ["captadorId", a.authUid], ["indicadoPorId", a.authUid], ["criadoPor", a.authUid]].filter(([, value]) => value);
-      const map = new Map();
-      for (const [field, value] of variants) { try { (await queryTenant(collection, { ...options, where: [[field, "==", value]] })).forEach(item => map.set(item.id, item)); } catch (_) {} }
-      return [...map.values()];
-    }
-    return queryTenant(collection, options);
+    if (!completed && denied) throw denied;
+    return [...map.values()];
   }
 
   function detailsHtml(item = {}) { return `<div class="unified-drawer-grid">${Object.entries(item).filter(([, value]) => typeof value !== "function").map(([name, value]) => `<div class="unified-drawer-row"><b>${esc(name)}</b><span>${esc(typeof value === "object" && value !== null ? JSON.stringify(value) : value)}</span></div>`).join("")}</div>`; }
