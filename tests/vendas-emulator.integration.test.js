@@ -4,7 +4,8 @@ const assert=require("node:assert/strict");
 const admin=require("../functions/node_modules/firebase-admin");
 const {criarOperacoesFinanceiras}=require("../functions/financial-callables");
 const core=require("../functions/financial-core");
-if(!process.env.FIRESTORE_EMULATOR_HOST||!process.env.FIREBASE_AUTH_EMULATOR_HOST)
+const hostLocal=/^(localhost|127\.0\.0\.1):\d+$/;
+if(!hostLocal.test(process.env.FIRESTORE_EMULATOR_HOST||"")||!hostLocal.test(process.env.FIREBASE_AUTH_EMULATOR_HOST||""))
   throw new Error("Este teste exige os emuladores Firestore e Auth; execução contra produção proibida.");
 if(!admin.apps.length)admin.initializeApp({projectId:"integro-novo"});
 const db=admin.firestore();
@@ -15,6 +16,17 @@ const operacoes=criarOperacoesFinanceiras({
 const caixaIsoladoId="caixa-vendas-basico-emulator";
 let uidVendedor="";
 const uid=async()=>uidVendedor ||= (await admin.auth().getUserByEmail("vendedor.1.a@homologacao.integro.test")).uid;
+const vendedorFechamentoId="homol-vendedor-fechamento-isolado";
+async function criarVendedorFechamento(){
+  const email="vendedor.fechamento@homologacao.integro.test";
+  await admin.auth().createUser({uid:vendedorFechamentoId,email,displayName:"Vendedor Fechamento (teste)"});
+  await db.collection("usuarios").doc(vendedorFechamentoId).set({
+    id:vendedorFechamentoId,authUid:vendedorFechamentoId,email,nome:"Vendedor Fechamento (teste)",
+    clientePlataformaId:"tenant-a",equipeId:"equipe-a1",equipesIds:["equipe-a1"],
+    tipoUsuario:"usuario_cliente",cargoChave:"vendedor",acessoLiberado:true,ativo:true,status:"ATIVO"
+  });
+  return vendedorFechamentoId;
+}
 const entrada=(clienteId,operacaoId,extra={})=>({
   caixaId:caixaIsoladoId,clienteId,clienteOperacionalId:clienteId,operacaoId,
   valorEmprestadoCentavos:10000,valorTotalCentavos:12000,taxaJuros:20,
@@ -174,7 +186,9 @@ test("renovacao com saldo aprovado soma o saldo anterior sem apagar divida",asyn
 test("botões de correção de pagamento e não pagamento preservam dados ao reler Firestore",async()=>{
   const {criarCorrecoesBaixaVendedor}=require("../functions/seller-collection-corrections");
   const corrigir=criarCorrecoesBaixaVendedor({db,functions:{https:{HttpsError}}}).corrigir;
-  const seller=await uid();
+  // A rota do dia contém as vendas de todos os caixas deste vendedor.
+  // Outro arquivo da auditoria pode criar cobranças no mesmo dia operacional.
+  const seller=await criarVendedorFechamento();
   const baseCliente=(await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data();
   const clienteId="cliente-correcao-e2e";
   const boxId="caixa-correcao-e2e";
@@ -230,22 +244,15 @@ test("botões de correção de pagamento e não pagamento preservam dados ao rel
 test("fechamento do vendedor usa baixas persistidas, confere saldo e grava status FECHADO",async()=>{
   const {criarCicloCaixa}=require("../functions/box-lifecycle");
   const lifecycle=criarCicloCaixa({db,functions:{https:{HttpsError}}});
-  const seller=await uid(),contexto={auth:{uid:seller}};
+  const seller=vendedorFechamentoId,contexto={auth:{uid:seller}};
   const boxId="caixa-correcao-e2e";
   const boxRef=db.collection("caixas").doc(boxId);
   const box=(await boxRef.get()).data();
   assert.ok(box&&box.status==="ABERTO","caixa de integração permanece aberto até fechamento");
-  // A seed de Vendas usa outros caixas abertos do mesmo vendedor para testar
-  // cenários independentes. Isolar o caixa de fechamento sem relaxar a trava
-  // real contra múltiplos caixas abertos.
-  const outros=await db.collection("caixas").where("clientePlataformaId","==","tenant-a")
+  const caixas=await db.collection("caixas").where("clientePlataformaId","==","tenant-a")
     .where("vendedorAuthUid","==",seller).get();
-  const batch=db.batch();
-  for(const doc of outros.docs) {
-    if(doc.id!==boxId && ["ABERTO","REABERTO"].includes(doc.data().status))
-      batch.update(doc.ref,{status:"FECHADO",ativo:false});
-  }
-  await batch.commit();
+  assert.deepEqual(caixas.docs.filter(doc=>["ABERTO","REABERTO"].includes(doc.data().status)).map(doc=>doc.id),
+    [boxId],"o vendedor do fechamento deve ter somente o caixa deste cenário");
   const ultimoSaldo=box.saldoAtualCentavos;
   const conferencia=await lifecycle.conferir({caixaId:boxId},contexto);
   assert.equal(conferencia.caixa.id,boxId);

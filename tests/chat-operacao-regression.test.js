@@ -374,3 +374,39 @@ test("recuperação de DOM do Chat descarta foto que ficou sem prévia", () => {
   assert.ok(from>=0&&until>from);
   assert.match(src.slice(from,until),/renderBase\(root\);[\s\S]*if \(estado\.arquivoImagem\) cancelarImagem\(\)/);
 });
+
+test("chat direto novo cria a conversa mesmo quando ainda não há leitura por participantes", async () => {
+  const uid = "master-teste";
+  const dest = {id:"gerente-teste",authUid:"gerente-teste",clientePlataformaId:"tenant-teste",tipoUsuario:"gerente"};
+  const denied = () => Object.assign(new Error("Leitura não autorizada"),{code:"permission-denied"});
+  const window = {
+    firebase:{auth:()=>({currentUser:{uid}})},
+    State:{getUsuario:()=>({tipoUsuario:"master_local",clientePlataformaId:"tenant-teste"}),getTenantId:()=>"tenant-teste"}
+  };
+  vm.runInNewContext(source("js/services/chat-service.js"),{window,console});
+  const setup = (reads, setError) => {
+    const calls = [];
+    window.db = {collection:()=>({doc:()=>({
+      get: async options => {calls.push(options.source);const value = reads.shift();if(value instanceof Error)throw value;return {exists:!!value,data:()=>value};},
+      set: async data => {calls.push(data);if(setError)throw setError;}
+    })})};
+    return calls;
+  };
+  const calls = setup([denied()]);
+  assert.ok((await window.IntegroChatService.criarOuObterConversaDireta(dest)).id);
+  assert.equal(calls[0],"server");
+  assert.deepEqual(Array.from(calls[1].participantesIds),["gerente-teste",uid]);
+
+  const existente = {clientePlataformaId:"tenant-teste",participantesIds:[uid,dest.id],ultimaMensagem:"não sobrescrever"};
+  const found = setup([existente]);
+  assert.equal((await window.IntegroChatService.criarOuObterConversaDireta(dest)).ultimaMensagem,"não sobrescrever");
+  assert.deepEqual(found,["server"]);
+
+  const simultaneo = setup([denied(),existente],denied());
+  assert.equal((await window.IntegroChatService.criarOuObterConversaDireta(dest)).ultimaMensagem,"não sobrescrever");
+  assert.equal(simultaneo[2],"server");
+
+  const indisponivel = setup([new Error("Sem conexão")]);
+  await assert.rejects(window.IntegroChatService.criarOuObterConversaDireta(dest),/Sem conexão/);
+  assert.deepEqual(indisponivel,["server"]);
+});
