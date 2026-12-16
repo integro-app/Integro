@@ -757,3 +757,12 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - M22. Padrões de layout existentes preservados. Retorno das transferências em português, confirmação preservada quando falha apenas a atualização da interface e contador indica consulta incompleta em vez de zero pendências. Versões dos scripts atualizadas nas entradas HTML e no bootstrap.
 - Evidência local final em Node.js 22.24.0. Suíte oficial ampliada com 979/979 testes aprovados, zero falhas e zero testes ignorados. Integridade de 9 HTML, sintaxe de 91 scripts inline, JS alterados e superfície de Hosting com 147 arquivos aprovadas. Testes transacionais usam banco simulado, sem gravações reais, emuladores ou validação autenticada em produção.
 - Próximo passo único para disponibilizar o conjunto em produção. Revisar o commit e autorizar a publicação conjunta de Hosting e das Functions existentes `transferirResponsabilidadeV27` e `decidirTransferenciaClienteV27`. Nenhuma publicação foi realizada nesta execução.
+
+### 16/12/2026 — Publicação autorizada do commit 9bdf54c
+- Autorização expressa do proprietário para publicar Hosting e somente `transferirResponsabilidadeV27` e `decidirTransferenciaClienteV27`; assinatura SaaS permanece adiada.
+- Projeto de produção `integro-novo`. Firebase CLI concluiu `Deploy complete!`, com atualização bem-sucedida das duas Functions em `southamerica-east1` e liberação da versão do Hosting.
+- Verificação posterior: as duas Functions estão `ACTIVE`, runtime `nodejs22`, hash de código `4b3ef70427fa8d099eba4d27ba486550d83c4a31`.
+- Hosting https://integro-novo.web.app: os 21 arquivos HTML/JS alterados desde a base `ed4e8a8` responderam HTTP 200 e tiveram SHA-256 idêntico ao conteúdo local de `9bdf54c`.
+- Não foram executadas homologações, operações de negócio em dados reais, emuladores, alterações de Rules/índices ou nova suíte completa. Evidência anterior: 979 testes locais aprovados.
+- Aviso não bloqueante: o Firebase CLI falhou na limpeza automática de imagens de build; os artefatos residuais podem gerar cobrança de armazenamento. Nenhuma imagem foi apagada nesta publicação.
+- Resultado: atualização autorizada publicada em produção. Verificação da publicação não equivale a validação integral dos fluxos autenticados. Registro mantido localmente; nenhum merge ou push realizado.
