@@ -732,3 +732,14 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - O filtro cortava o dia em UTC, enquanto os eventos são operacionais em São Paulo. Assim, um evento às 22h30 de 14/12 podia sumir do dia 14. Apagar as datas também não limpava o filtro. A consulta agora usa o dia de São Paulo para exibir e filtrar eventos e aceita campos vazios para remover os limites.
 - Chromium com Auth e Firestore emulados, perfil Auditor e componentes reais na página de teste: 1440 e 390 px, com fusos do navegador diferentes. A consulta exibiu os dois eventos da empresa fictícia, separou corretamente as duas datas, limpou o recorte e abriu o detalhe sem controles de edição. Duas regressões focadas passaram.
 - Em homologação, sem alterar regras de acesso, registros reais, exportação ou produção. Próximo passo: publicar mediante autorização específica, sem confundir este teste com a validação de todas as abas ou aparelhos físicos.
+
+### 16/12/2026 — M17: troca de conversa, envio e confirmação de leitura
+
+- Estado: implementação corrigida e validada localmente na branch `codex/fechamento-integro-20261216`, sobre `ed4e8a8`. Publicação pendente.
+- Rascunhos de texto ficam separados por conversa em memória e são descartados ao trocar empresa/usuário. A troca de conversa remove o anexo e o histórico anterior enquanto carrega o próximo.
+- Respostas atrasadas de assinaturas canceladas são ignoradas. O envio bloqueia o compositor e sua conclusão preserva o rascunho da conversa atual; falhas mantêm o texto da conversa de origem.
+- O contador só é baixado depois de confirmar a leitura das mensagens no servidor. Falhas de consulta ou callable são propagadas à interface, que preserva o contador.
+- Versões dos scripts atualizadas nas entradas e no bootstrap existentes. Layouts e regras de acesso preservados. O teste de visibilidade do menu aceita quebras de linha LF e CRLF.
+- Evidência local: 400/400 regressões direcionadas aprovadas em Node.js 22.24.0, incluindo dez cenários novos do chat. Integridade HTML e superfície de Hosting aprovadas.
+- A validação automatizada usa cenários simulados e não certifica o fechamento integral do sistema. Sem execução de homologação, emuladores ou deploy nesta tarefa.
+- Próximo passo: revisar e publicar o conjunto autorizado de correções do chat. Assinatura SaaS/provedor, divergências de produto e demais pendências do registro permanecem fora desta entrega.

@@ -544,8 +544,8 @@ test("menu desktop: novo gatilho não cria hambúrguer extra no mobile", () => {
   media.matches = false;
   media.callback();
   assert.equal(classes.has("integro-desktop-nav-ready"), false);
-  assert.ok(read("css/integro-desktop-navigation.css").includes(
-    ".integro-desktop-profile,\n.integro-desktop-trigger,"),
+  assert.match(read("css/integro-desktop-navigation.css"),
+    /\.integro-desktop-profile,\s*\.integro-desktop-trigger,\s*#integroDesktopRailTooltip\s*\{\s*display:\s*none !important;/,
     "CSS oculta gatilho extra fora do breakpoint desktop");
 });
 

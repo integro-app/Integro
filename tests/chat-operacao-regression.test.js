@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const source = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
 function chatUi(options = {}) {
-  const listeners = new Map(), timers = [];
+  const listeners = new Map(), timers = [], messageListeners = [], revokedUrls = [];
   const panel = {
     style: { display: options.active === false ? "none" : "block" },
     hidden: false,
@@ -52,9 +52,10 @@ function chatUi(options = {}) {
     podeEnviar: () => options.canSend !== false,
     obterDiagnosticoUsuarios: () => ({}),
     criarOuObterConversaDireta: async () => { counts.direct++; return { id: "conv-user2" }; },
-    assinarMensagens: () => () => {},
+    assinarMensagens: (id, callback, onError) => { messageListeners.push({ id, callback, onError }); return () => {}; },
     marcarComoLida: async () => { if (options.readFailure) throw new Error("Falha ao marcar leitura"); },
-    enviarMensagem: async () => { counts.sent = (counts.sent || 0) + 1; }
+    enviarMensagem: async (...args) => { counts.sent = (counts.sent || 0) + 1; return options.send?.(...args); },
+    enviarImagem: async (...args) => options.send?.(...args)
   };
   const win = {
     IntegroChatService: service,
@@ -63,14 +64,14 @@ function chatUi(options = {}) {
     notificarIntegro() {}
   };
   vm.runInNewContext(source("js/chat-ui.js"), {
-    window: win, document, console, setTimeout: callback => { timers.push(callback); }
+    window: win, document, console, URL: { createObjectURL: () => "blob:foto", revokeObjectURL: url => revokedUrls.push(url) }, setTimeout: callback => { timers.push(callback); }
   });
   const emit = name => (listeners.get(name) || []).forEach(handler => handler({ detail: { tela: name } }));
   const flush = () => {
     const batch = timers.splice(0);
     batch.forEach(fn => fn());
   };
-  return { win, root, panel, list, counts, session, ids, emit, flush };
+  return { win, root, panel, list, counts, session, ids, emit, flush, messageListeners, revokedUrls };
 }
 
 test("chat abre campo, envio e anexos no perfil Auditor sem #chatInterno", async () => {
@@ -218,15 +219,15 @@ test("foto enviada usa o mesmo ID no caminho Storage e no documento da mensagem"
 });
 
 
-function chatGuard() {
+function chatGuard(options = {}) {
   let role = "supervisor";
   const calls = [];
-  let gruposCriados = 0;
+  let gruposCriados = 0, leiturasConfirmadas = 0;
   const service = {
     podeCriarGrupo: () => true,
     criarGrupo: async () => { gruposCriados++; return { id: "grupo-1" }; },
     assinarMensagens: () => () => {},
-    marcarComoLida: async () => {}
+    marcarComoLida: async () => { leiturasConfirmadas++; }
   };
   const firebase = {
     auth: () => ({ currentUser: { uid: "user-a" } }),
@@ -235,12 +236,22 @@ function chatGuard() {
       functions: () => ({
         httpsCallable: name => async data => {
           calls.push({ name, data });
+          if (options.stateFailure) throw new Error("Falha na confirmação de leitura");
           return { data: { ok: true } };
         }
       })
     })
   };
+  const query = {
+    orderBy() { return this; },
+    limit() { return this; },
+    async get() {
+      if (options.queryFailure) throw new Error("Falha ao consultar mensagens");
+      return { docs: [{ id: "mensagem-1", data: () => ({ remetenteId: "user-b" }) }] };
+    }
+  };
   const win = {
+    db: { collection: () => ({ doc: () => ({ collection: () => query }) }) },
     IntegroChatService: service, firebase,
     State: { getUsuario: () => ({ tipoUsuario: role }) }
   };
@@ -252,7 +263,8 @@ function chatGuard() {
   return {
     win, service, calls,
     setRole: value => { role = value; },
-    get gruposCriados() { return gruposCriados; }
+    get gruposCriados() { return gruposCriados; },
+    get leiturasConfirmadas() { return leiturasConfirmadas; }
   };
 }
 
@@ -409,4 +421,142 @@ test("chat direto novo cria a conversa mesmo quando ainda não há leitura por p
   const indisponivel = setup([new Error("Sem conexão")]);
   await assert.rejects(window.IntegroChatService.criarOuObterConversaDireta(dest),/Sem conexão/);
   assert.deepEqual(indisponivel,["server"]);
+});
+
+function montarEditor(app) {
+  app.ids.chatTexto = { value: "", disabled: false, style: {}, focus() {} };
+  app.ids.chatEnviar = { disabled: false };
+  app.ids.chatAnexar = { disabled: false };
+  app.ids.chatEmoji = { disabled: false };
+  app.ids.chatImagemInput = { value: "" };
+  app.ids.chatImagemPreview = { hidden: true, innerHTML: "", dataset: {} };
+  app.ids.chatMensagens = { innerHTML: "", scrollTop: 0, scrollHeight: 100, clientHeight: 100 };
+  app.root.dataset.chatReady = "1";
+  app.root.querySelector = selector => selector.startsWith("#") ? app.ids[selector.slice(1)] : null;
+}
+
+test("trocar conversa isola rascunho, remove anexo e limpa mensagens anteriores", async () => {
+  const app = chatUi({ uid: "user-a", tenant: "tenant-a" });
+  await app.win.IntegroChatUI.atualizar();
+  montarEditor(app);
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  app.ids.chatTexto.value = "Texto exclusivo de A";
+  app.ids.chatMensagens.innerHTML = "Histórico privado de A";
+  app.win.IntegroChatUI.selecionarImagem({ files: [{ type: "image/png", size: 10, name: "a.png" }] });
+  await app.win.IntegroChatUI.selecionar("conv-b");
+  assert.equal(app.ids.chatTexto.value, "");
+  assert.equal(app.ids.chatImagemPreview.hidden, true);
+  assert.doesNotMatch(app.ids.chatMensagens.innerHTML, /Histórico privado de A/);
+  assert.deepEqual(app.revokedUrls, ["blob:foto"]);
+  app.ids.chatTexto.value = "Texto exclusivo de B";
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  assert.equal(app.ids.chatTexto.value, "Texto exclusivo de A");
+});
+
+test("listener cancelado não renderiza mensagens de outra conversa", async () => {
+  const app = chatUi({ uid: "user-a", tenant: "tenant-a" });
+  await app.win.IntegroChatUI.atualizar();
+  montarEditor(app);
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  const antigo = app.messageListeners.at(-1);
+  await app.win.IntegroChatUI.selecionar("conv-b");
+  const antes = app.ids.chatMensagens.innerHTML;
+  antigo.callback([{ texto: "Mensagem de A", remetenteId: "user-b" }]);
+  assert.equal(app.ids.chatMensagens.innerHTML, antes);
+  antigo.onError(new Error("Erro atrasado em A"));
+  assert.equal(app.ids.chatMensagens.innerHTML, antes);
+});
+
+test("conclusão do envio não apaga o rascunho de outra conversa", async () => {
+  let concluir;
+  const app = chatUi({ uid: "user-a", tenant: "tenant-a", send: () => new Promise(resolve => { concluir = resolve; }) });
+  await app.win.IntegroChatUI.atualizar();
+  montarEditor(app);
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  app.ids.chatTexto.value = "Mensagem enviada em A";
+  const envio = app.win.IntegroChatUI.enviar({ preventDefault() {} });
+  assert.equal(app.ids.chatTexto.disabled, true);
+  await app.win.IntegroChatUI.selecionar("conv-b");
+  app.ids.chatTexto.value = "Rascunho de B";
+  concluir();
+  await envio;
+  assert.equal(app.ids.chatTexto.value, "Rascunho de B");
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  assert.equal(app.ids.chatTexto.value, "", "mensagem já enviada não volta como rascunho");
+});
+
+test("falha de envio mantém o rascunho para retomar na conversa de origem", async () => {
+  let rejeitar;
+  const app = chatUi({ uid: "user-a", tenant: "tenant-a", send: () => new Promise((resolve, reject) => { rejeitar = reject; }) });
+  await app.win.IntegroChatUI.atualizar();
+  montarEditor(app);
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  app.ids.chatTexto.value = "Reenviar em A";
+  const envio = app.win.IntegroChatUI.enviar({ preventDefault() {} });
+  await app.win.IntegroChatUI.selecionar("conv-b");
+  app.ids.chatTexto.value = "Continuar em B";
+  rejeitar(new Error("Falha de rede"));
+  await envio;
+  assert.equal(app.ids.chatTexto.value, "Continuar em B");
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  assert.equal(app.ids.chatTexto.value, "Reenviar em A");
+});
+
+test("trocar empresa descarta texto e rascunhos da sessão anterior", async () => {
+  const app = chatUi({ uid: "user-a", tenant: "tenant-a" });
+  await app.win.IntegroChatUI.atualizar();
+  montarEditor(app);
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  app.ids.chatTexto.value = "Rascunho confidencial";
+  await app.win.IntegroChatUI.selecionar("conv-b");
+  app.ids.chatTexto.value = "Outro rascunho";
+  app.session.tenant = "tenant-b";
+  app.emit("usuario-validado");
+  app.flush();
+  assert.equal(app.ids.chatTexto.value, "");
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  assert.equal(app.ids.chatTexto.value, "");
+});
+
+for (const failure of ["queryFailure", "stateFailure"]) {
+  test("leitura mantém contador quando falha " + failure, async () => {
+    const app = chatGuard({ [failure]: true });
+    await assert.rejects(app.service.marcarComoLida("conv-1"), /Falha/);
+    assert.equal(app.leiturasConfirmadas, 0);
+  });
+}
+
+test("leitura baixa o contador após confirmar as mensagens no servidor", async () => {
+  const app = chatGuard();
+  await app.service.marcarComoLida("conv-1");
+  assert.equal(app.calls.length, 1);
+  assert.equal(app.calls[0].data.estado, "LIDA");
+  assert.equal(app.leiturasConfirmadas, 1);
+});
+
+test("reabrir a mesma conversa não reativa o listener da seleção anterior", async () => {
+  const app = chatUi({ uid: "user-a", tenant: "tenant-a" });
+  await app.win.IntegroChatUI.atualizar();
+  montarEditor(app);
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  const antigo = app.messageListeners.at(-1);
+  await app.win.IntegroChatUI.selecionar("conv-b");
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  const antes = app.ids.chatMensagens.innerHTML;
+  antigo.callback([{ texto: "Snapshot ultrapassado", remetenteId: "user-b" }]);
+  assert.equal(app.ids.chatMensagens.innerHTML, antes);
+  app.messageListeners.at(-1).callback([{ texto: "Snapshot vigente", remetenteId: "user-b" }]);
+  assert.match(app.ids.chatMensagens.innerHTML, /Snapshot vigente/);
+});
+
+test("encerrar detalhes descarta eventos pendentes da assinatura", async () => {
+  const app = chatUi({ uid: "user-a", tenant: "tenant-a" });
+  await app.win.IntegroChatUI.atualizar();
+  montarEditor(app);
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  const antigo = app.messageListeners.at(-1);
+  app.win.IntegroChatUI.encerrarDetalhes();
+  const antes = app.ids.chatMensagens.innerHTML;
+  antigo.callback([{ texto: "Mensagem atrasada", remetenteId: "user-b" }]);
+  assert.equal(app.ids.chatMensagens.innerHTML, antes);
 });

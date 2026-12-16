@@ -17,7 +17,9 @@
     conversasNotificadas: new Set(),
     modalGrupoAberto: false,
     mensagensConversaId: "",
-    enviando: false
+    enviando: false,
+    rascunhos: new Map(),
+    mensagensVersao: 0
   };
 
   function el(id) { return document.getElementById(id); }
@@ -44,6 +46,7 @@
   function nomeUsuario(usuario) { return usuario?.nome || usuario?.nomeCompleto || usuario?.displayName || usuario?.email || "Usuário"; }
 
   function encerrarDetalhesChat() {
+    estado.mensagensVersao++;
     if (estado.unsubMensagens) { try { estado.unsubMensagens(); } catch (_) {} }
     estado.unsubMensagens = null;
     if (estado.unsubPresenca) { try { estado.unsubPresenca(); } catch (_) {} }
@@ -69,6 +72,8 @@
     if (escopoAnterior && escopoAnterior !== escopo) {
       encerrarDetalhesChat();
       estado.conversaAtual = "";
+      estado.rascunhos.clear();
+      if (el("chatTexto")) el("chatTexto").value = "";
       estado.usuarios = [];
       estado.presencas.clear();
       cancelarImagem();
@@ -287,6 +292,7 @@
       try { estado.unsubMensagens(); } catch (_) {}
       estado.unsubMensagens = null;
     }
+    estado.mensagensVersao++;
     renderBase(root);
     // Se a prévia do arquivo também foi destruída pela navegação, não
     // deixar um anexo invisível pendente no próximo envio.
@@ -449,7 +455,19 @@
     if (!id) return;
     montarCompositorSeNecessario(containerChat());
     atualizarPermissaoCompositor();
+    const input = el("chatTexto");
+    if (estado.conversaAtual !== id) {
+      if (estado.conversaAtual) estado.rascunhos.set(estado.conversaAtual, input?.value || "");
+      cancelarImagem();
+      if (input) {
+        input.value = estado.rascunhos.get(id) || "";
+        ajustarCompositor(input);
+      }
+      if (el("chatMensagens")) el("chatMensagens").innerHTML = '<div class="empty">Carregando mensagens...</div>';
+    }
     estado.conversaAtual = id;
+    const versao = ++estado.mensagensVersao;
+    const escopo = estado.resumoEscopo;
     containerChat()?.querySelector(".integro-chat")?.classList.add("conversa-aberta");
     atualizarViewportChat();
     renderConversas();
@@ -457,8 +475,11 @@
     atualizarCabecalho(conversa);
     if (estado.unsubMensagens) estado.unsubMensagens();
     try {
-      estado.unsubMensagens = global.IntegroChatService.assinarMensagens(id, renderMensagens, erro => {
-        if (estado.conversaAtual !== id) return;
+      estado.unsubMensagens = global.IntegroChatService.assinarMensagens(id, lista => {
+        if (estado.mensagensVersao !== versao || estado.resumoEscopo !== escopo) return;
+        renderMensagens(lista);
+      }, erro => {
+        if (estado.mensagensVersao !== versao || estado.resumoEscopo !== escopo) return;
         if (el("chatMensagens")) el("chatMensagens").innerHTML =
           `<div class="empty">${esc(erro.message || "Falha ao carregar mensagens.")}</div>`;
       });
@@ -477,6 +498,7 @@
       // contador enquanto o Firestore não confirmar a leitura.
       notificar(erro.message || "Não foi possível atualizar a leitura da conversa.", "warning");
     }
+    if (estado.mensagensVersao !== versao || estado.resumoEscopo !== escopo) return;
     if (leituraConfirmada) {
       estado.conversasNotificadas.delete(id);
       if (conversa.naoLidasPorUsuario) conversa.naoLidasPorUsuario[global.IntegroChatService.usuarioId()] = 0;
@@ -523,6 +545,7 @@
       input.value = "";
       return notificar("Selecione uma imagem de até 8 MB.", "warning");
     }
+    cancelarImagem();
     estado.arquivoImagem = arquivo;
     const url = URL.createObjectURL(arquivo);
     preview.hidden = false;
@@ -563,26 +586,35 @@
     event.preventDefault();
     if (estado.enviando) return;
     const input = el("chatTexto");
-    const btn = el("chatEnviar");
     if (!estado.conversaAtual) return notificar("Selecione uma conversa.", "warning");
     if (global.IntegroChatService?.podeEnviar?.() === false)
       return notificar("Seu perfil não pode enviar mensagens nesta conversa.", "warning");
     if (!estado.arquivoImagem && !String(input?.value || "").trim()) return;
+    const conversaId = estado.conversaAtual;
+    const escopo = estado.resumoEscopo;
+    const texto = input?.value || "";
+    const arquivo = estado.arquivoImagem;
     estado.enviando = true;
-    btn.disabled = true;
-    if (el("chatAnexar")) el("chatAnexar").disabled = true;
+    atualizarPermissaoCompositor();
     try {
-      if (estado.arquivoImagem) await global.IntegroChatService.enviarImagem(estado.conversaAtual, estado.arquivoImagem, input.value);
-      else await global.IntegroChatService.enviarMensagem(estado.conversaAtual, input.value);
-      input.value = "";
-      ajustarCompositor(input);
-      cancelarImagem();
+      if (arquivo) await global.IntegroChatService.enviarImagem(conversaId, arquivo, texto);
+      else await global.IntegroChatService.enviarMensagem(conversaId, texto);
+      if (estado.resumoEscopo !== escopo) return;
+      if (estado.rascunhos.get(conversaId) === texto) estado.rascunhos.delete(conversaId);
+      if (estado.conversaAtual !== conversaId || el("chatTexto") !== input) return;
+      if (input && input.value === texto) {
+        input.value = "";
+        ajustarCompositor(input);
+      }
+      if (estado.arquivoImagem === arquivo) cancelarImagem();
       if (el("chatEmojiMenu")) el("chatEmojiMenu").hidden = true;
-    } catch (erro) { notificar(erro.message || "Falha ao enviar mensagem.", "error"); }
-    finally {
+    } catch (erro) {
+      if (estado.resumoEscopo === escopo) notificar(erro.message || "Falha ao enviar mensagem.", "error");
+    } finally {
       estado.enviando = false;
       atualizarPermissaoCompositor();
-      if (global.IntegroChatService?.podeEnviar?.() !== false) input?.focus();
+      if (estado.resumoEscopo === escopo && estado.conversaAtual === conversaId &&
+          el("chatTexto") === input && global.IntegroChatService?.podeEnviar?.() !== false) input?.focus();
     }
   }
 
@@ -597,6 +629,9 @@
     estado.conversas = [];
     estado.usuarios = [];
     estado.conversaAtual = "";
+    estado.rascunhos.clear();
+    if (el("chatTexto")) el("chatTexto").value = "";
+    cancelarImagem();
     atualizarBadgesChat();
   }
 

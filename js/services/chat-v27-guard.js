@@ -88,13 +88,10 @@
       }, onError);
     };
     service.marcarComoLida = async function(conversaId) {
+      const snap = await (global.db || global.firebase.firestore()).collection("conversas").doc(conversaId).collection("mensagens").orderBy("criadoEm", "desc").limit(100).get();
+      const latest = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      await updateMessagesState(conversaId, latest, "LIDA");
       await originalMarkRead(conversaId);
-      let latest = [];
-      try {
-        const snap = await (global.db || global.firebase.firestore()).collection("conversas").doc(conversaId).collection("mensagens").orderBy("criadoEm", "desc").limit(100).get();
-        latest = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      } catch (_) {}
-      await updateMessagesState(conversaId, latest, "LIDA").catch(error => console.warn("[ÍNTEGRO V27] Não foi possível confirmar leitura do chat.", error));
       return true;
     };
     service.excluirMensagemV27 = deleteMessage;
