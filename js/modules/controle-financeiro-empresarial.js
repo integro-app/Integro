@@ -6,7 +6,7 @@
   const state={mounted:false,forceAccess:false,tab:"dashboard",calendarOffset:0,accounts:[],payments:[],suppliers:[],categories:[],costCenters:[],companies:[],bankAccounts:[],recurrences:[],reminders:[],audit:[],requests:[],budgets:[],responsibles:[],filters:{status:"",type:"",company:"",supplier:"",category:"",costCenter:"",start:"",end:"",search:""},report:{chart:"bars"}};
   let pendingApproval=null;
   const S=()=>global.IntegroControleFinanceiro, U=()=>global.IntegroModuloUtils, W=()=>global.IntegroV27FinanceWorkflows;
-  const currentUser=()=>global.usuarioLogado||global.currentUserData||global.State?.getUsuario?.()||{};
+  const currentUser=()=>global.State?.getUsuario?.()||global.usuarioLogado||global.currentUserData||{};
   const authUid=()=>global.firebase?.auth?.().currentUser?.uid||currentUser().authUid||"";
   const profile=()=>global.IntegroAcesso?.acessoUsuario?.(currentUser())?.perfil||String(currentUser().tipoUsuario||currentUser().cargoChave||"").toLowerCase();
   const permissions=()=>currentUser().permissoes?.controleFinanceiro||currentUser().permissoesUsuario?.controleFinanceiro||{};
@@ -29,7 +29,45 @@
   function mount(force=false){const host=root(),a=access();if(isOperationalMode())return false;if(!host||!a.canView)return false;const tabs=[["dashboard","dashboard","Visão geral"],["contas","receipt_long","Lançamentos"],["calendario","calendar_month","Calendário"],["fornecedores","storefront","Fornecedores"],["cadastros","tune","Cadastros"],["lembretes","notifications_active","Lembretes"],["relatorios","monitoring","Relatórios"],["aprovacoes","approval","Aprovações"],["auditoria","policy","Histórico"]];host.innerHTML=`<div class="unified-profile-module integro-shared-module" data-controle-financeiro-empresarial><header class="unified-profile-head integro-shared-header"><div><h2>Controle Financeiro</h2><p>Financeiro empresarial independente dos caixas, vendas e movimentações operacionais.</p></div><div class="unified-profile-actions"><button class="primary-btn" id="cfeNovaConta" type="button" onclick="IntegroControleFinanceiroUI.openAccount()"><span class="material-symbols-rounded">add</span>Novo lançamento</button></div></header><nav class="unified-profile-tabs integro-shared-nav">${tabs.map(([id,icon,label])=>`<button class="unified-profile-tab${id===state.tab?" active":""}" type="button" data-cfe-tab="${id}" onclick="IntegroControleFinanceiroUI.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}${id==="aprovacoes"?' <b id="cfeAprovacoesPendentes" hidden></b>':""}</button>`).join("")}</nav><div id="cfeStatus" class="unified-status"></div>${tabs.map(([id])=>`<section id="cfe${id[0].toUpperCase()+id.slice(1)}" data-cfe-view="${id}"${id!==state.tab?" hidden":""}></section>`).join("")}</div>`;const button=document.getElementById("cfeNovaConta");if(button)button.hidden=!a.canEdit;state.mounted=true;return true;}
   function setStatus(message="",type="info"){const el=document.getElementById("cfeStatus");if(!el)return;el.textContent=message;el.className=`unified-status${message?` show ${type}`:""}`;}
   async function ensureWorkflow(){if(global.IntegroV27FinanceWorkflows)return true;await new Promise((resolve,reject)=>{const existing=document.querySelector('script[data-cfe-workflow="1"]');if(existing){existing.addEventListener("load",resolve,{once:true});setTimeout(resolve,0);return;}const script=document.createElement("script");script.src="js/services/v27-finance-workflows.js?v=20260817-v27-2";script.dataset.cfeWorkflow="1";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});return Boolean(global.IntegroV27FinanceWorkflows);}
-  async function load(force=false){if(isOperationalMode()||!access().canView)return false;if(!mount(force))return false;if(!S()){setStatus("Serviço do Controle Financeiro não carregado.","err");return false;}setStatus("Carregando controle financeiro...");try{await ensureWorkflow();const calls=[S().listarContas(),S().listarPagamentos(),S().listarFornecedores(),S().listarCategorias(),S().listarCentrosCusto(),S().listarEmpresas(),S().listarContasBancarias(),S().listarRecorrencias(),S().listarLembretes(),S().listarAuditoria(),S().listarSolicitacoes?.({ todas: access().canApprove })||[],S().listarOrcamentos?.()||[],S().listarResponsaveis?.()||[]];const [accounts,payments,suppliers,categories,costCenters,companies,bankAccounts,recurrences,reminders,audit,requests,budgets,responsibles]=await Promise.all(calls);Object.assign(state,{accounts,payments,suppliers,categories,costCenters,companies,bankAccounts,recurrences,reminders,audit,requests,budgets,responsibles});renderAll();setStatus("");document.dispatchEvent(new CustomEvent("integro-controle-financeiro-atualizado",{detail:{accounts:accounts.length,payments:payments.length}}));return true;}catch(error){console.error("ERRO_CONTROLE_FINANCEIRO",error);setStatus(error.message||"Falha ao carregar o controle financeiro.","err");return false;}}
+  let loadScope="",currentLoad=null;
+  function loadContext(){
+    const user=currentUser(),uid=authUid();
+    const tenant=global.State?.getTenantId?.()||user.clientePlataformaId||user.tenantId||user.empresaId||"";
+    const userTenant=user.clientePlataformaId||user.tenantId||user.empresaId;
+    if(!uid||!tenant||(user.authUid&&user.authUid!==uid)||(userTenant&&userTenant!==tenant))return "";
+    return JSON.stringify([uid,tenant,profile(),permissions(),user.permissoesCargo||null,user.responsavelFinanceiro===true]);
+  }
+  function clearLoadedContext(){
+    for(const key of ["accounts","payments","suppliers","categories","costCenters","companies","bankAccounts","recurrences","reminders","audit","requests","budgets","responsibles"])state[key]=[];
+    for(const key of Object.keys(state.filters))state.filters[key]="";
+    state.tab="dashboard";state.mounted=false;pendingApproval=null;
+    const host=root();if(host)host.innerHTML="";
+  }
+  async function load(force=false){
+    const context=loadContext();
+    if(context!==loadScope||!access().canView){loadScope=context;currentLoad=null;clearLoadedContext();}
+    if(!context||isOperationalMode()||!access().canView){currentLoad=null;return false;}
+    if(currentLoad?.context===context)return currentLoad.promise;
+    if(!mount(force))return false;
+    if(!S()){setStatus("Serviço do Controle Financeiro não carregado.","err");return false;}
+    const operation={context,promise:null};currentLoad=operation;
+    const current=()=>currentLoad===operation&&loadContext()===context&&access().canView&&!isOperationalMode();
+    setStatus("Carregando controle financeiro...");
+    operation.promise=(async()=>{
+      try{
+        await ensureWorkflow();if(!current())return false;
+        const calls=[S().listarContas(),S().listarPagamentos(),S().listarFornecedores(),S().listarCategorias(),S().listarCentrosCusto(),S().listarEmpresas(),S().listarContasBancarias(),S().listarRecorrencias(),S().listarLembretes(),S().listarAuditoria(),S().listarSolicitacoes?.({ todas: access().canApprove })||[],S().listarOrcamentos?.()||[],S().listarResponsaveis?.()||[]];
+        const [accounts,payments,suppliers,categories,costCenters,companies,bankAccounts,recurrences,reminders,audit,requests,budgets,responsibles]=await Promise.all(calls);
+        if(!current())return false;
+        Object.assign(state,{accounts,payments,suppliers,categories,costCenters,companies,bankAccounts,recurrences,reminders,audit,requests,budgets,responsibles});
+        renderAll();setStatus("");document.dispatchEvent(new CustomEvent("integro-controle-financeiro-atualizado",{detail:{accounts:accounts.length,payments:payments.length}}));return true;
+      }catch(error){
+        if(current()){console.error("ERRO_CONTROLE_FINANCEIRO",error);setStatus(error.message||"Falha ao carregar o controle financeiro.","err");}
+        return false;
+      }finally{if(currentLoad===operation)currentLoad=null;}
+    })();
+    return operation.promise;
+  }
 
   function summary(){const t=today();const active=state.accounts.filter(a=>!["PAGO","CANCELADA"].includes(statusOf(a))),sum=list=>list.reduce((n,a)=>n+Number(a.saldoCentavos??a.valorCentavos??0),0),payable=active.filter(a=>(a.tipoMovimento||"PAGAR")==="PAGAR"),receivable=active.filter(a=>a.tipoMovimento==="RECEBER"),overdue=active.filter(a=>statusOf(a)==="VENCIDO"),todayRows=active.filter(a=>a.vencimento===t),near=active.filter(a=>statusOf(a)==="PROXIMO_VENCIMENTO"),paidToday=state.payments.filter(p=>p.estornado!==true&&String(p.dataPagamento||"").slice(0,10)===t);return{payable:sum(payable),receivable:sum(receivable),overdue:sum(overdue),overdueCount:overdue.length,today:sum(todayRows),todayCount:todayRows.length,near:sum(near),nearCount:near.length,paidToday:paidToday.reduce((n,p)=>n+Number(p.valorEfetivoCentavos??p.valorPagoCentavos??0),0)};}
   const kpi=(label,value,hint,onclick="")=>`<div class="unified-kpi"${onclick?` onclick="${onclick}" style="cursor:pointer"`:""}><small>${esc(label)}</small><strong>${money(value)}</strong><span>${esc(hint)}</span></div>`;

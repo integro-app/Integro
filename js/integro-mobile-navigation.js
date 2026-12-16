@@ -24,6 +24,7 @@
   let menuScrollAnchor = 0;
   let menuScrollDirection = 0;
   let lastVisualViewportHeight = 0;
+  let sidebarCycle = 0;
 
   const SELECTORS = {
     trigger: "[data-integro-menu-trigger], .mobile-menu-btn, .hamburger, #btnMenu",
@@ -291,13 +292,18 @@
       if (sidebar?.id) trigger.setAttribute("aria-controls", sidebar.id);
       if (desktopDrawer || isMobile()) trigger.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
     });
-    if (sidebar) sidebar.setAttribute("aria-hidden", String(!open));
+    if (sidebar) {
+      if (desktopDrawer || isMobile()) sidebar.setAttribute("aria-hidden", String(!open));
+      else sidebar.removeAttribute?.("aria-hidden");
+      sidebar.inert = (desktopDrawer || isMobile()) && !open;
+    }
   }
 
   function openSidebar() {
     if ((!desktopDrawer && !isMobile()) || !shellReady) return;
     const sidebar = primarySidebar();
     if (!sidebar) return;
+    const cycle = ++sidebarCycle;
 
     sidebar.classList.remove("collapsed");
     sidebar.classList.add("show");
@@ -309,7 +315,9 @@
     setMenuAria(true);
 
     window.requestAnimationFrame(() => {
-      const focusTarget = sidebar.querySelector(".menu-item.active, .menu button.active, button, a, [tabindex='0']");
+      if (cycle !== sidebarCycle || !menuIsOpen()) return;
+      const focusTarget = [...sidebar.querySelectorAll(".menu-item.active, .menu button.active, button, a[href], [tabindex='0']")]
+        .find(control => !control.disabled && !control.hidden && !control.closest?.("[hidden]") && control.getClientRects().length);
       focusTarget?.focus?.({ preventScroll: true });
     });
   }
@@ -317,6 +325,7 @@
   function closeSidebar(options = {}) {
     const sidebar = primarySidebar();
     if (!sidebar) return false;
+    sidebarCycle++;
     const wasOpen = menuIsOpen();
 
     sidebar.classList.remove("show", "open", "active");
@@ -534,6 +543,26 @@
   document.addEventListener("scroll", onMenuScroll, { capture: true, passive: true });
   window.addEventListener("scroll", onMenuScroll, { passive: true });
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Tab" && (desktopDrawer || isMobile()) && shellReady && menuIsOpen()) {
+      const sidebar = primarySidebar();
+      const controls = [...(sidebar?.querySelectorAll("button, a[href], input, select, textarea, [tabindex]") || [])]
+        .filter(control => !control.disabled && !control.hidden && control.getAttribute("tabindex") !== "-1" &&
+          !control.closest?.("[hidden]") && control.getClientRects().length);
+      const first = controls[0], last = controls[controls.length - 1];
+      const inside = sidebar?.contains ? sidebar.contains(document.activeElement) : controls.includes(document.activeElement);
+      if (!first) {
+        event.preventDefault();
+        sidebar?.setAttribute("tabindex", "-1");
+        sidebar?.focus?.({ preventScroll: true });
+      } else if (event.shiftKey && (document.activeElement === first || !inside)) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+      return;
+    }
     if (event.key !== "Escape" || (!desktopDrawer && !isMobile()) || !shellReady || !menuIsOpen()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -561,7 +590,10 @@
 
     const menuItem = event.target.closest(SELECTORS.menuItem);
     if (menuItem && !isOnlySubmenuToggle(menuItem) && !/sair|logout/i.test(menuItem.textContent || "")) {
-      window.setTimeout(() => closeSidebar({ restoreFocus: false }), 80);
+      const cycle = sidebarCycle;
+      window.setTimeout(() => {
+        if (cycle === sidebarCycle) closeSidebar({ restoreFocus: false });
+      }, 80);
     }
   }, true);
 

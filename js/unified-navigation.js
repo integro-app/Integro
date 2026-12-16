@@ -43,6 +43,22 @@
   });
 
   let usuarioAtual = null;
+  let navegacaoAtual = 0;
+
+  function contextoNavegacao() {
+    const usuario = typeof global.State?.getUsuario === "function" ? global.State.getUsuario() : usuarioAtual;
+    return JSON.stringify([
+      usuario?.authUid || usuario?.uid || usuario?.usuarioId || usuario?.id || "",
+      global.State?.getTenantId?.() || usuario?.clientePlataformaId || usuario?.tenantId || usuario?.empresaId || ""
+    ]);
+  }
+
+  function adiarNavegacao(callback) {
+    const geracao = navegacaoAtual, contexto = contextoNavegacao();
+    global.setTimeout?.(() => {
+      if (geracao === navegacaoAtual && contexto === contextoNavegacao()) callback();
+    }, 0);
+  }
 
   function perfil(usuario) {
     return global.IntegroAcesso?.acessoUsuario?.(usuario || {})?.perfil || "";
@@ -116,34 +132,48 @@
   }
 
   function abrirFinanceiroOperacional(tab, elemento, moduloAtivo = "movimentacoes") {
+    navegacaoAtual++;
+    let selecionarAba = false;
     if (typeof global.__abrirFinanceiroUnificado === "function") {
       if (global.__abrirFinanceiroUnificado(tab) === false) return false;
     } else {
-      global.abrirModuloNavegacaoIntegro?.("financeiroOperacional", elemento) ?? global.trocarTela?.("financeiroOperacional", elemento);
-      global.setTimeout?.(() => global.IntegroFinanceiroUnificado?.openTab?.(tab), 0);
+      const resultado = global.abrirModuloNavegacaoIntegro?.("financeiroOperacional", elemento) ?? global.trocarTela?.("financeiroOperacional", elemento);
+      if (resultado === false) return false;
+      selecionarAba = true;
     }
-    global.setTimeout?.(() => ativarItem(moduloAtivo), 0);
+    adiarNavegacao(() => {
+      if (selecionarAba) global.IntegroFinanceiroUnificado?.openTab?.(tab);
+      ativarItem(moduloAtivo);
+    });
     return true;
   }
 
   function abrirFinanceiroEmpresarial(elemento, tab = "dashboard") {
     if (!permitido(usuarioAtual || global.State?.getUsuario?.(), itemPorId("financeiro"))) return false;
+    navegacaoAtual++;
+    const modoAnterior = global.__integroFinanceiroModo;
     global.__integroFinanceiroModo = "empresarial";
+    let resultado;
     if (typeof global.IntegroControleFinanceiroUI?.openEnterprise === "function") {
-      global.IntegroControleFinanceiroUI.openEnterprise();
+      resultado = global.IntegroControleFinanceiroUI.openEnterprise();
     } else {
-      global.abrirModuloNavegacaoIntegro?.("financeiro", elemento) ?? global.trocarTela?.("financeiro", elemento);
-      global.setTimeout?.(() => global.IntegroControleFinanceiroUI?.load?.(true), 0);
+      resultado = global.abrirModuloNavegacaoIntegro?.("financeiro", elemento) ?? global.trocarTela?.("financeiro", elemento);
+      if (resultado !== false) adiarNavegacao(() => global.IntegroControleFinanceiroUI?.load?.(true));
     }
-    global.setTimeout?.(() => {
+    if (resultado === false) {
+      global.__integroFinanceiroModo = modoAnterior;
+      return false;
+    }
+    adiarNavegacao(() => {
       global.IntegroControleFinanceiroUI?.openTab?.(tab);
       ativarItem("financeiro");
-    }, 0);
+    });
     return true;
   }
 
   function abrir(item, elemento) {
     if (!item) return false;
+    navegacaoAtual++;
     if (item.abrir === "sair") return global.logout?.();
     if (item.abrir === "chat") return global.abrirComunicacaoMasterLocal?.("chatInterno", elemento) ?? global.trocarTela?.("chatInterno", elemento);
     if (item.abrir === "notificacoes") {
@@ -170,8 +200,9 @@
       return abrirFinanceiroEmpresarial(elemento, "relatorios");
     }
     if (item.abrir === "configuracoes") {
-      global.abrirModuloNavegacaoIntegro?.("configuracoes", elemento) ?? global.trocarTela?.("configuracoes", elemento);
-      setTimeout(() => global.abrirPaginaConfiguracaoIntegro?.("empresa"), 0);
+      const resultado = global.abrirModuloNavegacaoIntegro?.("configuracoes", elemento) ?? global.trocarTela?.("configuracoes", elemento);
+      if (resultado === false) return false;
+      adiarNavegacao(() => global.abrirPaginaConfiguracaoIntegro?.("empresa"));
       return true;
     }
     if (item.abrir === "operacao") {
@@ -286,7 +317,10 @@
   document.addEventListener("usuario-validado", evento => setTimeout(() => renderizar(evento.detail), 0));
   document.addEventListener("integro-painel-permissoes-aplicadas", evento => setTimeout(() => renderizar(evento.detail?.usuario), 0));
   document.addEventListener("integro-permissoes-atualizadas", evento => setTimeout(() => renderizar(evento.detail?.usuario || global.State?.getUsuario?.()), 0));
-  document.addEventListener("integro-tela-alterada", evento => ativarItem(evento.detail?.tela || ""));
+  document.addEventListener("integro-tela-alterada", evento => {
+    navegacaoAtual++;
+    ativarItem(evento.detail?.tela || "");
+  });
   document.addEventListener("DOMContentLoaded", () => {
     setTimeout(() => renderizar(global.State?.getUsuario?.()), 0);
     const sidebar = document.getElementById("sidebar");
