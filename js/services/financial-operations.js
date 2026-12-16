@@ -677,9 +677,14 @@
     });
   }
 
-  function impactoLancamentoCentavos(lancamento = {}) {
+  function impactoLancamentoCentavos(lancamento = {}, porId) {
     const status = normalizarStatus(lancamento.statusLancamento || "CONFIRMADO");
     if (["PENDENTE", "CANCELADO", "ESTORNADO"].includes(status)) return 0;
+    if (normalizarStatus(lancamento.tipoLancamento) === "DIVERGENCIA_ACEITA") return 0;
+    // Mesma convenção da conferência no backend: o original ESTORNADO já
+    // saiu do saldo. Seu documento compensatório preserva a trilha sem dobrar o efeito.
+    if (normalizarStatus(lancamento.tipoLancamento) === "ESTORNO" &&
+      normalizarStatus(porId?.get(texto(lancamento.reversaoDeId))?.statusLancamento) === "ESTORNADO") return 0;
     const valor = Math.abs(Math.round(Number(lancamento.valorCentavos || 0)));
     return normalizarStatus(lancamento.natureza) === "CREDITO" ? valor : -valor;
   }
@@ -691,7 +696,8 @@
     const caixa = { id: caixaId, ...caixaSnap.data() };
     const lancamentos = await listarLancamentosCaixa(caixaId, { ...opcoes, db, clientePlataformaId: opcoes.clientePlataformaId || caixa.clientePlataformaId });
     const caixaInicialCentavos = centavosDe(caixa, "saldoInicialCentavos", ["valorInicial", "caixaInicial", "saldoInicial", "valorAbertura"]);
-    const saldoMovimentosCentavos = lancamentos.reduce((total, l) => total + impactoLancamentoCentavos(l), 0);
+    const porId = new Map(lancamentos.map(l => [texto(l.id || l.lancamentoId), l]));
+    const saldoMovimentosCentavos = lancamentos.reduce((total, l) => total + impactoLancamentoCentavos(l, porId), 0);
     return {
       caixaId,
       caixa,
@@ -774,8 +780,9 @@
       saldoCentavos: 0,
       porTipo: {}
     };
+    const porId = new Map(lista.map(l => [texto(l.id || l.lancamentoId), l]));
     lista.forEach(l => {
-      const impacto = impactoLancamentoCentavos(l);
+      const impacto = impactoLancamentoCentavos(l, porId);
       if (impacto === 0) return;
       const valor = Math.abs(impacto);
       const tipo = normalizarStatus(l.tipoLancamento || "OUTRO");
@@ -2561,7 +2568,8 @@
     return lancamentos.filter(l =>
       normalizarStatus(l.tipoLancamento) === tipoNorm &&
       texto(l.origemId) === origemTexto &&
-      normalizarStatus(l.statusLancamento || "CONFIRMADO") !== "CANCELADO"
+      l.excluido !== true &&
+      ["CONFIRMADO", "CONFIRMADA", "APROVADO", "APROVADA", "ATIVO", "ATIVA"].includes(normalizarStatus(l.statusLancamento || "CONFIRMADO"))
     );
   }
 
@@ -2609,19 +2617,36 @@
     const lancamentos = saldoLedger.lancamentos.length ? saldoLedger.lancamentos : lancamentosCaixa;
     const divergencias = [];
     const adicionar = (tipo, detalhe = {}) => divergencias.push({ tipo, ...detalhe });
-    const ativos = l => normalizarStatus(l.statusLancamento || "CONFIRMADO") !== "CANCELADO";
+    const ativos = l => l.excluido !== true &&
+      ["CONFIRMADO", "CONFIRMADA", "APROVADO", "APROVADA", "ATIVO", "ATIVA"].includes(normalizarStatus(l.statusLancamento || "CONFIRMADO"));
     const porId = new Map();
+    const porOrigem = new Map();
+    lancamentos.filter(l => ["PENDENTE", "SINCRONIZANDO", "ERRO"].includes(normalizarStatus(l.statusLancamento)))
+      .forEach(l => adicionar("LANCAMENTO_PENDENTE", { lancamentoId: l.id || l.lancamentoId }));
     lancamentos.filter(ativos).forEach(l => {
       const id = l.id || l.lancamentoId;
       if (porId.has(id)) adicionar("LANCAMENTO_DUPLICADO", { lancamentoId: id });
       porId.set(id, l);
+      const chave = JSON.stringify([normalizarStatus(l.tipoLancamento), texto(l.origemId)]);
+      if (texto(l.origemId)) {
+        if (porOrigem.has(chave)) adicionar("ORIGEM_COM_MULTIPLOS_LANCAMENTOS", { origemId: l.origemId, tipoLancamento: l.tipoLancamento });
+        porOrigem.set(chave, l);
+      }
     });
+    const conferirOrigem = (registro, tipo, valor, natureza, campo) => {
+      const encontrados = lancamentoPorOrigem(lancamentos, tipo, registro.id);
+      if (encontrados.length && (encontrados.length !== 1 || encontrados.some(l =>
+        centavosDe(l, "valorCentavos", ["valor"]) !== valor || (natureza && normalizarStatus(l.natureza) !== natureza)))) {
+        adicionar(tipo + "_LANCAMENTO_DIVERGENTE", { [campo]: registro.id });
+      }
+      return encontrados.length;
+    };
 
     vendas.filter(statusVendaAberta).forEach(v => {
-      if (!lancamentoPorOrigem(lancamentos, "VENDA", v.id).length) adicionar("VENDA_SEM_LANCAMENTO", { vendaId: v.id });
+      if (!conferirOrigem(v, "VENDA", centavosDe(v, "valorEmprestadoCentavos", ["valorEmprestado", "valor", "valorVenda"]), "DEBITO", "vendaId")) adicionar("VENDA_SEM_LANCAMENTO", { vendaId: v.id });
     });
     pagamentos.filter(p => statusConfirmadoCaixa(p.status || p.statusPagamento || "CONFIRMADO")).forEach(p => {
-      if (!lancamentoPorOrigem(lancamentos, "PAGAMENTO", p.id).length) adicionar("PAGAMENTO_SEM_CREDITO", { pagamentoId: p.id });
+      if (!conferirOrigem(p, "PAGAMENTO", centavosDe(p, "valorCentavos", ["valorPago", "valorRecebido", "valor"]), "CREDITO", "pagamentoId")) adicionar("PAGAMENTO_SEM_CREDITO", { pagamentoId: p.id });
     });
     solicitacoes.filter(s => statusAprovadoCaixa(s.status || s.statusSolicitacao) || statusConfirmadoCaixa(s.status)).forEach(s => {
       const tipo = tipoMovimentoCaixa(s);
@@ -2631,10 +2656,12 @@
         : tipo.includes("RECOLH") ? "RECOLHIMENTO"
         : tipo.includes("AJUSTE") ? "AJUSTE"
         : "";
-      if (tipoLancamento && !lancamentoPorOrigem(lancamentos, tipoLancamento, s.id).length) {
+      const natureza = tipoLancamento === "INGRESSO" ? "CREDITO" : tipoLancamento === "AJUSTE" ? normalizarStatus(s.natureza) : "DEBITO";
+      if (tipoLancamento && !conferirOrigem(s, tipoLancamento, centavosDe(s, "valorCentavos", ["valor", "valorSolicitado", "valorAprovado"]), natureza, "solicitacaoId")) {
         adicionar("ORIGEM_SEM_LANCAMENTO", { origem: "SOLICITACAO", solicitacaoId: s.id, tipoLancamento });
       }
     });
+    const estornosPorOrigem = new Set();
     lancamentos.filter(ativos).forEach(l => {
       if (["VENDA", "PAGAMENTO", "INGRESSO", "GASTO", "RETIRADA"].includes(normalizarStatus(l.tipoLancamento))) {
         const origemId = texto(l.origemId);
@@ -2645,8 +2672,19 @@
           adicionar("LANCAMENTO_SEM_ORIGEM", { lancamentoId: l.id || l.lancamentoId, tipoLancamento: l.tipoLancamento, origemId });
         }
       }
-      if (normalizarStatus(l.tipoLancamento) === "ESTORNO" && !texto(l.reversaoDeId)) {
-        adicionar("ESTORNO_ORFAO", { lancamentoId: l.id || l.lancamentoId });
+      if (normalizarStatus(l.tipoLancamento) === "ESTORNO") {
+        const original = lancamentos.find(row => texto(row.id || row.lancamentoId) === texto(l.reversaoDeId));
+        if (!texto(l.reversaoDeId) || !original) adicionar("ESTORNO_ORFAO", { lancamentoId: l.id || l.lancamentoId });
+        else {
+          if (estornosPorOrigem.has(l.reversaoDeId) ||
+            centavosDe(l, "valorCentavos", ["valor"]) !== centavosDe(original, "valorCentavos", ["valor"]) ||
+            !["CREDITO", "DEBITO"].includes(normalizarStatus(original.natureza)) ||
+            normalizarStatus(l.natureza) === normalizarStatus(original.natureza) ||
+            (original.estornoId && original.estornoId !== (l.id || l.lancamentoId))) {
+            adicionar("ESTORNO_INCONSISTENTE", { lancamentoId: l.id || l.lancamentoId });
+          }
+          estornosPorOrigem.add(l.reversaoDeId);
+        }
       }
     });
     const saldoCaixaCentavos = centavosDe(caixa, "saldoAtualCentavos", ["saldoAtual", "valorAtual", "caixaAtual"]);

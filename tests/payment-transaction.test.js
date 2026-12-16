@@ -2065,3 +2065,56 @@ test("fechamento comprovado com valor zero é válido e não se confunde com aus
   assert.equal(resultado.fechamentoHistorico.saldoInformadoCentavos, 0);
   assert.ok(resultado.divergencias.some(d => d.tipo === "FECHAMENTO_DIFERENTE_DO_LEDGER"));
 });
+
+test("conciliação compara valor e natureza do crédito com o pagamento original", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao();
+  await db.collection("lancamentos_financeiros").doc("lf_pagamento_pag_rec").update({ valorCentavos: 4900, natureza: "DEBITO" });
+  const result = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db });
+  assert.ok(result.divergencias.some(d => d.tipo === "PAGAMENTO_LANCAMENTO_DIVERGENTE" && d.pagamentoId === "pag_rec"));
+});
+
+test("lançamento pendente não comprova crédito de pagamento confirmado", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao();
+  await db.collection("lancamentos_financeiros").doc("lf_pagamento_pag_rec").update({ statusLancamento: "PENDENTE" });
+  const result = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db });
+  assert.ok(result.divergencias.some(d => d.tipo === "PAGAMENTO_SEM_CREDITO"));
+  assert.ok(result.divergencias.some(d => d.tipo === "LANCAMENTO_PENDENTE"));
+});
+
+test("dois créditos da mesma origem são denunciados mesmo quando a soma coincide", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao();
+  const original = db.ler("lancamentos_financeiros/lf_pagamento_pag_rec");
+  await db.collection("lancamentos_financeiros").doc("lf_pagamento_pag_rec").update({ valorCentavos: 2500 });
+  await db.collection("lancamentos_financeiros").doc("duplicado").set({ ...original, lancamentoId: "duplicado", valorCentavos: 2500 });
+  const result = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db });
+  assert.equal(result.saldoLedger.saldoLedgerCentavos, 13300);
+  assert.ok(result.divergencias.some(d => d.tipo === "ORIGEM_COM_MULTIPLOS_LANCAMENTOS" && d.origemId === "pag_rec"));
+});
+
+test("aceite de divergência é trilha e não movimentação física do caixa", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao();
+  await db.collection("lancamentos_financeiros").doc("aceite").set({ clientePlataformaId: "tenant_1", caixaId, tipoLancamento: "DIVERGENCIA_ACEITA", natureza: "CREDITO", valorCentavos: 100, statusLancamento: "CONFIRMADO" });
+  assert.equal((await calcularSaldoLedgerCaixa(caixaId, { db })).saldoLedgerCentavos, 13300);
+});
+
+test("estorno com original já excluído do saldo não aplica compensação duas vezes", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao();
+  await db.collection("lancamentos_financeiros").doc("lf_gasto_gasto_rec").update({ statusLancamento: "ESTORNADO", estornoId: "estorno" });
+  await db.collection("lancamentos_financeiros").doc("estorno").set({ clientePlataformaId: "tenant_1", caixaId, tipoLancamento: "ESTORNO", natureza: "CREDITO", valorCentavos: 300, reversaoDeId: "lf_gasto_gasto_rec", statusLancamento: "CONFIRMADO" });
+  assert.equal((await calcularSaldoLedgerCaixa(caixaId, { db })).saldoLedgerCentavos, 13600);
+});
+
+test("conciliação histórica denuncia estorno que aponta para original inexistente", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao();
+  await db.collection("lancamentos_financeiros").doc("estorno").set({ clientePlataformaId: "tenant_1", caixaId, tipoLancamento: "ESTORNO", natureza: "CREDITO", valorCentavos: 300, reversaoDeId: "missing", statusLancamento: "CONFIRMADO" });
+  const result = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db });
+  assert.ok(result.divergencias.some(d => d.tipo === "ESTORNO_ORFAO"));
+});
+
+test("conciliação histórica denuncia estorno diferente do valor original", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao();
+  await db.collection("lancamentos_financeiros").doc("lf_gasto_gasto_rec").update({ statusLancamento: "ESTORNADO", estornoId: "estorno" });
+  await db.collection("lancamentos_financeiros").doc("estorno").set({ clientePlataformaId: "tenant_1", caixaId, tipoLancamento: "ESTORNO", natureza: "CREDITO", valorCentavos: 200, reversaoDeId: "lf_gasto_gasto_rec", statusLancamento: "CONFIRMADO" });
+  const result = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db });
+  assert.ok(result.divergencias.some(d => d.tipo === "ESTORNO_INCONSISTENTE"));
+});

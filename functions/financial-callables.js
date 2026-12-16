@@ -40,10 +40,11 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     ].map(core.texto).some(valor => valor && ids.has(valor));
   }
 
-  async function usuarioAtivo(contexto) {
+  async function usuarioAtivo(contexto, reader) {
     const uid = core.texto(contexto?.auth?.uid);
     if (!uid) erro("unauthenticated", "Sessão não autenticada.");
-    const snapshot = await db.collection("usuarios").doc(uid).get();
+    const ref = db.collection("usuarios").doc(uid);
+    const snapshot = reader ? await reader.get(ref) : await ref.get();
     if (!snapshot.exists) erro("permission-denied", "Perfil operacional não encontrado.");
     const usuario = snapshot.data() || {};
     const status = core.normalizarStatus(usuario.status);
@@ -79,6 +80,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     validarTenant(caixa, tenantId, "Caixa");
     if (!["ABERTO", "REABERTO"].includes(core.normalizarStatus(caixa.status)))
       erro("failed-precondition", "O caixa está fechado.");
+    if (caixa.ativo === false || caixa.excluido === true)
+      erro("failed-precondition", "O caixa está inativo ou excluído.");
     if (!pertenceAoUsuario(caixa, uid, usuario)) erro("permission-denied", "Caixa não pertence ao vendedor autenticado.");
   }
 
@@ -632,10 +635,14 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const vendaRef = db.collection("vendas").doc(vendaId);
     const parcelaRef = db.collection("parcelas").doc(parcelaId);
     const pagamentoRef = db.collection("pagamentos").doc(pagamentoId);
-    const vendedorId = idUsuario(uid, usuario);
-    const vendedorNome = nomeUsuario(usuario);
 
     return db.runTransaction(async transaction => {
+      // A autorização faz parte da mesma fotografia que atualiza os saldos.
+      const atual = await usuarioAtivo(contexto, transaction);
+      if (atual.tenantId !== tenantId) erro("permission-denied", "Empresa do usuário alterada durante o pagamento.");
+      const usuario = atual.usuario;
+      const vendedorId = idUsuario(uid, usuario);
+      const vendedorNome = nomeUsuario(usuario);
       const [caixaSnap, vendaSnap, parcelaSnap, pagamentoSnap] = await Promise.all([
         transaction.get(caixaRef),
         transaction.get(vendaRef),

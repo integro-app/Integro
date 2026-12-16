@@ -46,10 +46,19 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
     const matches=(typeof origin.id==="string"?ledgerByOrigin.get(JSON.stringify([origin.id,type])):undefined)||[];
     if (matches.length!==1 || money(matches[0])!==amount || norm(matches[0].natureza)!==(["PAGAMENTO","INGRESSO"].includes(type)?"CREDITO":"DEBITO")) inconsistencies.push(type+"_LEDGER:"+origin.id);
   };
+  const paymentsByInstallment = new Map();
   for (const p of confirmedPayments) {
     const sale=salesById.get(text(p.vendaId)), installment=installmentsById.get(p.parcelaId);
     if (!sale || !installment || installment.vendaId!==p.vendaId || inactive(sale) || money(p)<=0 || money(installment,"valorPagoCentavos",["valorPago"])<money(p)) inconsistencies.push("PAGAMENTO_PARCELA:"+p.id);
     checkLedger(p,"PAGAMENTO",money(p));
+    paymentsByInstallment.set(p.parcelaId, (paymentsByInstallment.get(p.parcelaId) || 0) + money(p));
+  }
+  for (const [installmentId, total] of paymentsByInstallment) {
+    const installment = installmentsById.get(installmentId);
+    // A parcela pode incluir baixas de outros caixas; as deste caixa nunca
+    // podem ultrapassar o acumulado persistido, mesmo com documentos distintos.
+    if (!Number.isSafeInteger(total) || (installment && total > money(installment,"valorPagoCentavos",["valorPago"])))
+      inconsistencies.push("PAGAMENTOS_PARCELA_DIVERGENTES:"+installmentId);
   }
   const currentSales=activeSales.filter(s=>text(s.caixaId || s.idCaixa)===boxId);
   const currentSaleIds=new Set(currentSales.map(s=>s.id));
@@ -61,14 +70,24 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
     const type=canonicalType(movementType(r));
     if (["INGRESSO","GASTO","RETIRADA","RECOLHIMENTO","AJUSTE"].includes(type)) {
       const matches=(typeof r.id==="string"?ledgerByOrigin.get(JSON.stringify([r.id,type])):undefined)||[];
-      if(money(r)<=0||matches.length!==1||money(matches[0])!==money(r)) inconsistencies.push("MOVIMENTO_LEDGER:"+r.id);
+      const nature=type==="INGRESSO"?"CREDITO":type==="AJUSTE"?norm(r.natureza):"DEBITO";
+      if(money(r)<=0||matches.length!==1||money(matches[0])!==money(r)||
+        (nature && matches.some(l=>norm(l.natureza)!==nature))) inconsistencies.push("MOVIMENTO_LEDGER:"+r.id);
     }
   }
+  const reversals = new Set();
   for (const l of activeLedger) {
     const type=norm(l.tipoLancamento);
     if (type==="PAGAMENTO" && !confirmedPaymentIds.has(l.origemId)) inconsistencies.push("LEDGER_PAGAMENTO_SEM_ORIGEM:"+l.id);
     if (type==="VENDA" && !currentSaleIds.has(l.origemId)) inconsistencies.push("LEDGER_VENDA_SEM_ORIGEM:"+l.id);
     if (type==="ESTORNO" && !ledgerIds.has(l.reversaoDeId)) inconsistencies.push("ESTORNO_ORFAO:"+l.id);
+    if (type==="ESTORNO" && ledgerIds.has(l.reversaoDeId)) {
+      const original=ledger.find(row=>row.id===l.reversaoDeId);
+      if (reversals.has(l.reversaoDeId) || money(l)!==money(original) ||
+        !["CREDITO","DEBITO"].includes(norm(original.natureza)) || norm(l.natureza)===norm(original.natureza) ||
+        (original.estornoId && original.estornoId!==l.id)) inconsistencies.push("ESTORNO_INCONSISTENTE:"+l.id);
+      reversals.add(l.reversaoDeId);
+    }
     if (!['CREDITO','DEBITO'].includes(norm(l.natureza)) || money(l)<0) inconsistencies.push("LEDGER_INVALIDO:"+l.id);
   }
   // A autoria original da venda não define quem atende o cliente hoje.
