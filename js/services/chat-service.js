@@ -318,29 +318,45 @@
 
     const id = conversaDiretaId(tenant, remetenteId, destinatarioId);
     const ref = db().collection(COLECAO).doc(id);
-    const snap = await ref.get();
-    if (!snap.exists) {
-      try {
-        await ref.set({
-          clientePlataformaId: tenant, tipo: "DIRETA", subtipo: "DIRETA", historicoModo: "COMUM",
-          participantesIds: [remetenteId, destinatarioId].sort(),
-          participantesNomes: { [remetenteId]: nomeUsuario(usuario), [destinatarioId]: nomeUsuario(destinatario) },
-          ultimaMensagem: "", ultimaMensagemEm: "", naoLidasPorUsuario: {}, criadoEm: timestamp(), atualizadoEm: timestamp()
-        });
-      } catch (erro) {
-        if (erro?.code === "permission-denied" || /insufficient permissions/i.test(String(erro?.message || ""))) {
-          throw new Error("Nao foi possivel iniciar a conversa. Confirme se ambos os usuarios estao ativos e vinculados a esta empresa.");
-        }
-        throw erro;
-      }
-    } else {
+    const lerConversa = async () => {
+      const snap = await ref.get({ source: "server" });
+      if (!snap.exists) return null;
       const conversa = snap.data() || {};
       const participantes = Array.isArray(conversa.participantesIds) ? conversa.participantesIds : [];
       if (conversa.clientePlataformaId !== tenant || !participantes.includes(remetenteId) || !participantes.includes(destinatarioId)) {
         throw new Error("A conversa existente nao corresponde aos usuarios e a empresa selecionados.");
       }
+      return { id, ...conversa };
+    };
+    const acessoNegado = erro => erro?.code === "permission-denied";
+    try {
+      const existente = await lerConversa();
+      if (existente) return existente;
+    } catch (erro) {
+      if (!acessoNegado(erro)) throw erro;
+      // Um documento novo ainda não tem participantes para autorizar a leitura.
+      // A criação tem sua própria autorização; não relaxe a leitura existente.
     }
-    return { id, ...(snap.exists ? snap.data() : {}) };
+    try {
+      await ref.set({
+        clientePlataformaId: tenant, tipo: "DIRETA", subtipo: "DIRETA", historicoModo: "COMUM",
+        participantesIds: [remetenteId, destinatarioId].sort(),
+        participantesNomes: { [remetenteId]: nomeUsuario(usuario), [destinatarioId]: nomeUsuario(destinatario) },
+        ultimaMensagem: "", ultimaMensagemEm: "", naoLidasPorUsuario: {}, criadoEm: timestamp(), atualizadoEm: timestamp()
+      });
+    } catch (erro) {
+      if (!acessoNegado(erro)) throw erro;
+      // Se o outro participante criou antes, as regras rejeitam regravar
+      // os dados imutáveis. Reabra o registro existente sem limpar o histórico.
+      try {
+        const existente = await lerConversa();
+        if (existente) return existente;
+      } catch (falhaLeitura) {
+        if (!acessoNegado(falhaLeitura)) throw falhaLeitura;
+      }
+      throw new Error("Nao foi possivel iniciar a conversa. Confirme se ambos os usuarios estao ativos e vinculados a esta empresa.");
+    }
+    return { id };
   }
 
   async function criarOuObterConversaEquipe(equipeId, participantesIds = []) {

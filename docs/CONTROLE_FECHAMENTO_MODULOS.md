@@ -702,3 +702,33 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Os quatro arquivos da auditoria passaram juntos (28 testes) tanto no desfecho controlado quanto após restaurar o teste concorrente original. Nenhum código de produção, permissão, cálculo ou dado real foi alterado. O próximo passo é validar a correção no CI do repositório antes de considerar a auditoria integrada resolvida no GitHub.
 
 - **16/12:** a repetição com Auth, Firestore e Storage emulados detectou um segundo problema de teste: a data fixa de primeira cobrança no cenário de aprovações virou retroativa. A fixture agora calcula o próximo dia no fuso de São Paulo, sem mudar a validação de negócio. Os quatro arquivos passaram (28/28) com as duas correções. Nenhuma mudança em produto ou produção.
+
+### 14/12/2026 — M07: vínculo no editor de Equipes
+
+- Homologação local: o editor confirmou a associação de um vendedor à equipe principal, mas o perfil operacional do vendedor manteve a equipe anterior. O documento da equipe e a fonte de autorização ficaram divergentes.
+- O supervisor consultou a equipe e a operação atribuídas, e as listas filtradas pelos dois gestores retornaram as respectivas empresas. Isso não comprova a política inteira de leitura de equipes fora da tela; a regra da coleção precisa de revisão defensiva para compatibilidade com M07-R02.
+- Cenários com função real do editor, Auth e Firestore emulados: 1 passou e 1 reproduziu a divergência; a gravação foi fictícia. Nenhuma migração, mudança de escopo real, merge ou publicação.
+- Próximo passo: localizar o fluxo oficial de mudança de equipe para integrar o editor sem mover caixa, carteira, leads ou histórico implicitamente; bloquear a confirmação enganosa caso não exista transferência segura no escopo.
+
+- **Correção em homologação (14/12):** a seleção é de um vendedor já registrado na equipe, não uma transferência. O editor mostra apenas vínculos compatíveis; o salvamento relê o perfil e a equipe na mesma transação e não confirma seleções incompatíveis. A seleção ou retirada do destaque preserva a lista de demais vendedores. Não foram alterados perfis, permissões, caixa, carteira ou histórico.
+- **Verificação:** 2 integrações no Auth/Firestore locais, 10 testes focados de equipes/perfis e validação de HTML/scripts. As integrações entraram na auditoria de Clientes. A publicação depende de autorização; transferência operacional e o escopo integral da listagem do supervisor seguem como pendências distintas.
+
+- **Revalidação sobre a versão publicada (14/12, horário de Brasília):** “Vendedor em destaque” distingue exibição de transferência. No editor real isolado em Chromium (1440 e 390 px), com Auth/Firestore emulados, o vínculo legado divergente foi rejeitado; a escolha válida persistiu ao reabrir e não mudou os demais membros nem o perfil do vendedor. Duas integrações e 27 regressões direcionadas passaram. Sem publicação, sem uso de dados reais. Próximo passo: publicar só após autorização explícita para Equipes.
+
+### 14/12/2026 — M17: primeira mensagem em conversa direta
+
+- Em Chromium com contas sintéticas Master Local e Gerente da mesma empresa, a primeira abertura falhou: o cliente tentava ler, antes de criar, um documento ainda sem participantes. Ajustado apenas o cliente: quando essa leitura é negada, a criação segue pelas regras existentes; se a outra sessão já tiver criado a conversa, o cliente tenta reabri-la sem limpar o histórico. Erro de conexão não dispara criação.
+- Passaram 19 testes focados. A primeira abertura passou a carregar o compositor no Chromium, mas o envio e a confirmação da leitura nas duas contas não passaram de forma consistente: o emulador retornou negação na consulta e, em outra rodada, na gravação. A correção não altera Rules, não foi publicada e não fecha o M17.
+- Próximo passo: isolar, no emulador, a negação do caminho legítimo para as mesmas contas e só avançar a publicação quando a primeira mensagem, o recebimento e o contador persistido passarem juntos. Anexos, outros perfis e aparelhos físicos não foram testados.
+
+### 15/12/2026 — M17: envio direto e leitura confirmados em homologação
+
+- Revalidação do mesmo candidato, sem afrouxar regras. Com duas sessões sintéticas independentes do Master Local e do Gerente, ambas da mesma empresa, o chat abriu conversa nova e exibiu a mesma mensagem para os dois. Em Chromium a 1440 e 390 px, o clique duplo deixou só um registro, a leitura do destinatário baixou o contador de um para zero e reabrir em outra sessão preservou histórico e leitura.
+- 19 regressões focadas e a nova integração com Auth/Firestore emulados passaram. O teste isolou a autenticação das duas sessões e aguardou a abertura/consulta antes de enviar. A negação observada na rodada anterior não reapareceu nesses cenários. Executar a integração em emulador recém-semeado com `node --test tests/chat-direto-emulator.integration.test.js`.
+- Escopo: texto direto e leitura; anexos, grupos, outros perfis, celulares físicos e produção não validados. A alteração de abertura e os testes aguardam publicação autorizada.
+
+### 14/12/2026 — M19: período e detalhe no painel do Auditor
+
+- O filtro cortava o dia em UTC, enquanto os eventos são operacionais em São Paulo. Assim, um evento às 22h30 de 14/12 podia sumir do dia 14. Apagar as datas também não limpava o filtro. A consulta agora usa o dia de São Paulo para exibir e filtrar eventos e aceita campos vazios para remover os limites.
+- Chromium com Auth e Firestore emulados, perfil Auditor e componentes reais na página de teste: 1440 e 390 px, com fusos do navegador diferentes. A consulta exibiu os dois eventos da empresa fictícia, separou corretamente as duas datas, limpou o recorte e abriu o detalhe sem controles de edição. Duas regressões focadas passaram.
+- Em homologação, sem alterar regras de acesso, registros reais, exportação ou produção. Próximo passo: publicar mediante autorização específica, sem confundir este teste com a validação de todas as abas ou aparelhos físicos.

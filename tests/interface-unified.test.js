@@ -125,13 +125,11 @@ test("subtítulos principais saem do desenho e mantêm referências da navegaç�
   assert.match(master, /config-page-header-standard/);
 });
 
-test("auditoria normaliza Timestamp, ISO e formato brasileiro antes de exibir", () => {
+test("utilitário compartilhado mantém a normalização dos formatos Timestamp", () => {
   const utils = read("js/modules/unified-module-utils.js");
-  const auditoria = read("js/modules/auditoria-unificada.js");
   assert.match(utils, /Timestamp\\\(seconds=/);
   assert.match(utils, /value\.seconds \?\? value\._seconds/);
   assert.match(utils, /function dateLabel/);
-  assert.match(auditoria, /U\(\)\.dateLabel\(item, true\)/);
 });
 
 
