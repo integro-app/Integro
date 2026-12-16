@@ -1,0 +1,24 @@
+name: QA isolada - integracao de fechamento
+on:
+  push:
+    branches: ["qa/fechamento-ci-1216"]
+permissions:
+  contents: read
+jobs:
+  vendas:
+    name: Integracao Vendas e Financeiro
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm --prefix functions ci
+      - run: npx --yes firebase-tools@latest emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/vendas-emulator.integration.test.js tests/vendas-aprovacoes-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js tests/financeiro-aprovacoes-emulator.integration.test.js"
