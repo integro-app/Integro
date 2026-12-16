@@ -224,6 +224,12 @@
     if (!host || !usuarioAtual) return false;
     const perfilAtual = perfil(usuarioAtual);
     const itens = CATALOGO.filter(item => item.id !== "notificacoes" && permitido(usuarioAtual, item));
+    // O supervisor pode gerir os caixas da própria equipe sem acesso a Vendas.
+    // Exponha a rota já permitida diretamente quando a categoria não existe.
+    const caixas = itemPorId("caixas");
+    if (perfilAtual === "supervisor" && !itens.some(item => item.id === "operacao") && permitido(usuarioAtual, caixas)) {
+      itens.unshift(caixas);
+    }
     // Apenas no vendedor, Dashboard vem antes de Operação. Mantém os demais
     // perfis, permissões e ações do menu na ordem já homologada.
     if (perfilAtual === "vendedor") {
@@ -271,8 +277,10 @@
   }
 
   function ativarItem(modulo) {
-    const principal = MODULO_PAI[modulo] || modulo;
-    document.querySelectorAll("#integroSidebarMenu .menu-item").forEach(item => item.classList.toggle("active", item.dataset.modulo === principal));
+    const botoes = [...document.querySelectorAll("#integroSidebarMenu .menu-item")];
+    const caixasDireto = modulo === "caixas" && botoes.some(item => item.dataset.modulo === "caixas");
+    const principal = caixasDireto ? modulo : MODULO_PAI[modulo] || modulo;
+    botoes.forEach(item => item.classList.toggle("active", item.dataset.modulo === principal));
   }
 
   document.addEventListener("usuario-validado", evento => setTimeout(() => renderizar(evento.detail), 0));
