@@ -39,7 +39,7 @@
       sessaoMinutos: 30
     },
     dashboard: {
-      periodoPadrao: "MES_ATUAL",
+      periodoPadrao: "HOJE",
       insightsAtivos: true,
       cardsClicaveis: true
     },
@@ -216,7 +216,7 @@
       },
       dashboard: {
         ...base.dashboard, ...dashboard,
-        periodoPadrao: escolha(dashboard.periodoPadrao, ["HOJE", "7_DIAS", "MES_ATUAL"], "MES_ATUAL"),
+        periodoPadrao: escolha(dashboard.periodoPadrao, ["HOJE", "7_DIAS", "MES_ATUAL"], base.dashboard.periodoPadrao),
         insightsAtivos: dashboard.insightsAtivos !== false,
         cardsClicaveis: true
       },
