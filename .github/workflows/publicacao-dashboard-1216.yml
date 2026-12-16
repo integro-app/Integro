@@ -1,0 +1,36 @@
+name: Publicar somente preferências do Dashboard
+on:
+  push:
+    branches: [release/publicacao-dashboard-1216]
+    paths:
+      - ".github/workflows/publicacao-dashboard-1216.yml"
+permissions:
+  contents: read
+concurrency:
+  group: integro-publicacao-dashboard-1216
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/publicacao-dashboard-1216'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Conferir código homologado e escopo da publicação
+        run: |
+          test "$(git rev-parse HEAD^)" = "4861dba997a9ece0986c18b4e64c55ece11ca70a"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/publicacao-dashboard-1216.yml"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm run verify
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Publicar a função de salvar configurações (apenas este endpoint)
+        run: npx --yes firebase-tools@14.23.0 deploy --only functions:salvarConfiguracoesEmpresaV27 --project integro-novo --non-interactive
