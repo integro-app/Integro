@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const admin = require("../functions/node_modules/firebase-admin");
 const {criarOperacoesFinanceiras}=require("../functions/financial-callables");
+const core=require("../functions/financial-core");
 const {criarAprovacoesVendaV27}=require("../functions/v27-sales-approvals");
 
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST)
@@ -17,10 +18,12 @@ const keys={};
 const id=async nome=>keys[nome] ||= (await admin.auth().getUserByEmail(nome+"@homologacao.integro.test")).uid;
 const ctx=async nome=>({auth:{uid:await id(nome)}});
 const erro=(codigo)=>e=>e?.code===codigo;
+// Uma data fixa acaba se tornando retroativa e quebra o teste após o dia escolhido.
+const primeiraCobrancaTeste=core.hojeSP(new Date(Date.now()+86400000));
 const req=(clienteId,operacaoId,extra={})=>({
   caixaId:"caixa-clientes-a1",clienteOperacionalId:clienteId,clienteId,operacaoId,
   valorEmprestadoCentavos:8000,valorTotalCentavos:9600,taxaJuros:20,
-  quantidadeParcelas:4,primeiraCobranca:"2026-12-15",frequencia:"SEMANAL",
+  quantidadeParcelas:4,primeiraCobranca:primeiraCobrancaTeste,frequencia:"SEMANAL",
   tipoVenda:"NOVA",...extra
 });
 
