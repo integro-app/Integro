@@ -319,6 +319,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const cliente = clienteSnap.data() || {};
       validarCaixa(caixa, tenantId, uid, usuario);
       validarTenant(cliente, tenantId, "Cliente");
+      if (cliente.recuperacaoCreditoId) erro("failed-precondition", "Cliente em Recuperação de Crédito. Use a fila de Acordos.");
       if (!pertenceAoUsuario(cliente, uid, usuario)) erro("permission-denied", "Cliente não pertence ao vendedor autenticado.");
       const idsClienteVenda = new Set([clienteIdCanonico, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(core.texto).filter(Boolean));
       if ([entrada.clienteId, entrada.clienteOperacionalId, entrada.clienteLegadoId].map(core.texto).filter(Boolean).some(id => !idsClienteVenda.has(id)))

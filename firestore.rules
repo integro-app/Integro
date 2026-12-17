@@ -494,7 +494,8 @@ service cloud.firestore {
       // Mesmo conjunto de permissões: autorizações simples primeiro.
       // Regras de conversão e o isolamento entre empresas continuam obrigatórios.
       return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
-        unchanged(["clientePlataformaId", "criadoEm"]) &&
+        resource.data.get("recuperacaoCreditoId", "") == "" &&
+        unchanged(["recuperacaoCreditoId", "clientePlataformaId", "criadoEm"]) &&
         (
           ((isMasterLocal() || isGerente() || isFinanceiro()) &&
             conversaoClienteValida(clienteId)) ||
@@ -1056,6 +1057,7 @@ service cloud.firestore {
           get(/databases/$(database)/documents/caixas/$(data.caixaId)).data.get("status", "") in ["ABERTO", "REABERTO"] &&
           get(/databases/$(database)/documents/caixas/$(data.caixaId)).data.clientePlataformaId == userTenantId() &&
           exists(/databases/$(database)/documents/vendas/$(data.vendaId)) &&
+          get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.get("recuperacaoCreditoId", "") == "" &&
           exists(/databases/$(database)/documents/parcelas/$(data.parcelaId)) &&
           get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.clientePlataformaId == userTenantId() &&
           get(/databases/$(database)/documents/parcelas/$(data.parcelaId)).data.clientePlataformaId == userTenantId() &&
@@ -1071,6 +1073,7 @@ service cloud.firestore {
 
       function canUpdatePagamento() {
         return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
+          get(/databases/$(database)/documents/vendas/$(resource.data.vendaId)).data.get("recuperacaoCreditoId", "") == "" &&
           unchanged(["clientePlataformaId", "caixaId", "vendaId", "parcelaId", "clienteId", "clienteOperacionalId", "vendedorId", "vendedorAuthUid", "operacaoId", "valorCentavos", "criadoEm"]) &&
           (isMasterLocal() || (isVendedor() && isOwnSellerData(resource.data)));
       }
@@ -1085,11 +1088,13 @@ service cloud.firestore {
       // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
       function canCreateVenda(data) {
         return isActiveUser() && isSameTenantWrite() &&
+          !data.keys().hasAny(["recuperacaoCreditoId"]) &&
           data.caixaId is string &&
           data.get("clienteOperacionalId", data.get("clienteId", "")) is string &&
           data.get("clienteOperacionalId", data.get("clienteId", "")).size() > 0 &&
           exists(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))) &&
           get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data.clientePlataformaId == userTenantId() &&
+          get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data.get("recuperacaoCreditoId", "") == "" &&
           data.get("clienteId", data.get("clienteOperacionalId", "")) == data.get("clienteOperacionalId", data.get("clienteId", "")) &&
           (isMasterLocal() || isOwnSellerData(get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data)) &&
           exists(/databases/$(database)/documents/caixas/$(data.caixaId)) &&
@@ -1103,7 +1108,8 @@ service cloud.firestore {
 
       function canUpdateVenda() {
         return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
-          unchanged(["clientePlataformaId", "caixaId", "clienteId", "clienteOperacionalId", "vendedorId", "vendedorAuthUid", "operacaoId", "valorEmprestadoCentavos", "valorTotalVendaCentavos", "criadoEm"]) &&
+          resource.data.get("recuperacaoCreditoId", "") == "" &&
+          unchanged(["recuperacaoCreditoId", "clientePlataformaId", "caixaId", "clienteId", "clienteOperacionalId", "vendedorId", "vendedorAuthUid", "operacaoId", "valorEmprestadoCentavos", "valorTotalVendaCentavos", "criadoEm"]) &&
           (isMasterLocal() || (isVendedor() && isOwnSellerData(resource.data)));
       }
 
@@ -1117,6 +1123,7 @@ service cloud.firestore {
       // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
       function canUpdateParcela() {
         return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
+          get(/databases/$(database)/documents/vendas/$(resource.data.vendaId)).data.get("recuperacaoCreditoId", "") == "" &&
           unchanged(["clientePlataformaId", "vendaId", "clienteId", "clienteOperacionalId", "valorCentavos", "valorParcelaCentavos", "criadoEm"]) &&
           (isMasterLocal() || (isVendedor() && isOwnSellerData(resource.data)));
       }
@@ -1125,6 +1132,7 @@ service cloud.firestore {
       allow create: if isOperationalCreator(request.resource.data) && isSameTenantWrite() &&
         request.resource.data.get("vendaId", "") is string &&
         existsAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)) &&
+        getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("recuperacaoCreditoId", "") == "" &&
         getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.clientePlataformaId == userTenantId() &&
         request.resource.data.get("clienteId", "") == getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteId", "") &&
         request.resource.data.get("clienteOperacionalId", request.resource.data.get("clienteId", "")) == getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteOperacionalId", getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteId", "")) &&
@@ -1349,12 +1357,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /recuperacao_credito/{id} {
+      // Fila privada; todas as operações passam pela callable autenticada.
+      allow read, write: if false;
+    }
+
     match /clientes_operacionais/{id} {
       allow read: if isOperationalReader(resource.data) ||
         (isActiveUser() && isCaptador() && isSameTenantRead());
-      allow create: if canCreateClienteLead(request.resource.data) ||
+      allow create: if !request.resource.data.keys().hasAny(["recuperacaoCreditoId"]) &&
+        (canCreateClienteLead(request.resource.data) ||
         (isActiveUser() && isSameTenantWrite() &&
-          (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data))));
+          (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data)))));
       allow update: if canUpdateClienteOperacional(id);
       allow delete: if false;
     }

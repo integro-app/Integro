@@ -251,7 +251,7 @@ test("entradas normais das transferências exigem a proteção de sessão", asyn
     transferir: async () => calls.push("transferir"), decidir: async () => calls.push("decidir")
   };
   vm.runInNewContext(index.slice(start, end), {
-    exports, admin: {}, db: {},
+    exports, admin: {}, db: {}, recuperacaoCreditoV27: { executar: async () => calls.push("recuperacao") },
     require: () => ({ criarTransferenciasV27: () => handlers }),
     functions: { region: () => ({ https: { onCall: callback => callback } }) },
     protegerSessao: handler => async (data, ctx) => {
@@ -264,6 +264,9 @@ test("entradas normais das transferências exigem a proteção de sessão", asyn
   await exports.transferirResponsabilidadeV27({}, { session: true });
   await exports.decidirTransferenciaClienteV27({}, { session: true });
   assert.deepEqual(calls, ["transferir", "decidir"]);
+  await assert.rejects(exports.transferirResponsabilidadeV27({__integroRota:"RECUPERACAO_CREDITO_V27"}, {}), /Sessão revogada/);
+  await exports.transferirResponsabilidadeV27({__integroRota:"RECUPERACAO_CREDITO_V27"}, {session:true});
+  assert.deepEqual(calls, ["transferir", "decidir", "recuperacao"]);
 });
 
 test("reenvio da solicitação com operacaoId estável não duplica fila nem avisos", async () => {

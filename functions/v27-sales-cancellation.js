@@ -197,6 +197,7 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       ]);
       if(!saleSnap.exists)fail("not-found","Venda não encontrada.");
       const venda=saleSnap.data()||{};
+      if(venda.recuperacaoCreditoId)fail("failed-precondition","Venda encaminhada para Recuperação de Crédito.");
       if(text(venda.clientePlataformaId)!==tenant)
         fail("permission-denied","Venda fora da empresa atual.");
       if(["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(up(venda.statusVenda||venda.status)))
@@ -375,6 +376,7 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       if(!vendaSnap.exists||text(vendaSnap.data()?.clientePlataformaId)!==tenant)
         fail("failed-precondition","Venda original não localizada na empresa.");
       const venda=vendaSnap.data()||{};
+      if(venda.recuperacaoCreditoId)fail("failed-precondition","Venda encaminhada para Recuperação de Crédito.");
       const total=cent(venda,"valorTotalVendaCentavos",["valorTotalVenda"]);
       const pago=cent(venda,"totalPagoCentavos",["totalPago"]);
       const saldo=cent(venda,"saldoDevedorCentavos",["saldoDevedor"]);

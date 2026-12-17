@@ -2828,6 +2828,25 @@ body.integro-data-refreshing .section-card{
           <div id="usuariosContador" class="usuarios-table-footer">0 usuários exibidos</div>
         </div>
       </section>
+<dialog id="rcDialog" aria-labelledby="rcTitle" style="width:min(94vw,720px);max-height:88vh;overflow:auto;padding:1rem;border:0;border-radius:16px;color:#172033;background:#fff">
+  <div class="section-header">
+    <h2 id="rcTitle">Recuperação de Crédito · Acordos</h2>
+    <button class="ghost-btn" id="rcClose" type="button" aria-label="Fechar Acordos">Fechar</button>
+  </div>
+  <form id="rcForm">
+    <fieldset style="display:grid;gap:.65rem;padding:.7rem">
+      <legend>Encaminhar inadimplente</legend>
+      <label for="rcCliente">Cliente</label><select id="rcCliente" required style="min-width:0;max-width:100%"></select>
+      <button id="rcCandidateMore" class="ghost-btn" type="button" hidden>Carregar mais clientes</button>
+      <label for="rcMotivo">Motivo ou observação</label><textarea id="rcMotivo" required minlength="3" maxlength="500" rows="2"></textarea>
+      <small id="rcSaldo"></small>
+      <button id="rcSubmit" class="primary-btn" type="submit" disabled>Encaminhar para Acordos</button>
+    </fieldset>
+  </form>
+  <p id="rcStatus" role="status" aria-live="polite"></p>
+  <h3>Fila de acordos</h3><div id="rcList" style="display:grid;gap:.65rem"></div>
+  <button id="rcMore" class="ghost-btn" type="button" hidden>Carregar mais</button>
+</dialog>
 <section id="clientes" class="screen clientes-standardized integro-shared-screen">
         <div class="section-card clientes-section-card integro-shared-surface" data-integro-ui-component="surface">
           <div class="section-header clientes-page-header integro-shared-header">
@@ -11333,7 +11352,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(header){
       header.hidden = false;
       header.classList.add("clientes-page-header", "integro-shared-header");
-      header.innerHTML = `<div><h2>Clientes</h2></div><div class="clientes-page-actions integro-shared-actions"><button class="primary-btn clientes-header-create" type="button" onclick="navegarModuloClientesMasterLocal('adicionarCliente')"><span class="material-symbols-outlined">person_add</span> Criar cliente</button></div>`;
+      header.innerHTML = `<div><h2>Clientes</h2></div><div class="clientes-page-actions integro-shared-actions"><button class="ghost-btn" id="rcOpen" type="button" hidden>Recuperação de Crédito</button><button class="primary-btn clientes-header-create" type="button" onclick="navegarModuloClientesMasterLocal('adicionarCliente')"><span class="material-symbols-outlined">person_add</span> Criar cliente</button></div>`;
+      window.IntegroRecuperacaoCredito?.atualizarAcesso();
     }
 
     let card = section.querySelector(".section-card");
@@ -25492,6 +25512,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261217"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&fechamento=20261217"></script>
   <script id="integro-caixas-premium-bridge">
   (function(){

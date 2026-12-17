@@ -1,0 +1,85 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const admin = require("../functions/node_modules/firebase-admin");
+const { criarRecuperacaoCredito } = require("../functions/v27-credit-recovery");
+const { calcularConferencia } = require("../functions/box-reconciliation");
+const local = /^(127\.0\.0\.1|localhost):\d+$/;
+assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", local);
+assert.match(process.env.FIREBASE_AUTH_EMULATOR_HOST || "", local);
+if (!admin.apps.length) admin.initializeApp({projectId:"integro-novo"});
+const db=admin.firestore(),func={https:{HttpsError:class extends Error{constructor(code,msg){super(msg);this.code=code;}}}};
+const recovery=criarRecuperacaoCredito({db,admin,functions:func,diaAtual:()=>"2026-12-17"});
+const a={auth:{uid:"rc-master-a"}}, b={auth:{uid:"rc-master-b"}}, seller={auth:{uid:"rc-seller-a"}};
+const tenant="rc-company-a", foreign="rc-company-b";
+const data=(client,overrides={})=>({acao:"ENCAMINHAR",clienteId:client,motivo:"Cliente parou de pagar",saldoEsperadoCentavos:12000,...overrides});
+const denied=c=>e=>e.code===c;
+const col=(n,id)=>db.collection(n).doc(id);
+async function fixture(key,{due="2026-12-11",saldo=12000}={}){
+ const client=key+"-cliente",sale=key+"-venda",box=key+"-caixa",parcel=key+"-parcela";
+ const clientRef=col("clientes_operacionais",client),saleRef=col("vendas",sale),boxRef=col("caixas",box),parcelRef=col("parcelas",parcel);
+ await Promise.all([
+  clientRef.set({clientePlataformaId:tenant,nome:"Cliente QA",ativo:true,status:"INADIMPLENTE",vendedorAuthUid:seller.auth.uid,vendedorId:seller.auth.uid,equipeId:"equipe-qa",saldoDevedorCentavos:saldo,possuiVendaAtiva:true,vendaAtivaId:sale}),
+  saleRef.set({clientePlataformaId:tenant,clienteId:client,clienteOperacionalId:client,caixaId:box,vendedorAuthUid:seller.auth.uid,ativo:true,status:"ATIVA",statusVenda:"ATIVA",saldoDevedorCentavos:12000,valorEmprestadoCentavos:10000}),
+  boxRef.set({clientePlataformaId:tenant,status:"ABERTO",dataOperacional:"2026-12-17",saldoInicialCentavos:50000,saldoAtualCentavos:40000,vendedorAuthUid:seller.auth.uid}),
+  parcelRef.set({clientePlataformaId:tenant,vendaId:sale,clienteId:client,vencimento:due,statusParcela:"PENDENTE",valorParcelaCentavos:12000,valorCentavos:12000,valorPagoCentavos:0}),
+  col("lancamentos_financeiros",key+"-debito").set({clientePlataformaId:tenant,caixaId:box,tipoLancamento:"VENDA",origemId:sale,natureza:"DEBITO",statusLancamento:"CONFIRMADO",valorCentavos:10000})
+ ]);
+ return {client,sale,box,parcel,clientRef,saleRef,boxRef,parcelRef};
+}
+test.before(async()=>{
+ await Promise.all([a,b,seller].map((x,i)=>col("usuarios",x.auth.uid).set({
+   authUid:x.auth.uid,cargoChave:i===2?"vendedor":"master_local",
+   clientePlataformaId:i===1?foreign:tenant,ativo:true,acessoLiberado:true,status:"ATIVO"
+ })));
+});
+test.after(()=>admin.app().delete());
+test("move R$120 uma vez, mantém caixa R$400 e preserva venda efetiva",async()=>{
+ const f=await fixture("rc-valido");
+ const before=(await f.boxRef.get()).data();
+ const result=await Promise.all([recovery.executar(data(f.client),a),recovery.executar(data(f.client),a)]);
+ assert.deepEqual(result.map(x=>x.repetido).sort(),[false,true]);
+ assert.equal(result[0].id,result[1].id);
+ const afterClient=(await f.clientRef.get()).data(),afterSale=(await f.saleRef.get()).data(),parcela=(await f.parcelRef.get()).data();
+ assert.equal(afterSale.statusVenda,"EM_RECUPERACAO");
+ assert.equal(afterSale.ativo,false);
+ assert.equal(afterSale.saldoDevedorCentavos,12000);
+ assert.equal(afterClient.vendedorAuthUid,"");
+ assert.equal(afterClient.saldoDevedorCentavos,12000);
+ assert.equal(parcela.statusParcela,"PENDENTE");
+ assert.deepEqual((await f.boxRef.get()).data(),before);
+ assert.equal((await db.collection("pagamentos").where("vendaId","==",f.sale).get()).size,0);
+ const led=(await db.collection("lancamentos_financeiros").where("caixaId","==",f.box).get()).docs;
+ assert.equal(led.length,1);
+ const closing=calcularConferencia({box:{...before,id:f.box},sales:[{...afterSale,id:f.sale}],
+  clients:[{...afterClient,id:f.client}],installments:[{...parcela,id:f.parcel}],payments:[],requests:[],visits:[],
+  ledger:led.map(x=>({...x.data(),id:x.id})),ownerUid:seller.auth.uid,fail:(code,msg)=>{throw Error(code+":"+msg);}});
+ assert.deepEqual(closing.inconsistencias,[]);
+ assert.equal(closing.caixaFinalEsperadoCentavos,40000);
+ assert.equal(closing.carteiraFinalCentavos,0);
+ assert.equal(closing.pendenciasCobranca,0);
+ assert.equal(closing.quantidadeVendas,1);
+ const queue=await recovery.executar({acao:"LISTAR"},a);
+ assert.equal(queue.itens.length,1);
+ assert.equal(queue.itens[0].saldoDevedorCentavos,12000);
+ assert.equal(queue.itens[0].parcelasVencidas,1);
+ assert.equal((await recovery.executar({acao:"LISTAR"},b)).itens.length,0);
+ await assert.rejects(recovery.executar({acao:"LISTAR"},seller),denied("permission-denied"));
+ await assert.rejects(recovery.executar(data(f.client),b),denied("not-found"));
+});
+test("não cria caso para saldo divergente, prazo futuro ou vendedor",async()=>{
+ for (const [name,opts] of [["diverge",{saldo:11900}],["futuro",{due:"2026-12-20"}]]){
+   const f=await fixture("rc-"+name,opts);
+   await assert.rejects(recovery.executar(data(f.client),a),denied("failed-precondition"));
+   await assert.rejects(recovery.executar(data(f.client),seller),denied("permission-denied"));
+   assert.equal((await f.saleRef.get()).data().status,"ATIVA");
+   assert.equal((await f.clientRef.get()).data().recuperacaoCreditoId,undefined);
+   assert.equal((await f.boxRef.get()).data().saldoAtualCentavos,40000);
+ }
+});
+test("vendas simultâneas do cliente exigem revisão explícita",async()=>{
+ const f=await fixture("rc-multi");
+ await col("vendas","rc-multi-extra").set((await f.saleRef.get()).data());
+ await assert.rejects(recovery.executar(data(f.client),a),denied("failed-precondition"));
+ assert.equal((await f.saleRef.get()).data().status,"ATIVA");
+});

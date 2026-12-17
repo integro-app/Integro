@@ -101,6 +101,9 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
     }
   }
   const portfolioSales=activeSales.filter(s=>{
+    // A dívida encaminhada sai da rota; a venda e o ledger original ainda
+    // integram os totais do caixa que efetivamente movimentou o dinheiro.
+    if(s.recuperacaoCreditoId && norm(s.statusVenda || s.status)==="EM_RECUPERACAO")return false;
     const client=clientsById.get(text(s.clienteOperacionalId)) || clientsById.get(text(s.clienteId));
     if(client) {
       const canonical=text(client.vendedorAuthUid || client.vendedorUid || client.responsavelAuthUid);

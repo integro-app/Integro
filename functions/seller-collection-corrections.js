@@ -161,6 +161,7 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
       if (!caixaSnap.exists || !vendaSnap.exists) fail("not-found", !caixaSnap.exists ? "Caixa não encontrado." : "Venda não encontrada.");
       const caixa = caixaSnap.data() || {};
       const venda = vendaSnap.data() || {};
+      if (venda.recuperacaoCreditoId) fail("failed-precondition","Venda encaminhada para Recuperação de Crédito.");
       tenant(caixa, tenantId, "Caixa");
       tenant(venda, tenantId, "Venda");
       if (!["ABERTO", "REABERTO"].includes(norm(caixa.status))) fail("failed-precondition", "O caixa já foi fechado. As baixas não podem mais ser alteradas.");

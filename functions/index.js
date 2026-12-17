@@ -189,10 +189,15 @@ exports.desbloquearUsuarioV27 = functions.region("southamerica-east1").https.onC
 exports.bloquearUsuarioV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(adminV27.bloquearUsuario));
 exports.invalidarSessoesUsuarioV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(adminV27.invalidarSessoes));
 
+const recuperacaoCreditoV27 = require("./v27-credit-recovery").criarRecuperacaoCredito({ admin, functions, db: dbSessaoProtegida });
 const { criarTransferenciasV27 } = require("./v27-transferencias");
 const transferenciasV27 = criarTransferenciasV27({ admin, functions, db });
 exports.transferirResponsabilidadeV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
-  // Reutiliza o invoker existente e exige sessão vigente nas duas rotas.
+  // Reutiliza a callable existente; as rotas mantêm verificação de sessão.
+  if (dados?.__integroRota === "RECUPERACAO_CREDITO_V27") {
+    const { __integroRota, ...operacao } = dados;
+    return protegerSessao(recuperacaoCreditoV27.executar)(operacao, contexto);
+  }
   if (dados?.__integroRota === "CLIENTES_OPERACAO_V27") {
     const { __integroRota, ...operacao } = dados;
     return protegerSessao(operacoesClientesV27.executar)(operacao, contexto);

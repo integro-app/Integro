@@ -1335,3 +1335,16 @@ test("sessão vinculada preserva entrada no painel e bloqueia leitura depois de 
   await setSession({ ...session, expiresAtMs: 1 });
   await assertFails(getDoc(entry(vinculado)));
 });
+
+test("recuperação: fila só pelo servidor, sem reativar venda ou lançar pagamento direto", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    await updateDoc(doc(db,"vendas","venda_a_1"),{recuperacaoCreditoId:"rc_a",ativo:false,status:"EM_RECUPERACAO"});
+    await setDoc(doc(db,"recuperacao_credito","rc_a"),{clientePlataformaId:"tenant_a",saldoDevedorCentavos:12000});
+  });
+  await assertFails(getDoc(doc(appDb(profiles.masterA),"recuperacao_credito","rc_a")));
+  await assertFails(getDoc(doc(appDb(profiles.masterB),"recuperacao_credito","rc_a")));
+  await assertFails(setDoc(doc(appDb(profiles.masterA),"recuperacao_credito","rc_b"),{clientePlataformaId:"tenant_a"}));
+  await assertFails(updateDoc(doc(appDb(profiles.masterA),"vendas","venda_a_1"),{ativo:true,recuperacaoCreditoId:""}));
+  await assertFails(setDoc(doc(appDb(profiles.vendedor1),"pagamentos","pg_venda_recuperacao"),pagamento()));
+});

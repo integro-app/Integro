@@ -23,3 +23,11 @@ Rascunho técnico do primeiro lote. Regra confirmada por Rique em 17/12/2026: ao
 
 ## Fora deste primeiro lote
 Condições do acordo, juros, descontos, destino de dinheiro efetivamente recebido, assinatura/emissão de novo contrato e política de cliente com múltiplas vendas em carteiras distintas. Nenhuma autorização de publicação está implícita neste rascunho.
+
+## Implementação candidata do primeiro lote — 17/12/2026
+- **Clientes → Recuperação de Crédito** para Master Local. Listagens autenticadas e paginadas por empresa; formulário com saldo, motivo e confirmação do servidor; card com saldo, vencimentos, origem e observação.
+- A rota nova reaproveita a callable autenticada de responsabilidade, sem ampliar invoker. Escrita direta da fila é negada; venda/cliente enviados ficam protegidos contra reativação direta, nova baixa operacional, cancelamento pela via anterior e reatribuição comum.
+- Delimitação: somente ficha canônica sem alias legado distinto, com uma venda ativa e saldo de cliente, venda e parcelas em centavos consistente. Pelo menos uma parcela deve estar vencida. Em casos fora desse limite o servidor recusa sem alterar registros.
+- O caixa continua com o débito histórico da venda original. O saldo daquela venda deixa de compor cobrança/fechamento da carteira do vendedor, sem apagar parcelas, pagamentos ou lançamentos.
+- Verificação: `npm run verify`; integração emulador: `npm exec -- firebase emulators:exec --only auth,firestore --project integro-novo 'node --test tests/recuperacao-credito-emulator.integration.test.js'`. As regras novas estão cobertas em `tests/firestore-rules.test.js`.
+- Sem publicação. Ações de negociação, recebimento ou refinanciamento estão fora da versão candidata.
