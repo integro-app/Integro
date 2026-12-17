@@ -8,7 +8,14 @@
   const user = () => S()?.getUsuario?.() || {}, tenant = () => text(S()?.getTenantId?.() || tenantOf(user()));
   const access = () => global.IntegroAcesso?.acessoUsuario?.(user()) || {};
   const allowed = () => !!tenant() && ['master_local','gerente','supervisor','financeiro','auditor','administrativo'].includes(access().perfil);
+  function temVetoAoFechamento(usuario) {
+    return [usuario.permissoesCargo, usuario.permissoes, usuario.permissoesUsuario].some(p =>
+      p && (p.caixas === false || p['caixas.fechar'] === false ||
+        p.caixas?.ver === false || p.caixas?.fechar === false || p.caixas?.podeFecharCaixa === false));
+  }
   const podeGerir = acao => {
+    // O papel gerencial não sobrepõe uma revogação que o servidor já respeita.
+    if(acao==='fechar' && temVetoAoFechamento(user()))return false;
     if(['master_local','gerente','supervisor'].includes(access().perfil))return true;
     return access().perfil==='financeiro' &&
       global.IntegroAcesso?.pode?.(user(),'caixas.'+acao,{clientePlataformaId:tenant()})===true;
@@ -684,8 +691,7 @@
   function disponibilidadeAcoesEquipes(entries, selected, perfil, busy = false, caixasMarcados = []) {
     const permitido = ['master_local','gerente','supervisor'].includes(perfil) ||
       (perfil==='financeiro'&&podeGerir('abrir'));
-    const podeFechar = ['master_local','gerente','supervisor'].includes(perfil) ||
-      (perfil==='financeiro'&&podeGerir('fechar'));
+    const podeFechar = podeGerir('fechar');
     const equipesExibidas = entries.filter(v => v.row.ativa);
     const escolhidas = equipesExibidas.filter(v => selected.has(text(v.row.id)));
     const caixasAbertos = unique(equipesExibidas.flatMap(v => v.models.map(m => m.box).filter(openBox)));

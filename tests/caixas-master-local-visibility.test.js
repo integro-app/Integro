@@ -231,12 +231,13 @@ test("botão Abrir caixas não é travado pelo status agregado de equipe parcial
   const start=source.indexOf("  function disponibilidadeAcoesEquipes(");
   const end=source.indexOf("  function render() {",start);
   assert.ok(start>=0&&end>start);
+  let perfilContexto="master_local";
   const ctx={
     text:v=>String(v??"").trim(),
     id:box=>box.id,
     unique:boxes=>[...new Map(boxes.map(box=>[box.id,box])).values()],
     openBox:box=>["ABERTO","REABERTO"].includes(String(box.status||"").toUpperCase())&&box.ativo!==false,
-    podeGerir:()=>false
+    podeGerir:acao=>acao==="fechar"&&perfilContexto==="master_local"
   };
   const helpers=vm.runInNewContext(source.slice(start,end)+
     ";({disponibilidadeAcoesEquipes,totalFalhasFechamento})",ctx);
@@ -269,16 +270,51 @@ test("botão Abrir caixas não é travado pelo status agregado de equipe parcial
   const vazio=helpers.disponibilidadeAcoesEquipes(entries,new Set(),"master_local");
   assert.equal(vazio.podeAbrir,false);
   assert.equal(vazio.podeFechar,false);
+  perfilContexto="financeiro";
   const semPermissao=helpers.disponibilidadeAcoesEquipes(entries,new Set(["equipe-mista"]),"financeiro");
   assert.equal(semPermissao.podeAbrir,false);
   assert.equal(semPermissao.podeFechar,false);
   assert.equal(semPermissao.podeSelecionar,false);
+  const vetoGerencial=helpers.disponibilidadeAcoesEquipes(entries,new Set(["equipe-mista"]),"gerente");
+  assert.equal(vetoGerencial.podeFechar,false,"a permissão em lote deve respeitar o veto também para gestores");
+  assert.equal(vetoGerencial.podeAbrir,true,"o veto ao fechamento não muda a abertura");
   const ocupado=helpers.disponibilidadeAcoesEquipes(entries,new Set(["equipe-mista"]),"gerente",true);
   assert.equal(ocupado.podeAbrir,false);
   assert.equal(ocupado.podeFechar,false);
   assert.equal(helpers.totalFalhasFechamento({erros:1,bloqueados:2,falhas:[1,2,3]}),3,
     "erros e bloqueados já estão contabilizados no array falhas");
   assert.equal(helpers.totalFalhasFechamento({erros:2,bloqueados:1}),3);
+});
+
+test("fechamento na interface respeita negativas nas três matrizes de permissão",()=>{
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  let usuario={}, perfil="master_local", concessaoFinanceiro=false;
+  const ctx={user:()=>usuario,access:()=>({perfil}),tenant:()=>"empresa-a",
+    global:{IntegroAcesso:{pode:()=>concessaoFinanceiro}}};
+  const vm=require("node:vm");
+  const pode=vm.runInNewContext(source.slice(source.indexOf("  function temVetoAoFechamento("),
+    source.indexOf("  const num ="))+";podeGerir",ctx);
+  for(const cargo of ["master_local","gerente","supervisor"]){
+    perfil=cargo;
+    for(const veto of [{caixas:false},{"caixas.fechar":false},{caixas:{ver:false}},
+      {caixas:{fechar:false}},{caixas:{podeFecharCaixa:false}}]){
+      for(const origem of ["permissoesCargo","permissoes","permissoesUsuario"]){
+        usuario={permissoes:{caixas:{fechar:true}},[origem]:veto};
+        assert.equal(pode("fechar"),false,cargo+" "+origem);
+        assert.equal(pode("abrir"),true);
+      }
+    }
+    usuario={permissoes:{caixas:{ver:true}}};
+    assert.equal(pode("fechar"),true,"sem veto, mantém a política do servidor");
+  }
+  perfil="financeiro"; usuario={};
+  assert.equal(pode("fechar"),false);
+  concessaoFinanceiro=true;
+  assert.equal(pode("fechar"),true);
+  usuario={permissoesCargo:{caixas:{fechar:false}}};
+  assert.equal(pode("fechar"),false);
+  perfil="auditor";
+  assert.equal(pode("fechar"),false);
 });
 
 test("ações de Caixas dependem da conferência no servidor e calendário não é bloqueado pelo caixa selecionado",()=>{
