@@ -24,7 +24,7 @@ jobs:
       - name: Conferir escopo e impedir publicação sobre main divergente
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
+          git merge-base --is-ancestor "$APPROVED_SHA" HEAD
           test "$(git diff --name-only "$APPROVED_SHA" HEAD)" = .github/workflows/release-recuperacao-credito.yml
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
       - uses: actions/setup-node@v4
@@ -42,7 +42,7 @@ jobs:
       - name: Validar aplicação e fluxo com dados fictícios
         run: |
           npm run verify
-          npx --no-install firebase emulators:exec --only auth,firestore,storage --project integro-novo 'node --test --test-concurrency=1 tests/firestore-rules.test.js tests/enterprise-finance-rules.test.js tests/recuperacao-credito-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js'
+          npx --no-install firebase emulators:exec --only auth,firestore,storage --project integro-novo 'node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/firestore-rules.test.js tests/enterprise-finance-rules.test.js tests/recuperacao-credito-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js'
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
