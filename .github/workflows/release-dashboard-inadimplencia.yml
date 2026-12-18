@@ -1,0 +1,83 @@
+name: Publicar dashboard de inadimplência
+on:
+  push:
+    branches: [release/dashboard-inadimplencia-1218]
+    paths: [.github/workflows/release-dashboard-inadimplencia.yml]
+permissions:
+  contents: read
+concurrency:
+  group: integro-novo-recuperacao-credito
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      FIREBASE_PROJECT: integro-novo
+      BASE_SHA: 37b96dd97c768dcae28480b76b706c490c511f0e
+      APPROVED_SHA: 3ae7eb2aefc226e9d8633310359462f9eca03da0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - name: Conferir versão e escopo autorizados
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
+          test "$(git diff --name-only "$APPROVED_SHA" HEAD)" = .github/workflows/release-dashboard-inadimplencia.yml
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Validar o painel e o servidor com dados fictícios
+        run: |
+          npm ci
+          npm --prefix functions ci
+          npm run verify
+          npx --no-install firebase emulators:exec --only auth,firestore --project integro-novo 'node --test tests/recuperacao-credito-emulator.integration.test.js'
+      - name: Reconfirmar que main não mudou durante os testes
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Manter credencial fora da pasta pública
+        run: |
+          set -euo pipefail
+          auth_file="$(mktemp "$RUNNER_TEMP/integro-firebase-XXXXXX.json")"
+          mv "$GOOGLE_APPLICATION_CREDENTIALS" "$auth_file"
+          chmod 600 "$auth_file"
+          printf '%s\n' "GOOGLE_APPLICATION_CREDENTIALS=$auth_file" >> "$GITHUB_ENV"
+          printf '%s\n' "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$auth_file" >> "$GITHUB_ENV"
+          printf '%s\n' "GOOGLE_GHA_CREDS_PATH=$auth_file" >> "$GITHUB_ENV"
+      - name: Publicar somente a função autenticada atualizada
+        run: npx --no-install firebase deploy --only functions:transferirResponsabilidadeV27 --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Publicar o painel após confirmar o servidor
+        run: npx --no-install firebase deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Validar os dois arquivos publicados, sem consultar clientes
+        run: |
+          set -euo pipefail
+          for p in master-local.html js/modules/recuperacao-credito.js; do
+            out="$(mktemp)"
+            for attempt in 1 2 3 4; do
+              if curl -fsS --max-time 15 "https://integro-novo.web.app/$p?rc=$GITHUB_SHA-$attempt" -o "$out" &&
+                node -e 'const fs=require("node:fs");const n=s=>s.replace(/\r\n/g,"\n");if(n(fs.readFileSync(process.argv[1],"utf8"))!==n(fs.readFileSync(process.argv[2],"utf8")))process.exit(1)' "$p" "$out"; then
+                break
+              fi
+              if test "$attempt" = 4; then rm "$out"; exit 1; fi
+              sleep 5
+            done
+            rm "$out"
+            echo "CONFIRMADO: $p"
+          done
+      - name: Remover credencial temporária
+        if: always()
+        run: |
+          case "${GOOGLE_APPLICATION_CREDENTIALS:-}" in
+            "$RUNNER_TEMP"/integro-firebase-*.json) rm -f -- "$GOOGLE_APPLICATION_CREDENTIALS";;
+          esac
