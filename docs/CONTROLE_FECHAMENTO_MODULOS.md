@@ -854,3 +854,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Publicação autorizada apenas para este lote de Hosting, após testes. Não certifica aparelhos físicos, conciliação histórica ou os outros módulos.
 - Dependência direta da publicação: a auditoria no GitHub não iniciou com firebase-tools@latest, que agora exige Java 25. Os três jobs de emuladores passam a usar o Firebase CLI já travado pelo lockfile, compatível com Java 21; preservados todos os testes e escopos. Nenhum workflow de deploy, runtime de produção ou dependência do produto mudou.
 - O canal de prévia também falhava antes de publicar: a versão mais recente do CLI não aceita o Node 20 do Hosting. Prévia e produção passam a usar a mesma versão já travada (13.35.1), mantendo o projeto, verificação de índices e destino originais.
+
+### 18/12/2026 — Recuperação de Crédito: integração visual do primeiro lote
+- Em homologação: painel de Acordos integrado à tela Clientes do Master Local. Usa cabeçalho, botões e superfícies do painel, sem janela separada, com retorno à consulta.
+- Chromium com Auth e Firestore emulados: no Android simulado, o caso de R$120 entrou na fila sem alterar o caixa de R$400; no desktop, outra empresa não viu o mesmo caso. Retorno para Clientes verificado nos dois tamanhos. Nenhum dado real usado.
+- Publicação pendente: o lote completo depende de Functions, Firestore Rules e Hosting; não publicar só o HTML. Negociação e refinanciamento são etapas separadas.

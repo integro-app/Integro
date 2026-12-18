@@ -13,15 +13,30 @@
   const call=async (acao,params={})=>(await global.firebase.app().functions("southamerica-east1")
     .httpsCallable("transferirResponsabilidadeV27")({...params,__integroRota:"RECUPERACAO_CREDITO_V27",acao})).data;
   function mount(){
-    const modal=by("rcDialog"), pick=by("rcCliente"), reason=by("rcMotivo");
-    const candidateMore=by("rcCandidateMore"), status=by("rcStatus"), action=by("rcSubmit"), list=by("rcList"), more=by("rcMore"), help=by("rcSaldo");
-    if(!modal)return;
-    let key="", generation=0,cursor="", candidateCursor="", fetchingCandidates=false, busy=false, loading=false, candidates=new Map(), sent=new Set(),focusBefore=null;
+    const screen=by("clientes"), template=by("rcTemplate");
+    const panel=template?.content.firstElementChild?.cloneNode(true);
+    if(!panel||!screen)return;
+    const find=id=>panel.querySelector("#"+id);
+    const pick=find("rcCliente"), reason=find("rcMotivo");
+    const candidateMore=find("rcCandidateMore"), status=find("rcStatus"), action=find("rcSubmit"), list=find("rcList"), more=find("rcMore"), help=find("rcSaldo");
+    let key="", generation=0,cursor="", candidateCursor="", fetchingCandidates=false, busy=false, loading=false, candidates=new Map(), sent=new Set();
+    function syncTrigger(){
+      by("rcOpen")?.setAttribute("aria-expanded",String(!panel.hidden));
+    }
+    function close(){
+      if(panel.hidden)return;
+      panel.hidden=true;panel.remove();
+      delete screen.dataset.rcActive;
+      generation++;key="";busy=false;loading=false;fetchingCandidates=false;cursor="";candidateCursor="";sent.clear();candidates.clear();
+      list.replaceChildren();pick.replaceChildren();reason.value="";help.textContent="";tell("");
+      syncTrigger();
+    }
     const refreshAccess=()=>{
       const current=scope();
       const trigger=by("rcOpen");
       if(trigger)trigger.hidden=!current;
-      if(modal.open && current!==key)modal.close();
+      if(!panel.hidden && (current!==key || !screen.classList.contains("active")))close();
+      if(!panel.hidden)syncTrigger();
     };
     const tell=(msg)=>{status.textContent=msg;};
     function option(value,label){
@@ -33,8 +48,9 @@
       action.disabled=busy||!item||text(reason.value).length<3;
     }
     function hydrate(){
-      pick.replaceChildren(option("",candidates.size?"Selecione um cliente":"Nenhum inadimplente disponível nesta lista"),
+      pick.replaceChildren(option("",candidates.size?"Selecione um cliente":"Sem clientes para encaminhar"),
         ...[...candidates].map(([id,c])=>option(id,text(c.nome)||"Cliente")));
+      pick.disabled=!candidates.size;
       refreshForm();
     }
     async function loadCandidates(reset=false){
@@ -42,7 +58,7 @@
       const view=generation;
       if(reset){candidateCursor="";candidates.clear();}
       fetchingCandidates=true;candidateMore.disabled=true;
-      if(reset)pick.replaceChildren(option("","Carregando inadimplentes…"));
+      if(reset){pick.disabled=true;pick.replaceChildren(option("","Carregando inadimplentes…"));}
       try{
         const res=await call("CANDIDATOS",{cursor:candidateCursor});
         if(view!==generation||key!==scope())return;
@@ -54,9 +70,9 @@
       finally{if(view===generation){fetchingCandidates=false;candidateMore.disabled=false;}}
     }
     function card(item){
-      const node=doc.createElement("article");node.className="section-card";node.dataset.rcCase=item.id;
+      const node=doc.createElement("article");node.className="rc-case integro-shared-surface";node.dataset.rcCase=item.id;
       const title=doc.createElement("strong");title.textContent=item.clienteNome||"Cliente";
-      const amount=doc.createElement("p");amount.textContent=money(item.saldoDevedorCentavos)+" em aberto · "+item.parcelasVencidas+" parcela(s) vencida(s)";
+      const amount=doc.createElement("p");amount.textContent=money(item.saldoDevedorCentavos)+" em aberto · "+item.parcelasVencidas+(item.parcelasVencidas===1?" parcela vencida":" parcelas vencidas");
       const detail=doc.createElement("p");detail.textContent="A negociar · "+item.diaEncaminhamento+(item.vendedorNome?" · Origem: "+item.vendedorNome:"");
       const note=doc.createElement("p");note.textContent=item.motivo;
       node.append(title,amount,detail,note);
@@ -82,23 +98,30 @@
     }
     global.IntegroRecuperacaoCredito=Object.freeze({atualizarAcesso:refreshAccess});
     doc.addEventListener("click",event=>{
-      if(!event.target.closest?.("#rcOpen"))return;
+      if(event.target.closest?.("#rcClose")){
+        close();
+        by("rcOpen")?.focus();
+        return;
+      }
+      if(!event.target.closest?.("#rcOpen")||!panel.hidden||!screen.classList.contains("active"))return;
       key=scope();
-      if(!key||modal.open)return;
-      focusBefore=doc.activeElement;sent=new Set();tell("");more.hidden=true;candidateMore.hidden=true;
-      modal.showModal();pick.focus();void load(true);void loadCandidates(true);
+      const surface=screen.querySelector(":scope > .section-card");
+      if(!key||!surface)return;
+      surface.append(panel);
+      tell("");more.hidden=true;candidateMore.hidden=true;
+      panel.hidden=false;screen.dataset.rcActive="true";syncTrigger();
+      find("rcTitle").focus();
+      void load(true);void loadCandidates(true);
     });
-    modal.addEventListener("close",()=>{
-      generation++;key="";busy=false;loading=false;fetchingCandidates=false;cursor="";candidateCursor="";sent=new Set();candidates.clear();
-      list.replaceChildren();pick.replaceChildren();reason.value="";tell("");
-      if(focusBefore?.isConnected)focusBefore.focus();
+    new global.MutationObserver(refreshAccess).observe(screen,{attributes:true,attributeFilter:["class"]});
+    doc.addEventListener("integro-tela-alterada",event=>{
+      if(event.detail?.tela!=="clientes")close();
     });
-    by("rcClose").addEventListener("click",()=>modal.close());
     pick.addEventListener("change",refreshForm);
     reason.addEventListener("input",refreshForm);
     more.addEventListener("click",()=>load());
     candidateMore.addEventListener("click",()=>loadCandidates());
-    by("rcForm").addEventListener("submit",async e=>{
+    find("rcForm").addEventListener("submit",async e=>{
       e.preventDefault();
       const item=candidates.get(pick.value), id=pick.value, view=generation;
       if(busy||!item||key!==scope())return;

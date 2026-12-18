@@ -2487,6 +2487,22 @@ body.integro-data-refreshing .section-card{
   #clientes .clientes-module-tab:hover{background:#fff!important;color:#071a33!important;}
   #clientes .clientes-module-tab.active{background:#fff!important;color:#071a33!important;box-shadow:0 4px 12px rgba(15,23,42,.09)!important;}
   #clientes .clientes-module-tab .material-symbols-outlined{color:#ff8500;font-size:18px!important;}
+  #clientes #rcOpen[hidden],#clientes #rcPanel [hidden],#clientes #rcPanel[hidden]{display:none!important;}
+  #clientes[data-rc-active]>.clientes-section-card>:not(.clientes-page-header):not(.clientes-module-nav):not(#rcPanel),
+  #clientes[data-rc-active] .clientes-page-actions{display:none!important;}
+  #rcPanel{min-width:0;overflow-wrap:anywhere;}
+  #rcPanel h3,#rcPanel h4{margin:0 0 .45rem;}
+  #rcPanel #rcList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;}
+  #rcPanel #rcForm,#rcPanel .rc-case{display:grid;gap:8px;padding:14px;min-width:0;border:1px solid var(--line,#dbe4ef);border-radius:14px;}
+  #rcPanel #rcForm{margin-top:12px;}
+  #rcPanel select,#rcPanel textarea{width:100%;min-width:0;}
+  #rcPanel .rc-case p{margin:0;}
+  #rcPanel #rcMore{margin-top:12px;}
+  #rcPanel #rcStatus:empty{margin:0;}
+  #rcPanel .mlc-client-label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
+  #rcPanel .mlc-client-label small{flex-basis:100%;}
+  @media(max-width:600px){#clientes .clientes-page-actions{flex-wrap:wrap;}
+    #clientes #rcOpen,#rcForm .primary-btn{width:100%;min-height:44px;}}
   #clientes .clientes-module-nav-spacer,#clientes .clientes-module-create{display:none!important;}
   #clientes #clientesEmpresaMasterArea{display:flex;flex-direction:column;min-height:0;}
   #clientes .clientes-master-resumo{order:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px;}
@@ -2828,25 +2844,33 @@ body.integro-data-refreshing .section-card{
           <div id="usuariosContador" class="usuarios-table-footer">0 usuários exibidos</div>
         </div>
       </section>
-<dialog id="rcDialog" aria-labelledby="rcTitle" style="width:min(94vw,720px);max-height:88vh;overflow:auto;padding:1rem;border:0;border-radius:16px;color:#172033;background:#fff">
-  <div class="section-header">
-    <h2 id="rcTitle">Recuperação de Crédito · Acordos</h2>
-    <button class="ghost-btn" id="rcClose" type="button" aria-label="Fechar Acordos">Fechar</button>
-  </div>
-  <form id="rcForm">
-    <fieldset style="display:grid;gap:.65rem;padding:.7rem">
-      <legend>Encaminhar inadimplente</legend>
-      <label for="rcCliente">Cliente</label><select id="rcCliente" required style="min-width:0;max-width:100%"></select>
-      <button id="rcCandidateMore" class="ghost-btn" type="button" hidden>Carregar mais clientes</button>
-      <label for="rcMotivo">Motivo ou observação</label><textarea id="rcMotivo" required minlength="3" maxlength="500" rows="2"></textarea>
-      <small id="rcSaldo"></small>
-      <button id="rcSubmit" class="primary-btn" type="submit" disabled>Encaminhar para Acordos</button>
-    </fieldset>
-  </form>
-  <p id="rcStatus" role="status" aria-live="polite"></p>
-  <h3>Fila de acordos</h3><div id="rcList" style="display:grid;gap:.65rem"></div>
-  <button id="rcMore" class="ghost-btn" type="button" hidden>Carregar mais</button>
-</dialog>
+<template id="rcTemplate">
+          <section id="rcPanel" aria-labelledby="rcTitle" hidden>
+            <div class="mlc-client-label">
+              <h3 id="rcTitle" tabindex="-1">Recuperação de Crédito</h3>
+              <button id="rcClose" class="ghost-btn" type="button"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Voltar para Clientes</button>
+              <small>Encaminhe inadimplentes e acompanhe os casos em Acordos.</small>
+            </div>
+            <form id="rcForm" class="integro-shared-surface">
+              <h4>Encaminhar inadimplente</h4>
+              <label for="rcCliente">Cliente</label>
+              <select id="rcCliente" required disabled></select>
+              <button id="rcCandidateMore" class="ghost-btn" type="button" hidden>Carregar mais clientes</button>
+              <label for="rcMotivo">Motivo ou observação</label>
+              <textarea id="rcMotivo" required minlength="3" maxlength="500" rows="2" aria-describedby="rcSaldo" placeholder="Ex.: parou de responder às cobranças"></textarea>
+              <small id="rcSaldo"></small>
+              <div class="integro-shared-actions">
+                <button id="rcSubmit" class="primary-btn" type="submit" disabled>Encaminhar para Acordos</button>
+              </div>
+            </form>
+            <p id="rcStatus" role="status" aria-live="polite"></p>
+            <section aria-labelledby="rcListTitle">
+              <h4 id="rcListTitle">Fila de acordos</h4>
+              <div id="rcList" aria-live="polite"></div>
+              <button id="rcMore" class="ghost-btn" type="button" hidden>Carregar mais casos</button>
+            </section>
+          </section>
+</template>
 <section id="clientes" class="screen clientes-standardized integro-shared-screen">
         <div class="section-card clientes-section-card integro-shared-surface" data-integro-ui-component="surface">
           <div class="section-header clientes-page-header integro-shared-header">
@@ -11352,7 +11376,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(header){
       header.hidden = false;
       header.classList.add("clientes-page-header", "integro-shared-header");
-      header.innerHTML = `<div><h2>Clientes</h2></div><div class="clientes-page-actions integro-shared-actions"><button class="ghost-btn" id="rcOpen" type="button" hidden>Recuperação de Crédito</button><button class="primary-btn clientes-header-create" type="button" onclick="navegarModuloClientesMasterLocal('adicionarCliente')"><span class="material-symbols-outlined">person_add</span> Criar cliente</button></div>`;
+      header.innerHTML = `<div><h2>Clientes</h2></div><div class="clientes-page-actions integro-shared-actions"><button class="ghost-btn" id="rcOpen" type="button" aria-expanded="false" aria-controls="rcPanel" hidden><span class="material-symbols-outlined" aria-hidden="true">assignment_late</span> Recuperação de Crédito</button><button class="primary-btn clientes-header-create" type="button" onclick="navegarModuloClientesMasterLocal('adicionarCliente')"><span class="material-symbols-outlined">person_add</span> Criar cliente</button></div>`;
       window.IntegroRecuperacaoCredito?.atualizarAcesso();
     }
 
@@ -25512,7 +25536,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261217"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261218-layout-clientes"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&fechamento=20261217"></script>
   <script id="integro-caixas-premium-bridge">
   (function(){
