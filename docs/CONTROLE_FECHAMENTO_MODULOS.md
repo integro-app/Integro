@@ -869,3 +869,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Em homologação: total do saldo em aberto e contagem dos clientes encaminhados no mesmo cartão, sem depender da página de resultados. Propostas e acordos efetivados aparecem como indisponíveis até existir o fluxo de registro.
 - Busca pelo nome sem distinção de acentos, filtros de saldo mínimo e parcelas vencidas e cartões com cliente, origem, valor, vencimentos, data e observação. O servidor lista e agrega exclusivamente para o Master Local da empresa autenticada.
 - Os indicadores cobrem a fila de recuperação, não os inadimplentes ainda não encaminhados nem a parcela vencida isoladamente. Este lote não muda o caixa, o encaminhamento nem as regras de acesso.
+
+### 18/12/2026 — Dashboard de inadimplência publicado
+- Publicação autorizada do painel de Recuperação de Crédito. Somente a callable existente transferirResponsabilidadeV27 e o Hosting foram publicados, nessa ordem, pelo GitHub Actions 50412563403.
+- 1.054 regressões e 4 testes específicos no emulador passaram. Os dois arquivos públicos correspondem à versão homologada após normalizar finais de linha. Nenhum saldo, registro real, regra de Firestore ou índice foi alterado.
+- Indicadores de propostas e acordos efetivados seguem indisponíveis até a implantação dos respectivos registros.
