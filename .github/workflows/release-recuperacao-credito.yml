@@ -1,0 +1,112 @@
+name: Publicar Recuperação de Crédito
+on:
+  push:
+    branches: [release/recuperacao-credito-1218]
+    paths: [.github/workflows/release-recuperacao-credito.yml]
+permissions:
+  contents: read
+concurrency:
+  group: integro-novo-recuperacao-credito
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      FIREBASE_PROJECT: integro-novo
+      BASE_SHA: 3b75f153e7be85f22ac65393dcf3ff055df27d97
+      APPROVED_SHA: f4f7daf2da25bee360994bc58e55b476e2bd0bf5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - name: Conferir escopo e impedir publicação sobre main divergente
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
+          test "$(git diff --name-only "$APPROVED_SHA" HEAD)" = .github/workflows/release-recuperacao-credito.yml
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Instalar dependências travadas
+        run: |
+          npm ci
+          npm --prefix functions ci
+      - name: Validar aplicação e fluxo com dados fictícios
+        run: |
+          npm run verify
+          npx --no-install firebase emulators:exec --only auth,firestore,storage --project integro-novo 'node --test --test-concurrency=1 tests/firestore-rules.test.js tests/enterprise-finance-rules.test.js tests/recuperacao-credito-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js'
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Manter credencial fora da pasta pública
+        run: |
+          set -euo pipefail
+          auth_file="$(mktemp "$RUNNER_TEMP/integro-firebase-XXXXXX.json")"
+          mv "$GOOGLE_APPLICATION_CREDENTIALS" "$auth_file"
+          chmod 600 "$auth_file"
+          printf '%s\n' "GOOGLE_APPLICATION_CREDENTIALS=$auth_file" >> "$GITHUB_ENV"
+          printf '%s\n' "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$auth_file" >> "$GITHUB_ENV"
+          printf '%s\n' "GOOGLE_GHA_CREDS_PATH=$auth_file" >> "$GITHUB_ENV"
+      - name: Confirmar a base ativa do Firestore sem acessar clientes
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+          git fetch --no-tags origin "$BASE_SHA"
+          node <<'JS'
+          const {GoogleAuth} = require('./functions/node_modules/google-auth-library');
+          const {execFileSync} = require('node:child_process');
+          const {readFileSync} = require('node:fs');
+          const base = 'https://firebaserules.googleapis.com/v1/';
+          const norm = str => String(str??'').replace(/\r\n/g,'\n');
+          (async () => {
+            const auth = new GoogleAuth({scopes:['https://www.googleapis.com/auth/cloud-platform']});
+            const api = await auth.getClient();
+            const {data:release} = await api.request({url:base+'projects/integro-novo/releases/cloud.firestore'});
+            const {data:ruleset} = await api.request({url:base+release.rulesetName});
+            const allowed = [
+              execFileSync('git',['show',process.env.BASE_SHA+':firestore.rules'],{encoding:'utf8'}),
+              readFileSync('firestore.rules','utf8')
+            ].map(norm);
+            if (!ruleset.source?.files?.some(f => allowed.includes(norm(f.content)))) {
+              throw new Error('As regras ativas são diferentes da base aprovada. Publicação abortada antes de alterações.');
+            }
+            console.log('Base ativa do Firestore conferida.');
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          JS
+      - name: Confirmar índices existentes sem alterá-los
+        env:
+          INTEGRO_INDEX_VERIFY_ONLY: '1'
+        run: node scripts/deploy-tenant-indexes-rest.mjs
+      - name: Publicar proteções de vendas, transferências e caixa
+        run: |
+          npx --no-install firebase deploy --only functions:registrarVendaOperacional,functions:registrarPagamentoOperacional,functions:registrarNaoPagamentoOperacional,functions:corrigirBaixaCobrancaOperacional,functions:decidirVendaComSaldoV27,functions:decidirTransferenciaClienteV27,functions:conferirCaixaOperacional,functions:fecharCaixaOperacional --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Publicar e confirmar regras do Firestore
+        run: node scripts/deploy-m02-firestore-rules-rest.mjs
+      - name: Publicar a rota autenticada de recuperação
+        run: npx --no-install firebase deploy --only functions:transferirResponsabilidadeV27 --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Liberar painel no Hosting após o servidor
+        run: npx --no-install firebase deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Conferir arquivos públicos publicados sem acessar dados de clientes
+        run: |
+          set -euo pipefail
+          for path in master-local.html js/modules/recuperacao-credito.js; do
+            out="$(mktemp)"
+            curl -fsS --retry 3 "https://integro-novo.web.app/$path?release=${GITHUB_SHA}" -o "$out"
+            cmp "$path" "$out"
+            rm "$out"
+            echo "CONFIRMADO: $path"
+          done
+      - name: Remover credencial temporária
+        if: always()
+        run: |
+          case "${GOOGLE_APPLICATION_CREDENTIALS:-}" in
+            "$RUNNER_TEMP"/integro-firebase-*.json) rm -f -- "$GOOGLE_APPLICATION_CREDENTIALS";;
+          esac
