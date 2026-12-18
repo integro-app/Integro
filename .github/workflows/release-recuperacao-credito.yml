@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 5
       - name: Conferir escopo e impedir publicação sobre main divergente
         run: |
           set -euo pipefail
@@ -42,7 +42,7 @@ jobs:
       - name: Validar aplicação e fluxo com dados fictícios
         run: |
           npm run verify
-          npx --no-install firebase emulators:exec --only auth,firestore,storage --project integro-novo 'node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/firestore-rules.test.js tests/enterprise-finance-rules.test.js tests/recuperacao-credito-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js'
+          npx --no-install firebase emulators:exec --only auth,firestore,storage --project integro-novo 'node --test --test-concurrency=1 tests/firestore-rules.test.js tests/enterprise-finance-rules.test.js && node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/recuperacao-credito-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js'
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
