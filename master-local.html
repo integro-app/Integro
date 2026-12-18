@@ -2490,6 +2490,7 @@ body.integro-data-refreshing .section-card{
   #clientes #rcOpen[hidden],#clientes #rcPanel [hidden],#clientes #rcPanel[hidden]{display:none!important;}
   #clientes[data-rc-active]>.clientes-section-card>:not(.clientes-page-header):not(.clientes-module-nav):not(#rcPanel),
   #clientes[data-rc-active] .clientes-page-actions{display:none!important;}
+  #clientes[data-rc-active]>.clientes-section-card{height:auto!important;max-height:none!important;align-self:start;}
   #rcPanel{min-width:0;overflow-wrap:anywhere;}
   #rcPanel h3,#rcPanel h4{margin:0 0 .45rem;}
   #rcPanel #rcList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;}
@@ -2497,6 +2498,25 @@ body.integro-data-refreshing .section-card{
   #rcPanel #rcForm{margin-top:12px;}
   #rcPanel select,#rcPanel textarea{width:100%;min-width:0;}
   #rcPanel .rc-case p{margin:0;}
+  #rcPanel .rc-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0;}
+  #rcPanel .rc-kpis .clientes-kpi-card{grid-template-columns:38px minmax(0,1fr);}
+  #rcPanel svg{width:20px;height:20px;flex:none;}
+  #rcPanel .rc-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:10px 0 12px;align-items:end;}
+  #rcPanel .rc-toolbar input,#rcPanel .rc-filters input,#rcPanel .rc-filters select{width:100%;min-width:0;}
+  #rcPanel .rc-toolbar label,#rcPanel .rc-filters label{display:grid;gap:5px;min-width:0;}
+  #rcPanel .rc-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:10px;padding:12px;margin-bottom:14px;border:1px solid var(--line,#dbe4ef);border-radius:14px;align-items:end;}
+  #rcPanel .rc-case header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  #rcPanel .rc-case h5{font-size:16px;margin:0;}
+  #rcPanel .rc-case-meta{font-size:13px;color:#526780;}
+  #rcPanel .rc-case-value{font-weight:850;}
+  #rcPanel #rcListMessage:not(:empty){margin:0 0 10px;padding:12px;border:1px solid var(--line,#dbe4ef);border-radius:12px;}
+  #rcPanel #rcForward{margin:18px 0;}
+  #rcPanel #rcForward summary{cursor:pointer;font-weight:800;}
+  @media(max-width:840px){#rcPanel .rc-kpis{grid-template-columns:1fr;}
+    #rcPanel .rc-kpis .clientes-kpi-card{min-height:86px;}
+    #rcPanel .rc-toolbar{grid-template-columns:1fr 1fr;}
+    #rcPanel .rc-toolbar label{grid-column:1/-1;}
+    #rcPanel .rc-filters{grid-template-columns:1fr;}}
   #rcPanel #rcMore{margin-top:12px;}
   #rcPanel #rcStatus:empty{margin:0;}
   #rcPanel .mlc-client-label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
@@ -2848,11 +2868,26 @@ body.integro-data-refreshing .section-card{
           <section id="rcPanel" aria-labelledby="rcTitle" hidden>
             <div class="mlc-client-label">
               <h3 id="rcTitle" tabindex="-1">Recuperação de Crédito</h3>
-              <button id="rcClose" class="ghost-btn" type="button"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Voltar para Clientes</button>
+              <button id="rcClose" class="ghost-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg> Voltar para Clientes</button>
               <small>Encaminhe inadimplentes e acompanhe os casos em Acordos.</small>
             </div>
+            <div class="rc-kpis" aria-label="Indicadores da fila de Recuperação" aria-live="polite">
+              <article class="clientes-kpi-card integro-tone-orange">
+                <div class="clientes-kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-3m-6 0a3 3 0 0 1 6 0v2H9V4zm3 5v4m0 3h.01"/></svg></div>
+                <div class="clientes-kpi-content"><small>Inadimplência em recuperação</small><strong id="rcTotal">—</strong><span id="rcCount">Clientes encaminhados</span></div>
+              </article>
+              <article class="clientes-kpi-card integro-tone-blue">
+                <div class="clientes-kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6V3zm8 0v5h4M9 12h6m-6 4h6"/></svg></div>
+                <div class="clientes-kpi-content"><small>Propostas de acordo</small><strong id="rcProposals">—</strong><span id="rcProposalsHint">Registro ainda não disponível</span></div>
+              </article>
+              <article class="clientes-kpi-card integro-tone-green">
+                <div class="clientes-kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zm-13 0 3 3 5-6"/></svg></div>
+                <div class="clientes-kpi-content"><small>Acordos efetivados</small><strong id="rcAgreements">—</strong><span id="rcAgreementsHint">Registro ainda não disponível</span></div>
+              </article>
+            </div>
+            <details id="rcForward">
+              <summary>Encaminhar inadimplente</summary>
             <form id="rcForm" class="integro-shared-surface">
-              <h4>Encaminhar inadimplente</h4>
               <label for="rcCliente">Cliente</label>
               <select id="rcCliente" required disabled></select>
               <button id="rcCandidateMore" class="ghost-btn" type="button" hidden>Carregar mais clientes</button>
@@ -2863,9 +2898,23 @@ body.integro-data-refreshing .section-card{
                 <button id="rcSubmit" class="primary-btn" type="submit" disabled>Encaminhar para Acordos</button>
               </div>
             </form>
+            </details>
             <p id="rcStatus" role="status" aria-live="polite"></p>
             <section aria-labelledby="rcListTitle">
               <h4 id="rcListTitle">Fila de acordos</h4>
+              <form id="rcSearchForm">
+                <div class="rc-toolbar">
+                  <label for="rcSearch">Buscar cliente<input id="rcSearch" type="search" maxlength="100" autocomplete="off" placeholder="Nome do cliente"></label>
+                  <button class="ghost-btn" id="rcFilterToggle" type="button" aria-controls="rcFilters" aria-expanded="false">Filtros</button>
+                  <button class="primary-btn" type="submit">Buscar</button>
+                </div>
+                <div class="rc-filters" id="rcFilters" hidden>
+                  <label for="rcMin">Saldo em aberto a partir de (R$)<input id="rcMin" inputmode="decimal" type="text" maxlength="16" placeholder="0,00"></label>
+                  <label for="rcParcelFilter">Parcelas vencidas<select id="rcParcelFilter"><option value="0">Qualquer quantidade</option><option value="2">2 ou mais</option><option value="3">3 ou mais</option><option value="5">5 ou mais</option></select></label>
+                  <button class="ghost-btn" id="rcClearFilters" type="button">Limpar filtros</button>
+                </div>
+              </form>
+              <p id="rcListMessage" role="status"></p>
               <div id="rcList" aria-live="polite"></div>
               <button id="rcMore" class="ghost-btn" type="button" hidden>Carregar mais casos</button>
             </section>
@@ -25536,7 +25585,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261218-layout-clientes"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261218-dashboard"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&fechamento=20261217"></script>
   <script id="integro-caixas-premium-bridge">
   (function(){

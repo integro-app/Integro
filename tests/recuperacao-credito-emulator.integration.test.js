@@ -83,3 +83,38 @@ test("vendas simultâneas do cliente exigem revisão explícita",async()=>{
  await assert.rejects(recovery.executar(data(f.client),a),denied("failed-precondition"));
  assert.equal((await f.saleRef.get()).data().status,"ATIVA");
 });
+test("painel: soma a fila inteira, filtra além da primeira página e não revela origem de outra empresa",async()=>{
+ const scope={auth:{uid:"rc-dashboard-master"}}, org="rc-dashboard-org";
+ await col("usuarios",scope.auth.uid).set({authUid:scope.auth.uid,cargoChave:"master_local",
+   clientePlataformaId:org,ativo:true,acessoLiberado:true,status:"ATIVO"});
+ const batch=db.batch();
+ for(let i=0;i<80;i++){
+   batch.set(col("recuperacao_credito","dash-"+String(i).padStart(3,"0")),{
+     clientePlataformaId:org,clienteNome:i===77?"João do Sul":"Cliente "+i,
+     saldoDevedorCentavos:i===77?24550:10000,clienteId:"dash-cliente-"+i,parcelasVencidas:i===77?3:1,
+     equipeOrigemId:i===77?"dash-team":"",vendedorOrigemAuthUid:i===77?"dash-vendedor-fora":"",
+     status:"A_NEGOCIAR",diaEncaminhamento:"2026-12-17"
+   });
+ }
+ batch.set(col("equipes","dash-team"),{clientePlataformaId:org,nome:"Equipe Sul"});
+ batch.set(col("usuarios","dash-vendedor-fora"),{clientePlataformaId:foreign,nome:"Não revelar"});
+ await batch.commit();
+ const summary=await recovery.executar({acao:"RESUMO"},scope);
+ assert.deepEqual(summary,{clientes:80,saldoCentavos:814550,propostas:null,efetivados:null});
+ assert.deepEqual(await recovery.executar({acao:"RESUMO"},b),{clientes:0,saldoCentavos:0,propostas:null,efetivados:null});
+ await assert.rejects(recovery.executar({acao:"RESUMO"},seller),denied("permission-denied"));
+ const normal=await recovery.executar({acao:"LISTAR"},scope);
+ assert.equal(normal.itens.length,24);
+ assert.ok(normal.cursor);
+ const filters={acao:"LISTAR",busca:"joao",minimoCentavos:15000,minimoParcelas:2};
+ const first=await recovery.executar(filters,scope);
+ assert.equal(first.itens.length,0);
+ assert.ok(first.cursor);
+ const match=await recovery.executar({...filters,cursor:first.cursor},scope);
+ assert.equal(match.itens.length,1);
+ assert.equal(match.itens[0].clienteNome,"João do Sul");
+ assert.equal(match.itens[0].equipeNome,"Equipe Sul");
+ assert.equal(match.itens[0].vendedorNome,"");
+ assert.equal(match.cursor,"");
+ await assert.rejects(recovery.executar({acao:"LISTAR",minimoCentavos:2.5},scope),denied("invalid-argument"));
+});

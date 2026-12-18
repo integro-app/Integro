@@ -19,7 +19,44 @@
     const find=id=>panel.querySelector("#"+id);
     const pick=find("rcCliente"), reason=find("rcMotivo");
     const candidateMore=find("rcCandidateMore"), status=find("rcStatus"), action=find("rcSubmit"), list=find("rcList"), more=find("rcMore"), help=find("rcSaldo");
+    const search=find("rcSearch"), min=find("rcMin"), installments=find("rcParcelFilter"), filters=find("rcFilters"), toggle=find("rcFilterToggle");
+    const listMessage=find("rcListMessage"), total=find("rcTotal"), count=find("rcCount"), forward=find("rcForward");
     let key="", generation=0,cursor="", candidateCursor="", fetchingCandidates=false, busy=false, loading=false, candidates=new Map(), sent=new Set();
+    let listRequest=0, summaryRequest=0, activeFilters={};
+    const integer=n=>n.toLocaleString("pt-BR");
+    const brDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||"")?value.split("-").reverse().join("/"):"";
+    function setFilters(open){
+      filters.hidden=!open;
+      toggle.setAttribute("aria-expanded",String(open));
+    }
+    function resetFilters(){
+      search.value="";min.value="";installments.value="0";activeFilters={};
+      min.setCustomValidity("");setFilters(false);
+    }
+    function cents(value){
+      if(!value)return 0;
+      if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(value))return null;
+      const [reais,frac=""]=value.replace(/\./g,"").split(",");
+      const result=Number(reais)*100+Number(frac.padEnd(2,"0"));
+      return Number.isSafeInteger(result)?result:null;
+    }
+    async function loadSummary(){
+      const view=generation, request=++summaryRequest;
+      total.textContent="—";count.textContent="Carregando total da fila…";
+      try{
+        const res=await call("RESUMO");
+        if(view!==generation||request!==summaryRequest||key!==scope())return;
+        total.textContent=money(res.saldoCentavos);
+        count.textContent=integer(res.clientes)+(res.clientes===1?" cliente encaminhado":" clientes encaminhados");
+        for(const [element,field] of [["rcProposals","propostas"],["rcAgreements","efetivados"]]){
+          const value=res[field];
+          find(element).textContent=Number.isSafeInteger(value)?integer(value):"—";
+          find(element+"Hint").textContent=Number.isSafeInteger(value)?"Total registrado":"Registro ainda não disponível";
+        }
+      }catch(e){
+        if(view===generation&&request===summaryRequest&&key===scope())count.textContent="Total indisponível. Use Buscar para tentar novamente.";
+      }
+    }
     function syncTrigger(){
       by("rcOpen")?.setAttribute("aria-expanded",String(!panel.hidden));
     }
@@ -29,6 +66,7 @@
       delete screen.dataset.rcActive;
       generation++;key="";busy=false;loading=false;fetchingCandidates=false;cursor="";candidateCursor="";sent.clear();candidates.clear();
       list.replaceChildren();pick.replaceChildren();reason.value="";help.textContent="";tell("");
+      resetFilters();forward.open=false;listMessage.textContent="";total.textContent="—";
       syncTrigger();
     }
     const refreshAccess=()=>{
@@ -70,31 +108,43 @@
       finally{if(view===generation){fetchingCandidates=false;candidateMore.disabled=false;}}
     }
     function card(item){
-      const node=doc.createElement("article");node.className="rc-case integro-shared-surface";node.dataset.rcCase=item.id;
-      const title=doc.createElement("strong");title.textContent=item.clienteNome||"Cliente";
-      const amount=doc.createElement("p");amount.textContent=money(item.saldoDevedorCentavos)+" em aberto · "+item.parcelasVencidas+(item.parcelasVencidas===1?" parcela vencida":" parcelas vencidas");
-      const detail=doc.createElement("p");detail.textContent="A negociar · "+item.diaEncaminhamento+(item.vendedorNome?" · Origem: "+item.vendedorNome:"");
-      const note=doc.createElement("p");note.textContent=item.motivo;
-      node.append(title,amount,detail,note);
+      const create=(tag,value,cls)=>{
+        const element=doc.createElement(tag);
+        element.textContent=value;
+        if(cls)element.className=cls;
+        return element;
+      };
+      const node=create("article","","rc-case integro-shared-surface");node.dataset.rcCase=item.id;
+      const header=create("header","",null);
+      header.append(create("h5",item.clienteNome||"Cliente"),create("small","A negociar","rc-case-meta"));
+      const amount=create("p",money(item.saldoDevedorCentavos)+" em aberto","rc-case-value");
+      const origin=create("p","Equipe: "+(item.equipeNome||"Não registrada")+" · Vendedor: "+(item.vendedorNome||"Não registrado"),"rc-case-meta");
+      const date=brDate(item.diaEncaminhamento);
+      const detail=create("p",integer(item.parcelasVencidas)+(item.parcelasVencidas===1?" parcela vencida":" parcelas vencidas")+(date?" · Encaminhado em "+date:""),"rc-case-meta");
+      node.append(header,amount,origin,detail);
+      if(item.motivo)node.append(create("p","Observação: "+item.motivo));
       return node;
     }
     async function load(reset=false){
-      if(loading)return;
-      const view=generation;
-      if(reset){cursor="";list.replaceChildren();}
-      loading=true;more.disabled=true;
-      if(reset)list.textContent="Carregando fila…";
+      if(loading&&!reset)return;
+      const view=generation, request=++listRequest;
+      if(reset){cursor="";list.replaceChildren();more.hidden=true;}
+      loading=true;more.disabled=true;list.setAttribute("aria-busy","true");
+      listMessage.textContent=reset?"Carregando fila…":"Buscando mais casos…";
       try{
-        const res=await call("LISTAR",{cursor});
-        if(view!==generation||key!==scope())return;
+        const res=await call("LISTAR",{...activeFilters,cursor});
+        if(view!==generation||request!==listRequest||key!==scope())return;
         cursor=res.cursor||"";
-        if(reset)list.replaceChildren();
         for(const item of res.itens||[])list.append(card(item));
-        if(!list.children.length)list.textContent="Nenhum caso na fila de acordos.";
+        const filtered=Object.values(activeFilters).some(Boolean);
+        listMessage.textContent=list.children.length?"":cursor?"Nenhum resultado nesta página. Busque mais casos.":
+          filtered?"Nenhum caso com essa busca ou filtros.":"Nenhum caso na fila de acordos.";
         more.hidden=!cursor;
       }catch(e){
-        if(view===generation&&key===scope())list.textContent=text(e.message)||"Não foi possível abrir a fila.";
-      }finally{if(view===generation){loading=false;more.disabled=false;}}
+        if(view===generation&&request===listRequest&&key===scope())listMessage.textContent=text(e.message)||"Não foi possível abrir a fila.";
+      }finally{
+        if(view===generation&&request===listRequest){loading=false;more.disabled=false;list.removeAttribute("aria-busy");}
+      }
     }
     global.IntegroRecuperacaoCredito=Object.freeze({atualizarAcesso:refreshAccess});
     doc.addEventListener("click",event=>{
@@ -111,7 +161,7 @@
       tell("");more.hidden=true;candidateMore.hidden=true;
       panel.hidden=false;screen.dataset.rcActive="true";syncTrigger();
       find("rcTitle").focus();
-      void load(true);void loadCandidates(true);
+      void loadSummary();void load(true);void loadCandidates(true);
     });
     new global.MutationObserver(refreshAccess).observe(screen,{attributes:true,attributeFilter:["class"]});
     doc.addEventListener("integro-tela-alterada",event=>{
@@ -120,6 +170,20 @@
     pick.addEventListener("change",refreshForm);
     reason.addEventListener("input",refreshForm);
     more.addEventListener("click",()=>load());
+    toggle.addEventListener("click",()=>setFilters(filters.hidden));
+    min.addEventListener("input",()=>min.setCustomValidity(""));
+    find("rcClearFilters").addEventListener("click",()=>{
+      resetFilters();void load(true);search.focus();
+    });
+    find("rcSearchForm").addEventListener("submit",event=>{
+      event.preventDefault();
+      const minimoCentavos=cents(text(min.value));
+      if(minimoCentavos===null){
+        setFilters(true);min.setCustomValidity("Informe um valor como 150 ou 150,50.");min.reportValidity();return;
+      }
+      activeFilters={busca:text(search.value),minimoCentavos,minimoParcelas:Number(installments.value)};
+      void loadSummary();void load(true);
+    });
     candidateMore.addEventListener("click",()=>loadCandidates());
     find("rcForm").addEventListener("submit",async e=>{
       e.preventDefault();
@@ -131,7 +195,7 @@
         if(view!==generation||key!==scope())return;
         sent.add(id);candidates.delete(id);reason.value="";hydrate();
         tell("Encaminhado para Acordos. O caixa não foi alterado.");
-        if(!loading)await load(true);
+        await Promise.all([load(true),loadSummary()]);
       }catch(e){if(view===generation&&key===scope())tell(text(e.message)||"Não foi possível encaminhar.");}
       finally{if(view===generation){busy=false;refreshForm();}}
     });

@@ -864,3 +864,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Publicação explícita do encaminhamento de inadimplente e da fila, para Master Local. Nove endpoints atualizados, regras de Firestore confirmadas no release ativo e Hosting liberado em seguida. Execução GitHub 50303719928.
 - Evidências: 1.054 regressões e 80 testes de emulador passaram. A comparação automática dos arquivos públicos indicou diferença de fim de linha; conferência independente comparou os dois arquivos publicados com o commit homologado após normalizar CRLF, sem outras diferenças. Dados reais não foram consultados nem gravados nos testes.
 - O encaminhamento não quita a dívida nem mexe no caixa. Negociação e refinanciamento seguem fora deste lote. Sincronização de main sem disparar novos deploys gerais.
+
+### 18/12/2026 — Recuperação de Crédito: painel de inadimplência
+- Em homologação: total do saldo em aberto e contagem dos clientes encaminhados no mesmo cartão, sem depender da página de resultados. Propostas e acordos efetivados aparecem como indisponíveis até existir o fluxo de registro.
+- Busca pelo nome sem distinção de acentos, filtros de saldo mínimo e parcelas vencidas e cartões com cliente, origem, valor, vencimentos, data e observação. O servidor lista e agrega exclusivamente para o Master Local da empresa autenticada.
+- Os indicadores cobrem a fila de recuperação, não os inadimplentes ainda não encaminhados nem a parcela vencida isoladamente. Este lote não muda o caixa, o encaminhamento nem as regras de acesso.

@@ -6,6 +6,9 @@ const { hojeSP, normalizarStatus, texto } = require("./financial-core");
 const STATUS = "EM_RECUPERACAO";
 const COL = "recuperacao_credito";
 const LIMIT = 120;
+const PAGE_SIZE = 24;
+const SEARCH_WINDOW = 72;
+const normalizedSearch = value => texto(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const id = val => typeof val === "string" && val.length <= 128 && /^[A-Za-z0-9_-]+$/.test(val) ? val : "";
 const tenantOf = data => texto(data?.clientePlataformaId);
 const pending = d => d.ativo !== false && d.excluido !== true && !["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(normalizarStatus(d.statusParcela || d.status));
@@ -29,7 +32,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
   }
   const keyFor = (tenant, clientId) => createHash("sha256").update(JSON.stringify([tenant,clientId])).digest("hex");
   const publicCase = (docId, item) => ({
-    id:docId, clienteId:item.clienteId, clienteNome:item.clienteNome, vendedorNome:item.vendedorNome,
+    id:docId, clienteId:item.clienteId, clienteNome:item.clienteNome, vendedorNome:item.vendedorNome, equipeNome:item.equipeNome || "",
     saldoDevedorCentavos:item.saldoDevedorCentavos, parcelasVencidas:item.parcelasVencidas,
     status:item.status, diaEncaminhamento:item.diaEncaminhamento, motivo:item.motivo
   });
@@ -51,15 +54,61 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         .map(c=>({id:c.id,nome:texto(c.nome||c.nomeCompleto||c.apelido),saldoDevedorCentavos:c.saldoDevedorCentavos})),
         cursor:result.docs.length>60 ? first.at(-1).id : "" };
     }
-    if (data?.acao === "LISTAR") {
-      const actor = authorized((await profile.get()).data() || {},uid);
+    if (data?.acao === "RESUMO" || data?.acao === "LISTAR") {
+      const actor = authorized((await profile.get()).data()||{},uid);
+      const cases = db.collection(COL).where("clientePlataformaId","==",actor.tenant);
+      if (data.acao === "RESUMO") {
+        const { count, sum } = admin.firestore.AggregateField;
+        const summary = (await cases.aggregate({
+          clientes:count(), saldoCentavos:sum("saldoDevedorCentavos")
+        }).get()).data();
+        return { clientes:amount(summary.clientes,"Quantidade"), saldoCentavos:amount(summary.saldoCentavos,"Saldo da fila"),
+          propostas:null, efetivados:null };
+      }
       const after = data.cursor ? id(data.cursor) : "";
-      if (data.cursor && !after) fail("invalid-argument","Página inválida.");
-      let q = db.collection(COL).where("clientePlataformaId","==",actor.tenant).orderBy(admin.firestore.FieldPath.documentId());
-      if (after) q = q.startAfter(after);
-      const result = await q.limit(41).get();
-      const first = result.docs.slice(0,40);
-      return { itens:first.map(d=>publicCase(d.id,d.data())), cursor:result.docs.length>40 ? first.at(-1).id : "" };
+      const busca = data.busca ?? "";
+      const minimo = data.minimoCentavos ?? 0;
+      const parcelas = data.minimoParcelas ?? 0;
+      if ((data.cursor && !after) || typeof busca!=="string" || busca.length>100 ||
+          !Number.isSafeInteger(minimo) || minimo<0 || !Number.isSafeInteger(parcelas) || parcelas<0 || parcelas>LIMIT)
+        fail("invalid-argument","Confira a busca, os filtros e a página.");
+      const term=normalizedSearch(busca);
+      const filtered=Boolean(term || minimo || parcelas);
+      const windowSize=filtered ? SEARCH_WINDOW : PAGE_SIZE;
+      let q=cases.orderBy(admin.firestore.FieldPath.documentId());
+      if (after) q=q.startAfter(after);
+      const result=await q.limit(windowSize+1).get();
+      const items=[];
+      let consumed=0;
+      for (const entry of result.docs.slice(0,windowSize)) {
+        consumed++;
+        const item=entry.data();
+        if (term&&!normalizedSearch(item.clienteNome).includes(term)) continue;
+        if (minimo&&item.saldoDevedorCentavos<minimo) continue;
+        if (parcelas&&item.parcelasVencidas<parcelas) continue;
+        items.push({entry,item});
+        if (items.length===PAGE_SIZE) break;
+      }
+      // Enriquecer somente os casos retornados e nunca revelar origens de outra empresa.
+      const names=new Map();
+      const lookup=(collection,key)=>{
+        const uid=id(key);
+        if(!uid)return Promise.resolve("");
+        const memo=collection+":"+uid;
+        if(!names.has(memo)) names.set(memo,db.collection(collection).doc(uid).get().then(snapshot=>{
+          const origin=snapshot.data();
+          return tenantOf(origin)===actor.tenant ? texto(origin.nome||origin.nomeCompleto||origin.nomeEquipe).slice(0,150) : "";
+        }));
+        return names.get(memo);
+      };
+      const itens=await Promise.all(items.map(async ({entry,item})=>{
+        const [equipeNome,vendedorNome]=await Promise.all([
+          item.equipeNome || lookup("equipes",item.equipeOrigemId),
+          item.vendedorNome || lookup("usuarios",item.vendedorOrigemAuthUid)
+        ]);
+        return publicCase(entry.id,{...item,equipeNome,vendedorNome});
+      }));
+      return { itens, cursor:consumed && result.docs.length>consumed ? result.docs[consumed-1].id : "" };
     }
     if (data?.acao !== "ENCAMINHAR" || !id(data.clienteId) || typeof data.motivo !== "string" ||
         data.motivo.trim().length < 3 || data.motivo.trim().length > 500) fail("invalid-argument","Informe o cliente e um motivo de 3 a 500 caracteres.");
@@ -118,6 +167,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       const item = {clientePlataformaId:actor.tenant,clienteId:clientId,vendaId:vendaDoc.id,
         clienteNome:texto(client.nome || client.nomeCompleto || venda.clienteNome).slice(0,180),
         vendedorNome:texto(venda.vendedorNome || client.vendedorNome).slice(0,150),
+        equipeNome:texto(venda.equipeNome || client.equipeNome).slice(0,150),
         vendedorOrigemAuthUid:seller,equipeOrigemId:texto(venda.equipeId || client.equipeId),
         saldoDevedorCentavos:total,parcelasVencidas:vencidas,status:"A_NEGOCIAR",motivo,
         diaEncaminhamento:hoje,encaminhadoPorAuthUid:uid,criadoEm:timestamp()};
