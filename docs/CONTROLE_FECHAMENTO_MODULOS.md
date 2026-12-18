@@ -859,3 +859,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Em homologação: painel de Acordos integrado à tela Clientes do Master Local. Usa cabeçalho, botões e superfícies do painel, sem janela separada, com retorno à consulta.
 - Chromium com Auth e Firestore emulados: no Android simulado, o caso de R$120 entrou na fila sem alterar o caixa de R$400; no desktop, outra empresa não viu o mesmo caso. Retorno para Clientes verificado nos dois tamanhos. Nenhum dado real usado.
 - Publicação pendente: o lote completo depende de Functions, Firestore Rules e Hosting; não publicar só o HTML. Negociação e refinanciamento são etapas separadas.
+
+### 18/12/2026 — Primeiro lote de Recuperação de Crédito publicado
+- Publicação explícita do encaminhamento de inadimplente e da fila, para Master Local. Nove endpoints atualizados, regras de Firestore confirmadas no release ativo e Hosting liberado em seguida. Execução GitHub 50303719928.
+- Evidências: 1.054 regressões e 80 testes de emulador passaram. A comparação automática dos arquivos públicos indicou diferença de fim de linha; conferência independente comparou os dois arquivos publicados com o commit homologado após normalizar CRLF, sem outras diferenças. Dados reais não foram consultados nem gravados nos testes.
+- O encaminhamento não quita a dívida nem mexe no caixa. Negociação e refinanciamento seguem fora deste lote. Sincronização de main sem disparar novos deploys gerais.
