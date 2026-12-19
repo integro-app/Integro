@@ -11290,9 +11290,14 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     });
   }
 
+  let cacheConsultaClientes = null;
   async function carregarClientesEmpresa(force=false){
-    if(!force && Array.isArray(window.clientesEmpresaMasterCache) && window.clientesEmpresaMasterCache.length){
-      return window.clientesEmpresaMasterCache;
+    const escopo=tenantId()+":"+usuarioId();
+    // O Dashboard também escreve o cache global, mas sem relacionar as vendas.
+    // Só reaproveitar a lista enriquecida por esta consulta e para a mesma sessão.
+    if(!force && cacheConsultaClientes?.escopo===escopo &&
+       window.clientesEmpresaMasterCache===cacheConsultaClientes.lista){
+      return cacheConsultaClientes.lista;
     }
 
     let lista = Array.isArray(window.clientesCache) ? window.clientesCache.slice() : [];
@@ -11355,6 +11360,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     }else{
       lista = lista.filter(clienteVisivelParaUsuario);
     }
+    cacheConsultaClientes = {escopo,lista};
     window.clientesEmpresaMasterCache = lista;
     window.clientesCache = Array.isArray(window.clientesCache) && window.clientesCache.length ? window.clientesCache : lista;
     return lista;

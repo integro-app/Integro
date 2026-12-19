@@ -158,3 +158,21 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   assert.equal(clients[1]._vendaAtivaRecuperacao,null);
   assert.equal(clients[2]._vendaAtivaRecuperacao,null);
 });
+
+test("Consulta de Clientes não reutiliza cache do Dashboard sem vínculo da venda",async()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const from=html.indexOf("  let cacheConsultaClientes = null;");
+ const to=html.indexOf("  function ajustarMenuOperacaoClientesEquipes(",from);
+ let linked=0;
+ const raw={id:"cliente-antigo",clientePlataformaId:"empresa-a"};
+ const ctx=vm.createContext({window:{clientesEmpresaMasterCache:[raw],clientesCache:[raw]},tenantId:()=>"empresa-a",
+   usuarioId:()=>"master-a",db:()=>null,clienteVisivelParaUsuario:()=>true,
+   vincularHistoricoVendasAosClientes:async rows=>{linked++;return rows.map(row=>({...row,_possuiVendaAtivaConsulta:true}));}});
+ vm.runInContext(html.slice(from,to),ctx);
+ assert.equal((await ctx.carregarClientesEmpresa())[0]._possuiVendaAtivaConsulta,true);
+ assert.equal((await ctx.carregarClientesEmpresa())[0]._possuiVendaAtivaConsulta,true);
+ assert.equal(linked,1);
+ ctx.window.clientesEmpresaMasterCache=[raw];
+ assert.equal((await ctx.carregarClientesEmpresa())[0]._possuiVendaAtivaConsulta,true);
+ assert.equal(linked,2);
+});
