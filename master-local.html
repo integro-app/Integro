@@ -2920,7 +2920,7 @@ body.integro-data-refreshing .section-card{
             </section>
           </section>
 </template>
-<section id="clientes" class="screen clientes-standardized integro-shared-screen">
+<section id="clientes" class="screen clientes-standardized integro-shared-screen" data-ig-native-query>
         <div class="section-card clientes-section-card integro-shared-surface" data-integro-ui-component="surface">
           <div class="section-header clientes-page-header integro-shared-header">
             <div>
@@ -11191,6 +11191,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   }
 
   function saldoCliente(c){
+    if(Number.isSafeInteger(c.saldoDevedorCentavos))return c.saldoDevedorCentavos/100;
     return Number(c.saldoDevedor ?? c.saldo ?? c.valorEmAberto ?? c.carteiraFinal ?? 0);
   }
 
@@ -11248,25 +11249,44 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     );
   }
 
+  function vendaAtivaParaConsultaCliente(venda){
+    const status=normalizarTexto(venda.statusVenda||venda.status||"").replace(/_/g," ").trim();
+    const encerrada=["inativa","inativo","quitada","quitado","cancelada","cancelado","estornada","estornado","em recuperacao"].includes(status);
+    return venda.ativo!==false && venda.excluido!==true && !venda.recuperacaoCreditoId && !encerrada &&
+      (venda.ativo===true || ["ativa","ativo","em dia","adiantado","em atraso","atraso grave","inadimplente"].includes(status));
+  }
+
   async function vincularHistoricoVendasAosClientes(lista,database,tid){
     let vendas = Array.isArray(window.vendasCache) ? window.vendasCache.slice() : [];
     if(database && tid){
       try{
         const snap = await database.collection("vendas").where("clientePlataformaId","==",tid).limit(1000).get();
-        vendas = snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+        vendas = snap.docs.map(doc=>({...doc.data(),id:doc.id}));
         window.vendasCache = vendas;
       }catch(erro){
-        if(!vendas.length) console.warn("Não foi possível confirmar o histórico de vendas dos clientes.",erro);
+        if(!vendas.length) console.warn("Não foi possível confirmar o histórico de vendas dos clientes.", erro);
       }
     }
-    const idsComVenda = new Set();
-    vendas.forEach(venda=>[
-      venda.clienteId,venda.clienteOperacionalId,venda.clienteLegadoId,
-      venda.clienteRefId,venda.cliente?.id
-    ].filter(Boolean).forEach(id=>idsComVenda.add(String(id))));
-    return (lista || []).map(cliente=>{
-      const idsCliente = [cliente.id,cliente.clienteOperacionalId,cliente.clienteLegadoId].filter(Boolean).map(String);
-      return idsCliente.some(id=>idsComVenda.has(id)) ? {...cliente,possuiHistoricoVenda:true} : cliente;
+    const vendasPorCliente = new Map();
+    vendas.filter(venda=>tid && String(venda.clientePlataformaId||"")===String(tid)).forEach(venda=>{
+      const ids = new Set([venda.clienteId,venda.clienteOperacionalId,venda.clienteLegadoId,venda.clienteRefId,venda.cliente?.id].filter(Boolean).map(String));
+      for(const id of ids){
+        if(!vendasPorCliente.has(id))vendasPorCliente.set(id,[]);
+        vendasPorCliente.get(id).push(venda);
+      }
+    });
+    return (lista || []).map(c=>{
+      const ids = [c.id,c.clienteOperacionalId,c.clienteLegadoId].filter(Boolean).map(String);
+      const vinculadas = [...new Map(ids.flatMap(id=>vendasPorCliente.get(id)||[]).map(v=>[v.id,v])).values()];
+      const ativas = vinculadas.filter(vendaAtivaParaConsultaCliente);
+      const venda = ativas.length===1?ativas[0]:null;
+      const canonico = c.id && !c.registroLegadoSemVinculo &&
+        [c.clienteOperacionalId,c.clienteLegadoId,venda?.clienteOperacionalId,venda?.clienteId].every(id=>!id||id===c.id) &&
+        (venda?.clienteOperacionalId===c.id||venda?.clienteId===c.id);
+      const emRecuperacao = !!c.recuperacaoCreditoId || c.statusAtendimento==="EM_RECUPERACAO";
+      return {...c, possuiHistoricoVenda: vinculadas.length>0 || c.possuiHistoricoVenda===true,
+        _possuiVendaAtivaConsulta:!emRecuperacao&&(ativas.length>0||(!vinculadas.length&&(c.possuiVendaAtiva===true||!!c.vendaAtivaId))),
+        _vendaAtivaRecuperacao: !emRecuperacao&&c.ativo!==false&&c.excluido!==true&&canonico&&venda?.id&&Number.isSafeInteger(venda.saldoDevedorCentavos)&&venda.saldoDevedorCentavos>0?venda:null};
     });
   }
 
@@ -11389,6 +11409,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(tipo === "ontem") valorInicio = valorFim = dataComDeslocamentoClientesMaster(-1);
     if(tipo === "7dias") valorInicio = dataComDeslocamentoClientesMaster(-6);
     if(tipo === "mes") valorInicio = `${hoje.slice(0,7)}-01`;
+    if(tipo === "todos") valorInicio = valorFim = "";
     inicio.value = valorInicio;
     fim.value = valorFim;
     document.querySelectorAll("[data-clientes-periodo]").forEach(item=>item.classList.toggle("active",item===botao || item.dataset.clientesPeriodo===tipo));
@@ -11461,12 +11482,14 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
             <button type="button" data-clientes-periodo="ontem" onclick="definirPeriodoClientesMaster('ontem',this)">Ontem</button>
             <button type="button" data-clientes-periodo="7dias" onclick="definirPeriodoClientesMaster('7dias',this)">7 dias</button>
             <button type="button" data-clientes-periodo="mes" onclick="definirPeriodoClientesMaster('mes',this)">Este mês</button>
+            <button type="button" data-clientes-periodo="todos" onclick="definirPeriodoClientesMaster('todos',this)">Todos os períodos</button>
           </div>
           <label class="clientes-periodo-campo"><span>Data inicial</span><input id="filtroClienteDataInicioMaster" type="date" aria-label="Data inicial"></label>
           <label class="clientes-periodo-campo"><span>Data final</span><input id="filtroClienteDataFimMaster" type="date" aria-label="Data final"></label>
         </div>
         <select id="filtroClienteStatusMaster">
           <option value="">Todos os status</option>
+          <option value="COM_VENDA_ATIVA">Com venda ativa</option>
           <option value="ATIVO">Ativos</option>
           <option value="QUITADO">Quitados</option>
           <option value="INADIMPLENTE">Inadimplentes</option>
@@ -11627,18 +11650,20 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const dataInicio = String(document.getElementById("filtroClienteDataInicioMaster")?.value || "");
     const dataFim = String(document.getElementById("filtroClienteDataFimMaster")?.value || "");
 
+    const masterLocal=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
     return lista.filter(c=>{
       if(!clientePossuiVenda(c)) return false;
       const texto = normalizarTexto([nomeCliente(c), documentoCliente(c), telefoneCliente(c), c.apelido, c.fantasia].join(" "));
       const st = statusCliente(c);
-      const eid = String(c.equipeId || c.unidadeId || c.equipe || c.unidadeNome || "");
-      const vid = String(c.vendedorId || c.usuarioId || c.responsavelId || "");
+      const venda = masterLocal ? c._vendaAtivaRecuperacao : null;
+      const eid = String(venda?.equipeId || c.equipeId || c.unidadeId || c.equipe || c.unidadeNome || "");
+      const vid = String(venda?.vendedorAuthUid || c.vendedorAuthUid || c.vendedorId || c.usuarioId || c.responsavelId || "");
       const statusAtendimento = String(c.statusAtendimento || "AGUARDANDO_ATENDIMENTO").toUpperCase();
       const origemCliente = String(c.origem || c.origemCliente || "CADASTRO_DIRETO").toUpperCase();
       const dataCliente = dataCadastroClienteMaster(c);
       const dataClienteISO = dataCliente ? dataCliente.toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"}) : "";
       const noPeriodo = (!dataInicio || (dataClienteISO && dataClienteISO >= dataInicio)) && (!dataFim || (dataClienteISO && dataClienteISO <= dataFim));
-      return (!busca || texto.includes(busca)) && (!status.length || status.includes(st)) && (!atendimento.length || atendimento.includes(statusAtendimento)) && (!equipe.length || equipe.includes(eid)) && (!vendedor.length || vendedor.includes(vid)) && (!origem.length || origem.includes(origemCliente)) && noPeriodo;
+      return (!busca || texto.includes(busca)) && (!status.length || status.includes(st) || (c._possuiVendaAtivaConsulta && status.includes("COM_VENDA_ATIVA"))) && (!atendimento.length || atendimento.includes(statusAtendimento)) && (!equipe.length || equipe.includes(eid)) && (!vendedor.length || vendedor.includes(vid)) && (!origem.length || origem.includes(origemCliente)) && noPeriodo;
     });
   }
 
@@ -11646,7 +11671,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const box = document.getElementById("clientesEmpresaMasterResumo");
     if(!box) return;
     const possuiHistorico = c=>Boolean(c.vendaAtivaId || c.ultimaVendaId || c.possuiVendaAtiva === true || c.possuiHistoricoVenda === true || Number(c.totalVendas || c.vendasRealizadas || 0) > 0 || c.vendasIds?.length || c.historicoVendas?.length);
-    const estaAtivo = c=>Boolean(c.possuiVendaAtiva === true || c.vendaAtivaId || saldoCliente(c) > 0 || statusCliente(c) === "ATIVO");
+    const estaAtivo = c=>c._possuiVendaAtivaConsulta === true || (!c.recuperacaoCreditoId && Boolean(c.possuiVendaAtiva === true || c.vendaAtivaId || saldoCliente(c) > 0 || statusCliente(c) === "ATIVO"));
     const ativos = lista.filter(estaAtivo).length;
     const inativos = lista.filter(c=>possuiHistorico(c) && !estaAtivo(c)).length;
     const carteira = lista.reduce((s,c)=>s + Math.max(0, saldoCliente(c)),0);
@@ -11724,21 +11749,23 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     renderResumoClientes(lista);
     const podeExcluir = cargoPermiteTodosClientes() && normalizarTexto(usuarioAtual().tipoUsuario || usuarioAtual().perfil || usuarioAtual().cargoNome || usuarioAtual().cargo || "").includes("master local");
     const possuiHistorico = c=>Boolean(c.vendaAtivaId || c.ultimaVendaId || c.possuiVendaAtiva === true || c.possuiHistoricoVenda === true || Number(c.totalVendas || c.vendasRealizadas || 0) > 0 || c.vendasIds?.length || c.historicoVendas?.length);
+    const masterLocal=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
     const rows = lista.sort((a,b)=>nomeCliente(a).localeCompare(nomeCliente(b),"pt-BR")).map(c=>{
       const status = statusCliente(c);
       const cls = status === "ATIVO" ? "status-ativo" : status === "INADIMPLENTE" ? "status-inadimplente" : "status-quitado";
-      const eid = c.equipeId || c.unidadeId || c.equipe || "";
-      const vid = c.vendedorId || c.usuarioId || c.responsavelId || "";
+      const v = masterLocal ? c._vendaAtivaRecuperacao : null;
+      const eid = v?.equipeId || c.equipeId || c.unidadeId || c.equipe || "";
+      const vid = v?.vendedorAuthUid || c.vendedorAuthUid || c.vendedorId || c.usuarioId || c.responsavelId || "";
       return `
         <tr>
           <td data-label="Cliente"><button class="cliente-link-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')">${esc(nomeCliente(c))}</button><small>${esc(documentoCliente(c))}</small></td>
           <td data-label="Telefone">${esc(telefoneCliente(c))}</td>
-          <td data-label="Vendedor">${esc(c.vendedorNome || nomeUsuarioPorId(vid))}</td>
-          <td data-label="Equipe">${esc(c.equipeNome || c.unidadeNome || nomeEquipePorId(eid))}</td>
+          <td data-label="Vendedor">${esc(v?.vendedorNome || ((v?.vendedorAuthUid && v.vendedorAuthUid!==c.vendedorAuthUid)?nomeUsuarioPorId(vid):c.vendedorNome) || nomeUsuarioPorId(vid))}</td>
+          <td data-label="Equipe">${esc(v?.equipeNome || ((v?.equipeId && v.equipeId!==c.equipeId)?nomeEquipePorId(eid):c.equipeNome) || c.unidadeNome || nomeEquipePorId(eid))}</td>
           <td data-label="Score"><span class="score-pill">${scoreCliente(c)}</span></td>
           <td data-label="Saldo devedor">${moeda(saldoCliente(c))}</td>
           <td data-label="Status"><span class="status-badge ${cls}">${esc(status)}</span><small>${esc(String(c.statusAtendimento || "AGUARDANDO_ATENDIMENTO").replace(/_/g," "))}</small></td>
-          <td data-label="Ações"><div class="cliente-operacional-acoes"><button class="ghost-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')"><span class="material-symbols-outlined">visibility</span> Ver perfil</button>${podeExcluir && !possuiHistorico(c) ? `<button class="danger-btn" type="button" onclick="solicitarExclusaoClienteMaster('${esc(c.id)}')" title="Excluir cliente sem histórico de venda"><span class="material-symbols-outlined">delete</span></button>` : ""}</div></td>
+          <td data-label="Ações"><div class="cliente-operacional-acoes"><button class="ghost-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')"><span class="material-symbols-outlined">visibility</span> Ver perfil</button>${masterLocal && v ? `<button class="ghost-btn" type="button" data-cliente-inadimplente="${esc(c.id)}">Encaminhar como inadimplente</button>` : ""}${podeExcluir && !possuiHistorico(c) ? `<button class="danger-btn" type="button" onclick="solicitarExclusaoClienteMaster('${esc(c.id)}')" title="Excluir cliente sem histórico de venda"><span class="material-symbols-outlined">delete</span></button>` : ""}</div></td>
         </tr>
       `;
     }).join("");
@@ -11753,6 +11780,14 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     `;
     renderRelatoriosClientes(lista);
   }
+
+  document.addEventListener("click",evento=>{
+    const atalho=evento.target.closest?.("#clientes [data-cliente-inadimplente]");
+    if(!atalho||window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil!=="master_local")return;
+    const c=(window.clientesEmpresaMasterResultado||[]).find(item=>String(item.id)===atalho.dataset.clienteInadimplente);
+    const v=c?._vendaAtivaRecuperacao;
+    if(v&&clienteVisivelParaUsuario(c))window.IntegroRecuperacaoCredito?.abrirDaVenda({vendaId:v.id,clienteId:c.id,nome:nomeCliente(c),saldoDevedorCentavos:v.saldoDevedorCentavos});
+  });
 
   window.fecharFiltrosClientesMaster = function(){
     const filtros = document.getElementById("filtrosClientesMaster");

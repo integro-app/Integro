@@ -883,3 +883,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 18/12/2026 — Filtros e encaminhamento pelo módulo Vendas publicados
 - Publicação autorizada para Master Local pelo GitHub Actions 50415414081. A callable transferirResponsabilidadeV27 entrou primeiro; os dois arquivos do Hosting foram comparados e conferidos depois.
 - Passaram 1.057 regressões e 5 testes no emulador. O fluxo em Android simulado preservou o caixa e não criou pagamento. Nenhuma regra de Firestore, dado real ou saldo de produção foi alterado nos testes.
+
+### 18/12/2026 — Clientes: consulta por venda ativa e atalho
+- Em homologação: Clientes → Filtros oferece Todos os períodos e Com venda ativa. O período normal continua sendo o de cadastro; sem limite de data, um cadastro antigo pode ser encontrado pela venda ativa da equipe.
+- O atalho Encaminhar como inadimplente aparece para Master Local quando uma única venda ativa está vinculada à ficha canônica. Reutiliza a confirmação de Recuperação de Crédito, sem lançar pagamento, sem alterar caixa e sem modificar regras do servidor.

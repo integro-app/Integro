@@ -114,3 +114,47 @@ test("carteira master local isola tenant, le centavos e preserva botoes seguros"
   ]);
   assert.equal(contexto.encontrarClientePorId("cliente-2"),undefined);
 });
+
+test("Clientes com venda ativa: período livre, equipe da venda e folha sem baixa indevida", async()=>{
+  const vm=require("node:vm");
+  const html=source("master-local.html");
+  const a=html.indexOf("  function vendaAtivaParaConsultaCliente(");
+  const b=html.indexOf("  async function carregarClientesEmpresa(",a);
+  const c=html.indexOf("  window.definirPeriodoClientesMaster =");
+  const d=html.indexOf("  function dataCadastroClienteMaster",c);
+  const e=html.indexOf("  function filtrarClientesLista(");
+  const f=html.indexOf("  function renderResumoClientes",e);
+  const ids={filtroClienteDataInicioMaster:{value:"2026-12-01"},filtroClienteDataFimMaster:{value:"2026-12-31"}};
+  const values={filtroClienteStatusMaster:["COM_VENDA_ATIVA"],filtroClienteEquipeMaster:["norte"]};
+  const tenant="empresa-a";
+  const ctx=vm.createContext({
+    window:{IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"})},vendasCache:[
+      {id:"v-norte",clientePlataformaId:tenant,clienteId:"c-antigo",equipeId:"norte",ativo:true,statusVenda:"ATIVA",saldoDevedorCentavos:56000},
+      {id:"v-pago",clientePlataformaId:tenant,clienteId:"c-pago",equipeId:"norte",ativo:false,statusVenda:"QUITADA",saldoDevedorCentavos:10000},
+      {id:"v-fora",clientePlataformaId:"empresa-b",clienteId:"c-outro",equipeId:"norte",ativo:true,statusVenda:"ATIVA",saldoDevedorCentavos:56000}
+    ]},
+    document:{getElementById:id=>ids[id],querySelectorAll:()=>[]},
+    normalizarTexto:s=>String(s||"").toLowerCase(),usuarioAtual:()=>({}),dataHojeClientesMaster:()=>"2026-12-18",
+    nomeCliente:c=>c.id,documentoCliente:()=>"",telefoneCliente:()=>"",statusCliente:c=>c.status,
+    clientePossuiVenda:c=>c.possuiHistoricoVenda===true,valoresFiltroCliente:id=>values[id]||[],
+    dataCadastroClienteMaster:c=>new Date(c.criadoEm),Date
+  });
+  vm.runInContext(html.slice(a,b)+html.slice(c,d)+html.slice(e,f),ctx);
+  const clients=await ctx.vincularHistoricoVendasAosClientes([
+    {id:"c-antigo",status:"EM DIA",equipeId:"sul",criadoEm:"2026-10-01T16:00:00Z"},
+    {id:"c-pago",status:"QUITADO",equipeId:"norte",criadoEm:"2026-10-01T16:00:00Z"},
+    {id:"c-outro",status:"ATIVO",equipeId:"norte",criadoEm:"2026-10-01T16:00:00Z"}
+  ],null,tenant);
+  assert.equal(ctx.filtrarClientesLista(clients).length,0);
+  ctx.window.definirPeriodoClientesMaster("todos");
+  assert.equal(ids.filtroClienteDataInicioMaster.value,"");
+  assert.equal(ids.filtroClienteDataFimMaster.value,"");
+  const [client,...other]=ctx.filtrarClientesLista(clients);
+  assert.equal(other.length,0);
+  assert.equal(client.id,"c-antigo");
+  assert.equal(client.equipeId,"sul");
+  assert.equal(client._vendaAtivaRecuperacao.id,"v-norte");
+  assert.equal(client._vendaAtivaRecuperacao.saldoDevedorCentavos,56000);
+  assert.equal(clients[1]._vendaAtivaRecuperacao,null);
+  assert.equal(clients[2]._vendaAtivaRecuperacao,null);
+});
