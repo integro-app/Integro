@@ -944,3 +944,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Em homologação. Em até 700 px, campo de busca, Filtros e Buscar ficam acima dos indicadores e dos dados; no desktop, a posição anterior é preservada.
 - O atalho de saldo esclarece que marcar a opção não conclui o encaminhamento. A tela mantém a venda selecionada enquanto abre a confirmação; após confirmação do servidor, exibe a fila e o caso. Não dá baixa, reabre ou regulariza dívida antiga.
 - Chromium desktop e Pixel 7 simulado: posição conferida; filtro de saldo aplicado e limpo; encaminhamento fictício confirmou um único caso, caixa intacto e nenhum pagamento criado. O print de produção mostra zero casos no total, mas não permite identificar a ação anterior. Nenhum cliente real foi consultado ou alterado.
+
+- Publicado somente no Hosting, com aceite do proprietário. GitHub Actions 50535508707; HTML e módulo conferidos. Nenhum registro de cliente foi consultado ou alterado.
