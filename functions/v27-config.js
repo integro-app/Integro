@@ -93,7 +93,33 @@ function criarConfiguracoesV27({ admin, functions, db }) {
     return { ok: true, config: { ...current, ...patch, atualizadoEm: undefined } };
   }
 
-  return { salvar };
+  async function salvarDestinosRecebimento(data, context) {
+    const uid = text(context.auth?.uid);
+    if (!uid) fail("unauthenticated", "Sessão não autenticada.");
+    const actor = await profile(uid);
+    if (!actor || text(actor.authUid) !== uid || !active(actor) || actor.ativo === false ||
+        actor.excluido === true || actor.empresaBloqueada === true || role(actor) !== "master_local") {
+      fail("permission-denied", "Somente o Master Local pode definir os destinos dos recebimentos.");
+    }
+    const tenantId = tenant(actor);
+    if (!tenantId || tenantId !== data?.clientePlataformaId)
+      fail("permission-denied", "A empresa da configuração deve ser a da sessão.");
+    const { recebimentoNormal, recuperacao } = data.destinos || {};
+    if (!["NAO_DEFINIDO", "CAIXA_VENDEDOR", "CAIXA_GERAL"].includes(recebimentoNormal) ||
+        !["NAO_DEFINIDO", "REPASSE_VENDEDOR", "CAIXA_GERAL", "CAIXA_RECUPERACAO"].includes(recuperacao))
+      fail("invalid-argument", "Selecione destinos válidos para os dois tipos de recebimento.");
+
+    // Preferência apenas: não autoriza baixa, não gera ingresso e não cria caixas.
+    const destinosRecebimento = { recebimentoNormal, recuperacao };
+    await db.collection("configuracoes_empresas").doc(tenantId).set({
+      clientePlataformaId: tenantId, versao: 27, destinosRecebimento,
+      destinoRecebimentoAtualizadoPorUid: uid,
+      destinoRecebimentoAtualizadoEm: ts()
+    }, { merge: true });
+    return { ok: true, clientePlataformaId: tenantId, destinosRecebimento };
+  }
+
+  return { salvar, salvarDestinosRecebimento };
 }
 
 module.exports = { criarConfiguracoesV27 };

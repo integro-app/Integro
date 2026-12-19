@@ -3390,7 +3390,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/clientes-importacao-ui.js?v=20260729-1"></script>
   <script src="js/services/indicacoes-service.js?v=20260813-leads-v25-1&build=20261101-ui-october-safe2"></script>
   <script src="js/services/chat-service.js?v=20261105-chat-history-v2"></script>
-  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216"></script>
+  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261219"></script>
   <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216"></script>
   <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1&query=20261213-paginacao-v1&reconciliacao=20261214-historico2&caixa=20261216-1"></script>
   <script src="js/services/movement-view-service.js?v=20260805-dashboard-caixa-v8"></script>
@@ -11575,7 +11575,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
           <option value="">Todos os status</option>
           <option value="COM_VENDA_ATIVA">Com venda ativa</option>
           <option value="ATIVO">Ativos</option>
-          <option value="QUITADO">Quitados</option>
+          ${window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local" ? '<option value="INATIVO">Inativos</option>' : '<option value="QUITADO">Quitados</option>'}
           <option value="INADIMPLENTE">Inadimplentes</option>
         </select>
         <select id="filtroClienteAtendimentoMaster">
@@ -11724,6 +11724,24 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     document.querySelectorAll(".clientes-multi-popover").forEach(popover=>popover.hidden=true);
   });
 
+  function saldoConsultaClienteCentavos(c){
+    if(Number.isSafeInteger(c.saldoDevedorCentavos)) return c.saldoDevedorCentavos;
+    if(c.saldoDevedorCentavos != null) return null;
+    const saldo = c.saldoDevedor ?? c.saldo ?? c.valorEmAberto ?? c.carteiraFinal;
+    if(saldo == null) return clientePossuiVenda(c) ? null : 0;
+    if(typeof saldo !== "number" && (typeof saldo !== "string" || !/^-?\d+(?:[.,]\d{1,2})?$/.test(saldo.trim()))) return null;
+    const centavos = Math.round(Number(String(saldo).replace(",",".")) * 100);
+    return Number.isSafeInteger(centavos) ? centavos : null;
+  }
+
+  function situacaoConsultaCliente(c){
+    if(c.recuperacaoCreditoId || String(c.statusAtendimento || "").toUpperCase()==="EM_RECUPERACAO") return "INADIMPLENTE";
+    const saldo = saldoConsultaClienteCentavos(c);
+    if(saldo === 0) return "INATIVO";
+    if(saldo > 0) return "ATIVO";
+    return "SALDO A CONFERIR";
+  }
+
   function filtrarClientesLista(lista){
     const busca = normalizarTexto(document.getElementById("buscaClienteMaster")?.value || "");
     const status = valoresFiltroCliente("filtroClienteStatusMaster");
@@ -11738,7 +11756,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     return lista.filter(c=>{
       if((!masterLocal || window.__integroSomenteClientesComVenda === true) && !clientePossuiVenda(c)) return false;
       const texto = normalizarTexto([nomeCliente(c), documentoCliente(c), telefoneCliente(c), c.apelido, c.fantasia].join(" "));
-      const st = statusCliente(c);
+      const st = masterLocal ? situacaoConsultaCliente(c) : statusCliente(c);
       const venda = masterLocal ? c._vendaAtivaRecuperacao : null;
       const eid = String(venda?.equipeId || c.equipeId || c.unidadeId || c.equipe || c.unidadeNome || "");
       const vid = String(venda?.vendedorAuthUid || c.vendedorAuthUid || c.vendedorId || c.usuarioId || c.responsavelId || "");
@@ -11756,9 +11774,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(!box) return;
     const possuiHistorico = c=>Boolean(c.vendaAtivaId || c.ultimaVendaId || c.possuiVendaAtiva === true || c.possuiHistoricoVenda === true || Number(c.totalVendas || c.vendasRealizadas || 0) > 0 || c.vendasIds?.length || c.historicoVendas?.length);
     const estaAtivo = c=>c._possuiVendaAtivaConsulta === true || (!c.recuperacaoCreditoId && Boolean(c.possuiVendaAtiva === true || c.vendaAtivaId || saldoCliente(c) > 0 || statusCliente(c) === "ATIVO"));
-    const ativos = lista.filter(estaAtivo).length;
-    const inativos = lista.filter(c=>possuiHistorico(c) && !estaAtivo(c)).length;
-    const carteira = lista.reduce((s,c)=>s + Math.max(0, saldoCliente(c)),0);
+    const masterLocal=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
+    const ativos = lista.filter(c=>masterLocal ? situacaoConsultaCliente(c)==="ATIVO" : estaAtivo(c)).length;
+    const inativos = lista.filter(c=>masterLocal ? situacaoConsultaCliente(c)==="INATIVO" : possuiHistorico(c) && !estaAtivo(c)).length;
+    const carteira = lista.reduce((s,c)=>s + (masterLocal ? (situacaoConsultaCliente(c)==="INADIMPLENTE" ? 0 : Math.max(0, saldoConsultaClienteCentavos(c) ?? 0)/100) : Math.max(0, saldoCliente(c))),0);
     const metas = obterMetasClientesEmpresa();
     const periodoFiltrado = Boolean(document.getElementById("filtroClienteDataInicioMaster")?.value || document.getElementById("filtroClienteDataFimMaster")?.value);
     const cards = [
@@ -11835,7 +11854,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const possuiHistorico = c=>Boolean(c.vendaAtivaId || c.ultimaVendaId || c.possuiVendaAtiva === true || c.possuiHistoricoVenda === true || Number(c.totalVendas || c.vendasRealizadas || 0) > 0 || c.vendasIds?.length || c.historicoVendas?.length);
     const masterLocal=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
     const rows = lista.sort((a,b)=>nomeCliente(a).localeCompare(nomeCliente(b),"pt-BR")).map(c=>{
-      const status = statusCliente(c);
+      const status = masterLocal ? situacaoConsultaCliente(c) : statusCliente(c);
       const cls = status === "ATIVO" ? "status-ativo" : status === "INADIMPLENTE" ? "status-inadimplente" : "status-quitado";
       const v = masterLocal ? c._vendaAtivaRecuperacao : null;
       const eid = v?.equipeId || c.equipeId || c.unidadeId || c.equipe || "";
@@ -11847,9 +11866,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
           <td data-label="Vendedor">${esc(v?.vendedorNome || ((v?.vendedorAuthUid && v.vendedorAuthUid!==c.vendedorAuthUid)?nomeUsuarioPorId(vid):c.vendedorNome) || nomeUsuarioPorId(vid))}</td>
           <td data-label="Equipe">${esc(v?.equipeNome || ((v?.equipeId && v.equipeId!==c.equipeId)?nomeEquipePorId(eid):c.equipeNome) || c.unidadeNome || nomeEquipePorId(eid))}</td>
           <td data-label="Score"><span class="score-pill">${scoreCliente(c)}</span></td>
-          <td data-label="Saldo devedor">${moeda(saldoCliente(c))}</td>
+          <td data-label="Saldo devedor">${masterLocal && saldoConsultaClienteCentavos(c) == null ? "—" : v ? `<button class="ghost-btn clientes-saldo-acao" type="button" data-cliente-saldo="${esc(c.id)}" aria-label="Opções do saldo de ${esc(nomeCliente(c))}">${moeda(saldoConsultaClienteCentavos(c)/100)}</button>` : moeda(masterLocal ? saldoConsultaClienteCentavos(c)/100 : saldoCliente(c))}</td>
           <td data-label="Status"><span class="status-badge ${cls}">${esc(status)}</span><small>${esc(String(c.statusAtendimento || "AGUARDANDO_ATENDIMENTO").replace(/_/g," "))}</small></td>
-          <td data-label="Ações"><div class="cliente-operacional-acoes"><button class="ghost-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')"><span class="material-symbols-outlined">visibility</span> Ver perfil</button>${masterLocal && v ? `<button class="ghost-btn" type="button" data-cliente-inadimplente="${esc(c.id)}">Encaminhar como inadimplente</button>` : ""}${podeExcluir && !possuiHistorico(c) ? `<button class="danger-btn" type="button" onclick="solicitarExclusaoClienteMaster('${esc(c.id)}')" title="Excluir cliente sem histórico de venda"><span class="material-symbols-outlined">delete</span></button>` : ""}</div></td>
+          <td data-label="Ações"><div class="cliente-operacional-acoes"><button class="ghost-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')"><span class="material-symbols-outlined">visibility</span> Ver perfil</button>${podeExcluir && !possuiHistorico(c) ? `<button class="danger-btn" type="button" onclick="solicitarExclusaoClienteMaster('${esc(c.id)}')" title="Excluir cliente sem histórico de venda"><span class="material-symbols-outlined">delete</span></button>` : ""}</div></td>
         </tr>
       `;
     }).join("");
@@ -11866,11 +11885,35 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   }
 
   document.addEventListener("click",evento=>{
-    const atalho=evento.target.closest?.("#clientes [data-cliente-inadimplente]");
+    const atalho=evento.target.closest?.("#clientes [data-cliente-saldo]");
     if(!atalho||window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil!=="master_local")return;
-    const c=(window.clientesEmpresaMasterResultado||[]).find(item=>String(item.id)===atalho.dataset.clienteInadimplente);
-    const v=c?._vendaAtivaRecuperacao;
-    if(v&&clienteVisivelParaUsuario(c))window.IntegroRecuperacaoCredito?.abrirDaVenda({vendaId:v.id,clienteId:c.id,nome:nomeCliente(c),saldoDevedorCentavos:v.saldoDevedorCentavos});
+    const c=(window.clientesEmpresaMasterResultado||[]).find(item=>String(item.id)===atalho.dataset.clienteSaldo);
+    if(!c?._vendaAtivaRecuperacao || !clienteVisivelParaUsuario(c))return;
+    abrirDrawerOperacional("Saldo devedor",nomeCliente(c),`
+      <p><strong>${moeda(saldoConsultaClienteCentavos(c)/100)}</strong></p>
+      <form id="clientesOpcoesSaldoForm">
+        <p><label><input id="clientesEncaminharSemPagamento" type="checkbox" required> Encaminhar como inadimplente</label></p>
+        <p>A venda sai da carteira do vendedor. A dívida continua em aberto na Recuperação de Crédito. Esta ação não registra pagamento nem movimenta o caixa.</p>
+        <button type="submit" class="primary-btn" disabled>Continuar para encaminhamento</button>
+      </form>`);
+    const form=document.getElementById("clientesOpcoesSaldoForm");
+    if(!form)return;
+    const escolha=form.querySelector("input[type=checkbox]");
+    const continuar=form.querySelector("button[type=submit]");
+    escolha.addEventListener("change",()=>{continuar.disabled=!escolha.checked;});
+    form.addEventListener("submit",submit=>{
+      submit.preventDefault();
+      const atual=(window.clientesEmpresaMasterResultado||[]).find(item=>item.id===c.id);
+      const venda=atual?._vendaAtivaRecuperacao;
+      if(!escolha.checked || !venda || !clienteVisivelParaUsuario(atual) || window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil!=="master_local")return;
+      if(venda.id!==c._vendaAtivaRecuperacao.id || venda.saldoDevedorCentavos!==c._vendaAtivaRecuperacao.saldoDevedorCentavos){
+        notificarIntegro("O saldo mudou. Abra o cliente novamente.");
+        return;
+      }
+      window.fecharDrawerClienteMaster();
+      window.IntegroRecuperacaoCredito?.abrirDaVenda({vendaId:venda.id,clienteId:atual.id,nome:nomeCliente(atual),saldoDevedorCentavos:venda.saldoDevedorCentavos});
+    });
+    escolha.focus();
   });
 
   window.fecharFiltrosClientesMaster = function(){
@@ -22820,7 +22863,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   setTimeout(aplicarPadrao, 2800);
 })();
 </script>
-  <script src="js/configuracoes-master-local.js?v=20260805-producao-otimizada1&fix=20261104-tenant-v1&abas=20261124&periodo=20261216-1&session30=20261216"></script>
+  <script src="js/configuracoes-master-local.js?v=20260805-producao-otimizada1&fix=20261104-tenant-v1&abas=20261124&periodo=20261216-1&session30=20261216&destinos=20261219"></script>
 
 
 
@@ -25756,7 +25799,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261218-vendas-inadimplencia"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261219-consulta-saldo"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&fechamento=20261217"></script>
   <script id="integro-caixas-premium-bridge">
   (function(){

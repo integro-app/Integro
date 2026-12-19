@@ -115,7 +115,46 @@
 
   function ensureMovementMarkup(){const box=document.getElementById(BOXES.movimentacoes);if(!box)return;box.innerHTML=`<div class="config-block-head"><div><h3>Movimentações operacionais</h3><p>Categorias usadas em ingressos, gastos e retiradas dos caixas. Este módulo permanece separado do Controle Financeiro Empresarial.</p></div><button class="primary-btn" type="button" onclick="abrirNovaCategoriaMovimentacao()"><span class="material-symbols-rounded">add</span>Nova categoria</button></div><div class="config-catalog-grid"><section class="config-block"><h3>Ingressos</h3><div id="listaCategoriasIngressos" class="list"></div></section><section class="config-block"><h3>Gastos</h3><div id="listaCategoriasDespesas" class="list"></div></section><section class="config-block"><h3>Retiradas</h3><div id="listaCategoriasRetiradas" class="list"></div></section></div>`;global.renderCategoriasMovimentacaoMasterLocal?.();}
 
-  function renderFinanceiro(c){const box=document.getElementById(BOXES.financeiro);if(!box)return;const f=c.financeiro||{},o=f.orcamento||{};box.innerHTML=`<form onsubmit="salvarConfiguracoesFinanceiras(event)"><section class="config-block"><div class="config-block-head"><div><h3>Controle Financeiro Empresarial</h3><p>Políticas do financeiro independente dos caixas operacionais.</p></div></div><div class="config-form-grid"><label>Próximo vencimento<input id="cfgFinNear" type="number" min="1" max="60" value="${num(f.proximoVencimentoDias,7)}"><small>dias antes</small></label><label>1º alerta do orçamento<input id="cfgFinBudget1" type="number" min="1" value="${num(o.alertaPercentual1,80)}"><small>%</small></label><label>2º alerta do orçamento<input id="cfgFinBudget2" type="number" min="1" value="${num(o.alertaPercentual2,100)}"><small>%</small></label></div><div class="config-switch-grid">${switchField("cfgFinCentro","Habilitar centro de custo",f.centroCustoAtivo===true,"Categoria responde o que foi gasto; centro de custo, qual área consumiu.")}${switchField("cfgFinComp","Comprovante obrigatório na baixa",f.comprovantePagamentoObrigatorio===true,"Exige evidência antes de concluir o pagamento.")}${switchField("cfgFinRetro","Exigir aprovação em baixa retroativa",f.baixaRetroativaExigeAprovacao===true,"Pagamento com data anterior a hoje entra em Aprovações.")}${switchField("cfgFinBudget","Habilitar orçamento por categoria/centro",o.ativo===true,"Alertas não bloqueiam lançamentos mesmo ao ultrapassar o limite.")}${switchField("cfgFinDefinir","Permitir categoria A definir",f.categoriaADefinirAtiva!==false,"Disponível para operadores sem permissão de criar categoria.")}</div></section><section class="config-block"><div class="config-block-head"><div><h3>Formas de pagamento</h3><p>PIX, dinheiro, boleto, cartão e cheque vêm ativos por padrão. Novas formas podem ser adicionadas sem apagar o histórico.</p></div><button class="secondary-btn" type="button" onclick="adicionarFormaPagamentoConfig()"><span class="material-symbols-rounded">add</span>Forma</button></div><div id="cfgPaymentMethods">${(f.formasPagamento||[]).map(paymentRow).join("")}</div></section>${saveBar("cfgFinSalvar","Salvar financeiro")}</form>`;}
+  function renderDestinosRecebimento(c) {
+    if(global.IntegroAcesso?.acessoUsuario?.(usuario())?.perfil!=="master_local") return "";
+    const d=c.destinosRecebimento||{};
+    const selects=(items,v)=>[["NAO_DEFINIDO","A definir"],...items]
+      .map(([id,label])=>`<option value="${id}" ${v===id?"selected":""}>${label}</option>`).join("");
+    return `<form data-config-destinos-recebimento onsubmit="salvarDestinosRecebimentoIntegro(event)">
+      <section class="config-block"><div class="config-block-head"><div><h3>Destino dos recebimentos</h3>
+      <p>Preferência desta empresa. Salvar não movimenta dinheiro, não transfere clientes nem cria caixas.</p></div></div>
+      <div class="config-form-grid">
+        <label>Baixa ou quitação pelo Master Local<select name="recebimentoNormal">
+          ${selects([["CAIXA_VENDEDOR","Caixa aberto do vendedor"],["CAIXA_GERAL","Caixa geral da empresa"]],d.recebimentoNormal)}
+        </select></label>
+        <label>Dinheiro recebido na Recuperação de Crédito<select name="recuperacao">
+          ${selects([["REPASSE_VENDEDOR","Repasse ao vendedor de origem"],["CAIXA_GERAL","Caixa geral da empresa"],["CAIXA_RECUPERACAO","Caixa próprio da Recuperação"]],d.recuperacao)}
+        </select></label>
+      </div><p>Encaminhar como inadimplente permanece sem entrada no caixa. Esta preferência ainda não executa lançamentos.</p>
+      ${saveBar("cfgDestinosSalvar","Salvar destinos")}</section></form>`;
+  }
+  global.salvarDestinosRecebimentoIntegro=async function(event){
+    event.preventDefault();
+    const form=event.currentTarget;
+    const id=String(tenantId()||"");
+    if(!id||configuracaoTenantAtual!==id||!configuracaoAtual){avisar("Reabra a configuração da empresa.");return;}
+    const button=form.querySelector("button[type=submit]");
+    if(button.disabled)return;
+    try{
+      button.disabled=true;
+      const data=new FormData(form);
+      const salvo=await global.IntegroConfiguracoesEmpresa.salvarDestinosRecebimento(id,{
+        recebimentoNormal:data.get("recebimentoNormal"),recuperacao:data.get("recuperacao")
+      });
+      if(String(tenantId()||"")!==id||configuracaoTenantAtual!==id)return;
+      configuracaoAtual={...configuracaoAtual,destinosRecebimento:salvo};
+      global.IntegroDataRuntime?.invalidar?.("configuracoes_empresas");
+      avisar("Destinos salvos para esta empresa. Nenhum lançamento foi feito.");
+    }catch(err){avisar(err.message||"Não foi possível salvar os destinos.");}
+    finally{button.disabled=false;}
+  };
+
+  function renderFinanceiro(c){const box=document.getElementById(BOXES.financeiro);if(!box)return;const f=c.financeiro||{},o=f.orcamento||{};box.innerHTML=`<form onsubmit="salvarConfiguracoesFinanceiras(event)"><section class="config-block"><div class="config-block-head"><div><h3>Controle Financeiro Empresarial</h3><p>Políticas do financeiro independente dos caixas operacionais.</p></div></div><div class="config-form-grid"><label>Próximo vencimento<input id="cfgFinNear" type="number" min="1" max="60" value="${num(f.proximoVencimentoDias,7)}"><small>dias antes</small></label><label>1º alerta do orçamento<input id="cfgFinBudget1" type="number" min="1" value="${num(o.alertaPercentual1,80)}"><small>%</small></label><label>2º alerta do orçamento<input id="cfgFinBudget2" type="number" min="1" value="${num(o.alertaPercentual2,100)}"><small>%</small></label></div><div class="config-switch-grid">${switchField("cfgFinCentro","Habilitar centro de custo",f.centroCustoAtivo===true,"Categoria responde o que foi gasto; centro de custo, qual área consumiu.")}${switchField("cfgFinComp","Comprovante obrigatório na baixa",f.comprovantePagamentoObrigatorio===true,"Exige evidência antes de concluir o pagamento.")}${switchField("cfgFinRetro","Exigir aprovação em baixa retroativa",f.baixaRetroativaExigeAprovacao===true,"Pagamento com data anterior a hoje entra em Aprovações.")}${switchField("cfgFinBudget","Habilitar orçamento por categoria/centro",o.ativo===true,"Alertas não bloqueiam lançamentos mesmo ao ultrapassar o limite.")}${switchField("cfgFinDefinir","Permitir categoria A definir",f.categoriaADefinirAtiva!==false,"Disponível para operadores sem permissão de criar categoria.")}</div></section><section class="config-block"><div class="config-block-head"><div><h3>Formas de pagamento</h3><p>PIX, dinheiro, boleto, cartão e cheque vêm ativos por padrão. Novas formas podem ser adicionadas sem apagar o histórico.</p></div><button class="secondary-btn" type="button" onclick="adicionarFormaPagamentoConfig()"><span class="material-symbols-rounded">add</span>Forma</button></div><div id="cfgPaymentMethods">${(f.formasPagamento||[]).map(paymentRow).join("")}</div></section>${saveBar("cfgFinSalvar","Salvar financeiro")}</form>${renderDestinosRecebimento(c)}`;}
 
   function renderChat(c){const box=document.getElementById(BOXES.chat);if(!box)return;const x=c.chat||{};box.innerHTML=`<form onsubmit="salvarConfiguracoesChat(event)"><section class="config-block"><h3>Chat interno</h3><div class="config-form-grid"><label>Retenção temporária padrão<input id="cfgChatHours" type="number" min="1" max="720" value="${num(x.historicoTemporarioHorasPadrao,24)}"><small>horas</small></label><label>Exclusão de mensagem<select id="cfgChatDelete"><option value="NAO_PERMITIR" ${x.modoExclusao==="NAO_PERMITIR"?"selected":""}>Não permitir</option><option value="APAGAR_PARA_MIM" ${x.modoExclusao==="APAGAR_PARA_MIM"?"selected":""}>Apagar para mim</option><option value="APAGAR_PARA_TODOS" ${x.modoExclusao==="APAGAR_PARA_TODOS"?"selected":""}>Apagar para todos</option></select></label></div><div class="config-switch-grid">${switchField("cfgChatSeparate","Chat separado do sino geral",x.separarDoSinoGeral!==false,"O contador do chat representa conversas não lidas.")}${switchField("cfgChatRead","Marcar conversa como lida ao abrir",x.marcarConversaLidaAoAbrir!==false,"Atualiza o badge imediatamente.")}</div><div class="config-note"><span class="material-symbols-rounded">shield_person</span><div><strong>Hierarquia aplicada</strong><p>Vendedor conversa dentro da hierarquia permitida; Supervisor atua na própria equipe; Gerente/Master podem criar grupos do tenant.</p></div></div></section>${saveBar("cfgChatSalvar","Salvar chat")}</form>`;}
 

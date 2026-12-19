@@ -344,7 +344,7 @@
   async function salvar(clientePlataformaId, entrada, usuario = {}) {
     if (!clientePlataformaId) throw new Error("Empresa obrigatória para salvar configurações.");
     validarEmpresaDaSessao(clientePlataformaId);
-    const config = validar(entrada);
+    const { destinosRecebimento, destinoRecebimentoAtualizadoPorUid, destinoRecebimentoAtualizadoEm, ...config } = validar(entrada);
     const payload = {
       ...config,
       clientePlataformaId: String(clientePlataformaId),
@@ -362,7 +362,24 @@
     return payload;
   }
 
-  const api = { COLECAO, PADRAO, STATUS_CLIENTES_PADRAO, STATUS_LEADS_PADRAO, FORMAS_PAGAMENTO_PADRAO, normalizar, validar, normalizarStatus, normalizarFormasPagamento, carregar, salvar };
+  async function salvarDestinosRecebimento(clientePlataformaId, destinos) {
+    validarEmpresaDaSessao(clientePlataformaId);
+    const app = global.firebase?.app?.();
+    if (!app?.functions) throw new Error("Serviço de configurações não carregado. Reabra a página.");
+    const callable = app.functions("southamerica-east1").httpsCallable("salvarConfiguracoesEmpresaV27");
+    const resp = await callable({
+      __integroRota: "DESTINOS_RECEBIMENTO_V27",
+      clientePlataformaId: String(clientePlataformaId),
+      destinos
+    });
+    validarEmpresaDaSessao(clientePlataformaId);
+    const salvo = resp?.data;
+    if (!salvo?.ok || salvo.clientePlataformaId !== String(clientePlataformaId) || !salvo.destinosRecebimento)
+      throw new Error("Não foi possível confirmar a preferência para esta empresa.");
+    return salvo.destinosRecebimento;
+  }
+
+  const api = { COLECAO, PADRAO, STATUS_CLIENTES_PADRAO, STATUS_LEADS_PADRAO, FORMAS_PAGAMENTO_PADRAO, normalizar, validar, normalizarStatus, normalizarFormasPagamento, carregar, salvar, salvarDestinosRecebimento };
   global.IntegroConfiguracoesEmpresa = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

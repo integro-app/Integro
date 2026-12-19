@@ -211,7 +211,7 @@
         if(view!==generation||key!==scope())return;
         sent.add(id);candidates.delete(id);reason.value="";hydrate();
         tell("Encaminhado para Acordos. O caixa não foi alterado.");
-        await Promise.all([load(true),loadSummary()]);
+        await Promise.allSettled([load(true),loadSummary(),Promise.resolve().then(()=>global.buscarClientesEmpresaMaster?.(true))]);
       }catch(e){if(view===generation&&key===scope())tell(text(e.message)||"Não foi possível encaminhar.");}
       finally{if(view===generation){busy=false;refreshForm();}}
     });

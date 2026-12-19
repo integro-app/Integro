@@ -122,7 +122,7 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   const b=html.indexOf("  async function carregarClientesEmpresa(",a);
   const c=html.indexOf("  window.definirPeriodoClientesMaster =");
   const d=html.indexOf("  function dataCadastroClienteMaster",c);
-  const e=html.indexOf("  function filtrarClientesLista(");
+  const e=html.indexOf("  function saldoConsultaClienteCentavos(");
   const f=html.indexOf("  function renderResumoClientes",e);
   const ids={filtroClienteDataInicioMaster:{value:"2026-12-01"},filtroClienteDataFimMaster:{value:"2026-12-31"}};
   const values={filtroClienteStatusMaster:["COM_VENDA_ATIVA"],filtroClienteEquipeMaster:["norte"]};
@@ -174,6 +174,29 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   perfil="supervisor";
   assert.equal(ctx.periodoPadraoConsultaClientesMaster(),"hoje");
   assert.equal(ctx.filtrarClientesLista(clients).length,0,"não amplia a consulta de outros perfis");
+  perfil="master_local";
+  ids.buscaClienteMaster.value="";
+  const situacoes=[
+    {id:"ativo",saldoDevedorCentavos:2,status:"QUITADO"},
+    {id:"zerado",saldoDevedorCentavos:0,status:"ATIVO"},
+    {id:"centavo",saldoDevedorCentavos:1,status:"ATIVO"},
+    {id:"inadimplente",saldoDevedorCentavos:56000,recuperacaoCreditoId:"caso"},
+    {id:"atrasado",saldoDevedor:"15,20",status:"INADIMPLENTE"},
+    {id:"nao-verificado",saldoDevedor:"--",status:"ATIVO"},
+    {id:"sem-registro",possuiHistoricoVenda:true,status:"QUITADO"},
+    {id:"novo"}
+  ];
+  for (const [filtro,esperados] of [
+    ["ATIVO",["ativo","centavo","atrasado"]],
+    ["INATIVO",["zerado","novo"]],
+    ["INADIMPLENTE",["inadimplente"]]
+  ]) {
+    values.filtroClienteStatusMaster=[filtro];
+    assert.deepEqual(Array.from(ctx.filtrarClientesLista(situacoes), c=>c.id),esperados);
+  }
+  assert.equal(ctx.situacaoConsultaCliente(situacoes[2]),"ATIVO");
+  assert.equal(ctx.situacaoConsultaCliente(situacoes[5]),"SALDO A CONFERIR");
+
 
 });
 

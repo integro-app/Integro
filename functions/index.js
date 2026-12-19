@@ -336,7 +336,12 @@ exports.decidirCadastroDuplicadoV27 = functions.region("southamerica-east1").htt
 
 const { criarConfiguracoesV27 } = require("./v27-config");
 const configuracoesV27 = criarConfiguracoesV27({ admin, functions, db });
-exports.salvarConfiguracoesEmpresaV27 = functions.region("southamerica-east1").https.onCall(configuracoesV27.salvar);
+exports.salvarConfiguracoesEmpresaV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
+  if (dados?.__integroRota === "DESTINOS_RECEBIMENTO_V27") {
+    return protegerSessao(configuracoesV27.salvarDestinosRecebimento)(dados, contexto);
+  }
+  return configuracoesV27.salvar(dados, contexto);
+});
 
 const { criarChatV27 } = require("./v27-chat");
 const chatV27 = criarChatV27({ admin, functions, db });
