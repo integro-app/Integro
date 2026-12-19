@@ -93,6 +93,14 @@
     const type = text(notification.entidadeTipo || notification.origemTipo || notification.tipo).toUpperCase();
     closeCenter();
     const action=text(route.acao).toUpperCase(),entityId=text(route.entidadeId||notification.entidadeId||notification.solicitacaoId||notification.origemId);
+    if (type==="RECUPERACAO_CREDITO" && action==="ABRIR_CASO_RECUPERACAO") {
+      try {
+        return (await global.IntegroRecuperacaoCredito?.abrirDaNotificacao?.(entityId,route.aba))===true;
+      } catch (_) {
+        global.IntegroModuloUtils?.notify?.("Não foi possível abrir este caso de Recuperação de Crédito.","err");
+        return false;
+      }
+    }
     if(type==='SOLICITACAO_VENDA'){
       const central=global.IntegroCentralGestao;
       if(!entityId||typeof central?.openRequest!=='function')return false;

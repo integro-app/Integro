@@ -3,6 +3,17 @@
 const { createHash } = require("node:crypto");
 const { hojeSP, normalizarStatus, texto } = require("./financial-core");
 
+const { buildNotification } = require("./notification-core");
+const REMINDERS = [
+  { key:"promessa", field:"lembretePromessaDia", title:"Promessa de pagamento" },
+  { key:"acordo", field:"lembreteAcordoDia", title:"Vencimento de acordo" }
+];
+const dayIsValid = value => {
+  if (typeof value!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value+"T00:00:00Z");
+  return Number.isFinite(date.valueOf()) && date.toISOString().slice(0,10)===value;
+};
+
 const STATUS = "EM_RECUPERACAO";
 const COL = "recuperacao_credito";
 const LIMIT = 120;
@@ -17,13 +28,14 @@ const activeSale = d => d.ativo !== false && d.excluido !== true && !["CANCELADA
 function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
   const fail = (code, detail) => { throw new functions.https.HttpsError(code, detail); };
   const timestamp = () => admin.firestore.FieldValue.serverTimestamp();
-  function authorized(profile, uid) {
+  function isAuthorized(profile, uid) {
     const role = [profile.cargoChave, profile.tipoUsuario, profile.perfil, profile.cargoNome, profile.cargo].map(v=>normalizarStatus(v).replace(/\s+/g,"_")).find(r=>["MASTER_LOCAL","GERENTE","SUPERVISOR","FINANCEIRO","ADMINISTRATIVO","AUDITOR","VENDEDOR","MASTER_GLOBAL","USUARIO_INTEGRO","CAPTADOR"].includes(r));
-    if (role !== "MASTER_LOCAL" || profile.authUid !== uid || profile.acessoLiberado !== true ||
-        profile.ativo === false || profile.excluido === true || profile.empresaBloqueada === true ||
-        ["BLOQUEADO","INATIVO","SUSPENSO"].includes(normalizarStatus(profile.status)) || !id(tenantOf(profile))) {
-      fail("permission-denied", "Recuperação de Crédito disponível somente para o Master Local nesta etapa.");
-    }
+    return role === "MASTER_LOCAL" && profile.authUid === uid && profile.acessoLiberado === true &&
+      profile.ativo !== false && profile.excluido !== true && profile.empresaBloqueada !== true &&
+      !["BLOQUEADO","INATIVO","SUSPENSO"].includes(normalizarStatus(profile.status)) && Boolean(id(tenantOf(profile)));
+  }
+  function authorized(profile,uid) {
+    if (!isAuthorized(profile,uid)) fail("permission-denied", "Recuperação de Crédito disponível somente para o Master Local nesta etapa.");
     return { uid, tenant: tenantOf(profile) };
   }
   function amount(value, label) {
@@ -34,13 +46,126 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
   const publicCase = (docId, item) => ({
     id:docId, clienteId:item.clienteId, clienteNome:item.clienteNome, vendedorNome:item.vendedorNome, equipeNome:item.equipeNome || "",
     saldoDevedorCentavos:item.saldoDevedorCentavos, parcelasVencidas:item.parcelasVencidas,
-    status:item.status, diaEncaminhamento:item.diaEncaminhamento, motivo:item.motivo
+    status:item.status, diaEncaminhamento:item.diaEncaminhamento, motivo:item.motivo,
+    promessa:item.promessa ? {dia:item.promessa.dia, observacao:item.promessa.observacao, versao:item.promessa.versao} : null,
+    acordo:item.acordo ? {dia:item.acordo.dia, valorCentavos:item.acordo.valorCentavos, condicoes:item.acordo.condicoes} : null
   });
+
+  function caseData(snap,actor) {
+    const item=snap.data();
+    if (!item || tenantOf(item)!==actor.tenant || !id(item.clienteId)) fail("not-found","Caso não encontrado nesta empresa.");
+    return item;
+  }
+
+  async function caseAction(data,uid,profile) {
+    const caseId=id(data.casoId);
+    if (!caseId) fail("invalid-argument","Caso inválido.");
+    const ref=db.collection(COL).doc(caseId);
+    return db.runTransaction(async tx=>{
+      const actor=authorized((await tx.get(profile)).data()||{},uid);
+      const item=caseData(await tx.get(ref),actor);
+      const client=(await tx.get(db.collection("clientes_operacionais").doc(item.clienteId))).data();
+      if (!client || tenantOf(client)!==actor.tenant || client.recuperacaoCreditoId!==caseId || client.excluido===true)
+        fail("failed-precondition","O vínculo com o cadastro do cliente mudou.");
+      if (data.acao==="DETALHE") {
+        const scoreRaw=client.score ?? client.scoreAtual;
+        const score=(typeof scoreRaw==="number" || (typeof scoreRaw==="string" && scoreRaw.trim()))?Number(scoreRaw):NaN;
+        return {caso:publicCase(caseId,item),cliente:{
+          nome:texto(client.nome||client.nomeCompleto||client.razaoSocial||item.clienteNome).slice(0,180),
+          telefone:texto(client.telefonePrincipal||client.telefone||client.celular||client.whatsapp||
+            client.telefones?.[0]?.numero).slice(0,50),email:texto(client.email||client.emailPrincipal).slice(0,180),
+          score:Number.isFinite(score)?Math.max(0,Math.min(100,score)):null
+        },hoje:diaAtual()};
+      }
+      const isAgreement=data.acao==="FORMALIZAR_ACORDO", hoje=diaAtual();
+      if (!dayIsValid(data.dia) || data.dia<hoje) fail("invalid-argument","Informe uma data válida, a partir de hoje.");
+      const observation=isAgreement?data.condicoes:(data.observacao??"");
+      if(typeof observation!=="string" || observation.trim().length>500 || (isAgreement && observation.trim().length<3))
+        fail("invalid-argument",isAgreement?"Informe as condições do acordo (3 a 500 caracteres).":"A observação deve ter até 500 caracteres.");
+      const saldo=amount(item.saldoDevedorCentavos,"Saldo do caso");
+      const existing=item.acordo;
+      if(isAgreement && existing) {
+        if(existing.dia===data.dia && existing.valorCentavos===data.valorCentavos && existing.condicoes===observation.trim())
+          return publicCase(caseId,item);
+        fail("already-exists","Já existe um acordo formalizado neste caso.");
+      }
+      if (!["A_NEGOCIAR","ACORDO_FORMALIZADO"].includes(item.status) || !saldo)
+        fail("failed-precondition","Este caso não está aberto para negociação.");
+      const base={dia:data.dia,registradoPorAuthUid:uid,registradoEm:timestamp()};
+      let patch;
+      if(isAgreement) {
+        if (!Number.isSafeInteger(data.valorCentavos) || data.valorCentavos<1 || data.valorCentavos>saldo)
+          fail("invalid-argument","O valor do acordo deve ser maior que zero e não pode ultrapassar o saldo.");
+        // Formalização não cria parcelas, não altera o saldo e não movimenta caixa.
+        patch={status:"ACORDO_FORMALIZADO",acordo:{...base,valorCentavos:data.valorCentavos,condicoes:observation.trim()},lembreteAcordoDia:data.dia};
+      } else {
+        const previous=item.promessa;
+        if (previous?.dia===data.dia && previous.observacao===observation.trim()) return publicCase(caseId,item);
+        const version=previous?.versao ?? 0;
+        if (data.versaoEsperada!==version) fail("failed-precondition","A promessa mudou. Reabra o caso para conferir a data.");
+        patch={promessa:{...base,observacao:observation.trim(),versao:version+1},
+          lembretePromessaDia:previous?.dia===data.dia?item.lembretePromessaDia??null:data.dia};
+      }
+      tx.create(ref.collection("eventos").doc(isAgreement?"acordo":"promessa-"+patch.promessa.versao),{
+        acao:data.acao,clientePlataformaId:actor.tenant,autorAuthUid:uid,
+        registradoEm:timestamp(),...(isAgreement?{acordo:patch.acordo}:{promessa:patch.promessa})
+      });
+      tx.update(ref,{...patch,atualizadoEm:timestamp()});
+      return publicCase(caseId,{...item,...patch});
+    });
+  }
+
+  async function processarLembretes(writeDb=db) {
+    const today=diaAtual();
+    let enviados=0;
+    for(const {key,field,title} of REMINDERS) {
+      // Limita o trabalho por execução. Só ficam na consulta datas pendentes.
+      const pending=await writeDb.collection(COL).where(field,">=","0001-01-01").where(field,"<=",today).limit(200).get();
+      for(let i=0;i<pending.docs.length;i+=10) {
+        const results=await Promise.all(pending.docs.slice(i,i+10).map(doc=>writeDb.runTransaction(async tx=>{
+          const current=(await tx.get(doc.ref)).data();
+          const due=current?.[field], entry=current?.[key];
+          if(!dayIsValid(due)||due>today)return false;
+          const uid=id(entry?.registradoPorAuthUid), tenant=id(tenantOf(current));
+          if(!uid||!tenant||entry?.dia!==due||!["A_NEGOCIAR","ACORDO_FORMALIZADO"].includes(current.status)||
+             !Number.isSafeInteger(current.saldoDevedorCentavos)||current.saldoDevedorCentavos<=0){
+            tx.update(doc.ref,{[field]:null});return false;
+          }
+          const user=(await tx.get(writeDb.collection("usuarios").doc(uid))).data()||{};
+          if (!isAuthorized(user,uid)||tenantOf(user)!==tenant){
+            tx.update(doc.ref,{[field]:null});return false;
+          }
+          const eventId="RECUPERACAO:"+doc.id+":"+key+":"+due+":"+(entry.versao??1);
+          const payload=buildNotification({
+            destinatarioAuthUid:uid,tenantId:tenant,eventoId:eventId,tipo:"RECUPERACAO_LEMBRETE",
+            categoria:"RECUPERACAO_CREDITO",titulo:title,
+            mensagem:(due===today?"A data combinada é hoje.":"A data combinada passou: "+due.split("-").reverse().join("/")+".")+
+              " Abra a Recuperação de Crédito para conferir o caso.",
+            origemModulo:"RECUPERACAO_CREDITO",origemTipo:"RECUPERACAO_CREDITO",origemId:doc.id,
+            entidadeTipo:"RECUPERACAO_CREDITO",entidadeId:doc.id,
+            rota:{tela:"clientes",modulo:"RECUPERACAO_CREDITO",acao:"ABRIR_CASO_RECUPERACAO",entidadeId:doc.id,aba:key},
+            criadoPorAuthUid:"SISTEMA",criadoPorNome:"ÍNTEGRO"
+          },timestamp);
+          const target=writeDb.collection("notificacoes").doc(payload.id);
+          const existing=await tx.get(target);
+          if (existing.exists && (existing.data().idempotencyKey!==payload.data.idempotencyKey ||
+              tenantOf(existing.data())!==tenant || existing.data().destinatarioAuthUid!==uid))
+            throw new Error("Conflito no identificador do lembrete.");
+          if(!existing.exists)tx.create(target,payload.data);
+          tx.update(doc.ref,{[field]:null});
+          return !existing.exists;
+        })));
+        enviados+=results.filter(Boolean).length;
+      }
+    }
+    return {enviados};
+  }
 
   async function executar(data, ctx) {
     const uid = id(ctx?.auth?.uid);
     if (!uid) fail("unauthenticated","Entre novamente no Íntegro.");
     const profile = db.collection("usuarios").doc(uid);
+    if (["DETALHE","FORMALIZAR_ACORDO","REGISTRAR_PROMESSA"].includes(data?.acao)) return caseAction(data,uid,profile);
     if (data?.acao === "CANDIDATOS") {
       const actor=authorized((await profile.get()).data()||{},uid);
       const after=data.cursor ? id(data.cursor) : "";
@@ -59,11 +184,13 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       const cases = db.collection(COL).where("clientePlataformaId","==",actor.tenant);
       if (data.acao === "RESUMO") {
         const { count, sum } = admin.firestore.AggregateField;
-        const summary = (await cases.orderBy("saldoDevedorCentavos").aggregate({
-          clientes:count(), saldoCentavos:sum("saldoDevedorCentavos")
-        }).get()).data();
+        const [queue, agreements] = await Promise.all([
+          cases.orderBy("saldoDevedorCentavos").aggregate({clientes:count(),saldoCentavos:sum("saldoDevedorCentavos")}).get(),
+          cases.where("status","==","ACORDO_FORMALIZADO").count().get()
+        ]);
+        const summary=queue.data();
         return { clientes:amount(summary.clientes,"Quantidade"), saldoCentavos:amount(summary.saldoCentavos,"Saldo da fila"),
-          propostas:null, efetivados:null };
+          propostas:null, efetivados:amount(agreements.data().count,"Acordos formalizados") };
       }
       const after = data.cursor ? id(data.cursor) : "";
       const busca = data.busca ?? "";
@@ -183,6 +310,6 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       return {...publicCase(caseId,item),repetido:false};
     });
   }
-  return { executar };
+  return { executar, processarLembretes };
 }
 module.exports = { criarRecuperacaoCredito };

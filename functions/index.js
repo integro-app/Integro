@@ -190,6 +190,9 @@ exports.bloquearUsuarioV27 = functions.region("southamerica-east1").https.onCall
 exports.invalidarSessoesUsuarioV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(adminV27.invalidarSessoes));
 
 const recuperacaoCreditoV27 = require("./v27-credit-recovery").criarRecuperacaoCredito({ admin, functions, db: dbSessaoProtegida });
+exports.processarLembretesRecuperacaoCreditoV27 = functions.region("southamerica-east1").pubsub
+  .schedule("*/15 * * * *").timeZone("America/Sao_Paulo")
+  .onRun(() => recuperacaoCreditoV27.processarLembretes(db));
 const { criarTransferenciasV27 } = require("./v27-transferencias");
 const transferenciasV27 = criarTransferenciasV27({ admin, functions, db });
 exports.transferirResponsabilidadeV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {

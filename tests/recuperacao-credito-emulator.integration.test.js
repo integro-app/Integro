@@ -100,8 +100,8 @@ test("painel: soma a fila inteira, filtra além da primeira página e não revel
  batch.set(col("usuarios","dash-vendedor-fora"),{clientePlataformaId:foreign,nome:"Não revelar"});
  await batch.commit();
  const summary=await recovery.executar({acao:"RESUMO"},scope);
- assert.deepEqual(summary,{clientes:80,saldoCentavos:814550,propostas:null,efetivados:null});
- assert.deepEqual(await recovery.executar({acao:"RESUMO"},b),{clientes:0,saldoCentavos:0,propostas:null,efetivados:null});
+ assert.deepEqual(summary,{clientes:80,saldoCentavos:814550,propostas:null,efetivados:0});
+ assert.deepEqual(await recovery.executar({acao:"RESUMO"},b),{clientes:0,saldoCentavos:0,propostas:null,efetivados:0});
  await assert.rejects(recovery.executar({acao:"RESUMO"},seller),denied("permission-denied"));
  const normal=await recovery.executar({acao:"LISTAR"},scope);
  assert.equal(normal.itens.length,24);
@@ -139,4 +139,77 @@ test("índice de produção cobre a empresa e a ordem do somatório da fila",()=
    {fieldPath:"clientePlataformaId",order:"ASCENDING"},
    {fieldPath:"saldoDevedorCentavos",order:"ASCENDING"}
  ]);
+});
+
+test("detalhe, score, promessa e acordo ficam vinculados à empresa sem mudar caixa, carteira ou parcelas",async()=>{
+ const f=await fixture("rc-acordo");
+ await f.clientRef.update({telefonePrincipal:"5550100",email:"qa@example.test",scoreAtual:73});
+ const item=await recovery.executar(data(f.client),a);
+ const caseRef=col("recuperacao_credito",item.id);
+ const snapshot=async()=>Promise.all([f.boxRef,f.saleRef,f.clientRef,f.parcelRef].map(async ref=>(await ref.get()).data()));
+ const before=await snapshot();
+ const request=(acao,more={})=>({acao,casoId:item.id,...more});
+ const detail=await recovery.executar(request("DETALHE"),a);
+ assert.deepEqual(detail.cliente,{nome:"Cliente QA",telefone:"5550100",email:"qa@example.test",score:73});
+ await assert.rejects(recovery.executar(request("DETALHE"),b),denied("not-found"));
+ await assert.rejects(recovery.executar(request("DETALHE"),seller),denied("permission-denied"));
+ const promise=(dia,versaoEsperada)=>request("REGISTRAR_PROMESSA",{dia,versaoEsperada,observacao:"Retorno combinado"});
+ const deal=request("FORMALIZAR_ACORDO",{dia:"2026-12-20",valorCentavos:10000,condicoes:"Pagamento de R$100 na data"});
+ await assert.rejects(recovery.executar(promise("2026-02-31",0),a),denied("invalid-argument"));
+ await assert.rejects(recovery.executar(promise("2026-12-16",0),a),denied("invalid-argument"));
+ await assert.rejects(recovery.executar(promise("2026-12-19",0),b),denied("not-found"));
+ assert.equal((await recovery.executar(promise("2026-12-19",0),a)).promessa.versao,1);
+ assert.equal((await recovery.executar(promise("2026-12-19",0),a)).promessa.versao,1);
+ await assert.rejects(recovery.executar(promise("2026-12-21",0),a),denied("failed-precondition"));
+ assert.equal((await recovery.executar(promise("2026-12-21",1),a)).promessa.versao,2);
+ await assert.rejects(recovery.executar({...deal,valorCentavos:12001},a),denied("invalid-argument"));
+ await assert.rejects(recovery.executar(deal,b),denied("not-found"));
+ const saved=await Promise.all([recovery.executar(deal,a),recovery.executar(deal,a)]);
+ assert.equal(saved[0].status,"ACORDO_FORMALIZADO");
+ assert.deepEqual(saved[0],saved[1]);
+ await assert.rejects(recovery.executar({...deal,valorCentavos:9999},a),denied("already-exists"));
+ const stored=(await caseRef.get()).data();
+ assert.equal(stored.lembretePromessaDia,"2026-12-21");
+ assert.equal(stored.lembreteAcordoDia,"2026-12-20");
+ assert.equal((await caseRef.collection("eventos").get()).size,3);
+ assert.equal((await recovery.executar({acao:"RESUMO"},a)).efetivados,1);
+ assert.deepEqual(await snapshot(),before);
+ assert.equal((await db.collection("pagamentos").where("vendaId","==",f.sale).get()).size,0);
+
+ const process=(day)=>criarRecuperacaoCredito({db,admin,functions:func,diaAtual:()=>day}).processarLembretes();
+ const notices=()=>db.collection("notificacoes").where("destinatarioAuthUid","==",a.auth.uid).get();
+ assert.deepEqual(await process("2026-12-19"),{enviados:0});
+ const concurrent=await Promise.all([process("2026-12-20"), process("2026-12-20")]);
+ assert.equal(concurrent[0].enviados+concurrent[1].enviados,1);
+ const first=(await notices()).docs[0];
+ assert.equal(first.data().rota.entidadeId,item.id);
+ assert.equal(first.data().rota.aba,"acordo");
+ assert.equal(first.data().clientePlataformaId,tenant);
+ assert.equal(first.data().lida,false);
+ await first.ref.update({lida:true,excluida:true});
+ assert.deepEqual(await process("2026-12-20"),{enviados:0});
+ assert.equal((await first.ref.get()).data().lida,true);
+ assert.equal((await first.ref.get()).data().excluida,true);
+ assert.deepEqual(await process("2026-12-21"),{enviados:1});
+ assert.deepEqual((await notices()).docs.map(d=>d.data().rota.aba).sort(),["acordo","promessa"]);
+ assert.equal((await db.collection("notificacoes").where("destinatarioAuthUid","==",b.auth.uid).get()).size,0);
+ assert.deepEqual(await snapshot(),before);
+});
+
+test("agendador não entrega a usuário bloqueado ou que mudou de empresa",async()=>{
+ for(const [uid,changed] of [["rc-blocked",{acessoLiberado:false}],["rc-moved",{clientePlataformaId:foreign}]]){
+   const profile=col("usuarios",uid);
+   await profile.set({authUid:uid,cargoChave:"master_local",clientePlataformaId:tenant,ativo:true,acessoLiberado:true});
+   const f=await fixture(uid);
+   const item=await recovery.executar(data(f.client),a);
+   const ref=col("recuperacao_credito",item.id);
+   const detail=await recovery.executar({acao:"DETALHE",casoId:item.id},a);
+   assert.equal(detail.cliente.score,null);
+   await recovery.executar({acao:"REGISTRAR_PROMESSA",casoId:item.id,dia:"2026-12-22",versaoEsperada:0},{auth:{uid}});
+   await profile.update(changed);
+   const scheduled=criarRecuperacaoCredito({db,admin,functions:func,diaAtual:()=>"2026-12-22"});
+   assert.equal((await scheduled.processarLembretes()).enviados,0);
+   assert.equal((await ref.get()).data().lembretePromessaDia,null);
+   assert.equal((await db.collection("notificacoes").where("destinatarioAuthUid","==",uid).get()).size,0);
+ }
 });

@@ -931,3 +931,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - 33 testes focados e 6 integrações de Recuperação aprovados. Chromium desktop e Pixel 7 simulado: o formulário exigiu motivo; após encaminhamento fictício, o card apareceu uma vez mesmo com busca anterior incompatível, o total passou para um cliente e o caixa permaneceu R$ 400,00. Nenhum registro real foi consultado ou alterado.
 
 - GitHub Actions 50494006021: índice composto da Recuperação confirmado em READY, depois foram publicados somente `transferirResponsabilidadeV27` e Hosting. HTML e JS conferidos na versão pública, sem acessar registros de clientes.
+
+### 19/12/2026 — Recuperação de Crédito: ações por caso e lembretes
+- Em homologação. No card do caso, Master Local pode consultar dados de contato e o score já registrado, registrar/reagendar uma promessa e formalizar um acordo com valor, data e condições. As operações preservam o contrato, o saldo, as parcelas e o caixa; nenhuma baixa ou cobrança externa é criada. Formalizar não é dar quitação nem refinanciar.
+- A promessa e o acordo têm histórico por autor e empresa. Lembrete é entregue no sino ao autor ainda autorizado, na data de São Paulo, sem duplicidade. O clique abre o caso; lembretes não são SMS ou e-mail.
+- Dependências diretas: índice composto do contador de acordos, função existente de Recuperação, rotina agendada de lembretes e Hosting. Nenhuma mudança de Rules ou dados reais. Publicação condicionada à aprovação.
+- Evidência: 1.062 verificações automatizadas e 8 integrações do fluxo em Firebase Emulator. Chromium desktop e Pixel 7 simulado abriram cliente, score e acordo pelo card; a promessa e o acordo fictícios geraram avisos no sino e o aviso de vencimento abriu o caso correto. Caixa R$400 e saldo devedor R$120 permaneceram intactos.

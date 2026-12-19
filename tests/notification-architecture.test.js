@@ -455,3 +455,18 @@ test('aviso de venda só confirma a abertura da solicitação específica', asyn
   assert.equal(await router.open({rota:{acao:'APROVACOES'}}),true);
   assert.deepEqual(calls,['dashboard','approvals']);
 });
+
+test("lembrete de Recuperação abre o caso e só confirma leitura quando a tela abre",async()=>{
+  const vm=require("node:vm");
+  const calls=[];
+  let opened=false;
+  const window={IntegroRecuperacaoCredito:{abrirDaNotificacao:async(id,aba)=>{
+    calls.push([id,aba]);return opened;
+  }}};
+  vm.runInNewContext(read("js/routers/notification-router.js"),{window});
+  const notice={entidadeTipo:"RECUPERACAO_CREDITO",rota:{tela:"clientes",acao:"ABRIR_CASO_RECUPERACAO",entidadeId:"caso-1",aba:"acordo"}};
+  assert.equal(await window.IntegroNotificationRouter.open(notice),false);
+  opened=true;
+  assert.equal(await window.IntegroNotificationRouter.open(notice),true);
+  assert.deepEqual(calls,[["caso-1","acordo"],["caso-1","acordo"]]);
+});
