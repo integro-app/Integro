@@ -892,3 +892,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 18/12/2026 — Consulta por venda ativa em Clientes publicada
 - Publicação autorizada somente no Hosting, GitHub Actions 50417388514. O HTML publicado foi comparado com a versão validada; sem alteração de Functions, Firestore Rules, índices ou dados reais.
 - Todos os períodos e Com venda ativa foram testados com um cadastro fictício antigo; o encaminhamento reutiliza a função já publicada e não representa pagamento.
+
+### 19/12/2026 — Layout móvel do Master Local: Clientes, Vendas e Recuperação
+- Vendas mostra os registros em cartões com rótulos e ações acessíveis na tela estreita; acima de 700 px, a mesma listagem continua em tabela.
+- Clientes reorganiza os indicadores e a busca. A gaveta nativa de filtros usa a altura da tela e mantém Aplicar filtros acessível.
+- Recuperação de Crédito dá destaque ao saldo, organiza os indicadores secundários e mantém botões e campos legíveis. Sem alteração de regras, dados ou cálculo.

@@ -81,3 +81,13 @@ test("ação de venda ativa prepara o encaminhamento da venda exata, sem dar bai
  assert.equal(x.redirects[0].vendaId,"venda-norte");
  assert.equal(x.redirects[0].saldoDevedorCentavos,12000);
 });
+
+test("Vendas conserva rótulos para a leitura dos cartões móveis",async()=>{
+ const x=app([sale("Venda mobile")]);
+ await x.window.buscarVendasMasterLocal();
+ assert.match(x.list.innerHTML,/<table class="vendas-table" role="table">/);
+ for(const label of ["Cliente","Vendedor","Equipe","Status","Saldo","Data","Ações"]){
+  assert.ok(x.list.innerHTML.includes('data-label="'+label+'"'));
+ }
+ assert.match(html,/<style id="integro-master-local-mobile-1219">\s*@media\(max-width:700px\)/);
+});

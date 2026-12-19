@@ -2523,6 +2523,80 @@ body.integro-data-refreshing .section-card{
   #rcPanel .mlc-client-label small{flex-basis:100%;}
   @media(max-width:600px){#clientes .clientes-page-actions{flex-wrap:wrap;}
     #clientes #rcOpen,#rcForm .primary-btn{width:100%;min-height:44px;}}
+</style>
+<style id="integro-master-local-mobile-1219">
+  @media(max-width:700px){
+    html body :is(#clientes,#vendas).screen>.section-card{width:100%;min-width:0;height:auto!important;max-height:none!important;box-sizing:border-box;padding:14px!important;}
+    html body #clientes :is(.clientes-master-resumo,.clientes-master-searchbar),
+    html body #vendas :is(.vendas-master-toolbar,.ig-querybar){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;}
+    html body #clientes .clientes-master-searchbar button:last-child{grid-column:1/-1;}
+    html body #clientes .clientes-search-field{grid-column:1/-1;min-width:0;}
+    html body #clientes .clientes-search-field input,html body #vendas .vendas-master-toolbar input{font-size:16px!important;}
+    html body #vendas :is(.vendas-master-toolbar,.ig-querybar){width:100%;min-width:0;}
+    html body #vendas .vendas-master-toolbar>input{grid-column:1/-1;}
+    html body #vendas .ig-querybar>button{white-space:normal;}
+    html body :is(#clientes,#vendas) :is(.clientes-master-searchbar,.vendas-master-toolbar,.ig-querybar) button{min-width:0;min-height:44px;white-space:normal;}
+    html body #clientes .clientes-master-resumo>.clientes-kpi-card{min-height:89px;grid-template-columns:1fr;gap:4px;padding:11px!important;overflow-wrap:anywhere;}
+    html body #clientes .clientes-master-resumo .clientes-kpi-icon{display:none;}
+    html body #clientes .clientes-master-resumo .clientes-kpi-content>strong{font-size:clamp(16px,5vw,22px);}
+    html body #clientes .clientes-master-resumo .clientes-kpi-trend{white-space:normal;}
+
+    html body #vendas #listaVendas.vendas-table-wrap{border:0;overflow:visible!important;background:transparent;max-width:100%;min-width:0;}
+    html body #vendas #listaVendas table.vendas-table,
+    html body #clientes #clientesEmpresaMasterLista table.clientes-master-table{
+      display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;border:0!important;border-spacing:0!important;table-layout:auto!important;
+    }
+    html body #vendas #listaVendas .vendas-table thead,
+    html body #clientes #clientesEmpresaMasterLista .clientes-master-table thead{
+      position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+    }
+    html body #vendas #listaVendas .vendas-table tbody,
+    html body #clientes #clientesEmpresaMasterLista .clientes-master-table tbody{display:grid!important;gap:10px;width:100%;min-width:0;}
+    html body #vendas #listaVendas .vendas-table tbody tr{
+      display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;
+      border:1px solid var(--line,#dbe4ef);border-radius:14px;background:#fff;box-shadow:0 4px 12px rgba(15,23,42,.05);
+    }
+    html body #vendas #listaVendas .vendas-table tbody td{
+      display:block!important;width:auto!important;min-width:0!important;max-width:none!important;
+      padding:6px 2px!important;border:0!important;background:transparent!important;white-space:normal!important;overflow-wrap:anywhere;
+    }
+    html body #vendas #listaVendas .vendas-table td::before{
+      content:attr(data-label);display:block;color:#526780;font-size:11px;font-weight:800;line-height:1.2;margin-bottom:4px;
+    }
+    html body #vendas #listaVendas .vendas-table td:is([data-label="Cliente"],[data-label="Ações"]){grid-column:1/-1;}
+    html body #vendas #listaVendas .vendas-table td[data-label="Ações"]{display:flex!important;flex-wrap:wrap;gap:8px;}
+    html body #vendas #listaVendas .vendas-table td[data-label="Ações"]::before{flex-basis:100%;}
+    html body #vendas #listaVendas [data-vendas-mais]{width:100%;min-height:44px;margin-top:10px;}
+    html body #clientes #clientesEmpresaMasterLista .clientes-table-wrap{padding:0!important;overflow:visible!important;min-width:0;max-width:100%;}
+    html body #clientes #clientesEmpresaMasterLista .clientes-master-table tbody td:not(:last-child){
+      grid-template-columns:minmax(62px,26%) minmax(0,1fr)!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere;
+    }
+    html body #clientes #clientesEmpresaMasterLista .clientes-master-table td:first-child small{grid-column:2;}
+    html body #clientes .cliente-operacional-acoes{display:grid;width:100%;min-width:0;gap:8px;}
+    html body :is(#clientes,#vendas) :is([data-cliente-inadimplente],[data-vendas-inadimplente],[data-vendas-ver],.cliente-operacional-acoes button){min-height:44px;max-width:100%;white-space:normal;}
+
+    html body #drawer .clientes-filtros-side{inset:0 0 0 auto;width:100%!important;max-width:100%!important;height:100dvh!important;max-height:none!important;display:flex;flex-direction:column;overflow:hidden;}
+    html body #drawer .clientes-filtros-side .drawer-side-header{flex:none;padding-top:max(12px,env(safe-area-inset-top));}
+    html body #drawer .clientes-filtros-side .drawer-side-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(12px + env(safe-area-inset-bottom));}
+    html body #drawer .clientes-filtros-side .clientes-periodo-atalhos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+    html body #drawer .clientes-filtros-side .clientes-periodo-atalhos button{min-height:44px;white-space:normal;}
+    html body #drawer .clientes-filtros-side .clientes-multi-popover{position:static;margin-top:6px;box-shadow:none;}
+    html body #drawer .clientes-filtros-side .clientes-aplicar-filtros{position:sticky;bottom:0;z-index:2;min-height:48px;}
+
+    html body #clientes #rcPanel{width:100%;min-width:0;}
+    html body #clientes #rcPanel .rc-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;}
+    html body #clientes #rcPanel .rc-kpis>.clientes-kpi-card{min-height:88px;grid-template-columns:1fr;gap:4px;padding:10px!important;overflow-wrap:anywhere;}
+    html body #clientes #rcPanel .rc-kpis>.clientes-kpi-card:first-child{grid-column:1/-1;grid-template-columns:38px minmax(0,1fr);}
+    html body #clientes #rcPanel .rc-kpis>.clientes-kpi-card:not(:first-child) .clientes-kpi-icon{display:none;}
+    html body #clientes #rcPanel .rc-kpis .clientes-kpi-content>span{font-size:12px;}
+    html body #clientes #rcPanel :is(#rcSearch,#rcMin,#rcMotivo,#rcCliente,#rcParcelFilter){font-size:16px!important;}
+    html body #clientes #rcPanel :is(button,summary){min-height:44px;}
+    html body #clientes #rcPanel #rcClose{width:100%;}
+    html body #clientes #rcPanel :is(.rc-toolbar,.rc-filters,#rcList){width:100%;min-width:0;}
+    html body #clientes #rcPanel #rcList{grid-template-columns:minmax(0,1fr);}
+  }
+</style>
+<style id="integro-clientes-dashboard-demais">
   #clientes .clientes-module-nav-spacer,#clientes .clientes-module-create{display:none!important;}
   #clientes #clientesEmpresaMasterArea{display:flex;flex-direction:column;min-height:0;}
   #clientes .clientes-master-resumo{order:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px;}
@@ -15188,12 +15262,12 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const status=situacao==='INATIVA'&&STATUS_ATIVOS.has(normalStatus(v._status))?'INATIVA':v._status;
     const cls=norm(status).replace(/\s+/g,'-');
     const transferir=gerencial&&situacao==='ATIVA'&&Number.isSafeInteger(v.saldoDevedorCentavos)&&v.saldoDevedorCentavos>0&&(v.clienteOperacionalId||v.clienteId);
-    return `<tr><td><strong>${esc(v._clienteNome)}</strong></td><td>${esc(v._documento)}</td><td>${esc(v._vendedorNome)}</td><td>${esc(v._equipeNome)}</td><td>${esc(v._tipo)}</td><td><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td>${moeda(v._valorEmprestado)}</td><td>${moeda(v._valorTotal)}</td><td>${moeda(v._saldo)}</td><td>${dataBR(v)}</td><td><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver</button>${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
+    return `<tr role="row"><td role="cell" data-label="Cliente"><strong>${esc(v._clienteNome)}</strong></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${moeda(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${moeda(v._valorTotal)}</td><td role="cell" data-label="Saldo">${moeda(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}</td><td role="cell" data-label="Ações"><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver</button>${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
   }
   function renderConsulta(current,box){
     const list=[...current.items.values()];
     box.className=list.length?'vendas-table-wrap':'vendas-empty-state';
-    const table=list.length?`<table class="vendas-table"><thead><tr><th>Cliente</th><th>Documento</th><th>Vendedor</th><th>Equipe</th><th>Tipo</th><th>Status</th><th>Valor emprestado</th><th>Valor total</th><th>Saldo</th><th>Data</th><th>Ações</th></tr></thead><tbody>${list.map(v=>linhaVenda(v,!!current.scope)).join('')}</tbody></table>`:
+    const table=list.length?`<table class="vendas-table" role="table"><thead><tr><th>Cliente</th><th>Documento</th><th>Vendedor</th><th>Equipe</th><th>Tipo</th><th>Status</th><th>Valor emprestado</th><th>Valor total</th><th>Saldo</th><th>Data</th><th>Ações</th></tr></thead><tbody>${list.map(v=>linhaVenda(v,!!current.scope)).join('')}</tbody></table>`:
       `<strong>${current.next?'Nenhuma venda correspondente nos registros consultados':'Nenhuma venda encontrada'}</strong><p>${current.next?'Continue a busca nas próximas vendas.':'Revise os filtros e tente novamente.'}</p>`;
     box.innerHTML=table+(current.next?'<button class="ghost-btn" type="button" data-vendas-mais>Buscar em mais vendas</button>':'');
   }
