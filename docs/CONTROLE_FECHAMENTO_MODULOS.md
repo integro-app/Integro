@@ -909,15 +909,17 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - GitHub Actions 50489290980: 1.060 testes aprovados. O HTML no ar foi comparado com a versão testada. Nenhum cadastro real foi consultado ou alterado.
 
 ### 19/12/2026 — Clientes / Master Local: situação por saldo e encaminhamento pela coluna
-- Candidato em homologação. Ativo: saldo a partir de um centavo, confirmado pelo proprietário; inativo: saldo zero; encaminhado para Recuperação de Crédito: inadimplente, separado da carteira operacional. Saldo inconsistente não é tratado como zero.
+- Publicado no Hosting; segue em homologação do proprietário. Ativo: saldo a partir de um centavo, confirmado pelo proprietário; inativo: saldo zero; encaminhado para Recuperação de Crédito: inadimplente, separado da carteira operacional. Saldo inconsistente não é tratado como zero.
 - Clicar no saldo da venda elegível oferece confirmação separada de encaminhamento sem recebimento e reutiliza a transação auditada. A dívida segue em aberto e nenhum pagamento é criado. A consulta é atualizada depois do encaminhamento.
 - Pagamento de parcelas e quitação efetiva pelo Master Local ainda não habilitados: a função existente valida o vínculo do vendedor autenticado. Definir o caixa de destino antes de implementar uma autorização gerencial separada, com auditoria própria e sem relaxar a validação do vendedor.
 - A renegociação e os recebimentos da Recuperação também não fazem parte deste candidato. Nenhuma regra do Firebase, autorização financeira ou dado de produção foi alterado.
 - 50 testes focados aprovados. Chromium desktop e Pixel 7 simulado validaram o filtro por saldo e o clique na coluna. No desktop, um encaminhamento fictício passou de Ativo para Inadimplente, sem criar pagamento e preservando o caixa em R$ 400,00.
 
 ### 19/12/2026 — Destinos de recebimento por empresa
-- Candidato em homologação, sem publicação. Em Configurações → Financeiro, Master Local grava separadamente a preferência de destino para baixa/quitação normal e para recebimento após recuperação. Ambos começam em A definir; encaminhamento sem recebimento não é afetado.
+- Publicado; segue em homologação do proprietário. Em Configurações → Financeiro, Master Local grava separadamente a preferência de destino para baixa/quitação normal e para recebimento após recuperação. Ambos começam em A definir; encaminhamento sem recebimento não é afetado.
 - A rota de gravação exige sessão protegida e Master Local da empresa, aceita somente opções enumeradas e preserva os demais ajustes. O valor recuperado pode ser destinado a repasse ao vendedor de origem, caixa geral ou caixa próprio da Recuperação. Repasse não reabre a venda nem devolve o cliente à carteira.
 - São preferências: o candidato não cria caixas, não efetua lançamentos ou baixas, não modifica carteira e não escolhe um destino para nenhuma empresa real. A próxima etapa é ligar cada destino ao caixa/conta autorizado, com conciliação e trilha de auditoria.
 - 48 testes focados aprovados, incluindo isolamento de empresas, rejeição de perfis sem autorização e preservação da preferência em salvamentos não relacionados.
 - Fluxo autenticado em Chromium desktop e celular simulado: duas empresas de teste salvaram e reabriram escolhas distintas sem cruzamento; o caixa sintético não mudou.
+
+- Publicação autorizada via GitHub Actions 50491985918: somente salvarConfiguracoesEmpresaV27 e Hosting. Os quatro arquivos públicos corresponderam à versão testada. Nenhum dado real foi lido ou alterado na verificação.
