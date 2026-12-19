@@ -897,3 +897,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Vendas mostra os registros em cartões com rótulos e ações acessíveis na tela estreita; acima de 700 px, a mesma listagem continua em tabela.
 - Clientes reorganiza os indicadores e a busca. A gaveta nativa de filtros usa a altura da tela e mantém Aplicar filtros acessível.
 - Recuperação de Crédito dá destaque ao saldo, organiza os indicadores secundários e mantém botões e campos legíveis. Sem alteração de regras, dados ou cálculo.
+
+- Publicado apenas no Hosting, GitHub Actions 50437310987. 1.060 regressões passaram. Com dados fictícios e Chromium, conferidos Vendas, Clientes, filtros e Recuperação a 320, 390 e 430 px; a tabela desktop se manteve. Conferência independente do HTML público concluída.
