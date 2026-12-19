@@ -82,8 +82,10 @@
     }
     function refreshForm(){
       const item=candidates.get(pick.value);
-      help.textContent=item?"Saldo a encaminhar: "+money(item.saldoDevedorCentavos)+". Nenhum valor entra no caixa.":"O servidor conferirá parcelas e saldo antes de encaminhar.";
-      action.disabled=busy||!item||text(reason.value).length<3;
+      const validReason=text(reason.value).length>=3;
+      help.textContent=item?"Saldo a encaminhar: "+money(item.saldoDevedorCentavos)+". Nenhum valor entra no caixa."+
+        (!validReason?" Ainda não encaminhado: informe um motivo para liberar a confirmação.":""):"O servidor conferirá parcelas e saldo antes de encaminhar.";
+      action.disabled=busy||!item||!validReason;
     }
     function hydrate(){
       pick.replaceChildren(option("",candidates.size?"Selecione um cliente":"Sem clientes para encaminhar"),
@@ -125,17 +127,22 @@
       if(item.motivo)node.append(create("p","Observação: "+item.motivo));
       return node;
     }
-    async function load(reset=false){
+    async function load(reset=false, confirmed=null){
       if(loading&&!reset)return;
       const view=generation, request=++listRequest;
       if(reset){cursor="";list.replaceChildren();more.hidden=true;}
+      if(confirmed)list.append(card(confirmed));
       loading=true;more.disabled=true;list.setAttribute("aria-busy","true");
       listMessage.textContent=reset?"Carregando fila…":"Buscando mais casos…";
       try{
         const res=await call("LISTAR",{...activeFilters,cursor});
         if(view!==generation||request!==listRequest||key!==scope())return;
         cursor=res.cursor||"";
-        for(const item of res.itens||[])list.append(card(item));
+        const ids=new Set(Array.from(list.children,node=>node.dataset.rcCase));
+        for(const item of res.itens||[]){
+          if(ids.has(item.id))continue;
+          ids.add(item.id);list.append(card(item));
+        }
         const filtered=Object.values(activeFilters).some(Boolean);
         listMessage.textContent=list.children.length?"":cursor?"Nenhum resultado nesta página. Busque mais casos.":
           filtered?"Nenhum caso com essa busca ou filtros.":"Nenhum caso na fila de acordos.";
@@ -204,14 +211,15 @@
     find("rcForm").addEventListener("submit",async e=>{
       e.preventDefault();
       const item=candidates.get(pick.value), id=pick.value, view=generation;
-      if(busy||!item||key!==scope())return;
+      if(busy||!item||text(reason.value).length<3||key!==scope())return;
       busy=true;refreshForm();tell("Conferindo e encaminhando…");
       try{
-        await call("ENCAMINHAR",{clienteId:id,motivo:text(reason.value),saldoEsperadoCentavos:item.saldoDevedorCentavos,...(vendaEsperadaId?{vendaEsperadaId}:{})});
+        const confirmed=await call("ENCAMINHAR",{clienteId:id,motivo:text(reason.value),saldoEsperadoCentavos:item.saldoDevedorCentavos,...(vendaEsperadaId?{vendaEsperadaId}:{})});
         if(view!==generation||key!==scope())return;
         sent.add(id);candidates.delete(id);reason.value="";hydrate();
         tell("Encaminhado para Acordos. O caixa não foi alterado.");
-        await Promise.allSettled([load(true),loadSummary(),Promise.resolve().then(()=>global.buscarClientesEmpresaMaster?.(true))]);
+        resetFilters();
+        await Promise.allSettled([load(true,confirmed),loadSummary(),Promise.resolve().then(()=>global.buscarClientesEmpresaMaster?.(true))]);
       }catch(e){if(view===generation&&key===scope())tell(text(e.message)||"Não foi possível encaminhar.");}
       finally{if(view===generation){busy=false;refreshForm();}}
     });

@@ -132,3 +132,11 @@ test("atalho de Vendas só encaminha o contrato selecionado e não contabiliza p
  const retry=await recovery.executar(data(f.client,{vendaEsperadaId:f.sale}),a);
  assert.equal(retry.id,result.id);assert.equal(retry.repetido,true);
 });
+test("índice de produção cobre a empresa e a ordem do somatório da fila",()=>{
+ const {indexes}=require("../firestore.indexes.json");
+ const summaryIndex=indexes.find(x=>x.collectionGroup==="recuperacao_credito" && x.queryScope==="COLLECTION");
+ assert.deepEqual(summaryIndex?.fields,[
+   {fieldPath:"clientePlataformaId",order:"ASCENDING"},
+   {fieldPath:"saldoDevedorCentavos",order:"ASCENDING"}
+ ]);
+});

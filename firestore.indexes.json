@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "recuperacao_credito",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
+        { "fieldPath": "saldoDevedorCentavos", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "lancamentos_financeiros",
       "queryScope": "COLLECTION",
       "fields": [

@@ -59,7 +59,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       const cases = db.collection(COL).where("clientePlataformaId","==",actor.tenant);
       if (data.acao === "RESUMO") {
         const { count, sum } = admin.firestore.AggregateField;
-        const summary = (await cases.aggregate({
+        const summary = (await cases.orderBy("saldoDevedorCentavos").aggregate({
           clientes:count(), saldoCentavos:sum("saldoDevedorCentavos")
         }).get()).data();
         return { clientes:amount(summary.clientes,"Quantidade"), saldoCentavos:amount(summary.saldoCentavos,"Saldo da fila"),
