@@ -11495,6 +11495,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     document.querySelectorAll("[data-clientes-periodo]").forEach(item=>item.classList.toggle("active",item===botao || item.dataset.clientesPeriodo===tipo));
   };
 
+  function periodoPadraoConsultaClientesMaster(){
+    return window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil === "master_local" ? "todos" : "hoje";
+  }
+
   function dataCadastroClienteMaster(c){
     const valor = c?.criadoEm || c?.createdAt || c?.dataCadastro || c?.dataCriacao || c?.cadastradoEm || c?.created_at || c?.criadoEmTexto || "";
     if(!valor) return null;
@@ -11588,19 +11592,19 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <button class="ghost-btn clientes-limpar-filtros" type="button" onclick="limparFiltrosClientesMaster()"><span class="material-symbols-outlined">filter_alt_off</span> Limpar filtros</button>
         <button class="primary-btn clientes-aplicar-filtros" type="button" onclick="aplicarFiltrosClientesMaster()"><span class="material-symbols-outlined">check</span> Aplicar filtros</button>
       </div>
-      <div id="clientesEmpresaMasterLista"><div class="placeholder-dev clientes-consulta-inicial"><span class="material-symbols-outlined">today</span><strong>Clientes cadastrados hoje</strong><small>Carregando os registros do dia vinculados à empresa.</small></div></div>
+      <div id="clientesEmpresaMasterLista"><div class="placeholder-dev clientes-consulta-inicial"><span class="material-symbols-outlined">person_search</span><strong>Carregando clientes</strong><small>Consultando os registros vinculados à empresa.</small></div></div>
       <div id="relatoriosClientesMaster" class="relatorios-clientes-master"></div>
     `;
+    window.definirPeriodoClientesMaster(periodoPadraoConsultaClientesMaster());
     setTimeout(()=>{
       document.getElementById("buscaClienteMaster")?.addEventListener("keydown", e=>{
         if(e.key === "Enter") window.buscarClientesEmpresaMaster();
       });
       preencherFiltrosClientes([]);
-      window.definirPeriodoClientesMaster("hoje",document.querySelector('[data-clientes-periodo="hoje"]'));
       if(!window.clientesConsultaInicialV14){
         window.clientesConsultaInicialV14 = true;
         window.buscarClientesEmpresaMaster().catch(erro=>{
-          console.warn("Não foi possível carregar os clientes cadastrados hoje.",erro);
+          console.warn("Não foi possível carregar a consulta inicial de clientes.",erro);
           window.clientesConsultaInicialV14 = false;
         });
       }
@@ -11732,7 +11736,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
     const masterLocal=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
     return lista.filter(c=>{
-      if(!clientePossuiVenda(c)) return false;
+      if((!masterLocal || window.__integroSomenteClientesComVenda === true) && !clientePossuiVenda(c)) return false;
       const texto = normalizarTexto([nomeCliente(c), documentoCliente(c), telefoneCliente(c), c.apelido, c.fantasia].join(" "));
       const st = statusCliente(c);
       const venda = masterLocal ? c._vendaAtivaRecuperacao : null;
@@ -11934,8 +11938,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       else if(el) el.value = "";
     });
     atualizarFiltrosCheckboxClientes();
-    window.definirPeriodoClientesMaster("hoje",document.querySelector('[data-clientes-periodo="hoje"]'));
-    window.buscarClientesEmpresaMaster().catch(erro=>notificarIntegro(erro.message || "Não foi possível restaurar a consulta de hoje."));
+    window.definirPeriodoClientesMaster(periodoPadraoConsultaClientesMaster());
+    window.buscarClientesEmpresaMaster().catch(erro=>notificarIntegro(erro.message || "Não foi possível restaurar a consulta de clientes."));
   };
 
   window.abrirPerfilClienteMaster = function(id){

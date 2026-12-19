@@ -43,12 +43,12 @@ test("chat mostra contatos, cria grupos e conta conversas distintas não lidas",
   assert.match(chatService, /TEMPORARIO/);
 });
 
-test("clientes exibem cards, busca e tabela nesta ordem com período de hoje", () => {
+test("clientes exibem cards, busca e tabela nesta ordem com período inicial adequado ao perfil", () => {
   const resumo = master.indexOf('id="clientesEmpresaMasterResumo"');
   const busca = master.indexOf('class="clientes-master-searchbar"', resumo);
   const lista = master.indexOf('id="clientesEmpresaMasterLista"', busca);
   assert.ok(resumo > 0 && busca > resumo && lista > busca);
-  assert.match(master, /definirPeriodoClientesMaster\("hoje"/);
+  assert.equal((master.match(/definirPeriodoClientesMaster\(periodoPadraoConsultaClientesMaster\(\)\)/g) || []).length, 2);
   assert.match(master, /clientesConsultaInicialV14/);
   assert.match(master, /dataCadastroClienteMaster/);
   assert.match(master, /lista = lista\.filter\(clienteVisivelParaUsuario\);/);

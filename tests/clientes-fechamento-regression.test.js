@@ -127,8 +127,9 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   const ids={filtroClienteDataInicioMaster:{value:"2026-12-01"},filtroClienteDataFimMaster:{value:"2026-12-31"}};
   const values={filtroClienteStatusMaster:["COM_VENDA_ATIVA"],filtroClienteEquipeMaster:["norte"]};
   const tenant="empresa-a";
+  let perfil="master_local";
   const ctx=vm.createContext({
-    window:{IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"})},vendasCache:[
+    window:{IntegroAcesso:{acessoUsuario:()=>({perfil})},vendasCache:[
       {id:"v-norte",clientePlataformaId:tenant,clienteId:"c-antigo",equipeId:"norte",ativo:true,statusVenda:"ATIVA",saldoDevedorCentavos:56000},
       {id:"v-pago",clientePlataformaId:tenant,clienteId:"c-pago",equipeId:"norte",ativo:false,statusVenda:"QUITADA",saldoDevedorCentavos:10000},
       {id:"v-fora",clientePlataformaId:"empresa-b",clienteId:"c-outro",equipeId:"norte",ativo:true,statusVenda:"ATIVA",saldoDevedorCentavos:56000}
@@ -143,7 +144,8 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   const clients=await ctx.vincularHistoricoVendasAosClientes([
     {id:"c-antigo",status:"EM DIA",equipeId:"sul",criadoEm:"2026-10-01T16:00:00Z"},
     {id:"c-pago",status:"QUITADO",equipeId:"norte",criadoEm:"2026-10-01T16:00:00Z"},
-    {id:"c-outro",status:"ATIVO",equipeId:"norte",criadoEm:"2026-10-01T16:00:00Z"}
+    {id:"c-outro",status:"ATIVO",equipeId:"norte",criadoEm:"2026-10-01T16:00:00Z"},
+    {id:"sem-venda",status:"ATIVO",equipeId:"norte",criadoEm:"2026-10-01T16:00:00Z"}
   ],null,tenant);
   assert.equal(ctx.filtrarClientesLista(clients).length,0);
   ctx.window.definirPeriodoClientesMaster("todos");
@@ -157,6 +159,22 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   assert.equal(client._vendaAtivaRecuperacao.saldoDevedorCentavos,56000);
   assert.equal(clients[1]._vendaAtivaRecuperacao,null);
   assert.equal(clients[2]._vendaAtivaRecuperacao,null);
+  assert.equal(ctx.periodoPadraoConsultaClientesMaster(),"todos");
+  values.filtroClienteStatusMaster=[];
+  values.filtroClienteEquipeMaster=[];
+  ids.buscaClienteMaster={value:"sem-venda"};
+  ctx.window.definirPeriodoClientesMaster(ctx.periodoPadraoConsultaClientesMaster());
+  assert.equal(ctx.filtrarClientesLista(clients)[0].id,"sem-venda");
+  ctx.window.definirPeriodoClientesMaster("hoje");
+  assert.equal(ctx.filtrarClientesLista(clients).length,0,"Hoje continua funcionando quando escolhido");
+  ctx.window.definirPeriodoClientesMaster("todos");
+  ctx.window.__integroSomenteClientesComVenda=true;
+  assert.equal(ctx.filtrarClientesLista(clients).length,0,"mantém a restrição quando a flag está ativa");
+  ctx.window.__integroSomenteClientesComVenda=false;
+  perfil="supervisor";
+  assert.equal(ctx.periodoPadraoConsultaClientesMaster(),"hoje");
+  assert.equal(ctx.filtrarClientesLista(clients).length,0,"não amplia a consulta de outros perfis");
+
 });
 
 test("Consulta de Clientes não reutiliza cache do Dashboard sem vínculo da venda",async()=>{
