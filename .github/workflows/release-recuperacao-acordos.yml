@@ -1,0 +1,99 @@
+name: Publicar ações e lembretes de Recuperação
+on:
+  push:
+    branches: [release/recuperacao-acordos-1219-deploy]
+    paths: [.github/workflows/release-recuperacao-acordos.yml]
+permissions:
+  contents: read
+concurrency:
+  group: integro-novo-recuperacao-credito
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      FIREBASE_PROJECT: integro-novo
+      BASE_SHA: d043571f064cfde9195bb78e2de8a5f6cf9ec6d5
+      APPROVED_SHA: 138ca51d55a5a3b493f69767c8dd4dd04367ccf3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - name: Conferir versão e escopo autorizados
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
+          test "$(git diff --name-only "$APPROVED_SHA" HEAD)" = .github/workflows/release-recuperacao-acordos.yml
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Validar a consulta e a interface
+        run: |
+          npm ci
+          npm run verify
+          npm ci --prefix functions
+      - name: Reconfirmar que main não mudou durante os testes
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Manter credencial fora da pasta pública
+        run: |
+          set -euo pipefail
+          auth_file="$(mktemp "$RUNNER_TEMP/integro-firebase-XXXXXX.json")"
+          mv "$GOOGLE_APPLICATION_CREDENTIALS" "$auth_file"
+          chmod 600 "$auth_file"
+          printf '%s\n' "GOOGLE_APPLICATION_CREDENTIALS=$auth_file" >> "$GITHUB_ENV"
+          printf '%s\n' "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$auth_file" >> "$GITHUB_ENV"
+          printf '%s\n' "GOOGLE_GHA_CREDS_PATH=$auth_file" >> "$GITHUB_ENV"
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Criar e aguardar somente o índice de acordos formalizados
+        run: |
+          set -euo pipefail
+          index_state() {
+            gcloud firestore indexes composite list --database='(default)' --project="$FIREBASE_PROJECT" --filter='COLLECTION_GROUP:recuperacao_credito' --format=json |
+              node -e 'const rows=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const i=rows.find(x=>x.name.includes("/collectionGroups/recuperacao_credito/indexes/")&&x.queryScope==="COLLECTION"&&JSON.stringify(x.fields.filter(f=>f.fieldPath!=="__name__").map(f=>[f.fieldPath,f.order]))===JSON.stringify([["clientePlataformaId","ASCENDING"],["status","ASCENDING"]])); process.stdout.write(i?.state||"ABSENT");'
+          }
+          state="$(index_state)"
+          if test "$state" = ABSENT; then
+            gcloud firestore indexes composite create --database='(default)' --collection-group=recuperacao_credito --query-scope=collection --field-config=field-path=clientePlataformaId,order=ascending --field-config=field-path=status,order=ascending --project="$FIREBASE_PROJECT" --async --quiet
+          fi
+          for attempt in $(seq 1 60); do
+            state="$(index_state)"
+            if test "$state" = READY; then echo 'Índice da fila: READY'; exit 0; fi
+            if test "$state" = NEEDS_REPAIR; then echo 'Índice requer revisão'; exit 1; fi
+            sleep 10
+          done
+          echo 'Índice ainda não está pronto'; exit 1
+      - name: Reconfirmar versão antes de publicar a função
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - name: Publicar as funções de Recuperação e lembretes
+        run: npx --no-install firebase deploy --only functions:transferirResponsabilidadeV27,functions:processarLembretesRecuperacaoCreditoV27 --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Publicar apenas Hosting
+        run: npx --no-install firebase deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Validar a tela publicada, sem consultar clientes
+        run: |
+          set -euo pipefail
+          for p in master-local.html js/modules/recuperacao-credito.js js/routers/notification-router.js; do
+            out="$(mktemp)"
+            for attempt in 1 2 3 4; do
+              if curl -fsS --max-time 15 "https://integro-novo.web.app/$p?rc=$GITHUB_SHA-$attempt" -o "$out" &&
+                node -e 'const fs=require("node:fs");const n=s=>s.replace(/\r\n/g,"\n");if(n(fs.readFileSync(process.argv[1],"utf8"))!==n(fs.readFileSync(process.argv[2],"utf8")))process.exit(1)' "$p" "$out"; then
+                break
+              fi
+              if test "$attempt" = 4; then rm "$out"; exit 1; fi
+              sleep 5
+            done
+            rm "$out"
+            echo "CONFIRMADO: $p"
+          done
+      - name: Remover credencial temporária
+        if: always()
+        run: |
+          case "${GOOGLE_APPLICATION_CREDENTIALS:-}" in
+            "$RUNNER_TEMP"/integro-firebase-*.json) rm -f -- "$GOOGLE_APPLICATION_CREDENTIALS";;
+          esac
