@@ -888,3 +888,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Em homologação: Clientes → Filtros oferece Todos os períodos e Com venda ativa. O período normal continua sendo o de cadastro; sem limite de data, um cadastro antigo pode ser encontrado pela venda ativa da equipe.
 - O atalho Encaminhar como inadimplente aparece para Master Local quando uma única venda ativa está vinculada à ficha canônica. Reutiliza a confirmação de Recuperação de Crédito, sem lançar pagamento, sem alterar caixa e sem modificar regras do servidor.
 - A consulta não reaproveita o cache bruto que o Dashboard publica sem vínculos de venda. O botão de filtros nativo de Clientes não é duplicado pela gaveta genérica.
+
+### 18/12/2026 — Consulta por venda ativa em Clientes publicada
+- Publicação autorizada somente no Hosting, GitHub Actions 50417388514. O HTML publicado foi comparado com a versão validada; sem alteração de Functions, Firestore Rules, índices ou dados reais.
+- Todos os períodos e Com venda ativa foram testados com um cadastro fictício antigo; o encaminhamento reutiliza a função já publicada e não representa pagamento.
