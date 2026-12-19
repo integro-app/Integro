@@ -11284,7 +11284,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         [c.clienteOperacionalId,c.clienteLegadoId,venda?.clienteOperacionalId,venda?.clienteId].every(id=>!id||id===c.id) &&
         (venda?.clienteOperacionalId===c.id||venda?.clienteId===c.id);
       const emRecuperacao = !!c.recuperacaoCreditoId || c.statusAtendimento==="EM_RECUPERACAO";
-      return {...c, possuiHistoricoVenda: vinculadas.length>0 || c.possuiHistoricoVenda===true,
+      return {...c, ...(vinculadas.length ? {possuiHistoricoVenda:true} : {}),
         _possuiVendaAtivaConsulta:!emRecuperacao&&(ativas.length>0||(!vinculadas.length&&(c.possuiVendaAtiva===true||!!c.vendaAtivaId))),
         _vendaAtivaRecuperacao: !emRecuperacao&&c.ativo!==false&&c.excluido!==true&&canonico&&venda?.id&&Number.isSafeInteger(venda.saldoDevedorCentavos)&&venda.saldoDevedorCentavos>0?venda:null};
     });
