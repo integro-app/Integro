@@ -939,3 +939,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Evidência: 1.062 verificações automatizadas e 8 integrações do fluxo em Firebase Emulator. Chromium desktop e Pixel 7 simulado abriram cliente, score e acordo pelo card; a promessa e o acordo fictícios geraram avisos no sino e o aviso de vencimento abriu o caso correto. Caixa R$400 e saldo devedor R$120 permaneceram intactos.
 
 - Publicação autorizada e confirmada no Firebase Hosting pelo GitHub Actions 50504127460. Somente o novo índice composto, as funções de Recuperação/lembretes e Hosting foram implantados. Sem alterações manuais em dados reais.
+
+### 19/12/2026 — Recuperação de Crédito: busca no topo em telas móveis
+- Em homologação. Em até 700 px, campo de busca, Filtros e Buscar ficam acima dos indicadores e dos dados; no desktop, a posição anterior é preservada.
+- O atalho de saldo esclarece que marcar a opção não conclui o encaminhamento. A tela mantém a venda selecionada enquanto abre a confirmação; após confirmação do servidor, exibe a fila e o caso. Não dá baixa, reabre ou regulariza dívida antiga.
+- Chromium desktop e Pixel 7 simulado: posição conferida; filtro de saldo aplicado e limpo; encaminhamento fictício confirmou um único caso, caixa intacto e nenhum pagamento criado. O print de produção mostra zero casos no total, mas não permite identificar a ação anterior. Nenhum cliente real foi consultado ou alterado.

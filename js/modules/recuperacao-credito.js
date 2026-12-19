@@ -21,8 +21,21 @@
     const candidateMore=find("rcCandidateMore"), status=find("rcStatus"), action=find("rcSubmit"), list=find("rcList"), more=find("rcMore"), help=find("rcSaldo");
     const search=find("rcSearch"), min=find("rcMin"), installments=find("rcParcelFilter"), filters=find("rcFilters"), toggle=find("rcFilterToggle");
     const listMessage=find("rcListMessage"), total=find("rcTotal"), count=find("rcCount"), forward=find("rcForward");
+    const searchForm=find("rcSearchForm"), mobileSearch=find("rcMobileSearch"), listTitle=find("rcListTitle");
+    const narrow=global.matchMedia("(max-width: 700px)");
+    function positionSearch(){
+      if(narrow.matches){
+        mobileSearch.hidden=false;
+        if(searchForm.parentNode!==mobileSearch)mobileSearch.append(searchForm);
+      }else{
+        if(searchForm.parentNode!==listTitle.parentNode)listTitle.after(searchForm);
+        mobileSearch.hidden=true;
+      }
+    }
+    positionSearch();
+    narrow.addEventListener("change",positionSearch);
     let key="", generation=0,cursor="", candidateCursor="", fetchingCandidates=false, busy=false, loading=false, candidates=new Map(), sent=new Set();
-    let listRequest=0, summaryRequest=0, activeFilters={}, vendaEsperadaId="";
+    let listRequest=0, summaryRequest=0, activeFilters={}, vendaSelecionada=null;
     const integer=n=>n.toLocaleString("pt-BR");
     const brDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||"")?value.split("-").reverse().join("/"):"";
     const dialog=doc.createElement("dialog");
@@ -88,7 +101,7 @@
       delete screen.dataset.rcActive;
       generation++;key="";busy=false;loading=false;fetchingCandidates=false;cursor="";candidateCursor="";sent.clear();candidates.clear();
       list.replaceChildren();pick.replaceChildren();reason.value="";help.textContent="";tell("");
-      resetFilters();vendaEsperadaId="";forward.open=false;listMessage.textContent="";total.textContent="—";
+      resetFilters();vendaSelecionada=null;forward.open=false;listMessage.textContent="";total.textContent="—";
       syncTrigger();
     }
     const refreshAccess=()=>{
@@ -110,9 +123,13 @@
       action.disabled=busy||!item||!validReason;
     }
     function hydrate(){
+      const previous=vendaSelecionada?.clienteId||pick.value;
+      if(vendaSelecionada)candidates.set(vendaSelecionada.clienteId,vendaSelecionada);
       pick.replaceChildren(option("",candidates.size?"Selecione um cliente":"Sem clientes para encaminhar"),
         ...[...candidates].map(([id,c])=>option(id,text(c.nome)||"Cliente")));
-      pick.disabled=!candidates.size;
+      pick.value=candidates.has(previous)?previous:"";
+      pick.disabled=Boolean(vendaSelecionada)||!candidates.size;
+      candidateMore.hidden=Boolean(vendaSelecionada)||!candidateCursor;
       refreshForm();
     }
     async function loadCandidates(reset=false){
@@ -260,8 +277,20 @@
         if(view===generation&&request===listRequest){loading=false;more.disabled=false;list.removeAttribute("aria-busy");}
       }
     }
+    function focusReferral(selected){
+      if(vendaSelecionada?.vendaId!==selected.vendaId)reason.value="";
+      vendaSelecionada=selected;
+      hydrate();
+      forward.open=true;
+      tell("Ainda não encaminhado. Informe o motivo e confirme em Encaminhar para Acordos.");
+      reason.focus();
+    }
     function abrir(selected){
-      if(!panel.hidden||!screen.classList.contains("active"))return;
+      if(!screen.classList.contains("active"))return;
+      if(!panel.hidden){
+        if(selected&&!busy&&key===scope())focusReferral(selected);
+        return;
+      }
       key=scope();
       const surface=screen.querySelector(":scope > .section-card");
       if(!key||!surface)return;
@@ -269,10 +298,7 @@
       tell("");more.hidden=true;candidateMore.hidden=true;
       panel.hidden=false;screen.dataset.rcActive="true";syncTrigger();
       if(selected){
-        vendaEsperadaId=selected.vendaId;
-        candidates.set(selected.clienteId,{nome:selected.nome,saldoDevedorCentavos:selected.saldoDevedorCentavos});
-        hydrate();pick.value=selected.clienteId;pick.disabled=true;
-        refreshForm();forward.open=true;reason.focus();
+        focusReferral(selected);
       }else{
         find("rcTitle").focus();void loadCandidates(true);
       }
@@ -316,7 +342,7 @@
     find("rcClearFilters").addEventListener("click",()=>{
       resetFilters();void load(true);search.focus();
     });
-    find("rcSearchForm").addEventListener("submit",event=>{
+    searchForm.addEventListener("submit",event=>{
       event.preventDefault();
       const minimoCentavos=cents(text(min.value));
       if(minimoCentavos===null){
@@ -332,12 +358,16 @@
       if(busy||!item||text(reason.value).length<3||key!==scope())return;
       busy=true;refreshForm();tell("Conferindo e encaminhando…");
       try{
+        const vendaEsperadaId=vendaSelecionada?.vendaId;
         const confirmed=await call("ENCAMINHAR",{clienteId:id,motivo:text(reason.value),saldoEsperadoCentavos:item.saldoDevedorCentavos,...(vendaEsperadaId?{vendaEsperadaId}:{})});
         if(view!==generation||key!==scope())return;
-        sent.add(id);candidates.delete(id);reason.value="";hydrate();
+        sent.add(id);candidates.delete(id);vendaSelecionada=null;reason.value="";hydrate();
+        forward.open=false;
         tell("Encaminhado para Acordos. O caixa não foi alterado.");
         resetFilters();
-        await Promise.allSettled([load(true,confirmed),loadSummary(),Promise.resolve().then(()=>global.buscarClientesEmpresaMaster?.(true))]);
+        const refreshed=load(true,confirmed);
+        listTitle.focus();
+        await Promise.allSettled([refreshed,loadSummary(),loadCandidates(),Promise.resolve().then(()=>global.buscarClientesEmpresaMaster?.(true))]);
       }catch(e){if(view===generation&&key===scope())tell(text(e.message)||"Não foi possível encaminhar.");}
       finally{if(view===generation){busy=false;refreshForm();}}
     });

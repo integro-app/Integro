@@ -213,3 +213,16 @@ test("agendador não entrega a usuário bloqueado ou que mudou de empresa",async
    assert.equal((await db.collection("notificacoes").where("destinatarioAuthUid","==",uid).get()).size,0);
  }
 });
+
+test("quitação já registrada não vira dívida na fila, nem reverte caixa", async()=>{
+ const f=await fixture("rc-quitado");
+ await f.clientRef.update({saldoDevedorCentavos:0,possuiVendaAtiva:false});
+ await f.saleRef.update({saldoDevedorCentavos:0,ativo:false,statusVenda:"QUITADA",status:"QUITADA"});
+ await f.parcelRef.update({valorPagoCentavos:12000,statusParcela:"PAGA"});
+ const cash=(await f.boxRef.get()).data();
+ await assert.rejects(recovery.executar(data(f.client,{vendaEsperadaId:f.sale}),a),denied("failed-precondition"));
+ const queue=await recovery.executar({acao:"LISTAR"},a);
+ assert.ok(queue.itens.every(x=>x.clienteId!==f.client));
+ assert.equal((await f.clientRef.get()).get("recuperacaoCreditoId"),undefined);
+ assert.deepEqual((await f.boxRef.get()).data(),cash);
+});
