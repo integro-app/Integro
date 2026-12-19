@@ -879,3 +879,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Em homologação: consulta manual combina equipes selecionadas, status e período. Datas vazias não limitam o histórico e a leitura por empresa é paginada. Datas com horário são comparadas no calendário de São Paulo.
 - Vendas ativas podem abrir o formulário de Recuperação de Crédito com o cliente já escolhido. Confirmação exige motivo, saldo conferido e vínculo com a venda exata; usa o encaminhamento existente, sem dar baixa de pagamento nem alterar caixa.
 - Quitadas, canceladas e em recuperação não voltam à carteira ativa. Nenhuma alteração de regras de acesso, caixa ou dados reais.
+
+### 18/12/2026 — Filtros e encaminhamento pelo módulo Vendas publicados
+- Publicação autorizada para Master Local pelo GitHub Actions 50415414081. A callable transferirResponsabilidadeV27 entrou primeiro; os dois arquivos do Hosting foram comparados e conferidos depois.
+- Passaram 1.057 regressões e 5 testes no emulador. O fluxo em Android simulado preservou o caixa e não criou pagamento. Nenhuma regra de Firestore, dado real ou saldo de produção foi alterado nos testes.
