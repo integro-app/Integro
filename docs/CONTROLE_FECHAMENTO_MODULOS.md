@@ -925,7 +925,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Publicação autorizada via GitHub Actions 50491985918: somente salvarConfiguracoesEmpresaV27 e Hosting. Os quatro arquivos públicos corresponderam à versão testada. Nenhum dado real foi lido ou alterado na verificação.
 
 ### 19/12/2026 — Recuperação de Crédito: confirmação visível e atualização da fila
-- Candidato não publicado. A seleção do cliente e do saldo prepara o formulário, mas não encaminha. A interface indica que o motivo é obrigatório e explica por que o botão está desativado.
+- Publicado; segue em homologação do proprietário. A seleção do cliente e do saldo prepara o formulário, mas não encaminha. A interface indica que o motivo é obrigatório e explica por que o botão está desativado.
 - Só depois de receber sucesso da transação, a interface limpa filtros antigos, mostra o caso confirmado e recarrega a fila sem duplicar o card. Se a atualização da fila falhar, o caso confirmado continua visível. Nenhuma regra de encaminhamento, pagamento ou caixa foi afrouxada.
 - Foi declarado o índice composto da empresa e do saldo, com ordenação explícita usada apenas no resumo. Antes do deploy de código, criar o índice e confirmar que está pronto; o emulador não comprova que o índice existe em produção.
 - 33 testes focados e 6 integrações de Recuperação aprovados. Chromium desktop e Pixel 7 simulado: o formulário exigiu motivo; após encaminhamento fictício, o card apareceu uma vez mesmo com busca anterior incompatível, o total passou para um cliente e o caixa permaneceu R$ 400,00. Nenhum registro real foi consultado ou alterado.
+
+- GitHub Actions 50494006021: índice composto da Recuperação confirmado em READY, depois foram publicados somente `transferirResponsabilidadeV27` e Hosting. HTML e JS conferidos na versão pública, sem acessar registros de clientes.
