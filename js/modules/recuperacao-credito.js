@@ -22,7 +22,7 @@
     const search=find("rcSearch"), min=find("rcMin"), installments=find("rcParcelFilter"), filters=find("rcFilters"), toggle=find("rcFilterToggle");
     const listMessage=find("rcListMessage"), total=find("rcTotal"), count=find("rcCount"), forward=find("rcForward");
     let key="", generation=0,cursor="", candidateCursor="", fetchingCandidates=false, busy=false, loading=false, candidates=new Map(), sent=new Set();
-    let listRequest=0, summaryRequest=0, activeFilters={};
+    let listRequest=0, summaryRequest=0, activeFilters={}, vendaEsperadaId="";
     const integer=n=>n.toLocaleString("pt-BR");
     const brDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||"")?value.split("-").reverse().join("/"):"";
     function setFilters(open){
@@ -66,7 +66,7 @@
       delete screen.dataset.rcActive;
       generation++;key="";busy=false;loading=false;fetchingCandidates=false;cursor="";candidateCursor="";sent.clear();candidates.clear();
       list.replaceChildren();pick.replaceChildren();reason.value="";help.textContent="";tell("");
-      resetFilters();forward.open=false;listMessage.textContent="";total.textContent="—";
+      resetFilters();vendaEsperadaId="";forward.open=false;listMessage.textContent="";total.textContent="—";
       syncTrigger();
     }
     const refreshAccess=()=>{
@@ -146,22 +146,38 @@
         if(view===generation&&request===listRequest){loading=false;more.disabled=false;list.removeAttribute("aria-busy");}
       }
     }
-    global.IntegroRecuperacaoCredito=Object.freeze({atualizarAcesso:refreshAccess});
-    doc.addEventListener("click",event=>{
-      if(event.target.closest?.("#rcClose")){
-        close();
-        by("rcOpen")?.focus();
-        return;
-      }
-      if(!event.target.closest?.("#rcOpen")||!panel.hidden||!screen.classList.contains("active"))return;
+    function abrir(selected){
+      if(!panel.hidden||!screen.classList.contains("active"))return;
       key=scope();
       const surface=screen.querySelector(":scope > .section-card");
       if(!key||!surface)return;
       surface.append(panel);
       tell("");more.hidden=true;candidateMore.hidden=true;
       panel.hidden=false;screen.dataset.rcActive="true";syncTrigger();
-      find("rcTitle").focus();
-      void loadSummary();void load(true);void loadCandidates(true);
+      if(selected){
+        vendaEsperadaId=selected.vendaId;
+        candidates.set(selected.clienteId,{nome:selected.nome,saldoDevedorCentavos:selected.saldoDevedorCentavos});
+        hydrate();pick.value=selected.clienteId;pick.disabled=true;
+        refreshForm();forward.open=true;reason.focus();
+      }else{
+        find("rcTitle").focus();void loadCandidates(true);
+      }
+      void loadSummary();void load(true);
+    }
+    function abrirDaVenda(selected){
+      const allowed=scope();
+      if(!allowed||!selected?.clienteId||!selected?.vendaId||!Number.isSafeInteger(selected.saldoDevedorCentavos)||selected.saldoDevedorCentavos<=0)return;
+      global.navegarModuloClientesMasterLocal?.("clientes");
+      global.requestAnimationFrame(()=>{if(allowed===scope())abrir(selected);});
+    }
+    global.IntegroRecuperacaoCredito=Object.freeze({atualizarAcesso:refreshAccess,abrirDaVenda});
+    doc.addEventListener("click",event=>{
+      if(event.target.closest?.("#rcClose")){
+        close();
+        by("rcOpen")?.focus();
+        return;
+      }
+      if(event.target.closest?.("#rcOpen"))abrir();
     });
     new global.MutationObserver(refreshAccess).observe(screen,{attributes:true,attributeFilter:["class"]});
     doc.addEventListener("integro-tela-alterada",event=>{
@@ -191,7 +207,7 @@
       if(busy||!item||key!==scope())return;
       busy=true;refreshForm();tell("Conferindo e encaminhando…");
       try{
-        await call("ENCAMINHAR",{clienteId:id,motivo:text(reason.value),saldoEsperadoCentavos:item.saldoDevedorCentavos});
+        await call("ENCAMINHAR",{clienteId:id,motivo:text(reason.value),saldoEsperadoCentavos:item.saldoDevedorCentavos,...(vendaEsperadaId?{vendaEsperadaId}:{})});
         if(view!==generation||key!==scope())return;
         sent.add(id);candidates.delete(id);reason.value="";hydrate();
         tell("Encaminhado para Acordos. O caixa não foi alterado.");

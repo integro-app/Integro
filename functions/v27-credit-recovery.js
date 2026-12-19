@@ -114,6 +114,8 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         data.motivo.trim().length < 3 || data.motivo.trim().length > 500) fail("invalid-argument","Informe o cliente e um motivo de 3 a 500 caracteres.");
     if (!Number.isSafeInteger(data.saldoEsperadoCentavos) || data.saldoEsperadoCentavos<=0) fail("invalid-argument","Confira primeiro o saldo em aberto do cliente.");
     const clientId = id(data.clienteId);
+    const vendaEsperadaId = data.vendaEsperadaId == null ? "" : id(data.vendaEsperadaId);
+    if (data.vendaEsperadaId != null && !vendaEsperadaId) fail("invalid-argument","Venda de origem inválida.");
     return db.runTransaction(async tx => {
       const actor = authorized((await tx.get(profile)).data() || {},uid);
       const clientRef = db.collection("clientes_operacionais").doc(clientId);
@@ -123,6 +125,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       if (!client || tenantOf(client) !== actor.tenant) fail("not-found","Cliente não encontrado nesta empresa.");
       if (stored.exists) {
         const item=stored.data();
+        if (vendaEsperadaId && item.vendaId!==vendaEsperadaId) fail("failed-precondition","Esta venda não corresponde ao caso na fila.");
         if(tenantOf(item)!==actor.tenant || client.recuperacaoCreditoId!==caseId) fail("failed-precondition","Encaminhamento inconsistente. Nenhum registro foi alterado.");
         return { ...publicCase(caseId,item), repetido:true };
       }
@@ -136,6 +139,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       const candidates = [...all.values()].filter(d=>activeSale(d.data()));
       if (candidates.length !== 1) fail("failed-precondition","O envio exige exatamente uma venda ativa; revise contratos simultâneos antes de encaminhar.");
       const vendaDoc = candidates[0], venda = vendaDoc.data();
+      if (vendaEsperadaId && vendaDoc.id!==vendaEsperadaId) fail("failed-precondition","A venda ativa mudou. Atualize Vendas antes de encaminhar.");
       if (venda.recuperacaoCreditoId || [venda.clienteOperacionalId,venda.clienteId].some(v=>v && v!==clientId))
         fail("failed-precondition","A venda não está vinculada de forma inequívoca ao cliente.");
       const seller = id(venda.vendedorAuthUid || venda.vendedorUid || venda.vendedorId);

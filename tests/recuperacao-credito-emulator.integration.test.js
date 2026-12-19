@@ -118,3 +118,17 @@ test("painel: soma a fila inteira, filtra além da primeira página e não revel
  assert.equal(match.cursor,"");
  await assert.rejects(recovery.executar({acao:"LISTAR",minimoCentavos:2.5},scope),denied("invalid-argument"));
 });
+test("atalho de Vendas só encaminha o contrato selecionado e não contabiliza pagamento",async()=>{
+ const f=await fixture("rc-atalho-venda");
+ await assert.rejects(recovery.executar(data(f.client,{vendaEsperadaId:"venda-antiga"}),a),denied("failed-precondition"));
+ assert.equal((await f.saleRef.get()).data().ativo,true);
+ assert.equal((await f.clientRef.get()).data().recuperacaoCreditoId,undefined);
+ const result=await recovery.executar(data(f.client,{vendaEsperadaId:f.sale}),a);
+ assert.equal(result.saldoDevedorCentavos,12000);
+ assert.equal((await f.saleRef.get()).data().statusVenda,"EM_RECUPERACAO");
+ assert.equal((await f.boxRef.get()).data().saldoAtualCentavos,40000);
+ assert.equal((await db.collection("pagamentos").where("vendaId","==",f.sale).get()).size,0);
+ await assert.rejects(recovery.executar(data(f.client,{vendaEsperadaId:"venda-antiga"}),a),denied("failed-precondition"));
+ const retry=await recovery.executar(data(f.client,{vendaEsperadaId:f.sale}),a);
+ assert.equal(retry.id,result.id);assert.equal(retry.repetido,true);
+});

@@ -874,3 +874,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Publicação autorizada do painel de Recuperação de Crédito. Somente a callable existente transferirResponsabilidadeV27 e o Hosting foram publicados, nessa ordem, pelo GitHub Actions 50412563403.
 - 1.054 regressões e 4 testes específicos no emulador passaram. Os dois arquivos públicos correspondem à versão homologada após normalizar finais de linha. Nenhum saldo, registro real, regra de Firestore ou índice foi alterado.
 - Indicadores de propostas e acordos efetivados seguem indisponíveis até a implantação dos respectivos registros.
+
+### 18/12/2026 — Vendas do Master Local: filtros e encaminhamento
+- Em homologação: consulta manual combina equipes selecionadas, status e período. Datas vazias não limitam o histórico e a leitura por empresa é paginada. Datas com horário são comparadas no calendário de São Paulo.
+- Vendas ativas podem abrir o formulário de Recuperação de Crédito com o cliente já escolhido. Confirmação exige motivo, saldo conferido e vínculo com a venda exata; usa o encaminhamento existente, sem dar baixa de pagamento nem alterar caixa.
+- Quitadas, canceladas e em recuperação não voltam à carteira ativa. Nenhuma alteração de regras de acesso, caixa ou dados reais.
