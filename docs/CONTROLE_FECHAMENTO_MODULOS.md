@@ -937,3 +937,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - A promessa e o acordo têm histórico por autor e empresa. Lembrete é entregue no sino ao autor ainda autorizado, na data de São Paulo, sem duplicidade. O clique abre o caso; lembretes não são SMS ou e-mail.
 - Dependências diretas: índice composto do contador de acordos, função existente de Recuperação, rotina agendada de lembretes e Hosting. Nenhuma mudança de Rules ou dados reais. Publicação condicionada à aprovação.
 - Evidência: 1.062 verificações automatizadas e 8 integrações do fluxo em Firebase Emulator. Chromium desktop e Pixel 7 simulado abriram cliente, score e acordo pelo card; a promessa e o acordo fictícios geraram avisos no sino e o aviso de vencimento abriu o caso correto. Caixa R$400 e saldo devedor R$120 permaneceram intactos.
+
+- Publicação autorizada e confirmada no Firebase Hosting pelo GitHub Actions 50504127460. Somente o novo índice composto, as funções de Recuperação/lembretes e Hosting foram implantados. Sem alterações manuais em dados reais.
