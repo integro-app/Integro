@@ -901,7 +901,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Publicado apenas no Hosting, GitHub Actions 50437310987. 1.060 regressões passaram. Com dados fictícios e Chromium, conferidos Vendas, Clientes, filtros e Recuperação a 320, 390 e 430 px; a tabela desktop se manteve. Conferência independente do HTML público concluída.
 
 ### 19/12/2026 — Busca de clientes do Master Local: cadastro sem venda e período inicial
-- Em homologação, sem publicação. A consulta e a limpeza de filtros passam a iniciar em Todos os períodos no Master Local. A busca inclui cadastros da empresa sem venda, exceto quando o filtro Com venda ativa ou a configuração existente de carteira restringe a lista.
+- Publicado somente no Firebase Hosting; o fluxo permanece em homologação do proprietário. A consulta e a limpeza de filtros passam a iniciar em Todos os períodos no Master Local. A busca inclui cadastros da empresa sem venda, exceto quando o filtro Com venda ativa ou a configuração existente de carteira restringe a lista.
 - Não altera a visibilidade dos demais perfis, Firebase Rules, consultas por empresa, dados, cobrança ou critérios de encaminhamento para Recuperação de Crédito.
 - 50 regressões focadas aprovadas, incluindo cadastro antigo sem venda, filtro de data explícito, equipe com venda ativa e preservação do filtro restrito.
 - Chromium autenticado via emuladores no desktop e no perfil Pixel 7: consulta inicial localizou um cadastro antigo sem venda, a busca por nome manteve um único resultado, outro tenant não apareceu, Hoje continuou filtrando e Limpar filtros restaurou Todos os períodos. Venda e saldo fictícios preservados.
+
+- GitHub Actions 50489290980: 1.060 testes aprovados. O HTML no ar foi comparado com a versão testada. Nenhum cadastro real foi consultado ou alterado.
