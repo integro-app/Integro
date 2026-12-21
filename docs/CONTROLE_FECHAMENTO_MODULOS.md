@@ -1079,3 +1079,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Ao voltar de Clientes para o Dashboard, o indicador de Inadimplência mostrava um traço até concluir a nova consulta. Agora mantém o último valor confirmado da sessão e substitui apenas o que mudou.
 - O resumo segue consultando o servidor ao retornar. Erro de atualização é sinalizado sem virar R$ 0,00; troca de conta, empresa, sessão ou perda de acesso descarta o resultado anterior.
 - Candidato em homologação, sem publicação. Sem alteração de regras financeiras.
+
+### 21/12/2026 — Piloto: situação dos contratantes e limite do atendimento interno
+- No Dashboard do Master Global, os estados de acesso são separados: ativo, em teste, a vencer, inativo, teste expirado e bloqueado/restrito. As categorias levam à lista correspondente, sem filtros antigos de plano ou pesquisa. O painel não transforma bloqueio ou teste expirado em inadimplência de assinatura.
+- Ciclo autenticado com dados fictícios: o Master Global cria o usuário Comercial ÍNTEGRO que troca senha no primeiro acesso; só consulta empresa delegada, perde a consulta ao revogar vínculo, não cadastra empresa, não cria Master Local e não libera teste. O Master Global consegue liberar o teste e consultá-lo no painel. Cadastro PF/PJ, primeiro login e isolamento do Master Local também foram verificados.
+- O piloto operado pelos funcionários depende da permissão específica de atendimento. Delimitação proposta: Master Global concede/revoga; funcionário autorizado cadastra o próprio atendimento, provisiona o Master Local e ativa o teste inicial no prazo configurado; sem acesso financeiro, sem trocar de empresa e sem bloquear/reativar empresas existentes livremente. Inadimplência comercial depende de dados de cobrança verificáveis; nenhum provedor foi selecionado.
+- Painel candidato em homologação, sem publicação, alterações de permissões ou dados de produção.

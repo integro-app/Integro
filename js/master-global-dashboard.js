@@ -37,13 +37,15 @@
     const pending = notificacoes.filter(n=>!ehLida(n));
     const total = clientes.length;
     const status = {
-      regular: [], teste: [], vencer: [], restrito: []
+      regular: [], teste: [], vencer: [], restrito: [], inativo: [], expirado: [], bloqueado: []
     };
     for (const cliente of clientes) {
       const situation = String(cliente?.situacao || "ACESSO RESTRITO").toUpperCase();
-      if (!cliente?.liberado || ["BLOQUEADO","INATIVO","TESTE EXPIRADO","ACESSO RESTRITO"].includes(situation))
+      if (!cliente?.liberado || ["BLOQUEADO","INATIVO","TESTE EXPIRADO","ACESSO RESTRITO"].includes(situation)) {
         status.restrito.push(cliente);
-      else if (situation === "A VENCER")
+        const tipo=situation==="INATIVO"?"inativo":situation==="TESTE EXPIRADO"?"expirado":"bloqueado";
+        status[tipo].push(cliente);
+      } else if (situation === "A VENCER")
         status.vencer.push(cliente);
       else if (cliente.testeAtivo === true || situation === "EM TESTE")
         status.teste.push(cliente);
@@ -105,10 +107,12 @@
       model.emTeste+" em teste e "+model.vencendo+" a vencer em até 7 dias.");
     write("mgdAlertCount",model.alerts.length+" prioridade"+(model.alerts.length!==1?"s":""));
     const palette = [
-      {key:"regular",name:"Ativo",className:"is-regular",count:model.status.regular.length},
-      {key:"teste",name:"Em teste",className:"is-test",count:model.status.teste.length},
-      {key:"vencer",name:"A vencer",className:"is-soon",count:model.status.vencer.length},
-      {key:"restrito",name:"Restrito",className:"is-restricted",count:model.status.restrito.length}
+      {key:"regular",name:"Ativo",className:"is-regular",filter:"ATIVO",count:model.status.regular.length},
+      {key:"teste",name:"Em teste",className:"is-test",filter:"EM_TESTE",count:model.status.teste.length},
+      {key:"vencer",name:"A vencer",className:"is-soon",filter:"A_VENCER",count:model.status.vencer.length},
+      {key:"inativo",name:"Inativo",className:"is-inactive",filter:"INATIVO",count:model.status.inativo.length},
+      {key:"expirado",name:"Teste expirado",className:"is-expired",filter:"TESTE_EXPIRADO",count:model.status.expirado.length},
+      {key:"bloqueado",name:"Bloqueado / restrito",className:"is-restricted",filter:"RESTRITO_EXCLUSIVO",count:model.status.bloqueado.length}
     ];
     const bar = document.getElementById("mgdDistributionBar");
     if (bar) bar.innerHTML = model.total ? palette.map(item=>
@@ -117,9 +121,10 @@
       ).join("") : '<div class="mgd-segment is-empty" style="width:100%"></div>';
     const legend = document.getElementById("mgdDistributionLegend");
     if (legend) legend.innerHTML = palette.map(item=>
-      '<div class="mgd-legend-item"><span class="mgd-legend-dot '+item.className+'"></span>'+
+      '<button type="button" class="mgd-legend-item" data-mgd-target="clientes" data-mgd-filter="'+esc(item.filter)+
+      '"><span class="mgd-legend-dot '+item.className+'" aria-hidden="true"></span>'+
       '<span>'+esc(item.name)+'</span><strong>'+num(item.count)+'</strong>'+
-      '<small>'+percent(item.count,model.total)+'%</small></div>'
+      '<small>'+percent(item.count,model.total)+'%</small></button>'
     ).join("");
     const actions = document.getElementById("mgdAttentionList");
     if (actions) actions.innerHTML = model.alerts.length ? model.alerts.map(alert=>

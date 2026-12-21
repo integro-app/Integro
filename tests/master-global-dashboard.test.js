@@ -147,3 +147,28 @@ test("Dashboard Master Global: gaveta abre ficha existente sem ações financeir
   assert.match(trecho,/esc\(item\.contexto/);
   assert.doesNotMatch(trecho,/alterarAcesso|excluir|salvarCliente|enviarChat/);
 });
+
+test("Painel do piloto separa inativo, expirado e bloqueado, com lista por situação",()=>{
+  const {api,cell,listeners}=createDashboard();
+  const dados={clientes:[
+    make("ativo","ATIVO"),make("teste","EM TESTE",true,true),make("vencendo","A VENCER",true,true),
+    make("i","INATIVO",false),make("e","TESTE EXPIRADO",false,true),make("b","BLOQUEADO",false),
+    make("r","ACESSO RESTRITO",false)
+  ]};
+  const model=api.renderizar(dados);
+  assert.equal(model.total,7);
+  assert.equal(model.liberados,3);
+  assert.equal(model.emTeste,2);
+  assert.equal(model.bloqueados,4);
+  assert.deepEqual(["regular","teste","vencer","inativo","expirado","bloqueado"].map(k=>model.status[k].length),[1,1,1,1,1,2]);
+  const legend=cell("mgdDistributionLegend").innerHTML;
+  const filters=["ATIVO","EM_TESTE","A_VENCER","INATIVO","TESTE_EXPIRADO","RESTRITO_EXCLUSIVO"];
+  assert.deepEqual([...legend.matchAll(/data-mgd-filter="([^"]+)"/g)].map(x=>x[1]),filters);
+  const html=read("master-global.html");
+  for(const key of filters)assert.ok(html.includes('value="'+key+'"'),"filtro existente: "+key);
+  assert.match(html,/Inadimplência da assinatura:[\s\S]*sem cobrança integrada/);
+  const actions=[];
+  api.iniciarNavegacao((...args)=>actions.push(args));
+  listeners.click({target:{closest:()=>({dataset:{mgdTarget:"clientes",mgdFilter:"TESTE_EXPIRADO"}})}});
+  assert.deepEqual(actions,[["clientes","TESTE_EXPIRADO"]]);
+});

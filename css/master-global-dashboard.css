@@ -282,11 +282,13 @@ html body #dashboard.mgd-dashboard.active { display: block; }
 #dashboard .mgd-segment.is-test, #dashboard .mgd-legend-dot.is-test { background: #6f9fcf; }
 #dashboard .mgd-segment.is-soon, #dashboard .mgd-legend-dot.is-soon { background: #ff9b33; }
 #dashboard .mgd-segment.is-restricted, #dashboard .mgd-legend-dot.is-restricted { background: #e46e71; }
+#dashboard .mgd-segment.is-inactive, #dashboard .mgd-legend-dot.is-inactive { background: #8491a3; }
+#dashboard .mgd-segment.is-expired, #dashboard .mgd-legend-dot.is-expired { background: #8568b8; }
 #dashboard .mgd-segment.is-empty { background: #e8eef5; }
 #dashboard .mgd-legend {
-  margin-top: 21px;
+  margin: 14px 0 0;
   display: grid;
-  gap: 15px;
+  gap: 4px;
 }
 #dashboard .mgd-legend-item {
   display: grid;
@@ -297,6 +299,18 @@ html body #dashboard.mgd-dashboard.active { display: block; }
   font-size: 12px;
   font-weight: 670;
 }
+#dashboard button.mgd-legend-item {
+  min-height: 44px;
+  padding: 5px 8px;
+  background: #f7f9fc;
+  border: 1px solid #e8eef5;
+  border-radius: 9px;
+  text-align: left;
+  line-height: 1.4;
+}
+#dashboard button.mgd-legend-item:hover { background: #eef3f9; }
+#dashboard button.mgd-legend-item:focus-visible { outline: 2px solid #cc6500; outline-offset: 2px; }
+#dashboard .mgd-billing-note { margin: 12px 0 0; padding: 10px; border: 1px solid #f1ddc7; border-radius: 9px; background: #fff8ee; color: #634524; font-size: 12px; line-height: 1.5; }
 #dashboard .mgd-legend-dot {
   width: 9px;
   height: 9px;

@@ -360,7 +360,7 @@
     #cliDocumentoStatus{font-size:13px;line-height:1.5;font-weight:650}
   </style>
   <link rel="stylesheet" href="css/integro-platform-chat.css?v=20261119-chat-saas1">
-  <link rel="stylesheet" href="css/master-global-dashboard.css?v=20261123-padrao2">
+  <link rel="stylesheet" href="css/master-global-dashboard.css?v=20261221-piloto-1">
   <link rel="stylesheet" href="css/master-global-clientes.css?v=20261119-clientes-premium1">
   <link rel="stylesheet" href="css/master-global-usuarios-internos.css?v=20261120-usuarios1">
   <link rel="stylesheet" href="css/master-global-departamentos.css?v=20261120-departamentos1">
@@ -439,7 +439,8 @@
           <div id="mgdDistributionBar" class="mgd-distribution" aria-hidden="true"></div>
           <div id="mgdAccessibleStatus" class="sr-only" role="status" aria-live="polite"></div>
           <div id="mgdDistributionLegend" class="mgd-legend" aria-label="Categorias de acesso"></div>
-          <p class="mgd-chart-note">Categorias exclusivas; contratos a vencer incluem testes ou assinaturas com prazo em até 7 dias. Não representa faturamento recebido.</p>
+          <p class="mgd-chart-note">Selecione uma situação para ver a lista. A vencer inclui testes ou assinaturas com prazo em até 7 dias.</p>
+          <p class="mgd-billing-note"><strong>Inadimplência da assinatura:</strong> sem cobrança integrada para confirmar atrasos. Acesso bloqueado ou teste expirado não significa mensalidade em atraso.</p>
         </section>
 
         <section class="mgd-panel" aria-labelledby="mgdAttentionTitle">
@@ -494,7 +495,7 @@
         </form>
         <div id="filtrosClientes" class="mg-clientes-filtros" hidden>
           <label class="form-label" for="filtroTipoClientes">Tipo de contratante<select id="filtroTipoClientes" class="form-select" onchange="renderClientes()"><option value="">Todos (PF e PJ)</option><option value="PF">Pessoa física</option><option value="PJ">Pessoa jurídica</option></select></label>
-          <label class="form-label" for="filtroStatusClientes">Situação de acesso<select id="filtroStatusClientes" class="form-select" onchange="renderClientes()"><option value="">Todas as situações</option><option value="LIBERADO">Acesso liberado</option><option value="BLOQUEADO">Acesso restrito</option><option value="ATIVO">Ativo (fora de teste)</option><option value="INATIVO">Inativo</option><option value="A_VENCER">A vencer (até 7 dias)</option><option value="TESTE">Em teste</option><option value="TESTE_EXPIRADO">Teste expirado</option><option value="SEM_PLANO">Sem plano identificado</option></select></label>
+          <label class="form-label" for="filtroStatusClientes">Situação de acesso<select id="filtroStatusClientes" class="form-select" onchange="renderClientes()"><option value="">Todas as situações</option><option value="LIBERADO">Acesso liberado</option><option value="BLOQUEADO">Acesso restrito</option><option value="ATIVO">Ativo (fora de teste)</option><option value="INATIVO">Inativo</option><option value="A_VENCER">A vencer (até 7 dias)</option><option value="TESTE">Em teste</option><option value="EM_TESTE">Em teste, fora do vencimento próximo</option><option value="TESTE_EXPIRADO">Teste expirado</option><option value="RESTRITO_EXCLUSIVO">Bloqueado ou restrito, exceto inativo e teste expirado</option><option value="SEM_PLANO">Sem plano identificado</option></select></label>
           <label class="form-label" for="filtroPlanoClientes">Plano comercial<select id="filtroPlanoClientes" class="form-select" onchange="renderClientes()"><option value="">Todos os planos</option></select></label>
           <label class="form-label" for="ordenacaoClientes">Ordenar por<select id="ordenacaoClientes" class="form-select" onchange="renderClientes()"><option value="NOME_ASC">Nome (A–Z)</option><option value="NOME_DESC">Nome (Z–A)</option><option value="NOVOS">Cadastros mais recentes</option><option value="ANTIGOS">Cadastros mais antigos</option></select></label>
           <button type="button" class="btn btn-light mg-clientes-limpar" onclick="limparFiltrosClientes()"><span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>Limpar filtros</button>
@@ -634,6 +635,7 @@
         setVal('buscaClientes','');
         setVal('filtroTipoClientes','');
         setVal('filtroStatusClientes',filtro||'');
+        setVal('filtroPlanoClientes','');
         renderClientes();
       }
     }); iniciarMasterGlobal();});
@@ -950,10 +952,11 @@
         if(situacao==='LIBERADO')return estado.liberado;
         if(situacao==='BLOQUEADO')return !estado.liberado;
         if(situacao==='TESTE')return c.testeAtivo===true&&estado.liberado;
+        if(situacao==='RESTRITO_EXCLUSIVO')return !estado.liberado&&!['INATIVO','TESTE EXPIRADO'].includes(estado.nome);
         if(situacao==='SEM_PLANO')return !c.planoId||!planos.some(p=>String(p.id)===String(c.planoId));
         return estado.nome===({
           ATIVO:'ATIVO',INATIVO:'INATIVO',A_VENCER:'A VENCER',
-          TESTE_EXPIRADO:'TESTE EXPIRADO'
+          TESTE_EXPIRADO:'TESTE EXPIRADO',EM_TESTE:'EM TESTE'
         }[situacao]||'__DESCONHECIDO__');
       });
       const nomeCliente=c=>String(c.nome||c.nomeCompleto||c.razaoSocial||c.fantasia||'Cliente');
@@ -2331,7 +2334,7 @@
     });
     Object.assign(window,{abrirFormCliente,salvarClienteIntegro,abrirFormMasterLocal,salvarMasterLocal,abrirFormUsuarioInterno,salvarUsuarioInterno,abrirFormDepartamento,salvarDepartamento,abrirFormPlano,salvarPlano,abrirFormNotificacao,salvarNotificacao,renderClientes,limparBusca,fecharDrawer,alternarAcessoCliente,ativarTesteCliente,alternarAcessoUsuario,marcarNotificacaoLida,salvarConfiguracoesGlobais,carregarLogs,renderLogs,abrirDetalheCliente,abrirDetalheUsuario,abrirEdicaoMasterLocal,exportarRelatorioGlobal,carregarChatGlobal,enviarMensagemGlobal});
   </script>
-  <script src="js/master-global-dashboard.js?v=20261119-exec1"></script>
+  <script src="js/master-global-dashboard.js?v=20261221-piloto-1"></script>
   <script src="js/integro-platform-chat.js?v=20261119-chat-saas1"></script>
   <script>
     window.IntegroPlatformChat?.mount?.({

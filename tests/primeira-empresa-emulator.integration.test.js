@@ -65,7 +65,7 @@ async function readStatus(path, token) {
   return response.status;
 }
 
-test("PF e PJ entram por convite, trocam senha e passam a operar apenas na própria empresa", async () => {
+test("Piloto: primeira empresa PF/PJ, usuário interno, período de teste e isolamento", async () => {
   const senhaGlobal = pw();
   const global = await admin.auth().createUser({ email: adminEmail, password: senhaGlobal });
   await doc("usuarios", global.uid).set({
@@ -136,4 +136,32 @@ test("PF e PJ entram por convite, trocam senha e passam a operar apenas na próp
   await run("alterarAcesso", { id: a.id, liberado: true });
   assert.equal((await ref.get()).get("acessoLiberado"), true);
   assert.equal((await ref.get()).get("trocaSenhaObrigatoria"), false);
+
+  const emailInterno = "atendimento@primeira-empresa.test";
+  const interno = await run("salvarUsuarioInterno", {
+    nome: "Atendimento QA", email: emailInterno, tipoInterno: "comercial_integro"
+  });
+  const loginInicialInterno = await login(emailInterno, interno.senhaProvisoria);
+  assert.equal((await primeiroAcesso(definitiva, loginInicialInterno.idToken)).requerNovoLogin, true);
+  const loginInterno = await login(emailInterno, definitiva);
+  const sessaoInterna = await abrirSessao(loginInterno.idToken);
+  const atendimento = (acao, dados = {}) => cadastro(acao, dados, sessaoInterna.idToken);
+  await run("salvarClientesConsultaFuncionario", { usuarioId: interno.authUid, clientesIds: [a.id] });
+  const escopoInterno = await atendimento("listarClientesConsultaFuncionario");
+  assert.deepEqual(escopoInterno.clientes.map(c=>c.id),[a.id]);
+  await assert.rejects(atendimento("consultarClienteAutorizadoFuncionario",{clienteId:b.id}),hasCode("permission-denied"));
+  for(const [acao,dados] of [
+    ["salvarCliente",empresaA], ["criarMasterLocal",{clienteId:a.id,nome:"Atendimento QA",email:emailInterno}],
+    ["ativarTeste",{id:a.id,dias:7}], ["listarPainel",{}]
+  ]) await assert.rejects(atendimento(acao,dados),hasCode("permission-denied"),acao+" ainda exclusivo do Master Global");
+
+  const teste = await run("ativarTeste",{id:a.id,dias:7});
+  const painel = await run("listarPainel",{});
+  const ficha = painel.clientes.find(c=>c.id===a.id);
+  assert.equal(ficha.testeAtivo,true);
+  assert.equal(ficha.dataFimTeste,teste.dataFimTeste);
+  assert.equal(ficha.acessoLiberado,true);
+  assert.equal((await atendimento("consultarClienteAutorizadoFuncionario",{clienteId:a.id})).cliente.acessoLiberado,true);
+  await run("salvarClientesConsultaFuncionario",{usuarioId:interno.authUid,clientesIds:[]});
+  assert.deepEqual((await atendimento("listarClientesConsultaFuncionario")).clientes,[]);
 });
