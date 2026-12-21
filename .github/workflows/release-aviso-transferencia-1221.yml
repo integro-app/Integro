@@ -1,0 +1,62 @@
+name: Publicar aviso de transferência aprovada
+on:
+  push:
+    branches: [release/aviso-transferencia-1221-deploy]
+    paths: [.github/workflows/release-aviso-transferencia-1221.yml]
+permissions:
+  contents: read
+concurrency:
+  group: integro-clientes-functions
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      CI: 'true'
+      PROJECT: integro-novo
+      REGION: southamerica-east1
+      FUNCTION: decidirTransferenciaClienteV27
+      BASE_SHA: d4250e4ea61412ae8dd40f42785726e4a053dd00
+      APPROVED_SHA: ac8147d41a8e156c268d23669951fb035d11be72
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - name: Conferir versão e escopo
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
+          test "$(git rev-parse HEAD^^)" = "$BASE_SHA"
+          test "$(git diff --name-only "$APPROVED_SHA" HEAD)" = .github/workflows/release-aviso-transferencia-1221.yml
+          test "$(git hash-object functions/v27-transferencias.js)" = 976352e36285ff03dfe81e106ba84bf0f41deb17
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Testar transferência e aplicação
+        run: |
+          set -euo pipefail
+          npm ci
+          npm ci --prefix functions
+          npm run verify
+          npm run test:ciclo-operacional
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Publicar e confirmar somente a função de aprovação
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+          describe() {
+            gcloud functions describe "$FUNCTION" --project="$PROJECT" --region="$REGION" --format=json
+          }
+          before="$(mktemp "$RUNNER_TEMP/func-before.XXXXXX")"
+          after="$(mktemp "$RUNNER_TEMP/func-after.XXXXXX")"
+          trap 'rm -f "$before" "$after"' EXIT
+          describe > "$before"
+          npx --no-install firebase deploy --only "functions:$FUNCTION" --project "$PROJECT" --non-interactive
+          describe > "$after"
+          node -e 'const f=require("node:fs");const [a,b]=process.argv.slice(1).map(p=>JSON.parse(f.readFileSync(p)));if(b.name!==a.name||b.entryPoint!==process.env.FUNCTION||b.status!=="ACTIVE"||!b.versionId||b.versionId===a.versionId)process.exit(1);console.log("CONFIRMADO: "+b.entryPoint+" ACTIVE versão "+b.versionId+" atualizada "+b.updateTime);' "$before" "$after"
