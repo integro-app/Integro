@@ -1,0 +1,60 @@
+name: Publicar primeiro cadastro do vendedor
+on:
+  push:
+    branches: [release/primeiro-cadastro-vendedor-1221-deploy]
+    paths: [.github/workflows/release-primeiro-cadastro-vendedor-1221.yml]
+permissions:
+  contents: read
+concurrency:
+  group: integro-clientes-functions
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      CI: 'true'
+      PROJECT: integro-novo
+      REGION: southamerica-east1
+      FUNCTION: solicitarCadastroDuplicadoV27
+      BASE_SHA: 82b0f1a86fd55799ac13bb5a548daae50c27900f
+      APPROVED_SHA: ea6998ee499ce504905f7d87ee94fceca70666ff
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - name: Conferir versão e escopo aprovados
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
+          test "$(git rev-parse HEAD^^)" = "$BASE_SHA"
+          test "$(git diff --name-only "$APPROVED_SHA" HEAD)" = .github/workflows/release-primeiro-cadastro-vendedor-1221.yml
+          test "$(git rev-parse "$APPROVED_SHA^{tree}")" = ebf218a19b35e1f3ffe002cbb1369346b4d67517
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Validar o cadastro e as regressões
+        run: |
+          set -euo pipefail
+          npm ci
+          npm ci --prefix functions
+          npm run verify
+          node --test tests/cadastro-venda-demo.test.js tests/vendedor-unificado-operacao.test.js
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Atualizar somente a função existente de cadastro e confirmar versão
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+          describe() { gcloud functions describe "$FUNCTION" --region="$REGION" --project="$PROJECT" --format=json; }
+          before="$(mktemp)"
+          after="$(mktemp)"
+          trap 'rm -f "$before" "$after"' EXIT
+          describe > "$before"
+          npx --no-install firebase deploy --only "functions:$FUNCTION" --project "$PROJECT" --non-interactive
+          describe > "$after"
+          node -e 'const fs=require("node:fs"); const [a,b]=process.argv.slice(1).map(p=>JSON.parse(fs.readFileSync(p))); if(b.name!==a.name||b.entryPoint!==process.env.FUNCTION||b.status!=="ACTIVE"||!b.versionId||a.versionId===b.versionId)process.exit(1); console.log("CONFIRMADO: "+b.entryPoint+" ACTIVE versão "+b.versionId);' "$before" "$after"
