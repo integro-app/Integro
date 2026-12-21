@@ -89,3 +89,54 @@ test("Recuperação reabre o filtro inválido no reenvio e não recarrega os tot
   submit({preventDefault(){}});
   assert.equal(summary,1);assert.equal(loads,2);
 });
+
+test("Dashboard mantém o último saldo na mesma sessão enquanto atualiza e limpa ao trocar de sessão", async()=>{
+  const js=read("js/modules/recuperacao-credito.js");
+  const snippet=js.slice(js.indexOf('    const dashboard=by("dashboard")'),js.indexOf("    async function abrirDaNotificacao"));
+  let active=true, session="sessao-1";
+  const requests=[], changes=[];
+  const card={hidden:false,toggleAttribute(){},addEventListener(){}};
+  const tracked=()=>{
+    let value="";
+    return {get textContent(){return value;},set textContent(next){value=next;changes.push(next);}};
+  };
+  const saldo=tracked(),quantidade=tracked(),dashboard={classList:{contains:()=>active}};
+  const elements={dashboard,dashboardRecuperacaoCard:card,dashboardRecuperacaoSaldo:saldo,dashboardRecuperacaoQuantidade:quantidade};
+  const context={
+    by:id=>elements[id],scope:()=>"uid:empresa",money:x=>String(x/100),integer:String,
+    global:{MutationObserver:class{observe(){}},IntegroV27Session:{sessionId:()=>session}},
+    call:()=>new Promise((ok,error)=>requests.push({ok,error}))
+  };
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  vm.runInNewContext(snippet+"\nthis.update=atualizarCardDashboard;",context);
+  context.update();
+  requests[0].ok({clientes:1,saldoCentavos:56000});
+  await flush();
+  assert.equal(saldo.textContent,"560");
+  const beforeChanges=changes.length;
+  active=false;context.update();
+  active=true;context.update();
+  assert.equal(requests.length,2);
+  assert.equal(saldo.textContent,"560");
+  requests[1].ok({clientes:1,saldoCentavos:56000});
+  await flush();
+  assert.equal(changes.length,beforeChanges,"nenhuma reescrita durante retorno com saldo igual");
+  active=false;context.update();
+  active=true;context.update();
+  requests[2].error(new Error("offline"));
+  await flush();
+  assert.equal(saldo.textContent,"560");
+  assert.match(quantidade.textContent,/Último valor confirmado/);
+  active=false;context.update();
+  active=true;context.update();
+  session="sessao-2";context.update();
+  assert.equal(saldo.textContent,"—");
+  requests[3].ok({clientes:1,saldoCentavos:59900});
+  await flush();
+  assert.equal(saldo.textContent,"—","sessão anterior já não pode repintar");
+  requests[4].ok({clientes:1,saldoCentavos:58000});
+  await flush();
+  assert.equal(saldo.textContent,"580");
+  card.hidden=true;context.update();
+  assert.equal(saldo.textContent,"—","card não autorizado não retém o valor");
+});

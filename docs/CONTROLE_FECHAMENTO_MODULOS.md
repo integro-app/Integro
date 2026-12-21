@@ -1074,3 +1074,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Reproduzido no desktop: a barra aparecia com 268 px e os nove rótulos sumiam porque o controle antigo recolhia o menu durante o carregamento, depois da ativação da barra nova.
 - A inicialização antiga não roda novamente ao terminar o carregamento, não interfere no controlador moderno e mantém o desktop largo expandido no modo de contingência. Preferência explícita de recolher e comportamento móvel preservados.
 - Candidato em homologação, sem publicação.
+
+### 21/12/2026 — Master Local: atualizar Inadimplência sem apagar o indicador
+- Ao voltar de Clientes para o Dashboard, o indicador de Inadimplência mostrava um traço até concluir a nova consulta. Agora mantém o último valor confirmado da sessão e substitui apenas o que mudou.
+- O resumo segue consultando o servidor ao retornar. Erro de atualização é sinalizado sem virar R$ 0,00; troca de conta, empresa, sessão ou perda de acesso descarta o resultado anterior.
+- Candidato em homologação, sem publicação. Sem alteração de regras financeiras.
