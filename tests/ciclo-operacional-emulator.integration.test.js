@@ -1,0 +1,179 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { after, test } = require("node:test");
+const admin = require("../functions/node_modules/firebase-admin");
+const { hojeSP } = require("../functions/financial-core");
+
+const local = /^127\.0\.0\.1:\d+$|^localhost:\d+$/;
+assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", local, "Firestore deve estar no emulador");
+assert.match(process.env.FIREBASE_AUTH_EMULATOR_HOST || "", local, "Auth deve estar no emulador");
+const project = "demo-integro-ciclo", tenant = "tenant-a";
+process.env.FIREBASE_CONFIG = JSON.stringify({ projectId: project });
+const functions = require("../functions/index");
+const app = admin.app();
+const db = app.firestore();
+after(() => app.delete());
+
+const authUrl = "http://" + process.env.FIREBASE_AUTH_EMULATOR_HOST;
+const senha = "IntegroLocal#2026"; // exclusiva do seed fictício do emulador
+const doc = (col, id) => db.collection(col).doc(id);
+const isoDay = hojeSP();
+const status = code => error => error.code === code.toLowerCase().replaceAll("_", "-");
+
+async function request(url, body, token) {
+  const response = await fetch(url, {
+    method: "POST", headers: {
+      "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {})
+    }, body: JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok || result.error) {
+    throw Object.assign(new Error(result.error?.message || "HTTP " + response.status), { code: result.error?.status });
+  }
+  return result;
+}
+
+const auth = (op, body) => request(authUrl + "/identitytoolkit.googleapis.com/v1/accounts:" + op + "?key=local", {
+  ...body, returnSecureToken: true
+});
+// Executa o export real com um token do Auth Emulator verificado pelo Admin SDK.
+async function call(op, data, token) {
+  const claims = await app.auth().verifyIdToken(token);
+  return functions[op].run(data, {
+    auth: { uid: claims.uid, token: claims }, rawRequest: { headers: { authorization: "Bearer " + token } }
+  });
+}
+const credencial = email => auth("signInWithPassword", { email, password: senha });
+const start = (login, forceReplace = false) => call("iniciarSessaoV27", { sessionId: "ciclo-operacional-qa-2026", forceReplace }, login.idToken);
+
+async function session(login, forceReplace = false) {
+  const started = await start(login, forceReplace);
+  const tokens = await auth("signInWithCustomToken", { token: started.customToken });
+  return { ...started, token: tokens.idToken, uid: login.localId };
+}
+
+async function vendedorLocal(label, equipeId) {
+  const email = "ciclo." + label + "@homologacao.integro.test";
+  const registered = await auth("signUp", { email, password: senha });
+  const authUid = registered.localId;
+  await doc("usuarios", authUid).set({
+    id: authUid, authUid, email, nome: "Vendedor QA " + label, cargoChave: "vendedor",
+    tipoUsuario: "usuario_cliente", clientePlataformaId: tenant, equipeId, equipesIds: [equipeId],
+    acessoLiberado: true, ativo: true, status: "ATIVO"
+  });
+  return registered;
+}
+
+async function criarCliente(vendedor, equipeId, clienteId, documento) {
+  await doc("clientes_operacionais", clienteId).set({
+    id: clienteId, nome: "Cliente fictício " + clienteId, ativo: true, status: "ATIVO",
+    clientePlataformaId: tenant, equipeId, vendedorId: vendedor, vendedorAuthUid: vendedor,
+    documento, documentoNormalizado: documento, telefone: "11999999999",
+    saldoDevedorCentavos: 0, saldoDevedor: 0, possuiVendaAtiva: false
+  });
+}
+
+const venda = (caixaId, clienteId) => ({
+  caixaId, clienteId, clienteOperacionalId: clienteId, operacaoId: "ciclo-" + clienteId,
+  valorEmprestadoCentavos: 10000, valorTotalCentavos: 12000, taxaJuros: 20,
+  quantidadeParcelas: 4, primeiraCobranca: isoDay, frequencia: "SEMANAL", tipoVenda: "NOVA"
+});
+
+test("Master abre; vendedor vende, recebe, confere e fecha; gerente vê e outra empresa não", async () => {
+  const [master, gerente, supervisor, financeiro, auditor, externo, login] = await Promise.all([
+    ...["master.local.a", "gerente.a", "supervisor.a", "financeiro.a", "auditor.a", "master.local.b"]
+      .map(p => credencial(p + "@homologacao.integro.test").then(session)),
+    vendedorLocal("regular", "equipe-a2")
+  ]);
+  await assert.rejects(start(login), status("FAILED_PRECONDITION"));
+  const payload = { vendedorId: login.localId, dataOperacional: isoDay, valorInicialCentavos: 50000 };
+  const box = await call("abrirCaixaOperacional", payload, master.token);
+  assert.equal(box.modo, "CRIACAO");
+  const { caixaId } = box;
+  const duplicado = await call("abrirCaixaOperacional", payload, master.token);
+  assert.equal(duplicado.modo, "IDEMPOTENTE");
+  assert.equal(duplicado.caixaId, caixaId);
+  const seller = await session(login);
+  assert.equal(seller.caixaId, caixaId);
+
+  const clienteId = "qa-ciclo-operacional";
+  await criarCliente(seller.uid, "equipe-a2", clienteId, "12345678909");
+  const vendaInput = venda(caixaId, clienteId);
+  await assert.rejects(call("registrarVendaOperacional", vendaInput, login.idToken), status("PERMISSION_DENIED"));
+  const registrada = await call("registrarVendaOperacional", vendaInput, seller.token);
+  assert.equal(registrada.modo, "CRIACAO");
+  assert.equal((await call("registrarVendaOperacional", vendaInput, seller.token)).modo, "IDEMPOTENTE");
+  const saleRef = doc("vendas", registrada.vendaId), boxRef = doc("caixas", caixaId);
+  const parcels = await db.collection("parcelas").where("vendaId", "==", saleRef.id).get();
+  assert.equal(parcels.size, 4);
+  assert.equal((await saleRef.get()).get("saldoDevedorCentavos"), 12000);
+  assert.equal((await boxRef.get()).get("saldoAtualCentavos"), 40000);
+  const primeira = parcels.docs.find(p => p.get("numeroParcela") === 1);
+  assert.ok(primeira);
+  const conferir = user => call("conferirCaixaOperacional", { caixaId }, user.token);
+  const before = await conferir(seller);
+  assert.equal(before.pendenciasCobranca, 1);
+  const fechar = (conferenciaId, valorInformadoCentavos, user = seller, extra = {}) => call("fecharCaixaOperacional", {
+    caixaId, conferenciaId, valorInformadoCentavos, ...extra
+  }, user.token);
+  await assert.rejects(fechar(before.conferenciaId, 40000), status("FAILED_PRECONDITION"));
+  for (const unauthorized of [supervisor, auditor, externo]) await assert.rejects(conferir(unauthorized), status("PERMISSION_DENIED"));
+  for (const permitted of [master, gerente, financeiro]) {
+    assert.equal((await conferir(permitted)).caixaFinalEsperadoCentavos, 40000);
+  }
+
+  const payment = { caixaId, vendaId: saleRef.id, parcelaId: primeira.id, clienteId, valorCentavos: 3000 };
+  const paid = await call("registrarPagamentoOperacional", payment, seller.token);
+  assert.equal(paid.saldoCaixaCentavos, 43000);
+  assert.equal((await doc("clientes_operacionais", clienteId).get()).get("saldoDevedorCentavos"), 9000);
+  assert.equal((await saleRef.get()).get("saldoDevedorCentavos"), 9000);
+  assert.equal((await call("registrarPagamentoOperacional", payment, seller.token)).pagamentoId, paid.pagamentoId);
+  const confirmed = await conferir(seller);
+  assert.equal(confirmed.caixaFinalEsperadoCentavos, 43000);
+  assert.equal(confirmed.pendenciasCobranca, 0);
+  assert.deepEqual(confirmed.inconsistencias, []);
+  await assert.rejects(fechar(before.conferenciaId, 40000), status("FAILED_PRECONDITION"));
+  await assert.rejects(fechar(confirmed.conferenciaId, 42999), status("INVALID_ARGUMENT"));
+  const closed = await fechar(confirmed.conferenciaId, 43000);
+  assert.equal(closed.statusFechamento, "FECHADO");
+  const snapshot = (await doc("fechamentos_caixa", closed.fechamentoId).get()).data();
+  assert.equal(snapshot.caixaFinalInformadoCentavos, 43000);
+  assert.equal(snapshot.diferencaCentavos, 0);
+  assert.equal((await boxRef.get()).get("status"), "FECHADO");
+  assert.equal((await db.collection("pagamentos").where("caixaId", "==", caixaId).get()).size, 1);
+  assert.equal((await db.collection("historico_fechamentos_caixa").where("caixaId", "==", caixaId).get()).size, 1);
+  await assert.rejects(start(await credencial("ciclo.regular@homologacao.integro.test")), status("FAILED_PRECONDITION"));
+});
+
+test("Supervisor da equipe encerra cobrança pendente sem dinheiro nem visita falsa", async () => {
+  const supervisor = await session(await credencial("supervisor.a@homologacao.integro.test"), true);
+  const login = await vendedorLocal("gerencial", "equipe-a1");
+  const { caixaId } = await call("abrirCaixaOperacional", {
+    vendedorId: login.localId, dataOperacional: isoDay, valorInicialCentavos: 50000
+  }, supervisor.token);
+  const seller = await session(login);
+  const clienteId = "qa-ciclo-gerencial";
+  await criarCliente(seller.uid, "equipe-a1", clienteId, "52998224725");
+  const { vendaId } = await call("registrarVendaOperacional", venda(caixaId, clienteId), seller.token);
+  const conferencia = await call("conferirCaixaOperacional", { caixaId }, supervisor.token);
+  assert.deepEqual(conferencia.pendenciasVendasIds, [vendaId]);
+  const close = { caixaId, conferenciaId: conferencia.conferenciaId, valorInformadoCentavos: 40000, encerramentoGerencial: true };
+  await assert.rejects(call("fecharCaixaOperacional", close, supervisor.token), status("INVALID_ARGUMENT"));
+  close.justificativa = "Encerramento da rota fictícia com cobrança não realizada";
+  await assert.rejects(call("fecharCaixaOperacional", close, seller.token), status("PERMISSION_DENIED"));
+  const result = await call("fecharCaixaOperacional", close, supervisor.token);
+  assert.equal(result.statusFechamento, "FECHADO");
+  assert.equal(result.quantidadeBaixasGerenciais, 1);
+  const [visits, payments, saldoVenda, caixa] = await Promise.all([
+    db.collection("historicoCobrancas").where("caixaId", "==", caixaId).get(),
+    db.collection("pagamentos").where("caixaId", "==", caixaId).get(),
+    doc("vendas", vendaId).get(), doc("caixas", caixaId).get()
+  ]);
+  assert.equal(visits.size, 1);
+  assert.equal(visits.docs[0].get("semBaixaGerencial"), true);
+  assert.equal(visits.docs[0].get("visitaRealizada"), false);
+  assert.equal(payments.size, 0);
+  assert.equal(saldoVenda.get("saldoDevedorCentavos"), 12000);
+  assert.equal(caixa.get("saldoAtualCentavos"), 40000);
+});

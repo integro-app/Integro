@@ -98,3 +98,5 @@ jobs:
       - run: npm ci
       - run: npm --prefix functions ci
       - run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/vendas-emulator.integration.test.js tests/vendas-aprovacoes-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js tests/financeiro-aprovacoes-emulator.integration.test.js"
+      - name: Ciclo operacional no projeto fictício isolado
+        run: npm run test:ciclo-operacional

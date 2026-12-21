@@ -3,7 +3,7 @@
 const { initializeTestEnvironment } = require("@firebase/rules-unit-testing");
 const { doc, setDoc, writeBatch, Timestamp } = require("firebase/firestore");
 
-const PROJECT_ID = "integro-novo";
+const PROJECT_ID = process.argv.includes("--ciclo") ? "demo-integro-ciclo" : "integro-novo";
 const AUTH_BASE = process.env.FIREBASE_AUTH_EMULATOR_HOST || "127.0.0.1:9099";
 const FIRESTORE_HOST = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
 const PASSWORD = "IntegroLocal#2026";

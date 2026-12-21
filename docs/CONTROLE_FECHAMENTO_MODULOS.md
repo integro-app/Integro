@@ -968,3 +968,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Sem migração ou alteração manual em dados de clientes. Este recorte não inclui a conciliação de um encaminhamento histórico específico nem habilita outros destinos.
 
 - Conferência em Chromium desktop e Pixel 7 simulado: parcelamento, recebimentos e estornos; a interface não autoriza baixa quando a empresa mantém Caixa Geral como preferência. Execução de publicação: https://github.com/integro-app/Integro/actions/runs/50788149292.
+
+### 21/12/2026 — Homologação do ciclo operacional por perfil
+- Base publicada da Recuperação mantida. Nova regressão reproduz o ciclo de caixa, venda, pagamento e fechamento no projeto fictício `demo-integro-ciclo`, executando as funções exportadas com tokens verificados do Auth Emulator e transações no Firestore Emulator.
+- Master Local abre caixa de R$500 uma vez; venda de R$100 a 20% cria quatro parcelas, caixa de R$400 e carteira de R$120. Baixa de R$30 resulta em R$430 no caixa e R$90 na carteira, sem duplicidade. A conferência vencida e o fechamento a R$429,99 sem justificativa são recusados; R$430 fecha com histórico, e não é possível entrar novamente com caixa fechado.
+- Master Local, Gerente e Financeiro conferem o caixa da empresa. Supervisor de outra equipe, Auditor sem acesso a este caixa operacional e Master Local de outra empresa são bloqueados nessa função. Supervisor autorizado, com motivo, registra pendência como não paga, sem recebimento, visita ou alteração de dívida.
+- Executar com `npm run test:ciclo-operacional`. A bateria foi incluída na auditoria automatizada. Esta etapa não muda o sistema publicado, não usa dados reais e não substitui testar a interface em dispositivos físicos.
