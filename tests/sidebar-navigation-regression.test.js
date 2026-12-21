@@ -719,3 +719,36 @@ test("Master Local carrega a rail no cabeçalho e reserva o controle desktop des
   assert.match(desktop, /requestAnimationFrame\(\(\) => global\.requestAnimationFrame/);
   assert.match(mobile, /!document\.getElementById\("integroDesktopNavigationScript"\)/);
 });
+
+test("Master Local não recolhe a barra moderna por fora ao carregar ou redimensionar", () => {
+  const html = read("master-local.html");
+  const js = html.split('<script id="integro-menu-padrao-corrigido-final-js">')[1].split("</script>")[0];
+  const cls = (...init) => {
+    const set = new Set(init);
+    return { contains: x => set.has(x), add: (...items) => items.forEach(x => set.add(x)), remove: (...items) => items.forEach(x => set.delete(x)) };
+  };
+  const sidebar = { classList: cls() };
+  const body = { classList: cls("integro-desktop-nav-ready") };
+  const callbacks = {}, frames = [], timers = [], modes = [];
+  const document = {
+    body, getElementById: id => id === "sidebar" ? sidebar : null, querySelector: () => null,
+    addEventListener: (name, fn) => { callbacks[name] = fn; }
+  };
+  const win = {
+    innerWidth: 1919, matchMedia: () => ({matches: true}),
+    requestAnimationFrame: fn => frames.push(fn), setTimeout: fn => timers.push(fn),
+    addEventListener: (name, fn) => { callbacks["window:" + name] = fn; },
+    IntegroDesktopNavigation: { isCompact: () => false, setCompact: value => modes.push(value) }
+  };
+  vm.runInNewContext(js, { document, window: win });
+  callbacks.DOMContentLoaded();
+  frames.forEach(fn => fn());
+  callbacks["window:resize"]();
+  assert.equal(timers.length, 0);
+  assert.equal(sidebar.classList.contains("collapsed"), false);
+  assert.equal(body.classList.contains("sidebar-hidden"), false);
+  assert.deepEqual(modes, []);
+  win.toggleSidebar(false);
+  assert.deepEqual(modes, [true]);
+  assert.equal(sidebar.classList.contains("collapsed"), false);
+});

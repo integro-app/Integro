@@ -15712,8 +15712,8 @@ html body .mobile-menu-btn{
 <script id="integro-menu-padrao-corrigido-final-js">
 /* =========================================================
    ÍNTEGRO • CONTROLE FINAL DO MENU LATERAL
-   Inicia o desktop com o menu oculto e mantém o botão hambúrguer
-   disponível para abrir o menu quando necessário.
+   O desktop moderno controla a própria barra. Os controles
+   abaixo só dão suporte ao layout legado antes da sua ativação.
    ========================================================= */
 (function(){
   'use strict';
@@ -15730,6 +15730,14 @@ html body .mobile-menu-btn{
 
   function isMobile(){
     return window.innerWidth <= 760;
+  }
+
+  function desktopLargo(){
+    return window.matchMedia('(min-width: 981px)').matches;
+  }
+
+  function usaDesktopModerno(){
+    return desktopLargo() && document.body.classList.contains('integro-desktop-nav-ready');
   }
 
   function setAria(open){
@@ -15786,6 +15794,12 @@ html body .mobile-menu-btn{
     const { sidebar, body } = getEls();
     if(!sidebar) return;
 
+    if(usaDesktopModerno()){
+      const moderno = window.IntegroDesktopNavigation;
+      moderno?.setCompact(typeof forceOpen === 'boolean' ? !forceOpen : !moderno.isCompact());
+      return;
+    }
+
     if(isMobile()){
       const deveAbrir = typeof forceOpen === 'boolean'
         ? forceOpen
@@ -15816,15 +15830,14 @@ html body .mobile-menu-btn{
   };
 
   function estadoInicialSeguro(){
-    if(isMobile()){
-      fecharMobile();
-      return;
-    }
-
-    fecharDesktop();
+    if(usaDesktopModerno() || window.IntegroMobileNavigation?.isReady?.()) return;
+    if(isMobile()) fecharMobile();
+    else if(desktopLargo()) abrirDesktop();
+    else fecharDesktop();
   }
 
   function aoRedimensionar(){
+    if(usaDesktopModerno() || (isMobile() && window.IntegroMobileNavigation?.isReady?.())) return;
     if(isMobile()){
       fecharMobile();
       return;
@@ -15852,19 +15865,6 @@ html body .mobile-menu-btn{
     });
   }
 
-  function aplicarEstadoInicialAposLoading(){
-    const { body } = getEls();
-    if(!body || isMobile()) return;
-
-    const iniciou = body.dataset.menuInicialOculto === 'true';
-    if(iniciou) return;
-
-    if(!body.classList.contains('integro-booting')){
-      fecharDesktop();
-      body.dataset.menuInicialOculto = 'true';
-    }
-  }
-
   document.addEventListener('click', function(ev){
     if(!isMobile()) return;
 
@@ -15880,17 +15880,6 @@ html body .mobile-menu-btn{
   document.addEventListener('DOMContentLoaded', function(){
     atualizarDataMenuLateral();
     window.requestAnimationFrame(estadoInicialSeguro);
-    window.setTimeout(aplicarEstadoInicialAposLoading, 700);
-    window.setTimeout(aplicarEstadoInicialAposLoading, 1400);
-    window.setTimeout(aplicarEstadoInicialAposLoading, 2400);
-  });
-
-  window.addEventListener('load', function(){
-    atualizarDataMenuLateral();
-    window.requestAnimationFrame(estadoInicialSeguro);
-    window.setTimeout(aplicarEstadoInicialAposLoading, 700);
-    window.setTimeout(aplicarEstadoInicialAposLoading, 1400);
-    window.setTimeout(aplicarEstadoInicialAposLoading, 2400);
   });
 
   window.addEventListener('resize', aoRedimensionar);

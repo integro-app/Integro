@@ -1069,3 +1069,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - A consulta encontra nomes e apelidos mesmo sem acento e compara telefone ou documento sem depender da máscara, mantendo o recorte da rota e as opções de baixa.
 - Na tela estreita, Buscar e Filtros têm área mínima de 44 px, com a barra de busca alinhada também no carregamento inicial. A operação financeira não foi alterada.
 - Candidato em homologação, sem publicação.
+
+### 21/12/2026 — Master Local: nomes do menu lateral na abertura
+- Reproduzido no desktop: a barra aparecia com 268 px e os nove rótulos sumiam porque o controle antigo recolhia o menu durante o carregamento, depois da ativação da barra nova.
+- A inicialização antiga não roda novamente ao terminar o carregamento, não interfere no controlador moderno e mantém o desktop largo expandido no modo de contingência. Preferência explícita de recolher e comportamento móvel preservados.
+- Candidato em homologação, sem publicação.
