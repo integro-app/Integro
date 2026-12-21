@@ -881,6 +881,8 @@
         : '<span class="unified-badge ok">Conferido</span>';
       const rotulos = {
         SALDO_CAIXA_HISTORICO_AUSENTE: "Saldo histórico do caixa não registrado",
+        ORIGEM_DIRETA_NAO_VERIFICADA: "Não foi possível consultar a trilha do lançamento direto",
+        LANCAMENTO_SEM_ORIGEM: "Lançamento sem origem comprovada",
         DIFERENCA_HISTORICA_SEM_COMPROVACAO: "Diferença no fechamento sem aceite comprovado",
         FECHAMENTO_HISTORICO_AUSENTE: "Registro de fechamento não encontrado",
         FECHAMENTO_HISTORICO_INCOMPLETO: "Registro de fechamento incompleto",

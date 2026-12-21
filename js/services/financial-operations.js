@@ -2594,6 +2594,56 @@
     return null;
   }
 
+  const tiposMovimentacaoDiretaCaixa = new Set(["INGRESSO", "GASTO", "RETIRADA"]);
+
+  function candidatoMovimentacaoDireta(lancamento) {
+    const tipo = normalizarStatus(lancamento.tipoLancamento);
+    return tiposMovimentacaoDiretaCaixa.has(tipo) &&
+      normalizarStatus(lancamento.origem) === tipo && !texto(lancamento.metadados?.solicitacaoId) &&
+      normalizarStatus(lancamento.statusLancamento) === "CONFIRMADO" &&
+      !!texto(lancamento.origemId) && texto(lancamento.operacaoId) === texto(lancamento.origemId) &&
+      !!texto(lancamento.criadoPorId) && !!texto(lancamento.categoriaId) &&
+      Number.isSafeInteger(lancamento.valorCentavos) && lancamento.valorCentavos > 0 &&
+      normalizarStatus(lancamento.natureza) === (tipo === "INGRESSO" ? "CREDITO" : "DEBITO");
+  }
+
+  async function consultarTrilhaMovimentacaoDireta(db, tenantId, caixaId) {
+    const snap = await db.collection("logs")
+      .where("clientePlataformaId", "==", tenantId)
+      .where("caixaId", "==", caixaId)
+      .where("tipoAcao", "==", "LANCAMENTO_FINANCEIRO_CRIADO")
+      .limit(501).get();
+    const porLancamento = new Map();
+    if (snap.size > 500) throw new Error("Trilha de movimentações excede o limite da conferência.");
+    snap.forEach(doc => {
+      const l = doc.data();
+      if (texto(l.clientePlataformaId) !== tenantId || texto(l.caixaId) !== caixaId ||
+          l.tipoAcao !== "LANCAMENTO_FINANCEIRO_CRIADO" || l.excluido === true || !texto(l.lancamentoId)) return;
+      const chave = texto(l.lancamentoId);
+      const anteriores = porLancamento.get(chave) || [];
+      anteriores.push(l);
+      porLancamento.set(chave, anteriores);
+    });
+    return porLancamento;
+  }
+
+  function trilhaDiretaConfere(lancamento, registros = []) {
+    if (registros.length !== 1) return false;
+    const evento = registros[0];
+    const tipo = normalizarStatus(lancamento.tipoLancamento);
+    const valor = lancamento.valorCentavos;
+    const inicio = evento.saldoAntesCentavos, fim = evento.saldoDepoisCentavos;
+    const a = lancamento.criadoEm, b = evento.criadoEm;
+    // A mesma operação em caixa emite o lançamento e seu evento na mesma transação.
+    return normalizarStatus(evento.tipoLancamento) === tipo &&
+      texto(evento.usuarioAuthUid) === texto(lancamento.criadoPorId) &&
+      evento.valorCentavos === valor &&
+      Number.isSafeInteger(inicio) && Number.isSafeInteger(fim) &&
+      fim - inicio === (tipo === "INGRESSO" ? valor : -valor) &&
+      Number.isInteger(a?.seconds) && Number.isInteger(a?.nanoseconds) &&
+      a.seconds === b?.seconds && a.nanoseconds === b?.nanoseconds;
+  }
+
   async function reconciliarLedgerCaixaSomenteLeitura(caixaId, opcoes = {}) {
     const db = opcoes.db || getDb();
     const caixaSnap = await db.collection("caixas").doc(texto(caixaId)).get();
@@ -2661,6 +2711,19 @@
         adicionar("ORIGEM_SEM_LANCAMENTO", { origem: "SOLICITACAO", solicitacaoId: s.id, tipoLancamento });
       }
     });
+    const solicitacoesIds = new Set(solicitacoes.map(s => texto(s.id)));
+    const candidatosDiretos = new Set(lancamentos.filter(l => ativos(l) &&
+      candidatoMovimentacaoDireta(l) && !solicitacoesIds.has(texto(l.origemId))));
+    let trilhaDireta = new Map();
+    let trilhaIndisponivel = false;
+    if (candidatosDiretos.size) {
+      try {
+        trilhaDireta = await consultarTrilhaMovimentacaoDireta(db, tenantId, texto(caixaId));
+      } catch (_) {
+        // Falha, permissão ou limite nunca equivalem a comprovante.
+        trilhaIndisponivel = true;
+      }
+    }
     const estornosPorOrigem = new Set();
     lancamentos.filter(ativos).forEach(l => {
       if (["VENDA", "PAGAMENTO", "INGRESSO", "GASTO", "RETIRADA"].includes(normalizarStatus(l.tipoLancamento))) {
@@ -2669,7 +2732,14 @@
           : normalizarStatus(l.tipoLancamento) === "PAGAMENTO" ? pagamentos
           : solicitacoes;
         if (origemId && !colecao.some(item => texto(item.id) === origemId)) {
-          adicionar("LANCAMENTO_SEM_ORIGEM", { lancamentoId: l.id || l.lancamentoId, tipoLancamento: l.tipoLancamento, origemId });
+          const lancamentoId = texto(l.id || l.lancamentoId);
+          const candidatoDireto = candidatosDiretos.has(l);
+          // Fluxo direto comprovado por sua trilha: não se espera uma solicitação.
+          if (!(candidatoDireto && trilhaDiretaConfere(l, trilhaDireta.get(lancamentoId)))) {
+            const motivo = candidatoDireto && trilhaIndisponivel
+              ? "ORIGEM_DIRETA_NAO_VERIFICADA" : "LANCAMENTO_SEM_ORIGEM";
+            adicionar(motivo, { lancamentoId, tipoLancamento: l.tipoLancamento, origemId });
+          }
         }
       }
       if (normalizarStatus(l.tipoLancamento) === "ESTORNO") {

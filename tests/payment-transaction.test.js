@@ -2154,3 +2154,62 @@ test("saldo gravado ausente de caixa encerrado não aparece como zero", async ()
   assert.equal(r.saldoCaixaCentavos,null);
   assert.ok(r.divergencias.some(d=>d.tipo==="SALDO_CAIXA_HISTORICO_AUSENTE"));
 });
+
+function contextoIngressoDireto({ evento = {}, entrada = {}, semEvento = false } = {}) {
+  const hora = { seconds: 1782835200, nanoseconds: 100 };
+  return contextoLedgerReconciliacao({
+    "solicitacoes/ing_rec": undefined,
+    "lancamentos_financeiros/lf_ingresso_ing_rec": {
+      lancamentoId: "lf_ingresso_ing_rec", clientePlataformaId: "tenant_1", caixaId: "caixa_rec",
+      tipoLancamento: "INGRESSO", natureza:"CREDITO", origem: "INGRESSO", origemId: "ing_rec", operacaoId:"ing_rec",
+      valorCentavos: 1000, statusLancamento:"CONFIRMADO", criadoPorId:"gestor_1", categoriaId:"capital",
+      dataOperacional:"2026-06-30", criadoEm:hora, ...entrada
+    },
+    "logs/ing_direto": semEvento ? undefined : {
+      tipoAcao:"LANCAMENTO_FINANCEIRO_CRIADO", clientePlataformaId:"tenant_1", caixaId:"caixa_rec",
+      lancamentoId:"lf_ingresso_ing_rec",tipoLancamento:"INGRESSO",valorCentavos:1000,usuarioAuthUid:"gestor_1",
+      saldoAntesCentavos:10000,saldoDepoisCentavos:11000,criadoEm:hora,...evento
+    }
+  });
+}
+
+test("ingresso direto com trilha própria não exige solicitação e não altera o saldo", async()=>{
+  const {db,caixaId}=contextoIngressoDireto();
+  const antes=structuredClone(db.ler("caixas/caixa_rec"));
+  const r=await reconciliarLedgerCaixaSomenteLeitura(caixaId,{db,clientePlataformaId:"tenant_1"});
+  assert.equal(r.saldoLedger.saldoLedgerCentavos,13300);
+  assert.deepEqual(r.divergencias,[]);
+  assert.deepEqual(db.ler("caixas/caixa_rec"),antes);
+});
+
+test("ingresso direto sem trilha correspondente ou solicitação órfã continua sinalizado", async()=>{
+  for(const opts of [
+    {semEvento:true},
+    {evento:{clientePlataformaId:"tenant_2"}},
+    {evento:{caixaId:"caixa_outro"}},
+    {evento:{usuarioAuthUid:"outro"}},
+    {evento:{criadoEm:{seconds:1782835200,nanoseconds:101}}},
+    {evento:{saldoDepoisCentavos:10000}},
+    {evento:{valorCentavos:1100}},
+    {entrada:{metadados:{solicitacaoId:"ing_rec"}}}
+  ]){
+    const {db,caixaId}=contextoIngressoDireto(opts);
+    const r=await reconciliarLedgerCaixaSomenteLeitura(caixaId,{db,clientePlataformaId:"tenant_1"});
+    assert.ok(r.divergencias.some(d=>d.tipo==="LANCAMENTO_SEM_ORIGEM"&&d.origemId==="ing_rec"));
+    assert.equal(r.saldoLedger.saldoLedgerCentavos,13300);
+  }
+});
+
+test("falha na leitura da trilha não inventa aceite nem apaga o saldo",async()=>{
+  const {db,caixaId}=contextoIngressoDireto();
+  const collection=db.collection.bind(db);
+  const filtros=[];
+  const query={where(campo,op,valor){assert.equal(op,"==");filtros.push([campo,valor]);return this;},
+    limit(n){assert.equal(n,501);return this;},
+    async get(){throw new Error("permission-denied");}};
+  db.collection=nome=>nome==="logs"?query:collection(nome);
+  const r=await reconciliarLedgerCaixaSomenteLeitura(caixaId,{db,clientePlataformaId:"tenant_1"});
+  assert.deepEqual(filtros,[["clientePlataformaId","tenant_1"],["caixaId",caixaId],["tipoAcao","LANCAMENTO_FINANCEIRO_CRIADO"]]);
+  assert.ok(r.divergencias.some(d=>d.tipo==="ORIGEM_DIRETA_NAO_VERIFICADA"&&d.origemId==="ing_rec"));
+  assert.equal(r.saldoLedger.saldoLedgerCentavos,13300);
+});
