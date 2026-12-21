@@ -461,13 +461,20 @@
   }
 
   function aplicarFiltros(lista) {
-    const termo = texto(global.document?.getElementById("buscaCobrancaInput")?.value).toLowerCase();
+    const normalizarBusca = valor => texto(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
+    const digitos = valor => texto(valor).replace(/\D/g, "");
+    const termo = normalizarBusca(global.document?.getElementById("buscaCobrancaInput")?.value);
+    const termoNumerico = /^[0-9+()./\s-]+$/.test(termo) ? digitos(termo) : "";
     const filtros = filtrosAtivos();
     return lista.filter(item => {
       if (filtros.carteiraCompleta && !(Number(item.saldoClienteTotal ?? item.saldoDevedor) > 0.01)) return false;
       if (!filtros.carteiraCompleta && !item.comCobrancaHoje) return false;
-      const busca = [item.clienteNome, item.clienteApelido, item.telefone, item.documento].join(" ").toLowerCase();
-      if (termo && !busca.includes(termo)) return false;
+      if (termo) {
+        const campos = [item.clienteNome, item.clienteApelido, item.telefone, item.documento];
+        const correspondente = normalizarBusca(campos.join(" ")).includes(termo) ||
+          (termoNumerico && [item.telefone, item.documento].some(valor => digitos(valor).includes(termoNumerico)));
+        if (!correspondente) return false;
+      }
       const filtraStatus = filtros.pendentes || filtros.pagos || filtros.naoPagos;
       const filtraSituacao = filtros.atrasados || filtros.emDia || filtros.adiantados;
       if (filtraStatus && !((filtros.pendentes && item.pendenteHoje) || (filtros.pagos && item.pagoHoje) || (filtros.naoPagos && item.naoPagoHoje))) return false;

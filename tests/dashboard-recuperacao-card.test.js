@@ -62,3 +62,30 @@ test("Recuperação usa sua própria tela e preserva os indicadores principais d
   assert.match(html,/id="clientesEmpresaMasterResumo"/);
   assert.match(css,/html\[data-perfil-integro="master_local"\] #clientes #resumoClientes\s*\{\s*display: none !important/);
 });
+
+test("Recuperação reabre o filtro inválido no reenvio e não recarrega os totais numa busca normal",()=>{
+  const html=read("master-local.html");
+  assert.match(html,/<form id="rcSearchForm" novalidate>/);
+  assert.match(html,/<button[^>]+id="rcApplyFilters" type="submit">Aplicar filtros/);
+  const js=read("js/modules/recuperacao-credito.js");
+  const snippet=js.slice(js.indexOf('    searchForm.addEventListener("submit"'),js.indexOf('    candidateMore.addEventListener("click"'));
+  let submit,summary=0,loads=0,focus=0,validation=0;
+  const expanded=[],min={value:"inválido",setCustomValidity(v){assert.match(v,/Informe um valor/);},reportValidity(){validation++;}};
+  const context={searchForm:{addEventListener(_,fn){submit=fn;}},min,cents:v=>v==="inválido"?null:20000,
+    text:String,setFilters:v=>expanded.push(v),toggle:{focus(){focus++;}},search:{value:"Caso"},
+    installments:{value:"2"},stage:{value:"ACORDO"},activeFilters:{},retrySummary:false,
+    loadSummary(){summary++;},load(reset){assert.equal(reset,true);loads++;}};
+  vm.runInNewContext(snippet,context);
+  const evt={preventDefault(){},submitter:{id:"rcApplyFilters"}};
+  submit(evt);submit(evt);
+  assert.deepEqual(expanded,[true,true]);assert.equal(validation,2);assert.equal(loads,0);
+  min.value="200";
+  submit(evt);
+  assert.deepEqual(expanded,[true,true,false]);assert.equal(focus,1);assert.equal(loads,1);assert.equal(summary,0);
+  assert.equal(context.activeFilters.minimoCentavos,20000);
+  assert.equal(context.activeFilters.minimoParcelas,2);
+  assert.equal(context.activeFilters.etapa,"ACORDO");
+  context.retrySummary=true;
+  submit({preventDefault(){}});
+  assert.equal(summary,1);assert.equal(loads,2);
+});

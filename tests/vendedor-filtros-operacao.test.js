@@ -193,3 +193,23 @@ test("Vendas sem resultados exibe área vazia e preserva ação Nova venda no mo
   assert.match(painel, /onclick="abrirListaNovaVendaVendedor\(\)"/);
   assert.match(css, /#abaVendasDia \.vendedor-nova-venda-acoes \{\s*position: fixed !important;/);
 });
+
+test("busca de Cobranças aceita nome sem acento e telefone ou documento com ou sem máscara", () => {
+  const busca = { value: "" };
+  const ctx = {
+    global: { document: { getElementById: id => id === "buscaCobrancaInput" ? busca : null } },
+    texto: value => String(value ?? "").trim()
+  };
+  const source = trecho(cobrancas, "  function filtrosAtivos() {", "\n  // Quantidades independentes");
+  const filtrar = vm.runInNewContext(source + "\n;aplicarFiltros", ctx);
+  const atual = { clienteNome: "João da Conceição", clienteApelido:"Dê", telefone:"11999999999", documento:"123.456.789-09", comCobrancaHoje:true };
+  const outroDia = { ...atual, comCobrancaHoje:false };
+  for (const termo of ["Joao da Conceicao", "joao   da conceicao", "de", "(11) 99999-9999", "12345678909", "123.456.789-09"]) {
+    busca.value = termo;
+    assert.deepEqual(Array.from(filtrar([atual,outroDia])), [atual], termo);
+  }
+  for(const termo of ["sem correspondência","9999999123","+-."]){
+    busca.value=termo;
+    assert.deepEqual(Array.from(filtrar([atual])),[],termo);
+  }
+});

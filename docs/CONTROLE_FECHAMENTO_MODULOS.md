@@ -1059,3 +1059,13 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - O submenu Clientes tem Consultar, Leads e Captação, e Recuperação de Crédito. Leads entra direto na gestão; Relatórios e Captação navegam a partir de botões dentro da tela, sem o menu flutuante que podia aparecer no canto da barra lateral.
 - Recuperação tem uma tela própria. O Dashboard, encaminhamento e notificações apontam para ela; voltar abre Consulta de Clientes. A operação financeira e as permissões permanecem como estavam.
 - Em Consultar, foram ocultados só os cinco cards legados (Clientes, Ativos, Quitados, Inadimplentes e Recebidos como lead); os indicadores principais e a tabela foram preservados. Candidato de Hosting, sem publicação.
+
+### 21/12/2026 — Master Local: fluidez dos filtros em Recuperação de Crédito
+- Corrigido o reenvio quando o valor mínimo inválido estava escondido: a busca abre o filtro e leva o foco para o campo. O painel agora tem Aplicar filtros e Limpar filtros junto dos campos, com controles maiores e grade que se adapta à largura.
+- Busca e filtros atualizam apenas a fila, sem apagar ou consultar novamente os totais gerais. Buscar ainda tenta recuperar o resumo se ele falhou. Sem mudanças nas consultas do servidor, permissões ou regras financeiras.
+- Candidato em homologação, sem publicação.
+
+### 21/12/2026 — Vendedor: busca e controles em Cobranças
+- A consulta encontra nomes e apelidos mesmo sem acento e compara telefone ou documento sem depender da máscara, mantendo o recorte da rota e as opções de baixa.
+- Na tela estreita, Buscar e Filtros têm área mínima de 44 px, com a barra de busca alinhada também no carregamento inicial. A operação financeira não foi alterada.
+- Candidato em homologação, sem publicação.

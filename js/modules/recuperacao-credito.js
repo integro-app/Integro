@@ -35,7 +35,7 @@
     positionSearch();
     narrow.addEventListener("change",positionSearch);
     let key="", generation=0,cursor="", candidateCursor="", fetchingCandidates=false, busy=false, loading=false, candidates=new Map(), sent=new Set();
-    let listRequest=0, summaryRequest=0, activeFilters={}, vendaSelecionada=null;
+    let listRequest=0, summaryRequest=0, retrySummary=false, activeFilters={}, vendaSelecionada=null;
     const integer=n=>n.toLocaleString("pt-BR");
     const brDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||"")?value.split("-").reverse().join("/"):"";
     const dialog=doc.createElement("dialog");
@@ -80,6 +80,7 @@
     }
     async function loadSummary(){
       const view=generation, request=++summaryRequest;
+      retrySummary=false;
       total.textContent="—";count.textContent="Carregando total da fila…";
       find("rcRecoveryBalances").textContent="";
       for(const id of ["rcProposals","rcAgreements"]){
@@ -99,6 +100,7 @@
         }
       }catch(e){
         if(view===generation&&request===summaryRequest&&key===scope()){
+          retrySummary=true;
           count.textContent="Total indisponível. Use Buscar para tentar novamente.";
           for(const id of ["rcProposals","rcAgreements"])find(id+"Hint").textContent="Indisponível";
         }
@@ -111,7 +113,7 @@
       delete screen.dataset.rcActive;
       generation++;key="";busy=false;loading=false;fetchingCandidates=false;cursor="";candidateCursor="";sent.clear();candidates.clear();
       list.replaceChildren();pick.replaceChildren();reason.value="";help.textContent="";tell("");
-      resetFilters();vendaSelecionada=null;forward.open=false;listMessage.textContent="";total.textContent="—";
+      resetFilters();retrySummary=false;vendaSelecionada=null;forward.open=false;listMessage.textContent="";total.textContent="—";
     }
     const refreshAccess=()=>{
       const current=scope();
@@ -528,7 +530,9 @@
         setFilters(true);min.setCustomValidity("Informe um valor como 150 ou 150,50.");min.reportValidity();return;
       }
       activeFilters={busca:text(search.value),minimoCentavos,minimoParcelas:Number(installments.value),etapa:stage.value};
-      void loadSummary();void load(true);
+      if(event.submitter?.id==="rcApplyFilters"){setFilters(false);toggle.focus();}
+      if(retrySummary)void loadSummary();
+      void load(true);
     });
     candidateMore.addEventListener("click",()=>loadCandidates());
     find("rcForm").addEventListener("submit",async e=>{
