@@ -123,6 +123,7 @@
       if(trigger)trigger.hidden=!current;
       if(!panel.hidden && (current!==key || !screen.classList.contains("active")))close();
       if(!panel.hidden)syncTrigger();
+      atualizarCardDashboard();
     };
     const tell=(msg)=>{status.textContent=msg;};
     function option(value,label){
@@ -454,6 +455,40 @@
       if(!allowed||!selected?.clienteId||!selected?.vendaId||!Number.isSafeInteger(selected.saldoDevedorCentavos)||selected.saldoDevedorCentavos<=0)return;
       global.navegarModuloClientesMasterLocal?.("clientes");
       global.requestAnimationFrame(()=>{if(allowed===scope())abrir(selected);});
+    }
+    const dashboard=by("dashboard"), cardDashboard=by("dashboardRecuperacaoCard");
+    let dashboardScope="", dashboardReq=0;
+    function atualizarCardDashboard(){
+      if(!dashboard||!cardDashboard)return;
+      const auth=scope();
+      cardDashboard.toggleAttribute("data-rc-autorizado",!!auth);
+      const current=auth&&dashboard.classList.contains("active")&&!cardDashboard.hidden?auth:"";
+      if(current===dashboardScope)return;
+      dashboardScope=current;
+      const request=++dashboardReq;
+      const saldo=by("dashboardRecuperacaoSaldo"), quantidade=by("dashboardRecuperacaoQuantidade");
+      saldo.textContent="—";
+      quantidade.textContent=current?"Consultando saldo em recuperação…":"Saldo em recuperação";
+      if(!current)return;
+      void call("RESUMO").then(res=>{
+        if(request!==dashboardReq||scope()!==current||!dashboard.classList.contains("active")||cardDashboard.hidden)return;
+        if(!Number.isSafeInteger(res?.clientes)||res.clientes<0||!Number.isSafeInteger(res.saldoCentavos)||res.saldoCentavos<0)throw Error("Resumo inválido");
+        saldo.textContent=money(res.saldoCentavos);
+        quantidade.textContent=integer(res.clientes)+(res.clientes===1?" cliente com saldo em aberto":" clientes com saldo em aberto");
+      }).catch(()=>{
+        if(request===dashboardReq&&scope()===current&&dashboard.classList.contains("active")&&!cardDashboard.hidden) quantidade.textContent="Total indisponível. Consulte em Acordos.";
+      });
+    }
+    if(dashboard&&cardDashboard){
+      const observer=new global.MutationObserver(atualizarCardDashboard);
+      observer.observe(dashboard,{attributes:true,attributeFilter:["class"]});
+      observer.observe(cardDashboard,{attributes:true,attributeFilter:["hidden"]});
+      cardDashboard.addEventListener("click",()=>{
+        const allowed=scope();
+        if(!allowed||!dashboard.classList.contains("active")||cardDashboard.hidden)return;
+        global.navegarModuloClientesMasterLocal?.("clientes");
+        global.requestAnimationFrame(()=>{if(allowed===scope())abrir();});
+      });
     }
     async function abrirDaNotificacao(caseId,mode){
       const allowed=scope();

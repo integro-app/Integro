@@ -316,3 +316,29 @@ html[data-perfil-integro="master_local"] #dashboard .dashboard-empty-state {
     grid-column: 1 / -1;
   }
 }
+
+#dashboard #dashboardRecuperacaoCard[hidden],
+#dashboard #dashboardRecuperacaoCard:not([data-rc-autorizado]),
+html:not([data-perfil-integro="master_local"]) #dashboard #dashboardRecuperacaoCard {
+  display: none !important;
+}
+html[data-perfil-integro="master_local"] #dashboard #dashboardRecuperacaoCard {
+  --indicator-start: #a14126;
+  --indicator-end: #742d21;
+  cursor: pointer;
+  text-align: start;
+}
+#dashboard #dashboardRecuperacaoCard :is(.kpi-content,.kpi-label,.kpi-value,.kpi-sub) {
+  display: block;
+}
+#dashboard .dashboard-recuperacao-atalho {
+  position: absolute;
+  inset: auto 12px 11px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+#dashboard #dashboardRecuperacaoCard:focus-visible {
+  outline: 3px solid #ff9d35 !important;
+  outline-offset: 3px;
+}

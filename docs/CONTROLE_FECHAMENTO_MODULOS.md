@@ -1038,3 +1038,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - A coluna Saldo devedor abre uma gaveta no padrão do vendedor. Pode baixar uma parcela escolhida, receber um valor (distribuição incremental por ordem das parcelas) ou quitar o saldo. O servidor resolve o caixa aberto do dia do vendedor responsável e valida a empresa, a venda, as parcelas, a versão do saldo e o identificador da tentativa. Auditoria identifica separadamente o Master Local que confirmou.
 - Inadimplência é uma ação distinta, com motivo, na mesma gaveta: não registra recebimento nem quitação nem entrada de caixa; torna a venda inativa na carteira e encaminha o saldo real para Acordos. Inclui a correção do identificador composto da venda. Não reprocessa casos reais.
 - Candidato sem publicação. Exige liberação coordenada de `corrigirBaixaCobrancaOperacional`, `transferirResponsabilidadeV27` e do Hosting. Não abre caixa automaticamente, não substitui o caixa de destino por outro e não altera regras do vendedor.
+
+### 21/12/2026 — Dashboard do Master Local: card Inadimplentes
+- Na Visão geral e em Carteira, mostra a quantidade de clientes com saldo em aberto e o saldo total em Recuperação de Crédito. Usa o mesmo resumo autenticado de Acordos e reflete a situação atual, independentemente do filtro de período.
+- O botão leva à fila de Acordos. Mantém zero distinto de consulta indisponível, descarta respostas de outro escopo e não altera carteira, caixa, pagamentos ou permissões. Candidato de Hosting, sem publicação.
