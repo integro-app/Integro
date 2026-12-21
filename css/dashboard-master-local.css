@@ -341,3 +341,16 @@ html[data-perfil-integro="master_local"] #dashboard #dashboardRecuperacaoCard[da
   outline: 3px solid #ff9d35 !important;
   outline-offset: 3px;
 }
+
+/* Se não couberem seis lado a lado, prefira duas fileiras completas. */
+html[data-perfil-integro="master_local"] #dashboard > .dashboard-section-card {
+  container-type: inline-size;
+  container-name: integro-dashboard;
+}
+@media (min-width: 761px) {
+  @container integro-dashboard (min-width: 590px) and (max-width: 1147px) {
+    html[data-perfil-integro="master_local"] #dashboard[data-dashboard-view="visao-geral"] .dashboard-kpis-primary {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+  }
+}
