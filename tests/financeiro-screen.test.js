@@ -383,6 +383,16 @@ test("diagnóstico distingue valor informado de zero e de fechamento que não ex
   assert.match(html, /Valor esperado: <strong>R\$\s*133,00/);
   assert.match(html, /Valor informado: <strong>R\$\s*0,00/);
   assert.match(html, /Diferença \(informado menos esperado\): <strong>-R\$\s*133,00/);
+  assert.match(html, /Revisar comprovantes/);
+  assert.doesNotMatch(html, /class="unified-badge ok">Conferido/);
+  result = {
+    saldoCaixaCentavos: 13300,
+    fechamentoHistorico: { saldoEsperadoCentavos: 13300, saldoInformadoCentavos: 13299, situacaoDiferenca:"ACEITA_COMPROVADA" },
+    divergencias: []
+  };
+  await ui.openBox("historico");
+  assert.match(html, />Divergência aceita<\/span>/);
+  assert.doesNotMatch(html, /class="unified-badge ok">Conferido/);
   result = {
     fechamentoHistorico: { saldoEsperadoCentavos: null, saldoInformadoCentavos: null },
     divergencias: [{ tipo: "FECHAMENTO_HISTORICO_AUSENTE" }]

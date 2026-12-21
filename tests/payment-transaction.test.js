@@ -2039,6 +2039,9 @@ test("caixa encerrado usa fechamento gravado mesmo sem conferência operacional 
     assert.equal(resultado.fechamentoHistorico.saldoInformadoCentavos, 13299);
     assert.equal(resultado.fechamentoHistorico.saldoEsperadoCentavos, 13300);
     assert.equal(resultado.divergencias.some(d => d.tipo === "LEDGER_DIFERENTE_DO_SNAPSHOT"), false);
+    assert.deepEqual(resultado.divergencias.find(d => d.tipo === "DIFERENCA_HISTORICA_SEM_COMPROVACAO"), {
+      tipo: "DIFERENCA_HISTORICA_SEM_COMPROVACAO", fechamentoId: "fechamento_caixa_rec", diferencaCentavos: -1
+    });
   } finally {
     delete global.firebase.functions;
     delete global.firebase.app;
@@ -2117,4 +2120,37 @@ test("conciliação histórica denuncia estorno diferente do valor original", as
   await db.collection("lancamentos_financeiros").doc("estorno").set({ clientePlataformaId: "tenant_1", caixaId, tipoLancamento: "ESTORNO", natureza: "CREDITO", valorCentavos: 200, reversaoDeId: "lf_gasto_gasto_rec", statusLancamento: "CONFIRMADO" });
   const result = await reconciliarLedgerCaixaSomenteLeitura(caixaId, { db });
   assert.ok(result.divergencias.some(d => d.tipo === "ESTORNO_INCONSISTENTE"));
+});
+
+test("divergência histórica aceita exige justificativa e lançamento confirmado do mesmo valor e sentido", async () => {
+  const fixture = aceite => ({
+    "fechamentos_caixa/fechamento_caixa_rec": {
+      caixaId: "caixa_rec", clientePlataformaId: "tenant_1",
+      caixaFinalEsperadoCentavos: 13300, caixaFinalInformadoCentavos: 13299,
+      divergenciaAceita: true,
+      tratamentoDivergencia: { decisao: "ACEITAR_DIVERGENCIA", statusTratamento: "ACEITA", justificativa: "Conferência documental" }
+    },
+    "lancamentos_financeiros/aceite-historico": {
+      clientePlataformaId: "tenant_1", caixaId: "caixa_rec", origemId: "fechamento_caixa_rec",
+      tipoLancamento: "DIVERGENCIA_ACEITA", natureza: "DEBITO", valorCentavos: 1, statusLancamento: "CONFIRMADO", ...aceite
+    }
+  });
+  for (const [alteracao, comprovada] of [[{},true],[{natureza:"CREDITO"},false],[{valorCentavos:2},false],[{statusLancamento:"PENDENTE"},false]]) {
+    const { db, caixaId } = contextoLedgerReconciliacao(fixture(alteracao));
+    const resultado = await reconciliarLedgerCaixaSomenteLeitura(caixaId,{db,clientePlataformaId:"tenant_1"});
+    assert.equal(resultado.fechamentoHistorico.situacaoDiferenca,comprovada ? "ACEITA_COMPROVADA" : "SEM_COMPROVACAO");
+    assert.equal(resultado.divergencias.some(d=>d.tipo==="DIFERENCA_HISTORICA_SEM_COMPROVACAO"),!comprovada);
+    assert.equal(resultado.saldoLedger.saldoLedgerCentavos,13300,"aceite não é movimentação de dinheiro");
+    assert.equal(db.ler("fechamentos_caixa/fechamento_caixa_rec").caixaFinalInformadoCentavos,13299);
+  }
+});
+
+test("saldo gravado ausente de caixa encerrado não aparece como zero", async () => {
+  const { db, caixaId } = contextoLedgerReconciliacao();
+  const caixa=db.ler("caixas/"+caixaId);
+  for (const k of ["saldoAtualCentavos","saldoAtual","valorAtual","caixaAtual"]) delete caixa[k];
+  await db.collection("caixas").doc(caixaId).set(caixa);
+  const r=await reconciliarLedgerCaixaSomenteLeitura(caixaId,{db,clientePlataformaId:"tenant_1"});
+  assert.equal(r.saldoCaixaCentavos,null);
+  assert.ok(r.divergencias.some(d=>d.tipo==="SALDO_CAIXA_HISTORICO_AUSENTE"));
 });

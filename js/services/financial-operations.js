@@ -2687,8 +2687,12 @@
         }
       }
     });
-    const saldoCaixaCentavos = centavosDe(caixa, "saldoAtualCentavos", ["saldoAtual", "valorAtual", "caixaAtual"]);
-    if (saldoLedger.saldoLedgerCentavos !== saldoCaixaCentavos) {
+    const saldoCaixaCentavos = caixaEncerrado
+      ? valorHistoricoOpcional(caixa, ["saldoAtualCentavos"], ["saldoAtual", "valorAtual", "caixaAtual"])
+      : centavosDe(caixa, "saldoAtualCentavos", ["saldoAtual", "valorAtual", "caixaAtual"]);
+    if (saldoCaixaCentavos === null) {
+      adicionar("SALDO_CAIXA_HISTORICO_AUSENTE", { caixaId });
+    } else if (saldoLedger.saldoLedgerCentavos !== saldoCaixaCentavos) {
       adicionar("CAIXA_DIFERENTE_DO_LEDGER", { caixaCentavos: saldoCaixaCentavos, ledgerCentavos: saldoLedger.saldoLedgerCentavos });
     }
     if (snapshotAtual && saldoLedger.saldoLedgerCentavos !== snapshotAtual.caixaFinalEsperadoCentavos) {
@@ -2705,10 +2709,28 @@
       ["caixaFinalEsperadoCentavos", "valorEsperadoCentavos"], ["valorEsperado", "valorCalculadoFechamento"]);
     const informadoFechamento = valorHistoricoOpcional(fechamento,
       ["caixaFinalInformadoCentavos", "valorInformadoCentavos"], ["valorInformado", "valorConferido"]);
+    let situacaoDiferenca = null;
     if (caixaEncerrado) {
       if (!fechamento) adicionar("FECHAMENTO_HISTORICO_AUSENTE", { fechamentoId });
       else if (esperadoFechamento === null || informadoFechamento === null) {
         adicionar("FECHAMENTO_HISTORICO_INCOMPLETO", { fechamentoId });
+      } else {
+        const diferenca = informadoFechamento - esperadoFechamento;
+        situacaoDiferenca = "SEM_DIFERENCA";
+        if (diferenca !== 0) {
+          const tratamento = fechamento.tratamentoDivergencia;
+          const aceites = lancamentoPorOrigem(lancamentos, "DIVERGENCIA_ACEITA", fechamentoId);
+          const comprovada = tratamento?.decisao === "ACEITAR_DIVERGENCIA" &&
+            tratamento.statusTratamento === "ACEITA" && !!texto(tratamento.justificativa) &&
+            aceites.length === 1 &&
+            ["CONFIRMADO", "CONFIRMADA"].includes(normalizarStatus(aceites[0].statusLancamento)) &&
+            normalizarStatus(aceites[0].natureza) === (diferenca > 0 ? "CREDITO" : "DEBITO") &&
+            valorHistoricoOpcional(aceites[0], ["valorCentavos"], ["valor"]) === Math.abs(diferenca);
+          situacaoDiferenca = comprovada ? "ACEITA_COMPROVADA" : "SEM_COMPROVACAO";
+          if (!comprovada) adicionar("DIFERENCA_HISTORICA_SEM_COMPROVACAO", {
+            fechamentoId, diferencaCentavos: diferenca
+          });
+        }
       }
     }
     if (fechamento) {
@@ -2733,7 +2755,7 @@
         ? (fechamento ? { caixaFinalEsperadoCentavos: esperadoFechamento } : null)
         : snapshotAtual,
       fechamentoHistorico: caixaEncerrado ? {
-        saldoEsperadoCentavos: esperadoFechamento, saldoInformadoCentavos: informadoFechamento
+        saldoEsperadoCentavos: esperadoFechamento, saldoInformadoCentavos: informadoFechamento, situacaoDiferenca
       } : null,
       divergencias,
       lancamentos
