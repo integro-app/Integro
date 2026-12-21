@@ -837,18 +837,6 @@ service cloud.firestore {
         );
       }
 
-      function canCreateCaixa(data) {
-        return isActiveUser() && isSameTenantWrite() &&
-          data.status == "ABERTO" &&
-          data.dataOperacional is string &&
-          data.saldoInicialCentavos is int &&
-          data.saldoAtualCentavos is int &&
-          (
-            isMasterLocal() ||
-            (isVendedor() && isOwnSellerData(data) && data.keys().hasAll(["vendedorAuthUid"]) && data.get("vendedorAuthUid", "") == currentUid())
-          );
-      }
-
       function canUpdateCaixaMovimentacao() {
         return caixaImmutable() &&
           resource.data.status in ["ABERTO", "REABERTO"] &&
@@ -881,7 +869,8 @@ service cloud.firestore {
       }
 
       allow read: if canReadCaixa(resource.data);
-      allow create: if canCreateCaixa(request.resource.data);
+      // A jornada e o caixa único são reservados atomicamente pelo servidor.
+      allow create: if false;
       allow update: if canUpdateCaixa();
       allow delete: if false;
     }

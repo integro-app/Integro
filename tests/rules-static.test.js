@@ -95,7 +95,7 @@ test("M02: deploy REST exclusivo do Firestore valida fonte e release antes de af
 test("M02: helpers especificos ficam nos matches para reduzir custo de compilacao", () => {
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
-  assert.equal(funcoesTotais, 133, "Preservar os helpers existentes e a nova protecao de perfil local");
+  assert.equal(funcoesTotais, 132, "A abertura direta de caixa não possui mais helper de permissão.");
   assert.match(rules, /function validTenantProfile\(user\)/);
   assert.match(rules, /function isLocalProfile\(data\)/);
   assert.ok(funcoesGlobais <= 65, "Helpers especificos nao devem voltar ao escopo global");
@@ -105,7 +105,10 @@ test("M02: helpers especificos ficam nos matches para reduzir custo de compilaca
     assert.ok(i >= 0 && j > i, "Matches esperados precisam existir");
     return rules.slice(i, j);
   };
-  assert.match(trecho("/caixas/{id}", "/fechamentos_caixa/{id}"), /function canReadCaixa\(/);
+  const caixas = trecho("/caixas/{id}", "/fechamentos_caixa/{id}");
+  assert.match(caixas, /function canReadCaixa\(/);
+  assert.match(caixas, /allow create: if false;/);
+  assert.doesNotMatch(caixas, /canCreateCaixa/);
   assert.match(trecho("/lancamentos_financeiros/{id}", "/caixas/{id}"), /function canCreateLedger\(/);
   assert.match(trecho("/vendas/{id}", "/parcelas/{id}"), /function canCreateVenda\(/);
   assert.match(rules, /match \/conversas\/\{id\} \{[\s\S]*?function canReadMensagem\(/);

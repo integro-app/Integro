@@ -479,9 +479,12 @@ test("ledger: update valor/origem bloqueado, estorno autorizado permitido e dele
   await assertFails(deleteDoc(doc(appDb(profiles.financeiroA), "lancamentos_financeiros", "lf_pagamento_1")));
 });
 
-test("caixa: vendedor cria proprio, outro bloqueado, le proprio e nao le outro", async () => {
-  await assertSucceeds(setDoc(doc(appDb(profiles.vendedor1), "caixas", "caixa_novo_v1"), caixa({ caixaId: "caixa_novo_v1" })));
-  await assertFails(setDoc(doc(appDb(profiles.vendedor1), "caixas", "caixa_outro"), caixa({ vendedorId: profiles.vendedor2.uid, vendedorAuthUid: profiles.vendedor2.uid })));
+test("caixa: abertura somente pelo servidor, leitura somente no escopo autorizado", async () => {
+  for (const profile of [profiles.vendedor1, profiles.masterA, profiles.supervisor1, profiles.financeiroA]) {
+    await assertFails(setDoc(doc(appDb(profile), "caixas", "caixa_abertura_cliente"), caixa({
+      caixaId: "caixa_abertura_cliente", vendedorAuthUid: profiles.vendedor1.uid
+    })));
+  }
   await assertSucceeds(getDoc(doc(appDb(profiles.vendedor1), "caixas", "caixa_a_1")));
   await assertFails(getDoc(doc(appDb(profiles.vendedor1), "caixas", "caixa_a_2")));
   await assertSucceeds(getDoc(doc(appDb(profiles.masterA), "fechamentos_caixa", "fechamento_inexistente")));

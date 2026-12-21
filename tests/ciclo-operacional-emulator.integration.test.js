@@ -177,3 +177,38 @@ test("Supervisor da equipe encerra cobrança pendente sem dinheiro nem visita fa
   assert.equal(saldoVenda.get("saldoDevedorCentavos"), 12000);
   assert.equal(caixa.get("saldoAtualCentavos"), 40000);
 });
+
+test("Aberturas concorrentes não duplicam caixas e jornada encerrada não admite uma segunda abertura", async () => {
+  const gestor = await session(await credencial("master.local.a@homologacao.integro.test"), true);
+  const equipeId = "equipe-qa-caixa-unico";
+  await doc("equipes", equipeId).set({ clientePlataformaId: tenant, nome: "Equipe QA", ativo: true });
+  const logins = await Promise.all(["duplo-a", "duplo-b", "duplo-c"].map(label => vendedorLocal(label, equipeId)));
+  const abrir = login => call("abrirCaixaOperacional", {
+    vendedorId: login.localId, equipeId, dataOperacional: isoDay, valorInicialCentavos: 50000
+  }, gestor.token);
+  const [a1, a2, b1, b2] = await Promise.all([
+    abrir(logins[0]), abrir(logins[0]), abrir(logins[1]), abrir(logins[1])
+  ]);
+  for (const [x, y] of [[a1, a2], [b1, b2]]) {
+    assert.equal(x.caixaId, y.caixaId);
+    assert.deepEqual([x.modo, y.modo].sort(), ["CRIACAO", "IDEMPOTENTE"]);
+  }
+  assert.notEqual(a1.caixaId, b1.caixaId);
+  const fechar = async caixaId => {
+    const resumo = await call("conferirCaixaOperacional", { caixaId }, gestor.token);
+    const resultado = await call("fecharCaixaOperacional", {
+      caixaId, conferenciaId: resumo.conferenciaId, valorInformadoCentavos: 50000
+    }, gestor.token);
+    assert.equal(resultado.statusFechamento, "FECHADO");
+  };
+  await fechar(a1.caixaId);
+  await assert.rejects(abrir(logins[0]), e => e.code === "failed-precondition");
+  await fechar(b1.caixaId);
+  await assert.rejects(abrir(logins[2]), e => e.code === "failed-precondition" && /jornada.*encerrada/.test(e.message));
+  const caixas = await db.collection("caixas").where("clientePlataformaId","==",tenant).where("equipeId","==",equipeId).get();
+  assert.equal(caixas.size, 2);
+  assert.ok(caixas.docs.every(d => d.get("dataOperacional") === isoDay && d.get("status") === "FECHADO"));
+  const jornadas = await db.collection("controle_caixas").where("clientePlataformaId","==",tenant).where("equipeId","==",equipeId).get();
+  assert.equal(jornadas.size, 1);
+  assert.equal(jornadas.docs[0].get("dataOperacional"), isoDay);
+});

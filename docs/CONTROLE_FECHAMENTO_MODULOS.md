@@ -986,3 +986,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Corrigida a área rolável do formulário de troca de senha em telas baixas. Na reprodução Chromium 390 × 320, antes o topo estava a −134 px e não era alcançável; com a correção ficou a 18 px e todas as ações puderam ser alcançadas. O caminho de troca e novo login funcionou em desktop e Pixel 7 simulado.
 - `npm run test:primeira-empresa` adiciona o fluxo de ponta a ponta à auditoria, usando um projeto fictício; 1.064 verificações gerais aprovadas. Sem publicação, envio de e-mail, escolha de provedor ou dados reais.
 - Para o piloto, ainda é necessário validar a configuração inicial pelo Master Local (equipe, usuário, permissão e primeiro caixa), além de revisar em aparelhos físicos. Assinaturas continuam fora deste lote.
+
+### 21/12/2026 — M12: jornada única da equipe e caixa único por vendedor
+- A abertura transacional oficial já usa a identidade do vendedor e o dia de São Paulo, com controle da jornada da equipe. A regra antiga ainda permitia criação direta no Firestore. A correção reserva a criação à abertura do servidor, sem alterar cálculo de saldo, leitura, fechamento ou reabertura.
+- Quatro pedidos simultâneos para dois vendedores da mesma equipe resultaram em dois caixas, um por vendedor. Repetição devolveu o mesmo ID. Caixa fechado não foi aberto como novo e, depois do último fechamento, a equipe não iniciou outra jornada na mesma data.
+- 3 testes do ciclo operacional, 67 testes de regras e 1.064 verificações gerais aprovadas. Somente homologação; não consulta caixas reais nem faz regularização histórica. Publicação das regras pendente de autorização.
