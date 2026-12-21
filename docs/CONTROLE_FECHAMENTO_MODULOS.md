@@ -966,3 +966,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Recorte aprovado: baixas novas somente no caixa próprio da Recuperação, quando selecionado na configuração da empresa. Sem caixa central, repasse ou troca automática de preferências; destinos indisponíveis não permitem baixa. O estorno usa a conta original, mesmo se a preferência mudar.
 - Firebase Emulator: 13 integrações passaram. Encaminhar não movimentou caixa; o caixa da Recuperação foi de R$0 a R$100 e voltou a R$0 com os estornos, sem duplicidade. O caixa do vendedor permaneceu em R$400; outra empresa não viu o saldo. As 1.062 verificações gerais passaram.
 - Sem migração ou alteração manual em dados de clientes. Este recorte não inclui a conciliação de um encaminhamento histórico específico nem habilita outros destinos.
+
+- Conferência em Chromium desktop e Pixel 7 simulado: parcelamento, recebimentos e estornos; a interface não autoriza baixa quando a empresa mantém Caixa Geral como preferência. Execução de publicação: https://github.com/integro-app/Integro/actions/runs/50788149292.
