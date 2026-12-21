@@ -138,11 +138,15 @@ exports.provisionarUsuario = functions
 
 const { criarOperacoesFinanceiras } = require("./financial-callables");
 const operacoesFinanceiras = criarOperacoesFinanceiras({ admin, functions, db: dbSessaoProtegida });
+const { criarRecebimentoMasterLocal } = require("./master-local-operational-receipts");
+const receberMasterLocal = criarRecebimentoMasterLocal({ db: dbSessaoProtegida, functions, admin });
 const { criarCorrecoesBaixaVendedor } = require("./seller-collection-corrections");
 const correcoesBaixaVendedor = criarCorrecoesBaixaVendedor({ db: dbSessaoProtegida, functions });
 exports.corrigirBaixaCobrancaOperacional = functions
   .region("southamerica-east1")
-  .https.onCall(protegerSessao(correcoesBaixaVendedor.corrigir));
+  .https.onCall(protegerSessao((dados, contexto) => dados?.__integroRota === "RECEBIMENTO_MASTER_LOCAL_V27"
+    ? receberMasterLocal(dados, contexto)
+    : correcoesBaixaVendedor.corrigir(dados, contexto)));
 
 
 exports.registrarVendaOperacional = functions

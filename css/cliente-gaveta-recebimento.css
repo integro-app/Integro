@@ -1,0 +1,15 @@
+#drawer .cm-recebimento [hidden]{display:none!important}
+#drawer .cm-recebimento{display:grid;gap:16px}
+#drawer .cm-recebimento-resumo{display:grid;gap:5px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:16px}
+#drawer .cm-recebimento-resumo strong{font-size:25px;color:#10233b}
+#drawer .cm-recebimento-resumo :is(span,small){color:#435870}
+#drawer .cm-recebimento fieldset{margin:0;padding:8px 12px 5px;border:1px solid #dce5ee;border-radius:14px;min-width:0}
+#drawer .cm-recebimento fieldset legend{font-weight:800;padding:0 6px}
+#drawer .cm-recebimento fieldset label{display:flex;align-items:center;gap:9px;min-height:43px;margin:0}
+#drawer .cm-recebimento fieldset input{width:18px;height:18px;min-height:0;flex:0 0 18px;accent-color:#cc5800}
+#drawer .cm-recebimento-inadimplente{border-top:1px solid #e2e8f0;color:#903b00}
+#drawer .cm-recebimento-efeito{color:#435870;line-height:1.45;background:#f8fafc;border-radius:12px;padding:11px;margin:0}
+#drawer .cm-recebimento [data-status]:empty{display:none}
+#drawer .cm-recebimento [data-status]{color:#983300;margin:0}
+#drawer .cm-recebimento :is(button,select,input[name="valor"]){min-height:46px}
+#drawer .cm-recebimento :is(select,input[name="valor"],textarea){font-size:16px}

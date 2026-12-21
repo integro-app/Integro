@@ -10,7 +10,7 @@ test("botão de correção de baixa tem callable existente e protegida por sess�
  const a=fs.readFileSync(path.join(__dirname,"../js/services/vendedor-cobranca-correcoes.js"),"utf8");
  const b=fs.readFileSync(path.join(__dirname,"../js/services/vendedor-pagamento-flexivel.js"),"utf8");
  assert.match(index,/exports\.corrigirBaixaCobrancaOperacional\s*=\s*functions/);
- assert.match(index,/onCall\(protegerSessao\(correcoesBaixaVendedor\.corrigir\)\)/);
+ assert.match(index,/onCall\(protegerSessao\(\(dados, contexto\) => dados\?\.__integroRota === "RECEBIMENTO_MASTER_LOCAL_V27"\s*\? receberMasterLocal\(dados, contexto\)\s*:\s*correcoesBaixaVendedor\.corrigir\(dados, contexto\)\)\)/);
  assert.match(a,/corrigirBaixaCobrancaOperacional/);
  assert.match(b,/corrigirBaixaCobrancaOperacional/);
  assert.equal(typeof criarCorrecoesBaixaVendedor,"function");
