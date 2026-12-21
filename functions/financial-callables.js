@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const core = require("./financial-core");
+const {vendaTransferida, parcelaTransferida} = require("./transferred-collection-scope");
 
 function criarOperacoesFinanceiras({ admin, functions, db }) {
   const ts = () => admin.firestore.FieldValue.serverTimestamp();
@@ -660,8 +661,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const dataOperacional = core.texto(caixa.dataOperacional ||
         caixa.dataCaixa || core.hojeSP()).slice(0, 10);
       validarCaixa(caixa, tenantId, uid, usuario);
-      validarRegistroDoVendedor(venda, tenantId, uid, usuario, "Venda");
-      validarRegistroDoVendedor(parcela, tenantId, uid, usuario, "Parcela");
+      validarTenant(venda, tenantId, "Venda");
+      validarTenant(parcela, tenantId, "Parcela");
       if (["CANCELADA", "CANCELADO", "ESTORNADA", "ESTORNADO"].includes(
         core.normalizarStatus(venda.statusVenda || venda.status)) ||
           venda.excluido === true || venda.ativo === false)
@@ -688,6 +689,14 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       if (!(parcela.clienteOperacionalId || parcela.clienteId) || vinculosCliente.some(id => !idsCliente.has(id))) {
         erro("failed-precondition", "Venda, parcela e pagamento devem pertencer ao mesmo cliente.");
       }
+
+      if (!pertenceAoUsuario(venda, uid, usuario) || !pertenceAoUsuario(parcela, uid, usuario)) {
+        if (!vendaTransferida(cliente, clienteId, venda, uid, tenantId) ||
+            !parcelaTransferida(clienteId, venda, vendaId, parcela))
+          erro("permission-denied", "Venda ou parcela não pertence à carteira atual.");
+      }
+      if (cliente.recuperacaoCreditoId || venda.recuperacaoCreditoId)
+        erro("failed-precondition", "Venda encaminhada para Recuperação de Crédito.");
 
       if (pagamentoAnterior) {
         validarRegistroDoVendedor(pagamentoAnterior, tenantId, uid, usuario, "Pagamento");
@@ -930,7 +939,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const caixa = caixaSnap.data() || {};
       const venda = vendaSnap.data() || {};
       validarCaixa(caixa, tenantId, uid, usuario);
-      validarRegistroDoVendedor(venda, tenantId, uid, usuario, "Venda");
+      validarTenant(venda, tenantId, "Venda");
       if (["CANCELADA", "CANCELADO", "ESTORNADA", "ESTORNADO"].includes(
         core.normalizarStatus(venda.statusVenda || venda.status)) ||
           venda.excluido === true || venda.ativo === false)
@@ -941,6 +950,12 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const cliente = localizado.snap.data() || {};
       validarTenant(cliente, tenantId, "Cliente");
       const clienteId = localizado.idCanonico;
+      if (!pertenceAoUsuario(cliente, uid, usuario) ||
+          (!pertenceAoUsuario(venda, uid, usuario) && !vendaTransferida(cliente, clienteId, venda, uid, tenantId)))
+        erro("permission-denied", "Venda não pertence à carteira atual.");
+      if (cliente.recuperacaoCreditoId || venda.recuperacaoCreditoId)
+        erro("failed-precondition", "Venda encaminhada para Recuperação de Crédito.");
+
       const ids = new Set([clienteId, clienteDaVenda, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(core.texto).filter(Boolean));
       if ([venda.clienteId, venda.clienteOperacionalId, clienteIdInformado, entrada.clienteOperacionalId].map(core.texto).filter(Boolean).some(id => !ids.has(id)))
         erro("failed-precondition", "Cliente informado não corresponde à venda.");

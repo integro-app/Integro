@@ -2,6 +2,7 @@
 const { exigirEmpresaOperacional } = require("./company-access");
 
 const core = require("./financial-core");
+const {vendaTransferida, parcelaTransferida} = require("./transferred-collection-scope");
 // Inicializado somente no backend; testes de cálculo não exigem SDK Admin.
 
 function idParcela(parcela = {}) {
@@ -165,7 +166,7 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
       tenant(caixa, tenantId, "Caixa");
       tenant(venda, tenantId, "Venda");
       if (!["ABERTO", "REABERTO"].includes(norm(caixa.status))) fail("failed-precondition", "O caixa já foi fechado. As baixas não podem mais ser alteradas.");
-      if (!pertence(caixa, uid, usuario) || !pertence(venda, uid, usuario)) fail("permission-denied", "Caixa ou venda não pertence ao vendedor autenticado.");
+      if (!pertence(caixa, uid, usuario)) fail("permission-denied", "Caixa não pertence ao vendedor autenticado.");
 
       const dataOperacional = txt(caixa.dataOperacional || caixa.dataCaixa || core.hojeSP()).slice(0, 10);
       const localizado = await clienteNaTransacao(transaction, [venda.clienteOperacionalId, venda.clienteId]);
@@ -173,6 +174,10 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
       const cliente = localizado.snap.data() || {};
       tenant(cliente, tenantId, "Cliente");
       if (!pertence(cliente, uid, usuario)) fail("permission-denied", "Cliente não pertence ao vendedor autenticado.");
+      if (cliente.recuperacaoCreditoId) fail("failed-precondition", "Cliente encaminhado para Recuperação de Crédito.");
+      const transferida = vendaTransferida(cliente, localizado.id, venda, uid, tenantId);
+      if (!pertence(venda, uid, usuario) && !transferida) fail("permission-denied", "Venda não pertence à carteira atual.");
+
       const idsCliente = new Set([localizado.id, venda.clienteOperacionalId, venda.clienteId, cliente.clienteLegadoId, cliente.clienteOperacionalId].map(txt).filter(Boolean));
       if ([entrada.clienteId, entrada.clienteOperacionalId].map(txt).some(id => id && !idsCliente.has(id))) fail("failed-precondition", "Cliente informado não pertence à venda.");
 
@@ -181,7 +186,8 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
       if (!parcelas.length) fail("failed-precondition", "A venda não possui parcelas disponíveis para receber pagamento.");
       parcelas.forEach(parcela => {
         tenant(parcela, tenantId, "Parcela");
-        if (!pertence(parcela, uid, usuario)) fail("permission-denied", "Parcela não pertence ao vendedor autenticado.");
+        if (!pertence(parcela, uid, usuario) && !(transferida && parcelaTransferida(localizado.id, venda, vendaId, parcela)))
+          fail("permission-denied", "Parcela não pertence à carteira atual.");
       });
       if (parcelaIdInformada && !parcelas.some(parcela => idParcela(parcela) === parcelaIdInformada)) {
         fail("failed-precondition", "A parcela informada não pertence à venda.");

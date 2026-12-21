@@ -353,10 +353,11 @@
       // Ler State.getCaixas aqui usava o snapshot anterior ao refresh e podia
       // descartar baixas legítimas após reabrir o caixa ou trocar de tela.
       const caixasPromise = Promise.resolve(svc.carregarCaixasVendedor?.() || []);
+      const transferidas = Promise.resolve(svc.carregarCobrancasTransferidas?.(listaClientes) || {vendas: [], parcelas: []});
       const [caixas, vendas, pagamentos, parcelas, historico] = await Promise.all([
         caixasPromise,
         svc.carregarVendasVendedor?.(listaClientes, {
-          forcar: render === "vendas", exigirConsultaValida: render === "vendas"
+          forcar: render === "vendas", exigirConsultaValida: render === "vendas", transferidas
         }) || [],
         caixasPromise.then(caixasAtuais => svc.carregarPagamentosHojePorPerfil
           ? svc.carregarPagamentosHojePorPerfil(caixasAtuais, { cacheMs: 0, forcar: true })
@@ -364,8 +365,10 @@
             limites.PAGAMENTOS || 500, { cacheMs: 0, forcar: true })),
         // Após uma venda, o cache pode ainda conter a carteira anterior, sem
         // as parcelas que a transação acabou de criar.
-        svc.carregarColecaoPorPerfil(colecoes.PARCELAS || "parcelas", limites.PARCELAS || 1200,
-          render === "vendas" ? { cacheMs: 0, forcar: true } : undefined),
+        svc.carregarParcelasVendedor
+          ? svc.carregarParcelasVendedor(transferidas, render === "vendas" ? { cacheMs: 0, forcar: true } : undefined)
+          : svc.carregarColecaoPorPerfil(colecoes.PARCELAS || "parcelas", limites.PARCELAS || 1200,
+            render === "vendas" ? { cacheMs: 0, forcar: true } : undefined),
         svc.carregarColecaoPorPerfil(colecoes.HISTORICO_COBRANCAS || "historicoCobrancas",
           limites.HISTORICO_COBRANCAS || 600, atualizarHistorico ? { forcar: true } : undefined)
       ]);

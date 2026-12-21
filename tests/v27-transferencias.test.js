@@ -257,7 +257,9 @@ test("entradas normais das transferências exigem a proteção de sessão", asyn
   };
   vm.runInNewContext(index.slice(start, end), {
     exports, admin: {}, db: {}, recuperacaoCreditoV27: { executar: async () => calls.push("recuperacao") },
-    require: () => ({ criarTransferenciasV27: () => handlers }),
+    require: name => name === "./transferred-collection-scope"
+      ? { criarConsultaTransferida: () => async () => calls.push("carteira") }
+      : { criarTransferenciasV27: () => handlers },
     functions: { region: () => ({ https: { onCall: callback => callback } }) },
     protegerSessao: handler => async (data, ctx) => {
       if (!ctx.session) throw new Error("Sessão revogada");
@@ -265,6 +267,7 @@ test("entradas normais das transferências exigem a proteção de sessão", asyn
     }
   });
   for (const handler of Object.values(exports)) await assert.rejects(handler({}, {}), /Sessão revogada/);
+  await assert.rejects(exports.transferirResponsabilidadeV27({__integroRota:"CARTEIRA_TRANSFERIDA_V27"}, {}), /Sessão revogada/);
   assert.deepEqual(calls, []);
   await exports.transferirResponsabilidadeV27({}, { session: true });
   await exports.decidirTransferenciaClienteV27({}, { session: true });
@@ -296,4 +299,21 @@ test("identificadores longos de operações distintas não colidem nos avisos", 
   await app.service.transferir({ ...base, itemId: "cliente-2", operacaoId: "o".repeat(127) + "2" }, { auth: { uid } });
   assert.equal(app.linhas("logs").length, 2);
   assert.equal(app.linhas("notificacoes").length, 4);
+});
+
+test("recebimento transferido usa só responsabilidade atual e contrato canônico",()=>{
+  const {vendaTransferida,parcelaTransferida}=require("../functions/transferred-collection-scope");
+  const cliente={clientePlataformaId:"empresa-a",vendedorAuthUid:"novo",transferidoParaAuthUid:"novo",
+    transferidoDeAuthUid:"anterior",transferidoEm:"hoje",clienteLegadoId:"legado"};
+  const venda={clientePlataformaId:"empresa-a",clienteOperacionalId:"cliente-a",vendedorAuthUid:"anterior"};
+  const parcela={...venda,vendaId:"venda-a"};
+  assert.equal(vendaTransferida(cliente,"cliente-a",venda,"novo","empresa-a"),true);
+  assert.equal(vendaTransferida(cliente,"cliente-a",venda,"anterior","empresa-a"),false);
+  assert.equal(vendaTransferida(cliente,"cliente-a",venda,"novo","empresa-b"),false);
+  assert.equal(vendaTransferida({...cliente,vendedorAuthUid:"terceiro"},"cliente-a",venda,"novo","empresa-a"),false);
+  assert.equal(vendaTransferida({...cliente,recuperacaoCreditoId:"rc"},"cliente-a",venda,"novo","empresa-a"),false);
+  assert.equal(vendaTransferida(cliente,"cliente-a",{...venda,clienteOperacionalId:"legado"},"novo","empresa-a"),false);
+  assert.equal(parcelaTransferida("cliente-a",venda,"venda-a",parcela),true);
+  assert.equal(parcelaTransferida("cliente-a",venda,"venda-a",{...parcela,vendaId:"outra"}),false);
+  assert.equal(parcelaTransferida("cliente-a",venda,"venda-a",{...parcela,clienteOperacionalId:"legado"}),false);
 });

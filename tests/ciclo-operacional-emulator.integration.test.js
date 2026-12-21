@@ -221,7 +221,7 @@ test("supervisor solicita transferência de venda ativa; aprovação avisa as du
     vendedorLocal("transferencia-supervisor", origemEquipe),
     credencial("master.local.a@homologacao.integro.test").then(login => session(login, true))
   ]);
-  await doc("usuarios",supervisorLogin.localId).update({tipoUsuario:"supervisor",cargoChave:"supervisor"});
+  await doc("usuarios",supervisorLogin.localId).update({tipoUsuario:"usuario_cliente",cargoChave:"supervisor"});
   await Promise.all([origemEquipe,destinoEquipe].map(id=>doc("equipes",id).set({
     id,clientePlataformaId:tenant,nome:id,status:"ATIVA",ativo:true,supervisorId:supervisorLogin.localId
   })));
@@ -271,4 +271,50 @@ test("supervisor solicita transferência de venda ativa; aprovação avisa as du
   ]);
   assert.equal(conferenciaA.carteiraFinalCentavos,0);
   assert.equal(conferenciaB.carteiraFinalCentavos,12000);
+
+  const consultar=token=>call("transferirResponsabilidadeV27",{__integroRota:"CARTEIRA_TRANSFERIDA_V27",clientesIds:[clienteId]},token);
+  const carteira=await consultar(destino.token);
+  assert.deepEqual(carteira.vendas.map(x=>x.id),[vendaCriada.vendaId]);
+  assert.equal(carteira.parcelas.length,4);
+  assert.deepEqual((await consultar(origem.token)).vendas,[]);
+  const parcela=carteira.parcelas.find(x=>x.numeroParcela===1);
+  const input={caixaId:caixaB.caixaId,vendaId:vendaCriada.vendaId,parcelaId:parcela.id,valorCentavos:3000};
+  const visita=await call("registrarNaoPagamentoOperacional",{
+    caixaId:caixaB.caixaId,vendaId:vendaCriada.vendaId,clienteId,motivo:"Cliente ausente na primeira visita"
+  },destino.token);
+  assert.equal(visita.ok,true);
+  const corrigido=await call("corrigirBaixaCobrancaOperacional",{
+    ...input,acao:"PAGAMENTO",motivo:"Cliente retornou e realizou o pagamento"
+  },destino.token);
+  assert.equal(corrigido.ok,true);
+  assert.equal((await clienteRef.get()).get("saldoDevedorCentavos"),9000);
+  const segunda=carteira.parcelas.find(x=>x.numeroParcela===2);
+  const simples={...input,parcelaId:segunda.id,valorCentavos:500};
+  const baixa=await call("registrarPagamentoOperacional",simples,destino.token);
+  assert.equal(baixa.saldoClienteCentavos,8500);
+  assert.equal((await call("registrarPagamentoOperacional",simples,destino.token)).modo,"IDEMPOTENTE");
+  assert.equal((await caixaARef.get()).get("saldoAtualCentavos"),40000);
+  assert.equal((await caixaBRef.get()).get("saldoAtualCentavos"),23500);
+  const final=await call("conferirCaixaOperacional",{caixaId:caixaB.caixaId},destino.token);
+  assert.equal(final.caixaFinalEsperadoCentavos,23500);
+  assert.equal(final.carteiraFinalCentavos,8500);
+  assert.equal(final.inconsistencias.length,0);
+  const vendaDepois=(await vendaRef.get()).data();
+  assert.equal(vendaDepois.vendedorAuthUid,origem.uid);
+  assert.equal(vendaDepois.caixaId,caixaA.caixaId);
+  assert.equal((await doc("parcelas",segunda.id).get()).get("vendedorAuthUid"),origem.uid);
+  const finalOrigem=await call("conferirCaixaOperacional",{caixaId:caixaA.caixaId},origem.token);
+  assert.equal(finalOrigem.caixaFinalEsperadoCentavos,40000);
+  assert.equal(finalOrigem.pendenciasCobranca,0);
+  assert.equal(final.pendenciasCobranca,0);
+  for (const [box, snapshot, vendedor, valor] of [
+    [caixaA,finalOrigem,origem,40000],[caixaB,final,destino,23500]
+  ]) {
+    const fechado=await call("fecharCaixaOperacional",{
+      caixaId:box.caixaId,conferenciaId:snapshot.conferenciaId,valorInformadoCentavos:valor
+    },vendedor.token);
+    assert.equal(fechado.statusFechamento,"FECHADO");
+    assert.equal((await doc("caixas",box.caixaId).get()).get("saldoAtualCentavos"),valor);
+  }
+
 });

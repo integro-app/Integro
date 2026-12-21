@@ -4,7 +4,13 @@ const crypto=require("node:crypto");
 function criarTransferenciasV27({admin,functions,db}){
   const text=core.texto,norm=core.normalizarStatus,ts=()=>admin.firestore.FieldValue.serverTimestamp(),now=()=>new Date().toISOString();
   const err=(c,m)=>{throw new functions.https.HttpsError(c,m);};
-  const role=u=>norm(u.tipoUsuario||u.perfil||u.cargoChave||u.cargo);
+  const role=u=>{
+    const tipo=norm(u.tipoUsuario);
+    // Contas de uma empresa usam tipo genérico e cargo operacional persistido.
+    return !tipo || tipo === "USUARIO_CLIENTE"
+      ? norm(u.cargoChave || u.perfil || u.cargo)
+      : tipo;
+  };
   const active=u=>u&&u.acessoLiberado===true&&!["INATIVO","BLOQUEADO","SUSPENSO"].includes(norm(u.status));
   const ids=u=>[u?.id,u?.authUid,u?.uid,u?.usuarioId].filter(Boolean).map(String);
   const teamIds=u=>[...(Array.isArray(u?.equipeIds)?u.equipeIds:[]),...(Array.isArray(u?.equipesIds)?u.equipesIds:[]),u?.equipeId].filter(Boolean).map(String);

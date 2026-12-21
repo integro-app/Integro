@@ -504,6 +504,34 @@
     return [...ids];
   }
 
+  async function carregarCobrancasTransferidas(clientes = []) {
+    const atual = acesso();
+    const ids = [...new Set(clientes.filter(c => String(c.transferidoParaAuthUid || "") === atual.authUid)
+      .map(c => String(c.id || c.clienteOperacionalId || "")).filter(Boolean))];
+    if (atual.perfil !== "vendedor" || !atual.authUid || !ids.length) return { vendas: [], parcelas: [] };
+    const callable = window.firebase?.app().functions("southamerica-east1").httpsCallable("transferirResponsabilidadeV27");
+    if (!callable) throw new Error("Consulta de carteira transferida indisponível.");
+    const somados = { vendas: [], parcelas: [] };
+    for (let inicio=0; inicio<ids.length; inicio+=40) {
+      const resposta = (await callable({ __integroRota: "CARTEIRA_TRANSFERIDA_V27", clientesIds: ids.slice(inicio,inicio+40) })).data;
+      if (!resposta?.ok) throw new Error("Não foi possível consultar os contratos transferidos.");
+      somados.vendas.push(...resposta.vendas);
+      somados.parcelas.push(...resposta.parcelas);
+    }
+    const confirmado = acesso();
+    if (confirmado.authUid !== atual.authUid || confirmado.tenantId !== atual.tenantId)
+      return { vendas: [], parcelas: [] };
+    return somados;
+  }
+
+  async function carregarParcelasVendedor(transferidas, opcoes = {}) {
+    const [parcelas, extras] = await Promise.all([
+      carregarColecaoPorPerfil(CONFIG.COLECOES.PARCELAS || "parcelas", CONFIG.LIMITS?.PARCELAS || 1200, opcoes),
+      transferidas
+    ]);
+    return deduplicar([parcelas, extras?.parcelas || []]);
+  }
+
   async function carregarVendasVendedor(clientes = [], opcoes = {}) {
     // Vendas recém-confirmadas não podem depender do cache do runtime (10 s).
     // Em atualização do dia, força leitura real e não transforma falha em lista vazia.
@@ -513,9 +541,11 @@
         forcar: opcoes.forcar === true,
         exigirConsultaValida: opcoes.exigirConsultaValida === true
       });
-    const conhecidas = new Set(diretas.map(item => String(item.id)));
+    const transferidas = await (opcoes.transferidas || carregarCobrancasTransferidas(clientes));
+    const vendas = deduplicar([diretas, transferidas.vendas]);
+    const conhecidas = new Set(vendas.map(item => String(item.id)));
     const referencias = idsVendasReferenciadas(clientes).filter(id => !conhecidas.has(id)).slice(0, 300);
-    if (!referencias.length) return diretas;
+    if (!referencias.length) return vendas;
 
     const db = dbAtual();
     const extras = [];
@@ -528,7 +558,7 @@
         if (doc?.exists) extras.push(docData(doc));
       });
     }
-    return deduplicar([diretas, extras]).filter(item => item.excluido !== true);
+    return deduplicar([vendas, extras]).filter(item => item.excluido !== true);
   }
 
   async function carregarClientesPorPerfil() {
@@ -639,7 +669,12 @@
       const pagamentosPromise = caixasPromise.then(caixasCarregados =>
         seguro("pagamentos", () => carregarPagamentosHojePorPerfil(caixasCarregados),
           pagamentosAnteriores));
-      const parcelasPromise = seguro("parcelas", () => carregarColecaoPorPerfil(CONFIG.COLECOES.PARCELAS || "parcelas", CONFIG.LIMITS?.PARCELAS || 1200));
+      const transferidasPromise = perfil === "vendedor"
+        ? clientesPromise.then(clientes => seguro("cobranças transferidas", () => carregarCobrancasTransferidas(clientes), {vendas: [], parcelas: []}))
+        : Promise.resolve({vendas: [], parcelas: []});
+      const parcelasPromise = perfil === "vendedor"
+        ? seguro("parcelas", () => carregarParcelasVendedor(transferidasPromise))
+        : seguro("parcelas", () => carregarColecaoPorPerfil(CONFIG.COLECOES.PARCELAS || "parcelas", CONFIG.LIMITS?.PARCELAS || 1200));
       const historicoPromise = seguro("histórico de cobranças", () => carregarColecaoPorPerfil(CONFIG.COLECOES.HISTORICO_COBRANCAS || "historicoCobrancas", CONFIG.LIMITS?.HISTORICO_COBRANCAS || 600));
       const solicitacoesPromise = seguro("solicitações", () => carregarColecaoPorPerfil(CONFIG.COLECOES.SOLICITACOES, CONFIG.LIMITS?.SOLICITACOES || 300), solicitacoesAnteriores);
       const usuariosPromise = seguro("usuários", carregarUsuariosPorPerfil);
@@ -648,7 +683,7 @@
         ? seguro("logs", () => consultar(CONFIG.COLECOES.LOGS, [], CONFIG.LIMITS?.LOGS || 300))
         : Promise.resolve([]);
       const vendasPromise = perfil === "vendedor"
-        ? clientesPromise.then(clientesCarregados => seguro("vendas", () => carregarVendasVendedor(clientesCarregados)))
+        ? clientesPromise.then(clientesCarregados => seguro("vendas", () => carregarVendasVendedor(clientesCarregados, {transferidas: transferidasPromise})))
         : seguro("vendas", () => carregarColecaoPorPerfil(CONFIG.COLECOES.VENDAS, CONFIG.LIMITS?.VENDAS || 500));
       const lancamentosPromise = perfil === "vendedor"
         ? caixasPromise.then(caixasCarregados => seguro("lançamentos financeiros", () => carregarLancamentosVendedor(caixasCarregados), lancamentosAnteriores))
@@ -769,6 +804,8 @@
     carregarColecaoPorPerfil,
     carregarClientesPorPerfil,
     carregarVendasVendedor,
+    carregarCobrancasTransferidas,
+    carregarParcelasVendedor,
     carregarPagamentosHojePorPerfil,
     carregarCaixasVendedor,
     carregarLancamentosVendedor,

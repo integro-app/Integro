@@ -195,6 +195,7 @@ exports.processarLembretesRecuperacaoCreditoV27 = functions.region("southamerica
   .onRun(() => recuperacaoCreditoV27.processarLembretes(db));
 const { criarTransferenciasV27 } = require("./v27-transferencias");
 const transferenciasV27 = criarTransferenciasV27({ admin, functions, db });
+const consultarCobrancasTransferidas = require("./transferred-collection-scope").criarConsultaTransferida({ db, functions });
 exports.transferirResponsabilidadeV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
   // Reutiliza a callable existente; as rotas mantêm verificação de sessão.
   if (dados?.__integroRota === "RECUPERACAO_CREDITO_V27") {
@@ -204,6 +205,9 @@ exports.transferirResponsabilidadeV27 = functions.region("southamerica-east1").h
   if (dados?.__integroRota === "CLIENTES_OPERACAO_V27") {
     const { __integroRota, ...operacao } = dados;
     return protegerSessao(operacoesClientesV27.executar)(operacao, contexto);
+  }
+  if (dados?.__integroRota === "CARTEIRA_TRANSFERIDA_V27") {
+    return protegerSessao(consultarCobrancasTransferidas)(dados, contexto);
   }
   return protegerSessao(transferenciasV27.transferir)(dados, contexto);
 });
