@@ -719,3 +719,17 @@ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] 
     display: none !important;
   }
 }
+
+/* A largura do ícone não deve crescer se a fonte de símbolos chegar depois. */
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #sidebar #integroSidebarMenu .menu-icon {
+  width: 23px !important;
+  max-width: 23px !important;
+  flex: 0 0 23px !important;
+  overflow: hidden;
+}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #sidebar #integroSidebarMenu .iv-nav-icon {
+  width: 18px !important;
+  max-width: 18px !important;
+  flex: 0 0 18px !important;
+  overflow: hidden;
+}
