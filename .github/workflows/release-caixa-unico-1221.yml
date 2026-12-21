@@ -1,0 +1,49 @@
+name: Publicar regra de caixa único
+on:
+  push:
+    branches: [release/caixa-unico-1221-deploy]
+    paths: [.github/workflows/release-caixa-unico-1221.yml]
+permissions:
+  contents: read
+concurrency:
+  group: firebase-m02-firestore-rules
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - name: Conferir exatamente o lote aprovado
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "dbfc629e8a36f7a610739a3b57bc7398486dd642"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/release-caixa-unico-1221.yml"
+          test "$(git hash-object firestore.rules)" = "0ad090de9616c639323d76ccbd2d8b4d8384ddd0"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "bc93df1e2ad6ac1f86f092c656a65deab8e4e043"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Validar regras e abertura simultânea em emulador
+        run: |
+          npm ci
+          npm ci --prefix functions
+          npm run verify
+          npm run test:rules
+          npm run test:ciclo-operacional
+      - name: Reconfirmar a base antes de publicar
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "bc93df1e2ad6ac1f86f092c656a65deab8e4e043"
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Publicar e confirmar somente regras do Firestore
+        run: node scripts/deploy-m02-firestore-rules-rest.mjs
