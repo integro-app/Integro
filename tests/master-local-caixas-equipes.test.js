@@ -12,17 +12,34 @@ function setup(){
  const usuarios=[
  {id:"u1",nome:"Vendedor",tipoUsuario:"vendedor",equipeId:"e1",clientePlataformaId:"tenant-a",status:"ATIVO"},
  {id:"u2",nome:"Outro",tipoUsuario:"vendedor",equipeId:"e1",clientePlataformaId:"tenant-b",status:"ATIVO"}];
+ const leituras=[];
+ let ativa=false;
+ const handlers={};
  const db={collection(name){
-   return {where(field,op,value){
-     assert.equal(field,"clientePlataformaId");assert.equal(value,"tenant-a");
-     return {limit(){return {get:async()=>docs(name==="equipes"?equipes:usuarios)};}};
-   }};
+   const filtro={
+     where(field,op,value){
+       assert.equal(op,"==");
+       if(field==="clientePlataformaId")assert.equal(value,"tenant-a");
+       else assert.equal(field,"equipeId");
+       return filtro;
+     },
+     limit(){return {get:async ({source})=>{
+       assert.equal(source,"server");
+       leituras.push(name);
+       return docs(name==="equipes"?equipes:name==="usuarios"?usuarios:[]);
+     }};}
+   };
+   return filtro;
  }};
  const control={disabled:false,addEventListener(){},setAttribute(){},dataset:{},isConnected:true};
  const host={innerHTML:"",querySelector:()=>control,querySelectorAll:()=>[]};
  const global={State:{getUsuario:()=>({authUid:"auth",clientePlataformaId:"tenant-a"}),getTenantId:()=>"tenant-a",getCaixas:()=>[]},
   IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"}),validarEscopo:()=>true},
-  document:{getElementById:()=>({querySelector:()=>host})},db,console};
+  document:{getElementById:()=>({querySelector:()=>host,classList:{contains:()=>ativa}}),
+   addEventListener:(evento,handler)=>{handlers[evento]=handler;}},db,console,
+  equipes,usuarios,leituras,host,
+  navegar(tela){ativa=tela==="caixas";handlers["integro-tela-alterada"]({detail:{tela}});}
+ };
  vm.runInNewContext(source,{window:global,console});
  return global;
 }
@@ -42,4 +59,23 @@ test("calendário depende de equipes verificadas, não de State desatualizado",(
  const s=fs.readFileSync(require("node:path").join(__dirname,"../js/caixa-team-date-ui.js"),"utf8");
  assert.match(s,/IntegroCaixasSupervisao\?\.carregarEstrutura/);
  assert.match(s,/IntegroCaixasSupervisao\?\.rows/);
+});
+
+test("reentrada em Caixas atualiza equipe e vendedor sem ação manual nem consulta duplicada",async()=>{
+ const w=setup(),cx=w.IntegroCaixasSupervisao;
+ const concluir=()=>new Promise(resolve=>setImmediate(resolve));
+ cx.render();assert.deepEqual(w.leituras,[]);
+ w.navegar("caixas");await concluir();
+ assert.deepEqual(cx.rows().map(r=>r.id).join(","),"e1");
+ w.navegar("equipes");
+ w.equipes.push({id:"e3",nome:"Equipe Norte",clientePlataformaId:"tenant-a",status:"ATIVO"});
+ w.usuarios.push({id:"u3",nome:"Vendedor do Norte",tipoUsuario:"vendedor",equipeId:"e3",clientePlataformaId:"tenant-a",status:"ATIVO"});
+ w.leituras.length=0;
+ w.navegar("caixas");
+ w.navegar("caixas"); // a navegação legada também pode sinalizar a mesma aba
+ assert.match(w.host.innerHTML,/Equipe Alfa/);
+ await concluir();
+ assert.equal(cx.rows().find(r=>r.id==="e3")?.vendedores[0]?.id,"u3");
+ assert.deepEqual(w.leituras.filter(nome=>nome!=="caixas"),["equipes","usuarios"]);
+ assert.match(w.host.innerHTML,/Sincronizado/);
 });

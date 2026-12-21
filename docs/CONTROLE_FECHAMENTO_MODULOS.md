@@ -1085,3 +1085,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Ciclo autenticado com dados fictícios: o Master Global cria o usuário Comercial ÍNTEGRO que troca senha no primeiro acesso; só consulta empresa delegada, perde a consulta ao revogar vínculo, não cadastra empresa, não cria Master Local e não libera teste. O Master Global consegue liberar o teste e consultá-lo no painel. Cadastro PF/PJ, primeiro login e isolamento do Master Local também foram verificados.
 - O piloto operado pelos funcionários depende da permissão específica de atendimento. Delimitação proposta: Master Global concede/revoga; funcionário autorizado cadastra o próprio atendimento, provisiona o Master Local e ativa o teste inicial no prazo configurado; sem acesso financeiro, sem trocar de empresa e sem bloquear/reativar empresas existentes livremente. Inadimplência comercial depende de dados de cobrança verificáveis; nenhum provedor foi selecionado.
 - Painel candidato em homologação, sem publicação, alterações de permissões ou dados de produção.
+
+### 21/12/2026 — M12: equipes e vendedores no primeiro acesso a Caixas
+
+- **Em homologação:** a pré-carga podia guardar a lista anterior ao cadastro de uma equipe. Ao entrar em Operação → Caixas, o painel agora consulta equipes e vendedores da empresa antes de conferir seus caixas, sem depender do botão Atualizar dados.
+- **Regressão:** 67 testes focados; percurso autenticado com Auth/Firestore emuladores, Master Local PF desktop e PJ Pixel 7 simulado. Em ambos, a equipe e o vendedor apareceram sem atualização manual; abertura, bloqueio de duplicidade e acesso do vendedor foram conferidos com dados fictícios.
+- Sem mudanças em permissões, regras financeiras, backend ou dados reais. Homologação em aparelho físico e aceite do piloto ainda não registrados.

@@ -166,38 +166,41 @@
       .map(e=>({id:id(e),nome:text(e.nome||e.nomeEquipe||id(e)),equipe:e,ativa:equipeAtiva(e),caixas:[],
         vendedores:estrutura.usuarios.filter(v=>vendedorAtivo(v)&&vendedorPertenceEquipe(v,e,lista))}));
   }
-  async function carregarEstrutura(forcar=false){
+  async function carregarEstrutura(forcar=false, revalidarNaEntrada=false){
     syncContext();
-    const contexto=ui.context;
-    if(estrutura.context!==contexto)estrutura={context:contexto,loaded:false,loading:false,error:'',caixasAttempted:false,caixasLoading:false,caixasChecked:false,caixasError:'',caixasIds:new Set(),equipes:[],usuarios:[]};
+    const leitura=estrutura;
+    const empresa=tenant();
     if(estrutura.loading||(!forcar&&estrutura.loaded))return;
     estrutura.loading=true;estrutura.error='';
+    if(revalidarNaEntrada)estrutura.versao=(estrutura.versao||0)+1;
     if(forcar){estrutura.caixasAttempted=true;estrutura.caixasChecked=false;estrutura.caixasError='';}
     render();
     try{
       const db=global.db&&typeof global.db!=='function'?global.db:global.firebase?.firestore?.();
       if(!db)throw Error('Firestore indisponível.');
       const consulta=async nome=>{
-        const snap=await db.collection(nome).where('clientePlataformaId','==',tenant())
+        const snap=await db.collection(nome).where('clientePlataformaId','==',empresa)
           .limit(1000).get({source:'server'});
         if(snap.docs.length>=1000)throw Error('Limite de 1.000 registros atingido em '+nome+'. Consulte o suporte para paginação segura.');
         return snap.docs.map(d=>({id:d.id,...d.data()}))
-          .filter(v=>tenantOf(v)===tenant()&&v.excluido!==true);
+          .filter(v=>tenantOf(v)===empresa&&v.excluido!==true);
       };
       const [equipes,usuarios]=await Promise.all([consulta('equipes'),consulta('usuarios')]);
-      if(contexto!==ui.context)return;
+      if(leitura!==estrutura||empresa!==tenant()||!allowed())return;
       estrutura.equipes=equipes;estrutura.usuarios=usuarios;estrutura.loaded=true;
+      if(revalidarNaEntrada)estrutura.caixasAttempted=false;
     }catch(error){
-      if(contexto!==ui.context)return;
+      if(leitura!==estrutura||empresa!==tenant()||!allowed())return;
       estrutura.error=text(error?.message||'Falha na consulta das equipes.');
-      estrutura.loaded=false;
-    }finally{if(contexto===ui.context){estrutura.loading=false;render();}}
+      if(!revalidarNaEntrada)estrutura.loaded=false;
+    }finally{if(leitura===estrutura){leitura.loading=false;render();}}
   }
   // Consulta inicial real: a tela não deve depender do cache legado para
   // identificar quais caixas pertencem a cada equipe da empresa.
   async function carregarCaixasServidor(forcar=false) {
-    if(!estrutura.loaded||estrutura.caixasLoading||(!forcar&&estrutura.caixasAttempted))return;
-    const contexto=ui.context;
+    if(!estrutura.loaded||estrutura.loading||estrutura.caixasLoading||(!forcar&&estrutura.caixasAttempted))return;
+    const leitura=estrutura, versao=estrutura.versao;
+    const atual=()=>leitura===estrutura&&versao===estrutura.versao&&allowed();
     estrutura.caixasAttempted=true;
     estrutura.caixasLoading=true;
     estrutura.caixasChecked=false;
@@ -214,13 +217,13 @@
           try{return {row,caixas:await query('caixas','equipeId',text(row.id),text(row.id))};}
           catch(error){return {row,error};}
         }));
-        if(contexto!==ui.context)return;
+        if(!atual())return;
         for(const result of resultados){
           if(result.error)falhas.push(text(result.row.nome)+': '+text(result.error.message));
           else result.caixas.forEach(caixa=>{idsConsultados.add(id(caixa));rememberServerBox(caixa);});
         }
       }
-      if(contexto!==ui.context)return;
+      if(!atual())return;
       if(!falhas.length){
         // A consulta completa é a fonte de verdade para caixas com equipeId.
         // Retirar documentos antigos do cache quando não existem mais no servidor.
@@ -237,12 +240,12 @@
       estrutura.caixasError=falhas.length?
         'Falha na conferência de '+falhas.length+' equipe(s). '+falhas[0]:'';
     }catch(error){
-      if(contexto===ui.context){
+      if(atual()){
         estrutura.caixasChecked=false;
         estrutura.caixasError=text(error?.message||'Não foi possível consultar os caixas.');
       }
     }finally {
-      if(contexto===ui.context){estrutura.caixasLoading=false;render();}
+      if(leitura===estrutura){leitura.caixasLoading=false;render();}
     }
   }
   // A lista pode manter um snapshot de antes do fechamento. Leituras autenticadas
@@ -259,7 +262,7 @@
   }
 
   function telaCaixasAtiva(){
-    return !!global.document?.getElementById('caixas')?.classList.contains('active');
+    return !!global.document?.getElementById('caixas')?.classList?.contains('active');
   }
 
   function observarFechamentos(){
@@ -889,8 +892,10 @@
   function render() {
     if (!allowed()) {pararObservacaoCaixas();return false;}
     syncContext();const host = card();if (!host) return false;
-    if(!estrutura.loaded&&!estrutura.loading&&!estrutura.error)void carregarEstrutura();
-    if(estrutura.loaded&&!estrutura.loading&&!estrutura.caixasAttempted)void carregarCaixasServidor();
+    if(telaCaixasAtiva()){
+      if(!estrutura.loaded&&!estrutura.loading&&!estrutura.error)void carregarEstrutura();
+      if(estrutura.loaded&&!estrutura.loading&&!estrutura.caixasAttempted)void carregarCaixasServidor();
+    }
     if(estrutura.caixasChecked)observarFechamentos();
     // Seleções de equipes removidas ou fora do escopo não podem acionar operações em lote.
     if(estrutura.loaded){
@@ -2066,9 +2071,20 @@
     const records=[...m.sales.map(v=>({v,type:'Vendas',value:amount(v,['valorEmprestado','valorLiberado','valor'])})),...m.payments.map(v=>({v,type:'Recebimentos',value:amount(v,['valorRecebido','valorPago','valor'])})),...m.moves.map(v=>({v,type:tipoLancamentoCaixa(v),value:amount(v,['valor','valorTotal'])})),...m.visits.map(v=>({v,type:v.semBaixaGerencial===true?'Sem baixa gerencial':'Visitas',value:null}))].filter(r=>ui.records==='todos'||r.type===ui.records);
     return `<div class="cx-details"><label>Exibir<select data-cx-records>${['todos','Vendas','Recebimentos','Entradas','Saídas','Gastos','Ajustes','Movimentações','Visitas','Sem baixa gerencial'].map(v=>option(v,v==='todos'?'Todos os registros':v,ui.records)).join('')}</select></label><div class="cx-table-scroll"><table><thead><tr><th>Tipo</th><th>Cliente / descrição</th><th>Valor</th><th>Estado</th><th>Data</th></tr></thead><tbody>${records.map(({v,type,value})=>`<tr><td>${type}</td><td>${esc(v.clienteNome||v.descricao||v.vendedorNome||v.clienteId||id(v))}</td><td>${value==null?'—':cash(value)}</td><td>${esc(v.semBaixaGerencial===true?'NÃO PAGO — SEM BAIXA GERENCIAL':v.statusVenda||v.status||v.tipo||'Confirmado')}</td><td>${dateTime(v.criadoEm||v.dataHora||v.dataPagamento||v.dataOperacional)}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro confirmado neste caixa.</td></tr>'}</tbody></table></div></div>`;
   }
+  let entradaCaixas=null;
   global.document?.addEventListener?.('integro-tela-alterada',evento=>{
-    if(evento.detail?.tela==='caixas')revalidarCaixasVisiveis();
-    else pararObservacaoCaixas();
+    if(evento.detail?.tela!=='caixas'){
+      entradaCaixas=null;
+      pararObservacaoCaixas();
+      return;
+    }
+    if(!allowed()||!telaCaixasAtiva())return;
+    syncContext();
+    if(entradaCaixas===estrutura)return;
+    entradaCaixas=estrutura;
+    // Equipes e vínculos podem ter mudado enquanto outra tela estava aberta.
+    // Mantém a lista anterior visível e confere os caixas após a nova consulta.
+    if(!estrutura.loading)void carregarEstrutura(true,true);
   });
   global.document?.addEventListener?.('visibilitychange',()=>{
     if(!global.document.hidden)revalidarCaixasVisiveis();

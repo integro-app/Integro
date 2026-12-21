@@ -517,7 +517,7 @@ test("Abertura da tela Caixas consulta servidor por equipe sem depender apenas d
   const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
   assert.match(source,/async function carregarCaixasServidor\(forcar=false\)/);
   assert.match(source,/query\('caixas','equipeId',text\(row\.id\),text\(row\.id\)\)/);
-  assert.match(source,/if\(contexto!==ui\.context\)return/);
+  assert.match(source,/if\(!atual\(\)\)return/);
   assert.match(source,/result\.caixas\.forEach\(caixa=>\{idsConsultados\.add\(id\(caixa\)\);rememberServerBox\(caixa\);\}\)/);
   assert.match(source,/estrutura\.caixasChecked=!falhas\.length/);
   assert.match(source,/estrutura\.caixasError=falhas\.length/);
