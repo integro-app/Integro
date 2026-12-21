@@ -19,7 +19,7 @@
     const find=id=>panel.querySelector("#"+id);
     const pick=find("rcCliente"), reason=find("rcMotivo");
     const candidateMore=find("rcCandidateMore"), status=find("rcStatus"), action=find("rcSubmit"), list=find("rcList"), more=find("rcMore"), help=find("rcSaldo");
-    const search=find("rcSearch"), min=find("rcMin"), installments=find("rcParcelFilter"), filters=find("rcFilters"), toggle=find("rcFilterToggle");
+    const search=find("rcSearch"), min=find("rcMin"), installments=find("rcParcelFilter"), stage=find("rcStage"), filters=find("rcFilters"), toggle=find("rcFilterToggle");
     const listMessage=find("rcListMessage"), total=find("rcTotal"), count=find("rcCount"), forward=find("rcForward");
     const searchForm=find("rcSearchForm"), mobileSearch=find("rcMobileSearch"), listTitle=find("rcListTitle");
     const narrow=global.matchMedia("(max-width: 700px)");
@@ -45,10 +45,14 @@
       <header><h4 id="rcCaseDialogTitle"></h4><button type="button" data-close aria-label="Fechar detalhes">×</button></header>
       <div data-detail></div><p data-message role="status" aria-live="polite"></p>
       <form data-editor hidden>
-        <label>Data combinada<input name="dia" type="date" required></label>
+        <label data-day>Data combinada<input name="dia" type="date" required></label>
         <label data-value hidden>Valor do acordo (R$)<input name="valor" inputmode="decimal" placeholder="Ex.: 120,50" maxlength="22"></label>
+        <div data-plan hidden>
+          <label>Número de parcelas<input name="quantidade" type="number" min="1" max="60" step="1" value="1"></label>
+          <label>Frequência<select name="frequencia"><option value="UNICA">À vista</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal (15 dias)</option><option value="MENSAL">Mensal</option></select></label>
+        </div>
         <label><span data-notes-label></span><textarea name="observacao" rows="3" maxlength="500"></textarea></label>
-        <p class="rc-case-meta">O lembrete vai para quem registrar esta data, no sino do Íntegro. Nenhum pagamento será lançado.</p>
+        <p class="rc-case-meta" data-editor-hint></p>
         <button type="submit" class="clientes-btn buscar">Salvar</button>
       </form>
     </div>`;
@@ -64,7 +68,7 @@
       toggle.setAttribute("aria-expanded",String(open));
     }
     function resetFilters(){
-      search.value="";min.value="";installments.value="0";activeFilters={};
+      search.value="";min.value="";installments.value="0";stage.value="";activeFilters={};
       min.setCustomValidity("");setFilters(false);
     }
     function cents(value){
@@ -77,18 +81,27 @@
     async function loadSummary(){
       const view=generation, request=++summaryRequest;
       total.textContent="—";count.textContent="Carregando total da fila…";
+      find("rcRecoveryBalances").textContent="";
+      for(const id of ["rcProposals","rcAgreements"]){
+        find(id).textContent="—";find(id+"Hint").textContent="Carregando…";
+      }
       try{
         const res=await call("RESUMO");
         if(view!==generation||request!==summaryRequest||key!==scope())return;
         total.textContent=money(res.saldoCentavos);
+        const cash=res.caixasRecuperacao;
+        find("rcRecoveryBalances").textContent=cash?"Caixa da Recuperação: "+money(cash.CAIXA_RECUPERACAO):"";
         count.textContent=integer(res.clientes)+(res.clientes===1?" cliente encaminhado":" clientes encaminhados");
         for(const [element,field] of [["rcProposals","propostas"],["rcAgreements","efetivados"]]){
           const value=res[field];
           find(element).textContent=Number.isSafeInteger(value)?integer(value):"—";
-          find(element+"Hint").textContent=Number.isSafeInteger(value)?"Formalizados, não recebidos":"Registro ainda não disponível";
+          find(element+"Hint").textContent=Number.isSafeInteger(value)?(element==="rcProposals"?"Aguardam formalização":"Em aberto ou quitados"):"Registro ainda não disponível";
         }
       }catch(e){
-        if(view===generation&&request===summaryRequest&&key===scope())count.textContent="Total indisponível. Use Buscar para tentar novamente.";
+        if(view===generation&&request===summaryRequest&&key===scope()){
+          count.textContent="Total indisponível. Use Buscar para tentar novamente.";
+          for(const id of ["rcProposals","rcAgreements"])find(id+"Hint").textContent="Indisponível";
+        }
       }
     }
     function syncTrigger(){
@@ -158,20 +171,25 @@
       const node=create("details","","rc-case integro-shared-surface");node.dataset.rcCase=item.id;node.dataset.rcTeam=item.equipeNome||"";node.dataset.rcSeller=item.vendedorNome||"";
       const face=create("summary","","rc-case-face");
       const header=create("span","","rc-case-head");
-      header.append(create("strong",item.clienteNome||"Cliente"),create("small",item.acordo?"Acordo formalizado":"A negociar","rc-case-meta"));
+      header.append(create("strong",item.clienteNome||"Cliente"),create("small",item.status==="ACORDO_QUITADO"?"Acordo quitado":item.acordo?"Acordo formalizado":item.proposta?"Proposta em aberto":"A negociar","rc-case-meta"));
       const origin=create("span","Equipe: "+(item.equipeNome||"Não registrada")+" · Vendedor: "+(item.vendedorNome||"Não registrado"),"rc-case-meta");
       const date=brDate(item.diaEncaminhamento);
       const detail=create("span",integer(item.parcelasVencidas)+(item.parcelasVencidas===1?" parcela vencida":" parcelas vencidas")+(date?" · Encaminhado em "+date:""),"rc-case-meta");
       face.append(header,create("span",money(item.saldoDevedorCentavos)+" em aberto","rc-case-value"),origin,detail);
+      if(item.proposta)face.append(create("span","Proposta: "+money(item.proposta.valorCentavos)+" · "+brDate(item.proposta.dia),"rc-case-meta"));
       if(item.promessa)face.append(create("span","Promessa: "+brDate(item.promessa.dia),"rc-case-meta"));
-      if(item.acordo)face.append(create("span","Acordo: "+money(item.acordo.valorCentavos)+" · "+brDate(item.acordo.dia),"rc-case-meta"));
+      if(item.acordo)face.append(create("span","Acordo: "+money(item.acordo.valorCentavos)+
+        (item.saldoAcordoCentavos===null?"":" · Saldo do acordo: "+money(item.saldoAcordoCentavos)),"rc-case-meta"));
       face.append(create("span","Opções do caso","rc-case-options-label"));
       node.append(face);
       const body=create("div","","rc-case-actions");
       if(item.motivo)body.append(create("p","Observação: "+item.motivo,"rc-case-meta"));
       const controls=create("div","","rc-case-buttons");
-      for(const [mode,label] of [["cliente","Ver cliente"],["score","Ver score"],["acordo",item.acordo?"Ver acordo":"Formalizar acordo"],
-        ["promessa",item.promessa?"Editar promessa":"Registrar promessa"]]){
+      const actions=[["cliente","Ver cliente"],["score","Ver score"],["acordo",item.acordo?"Ver acordo":"Formalizar acordo"]];
+      if(item.status!=="ACORDO_QUITADO")actions.push(["promessa",item.promessa?"Editar promessa":"Registrar promessa"]);
+      if(!item.acordo)actions.push(["proposta",item.proposta?"Editar proposta":"Registrar proposta"]);
+      if(item.proposta&&!item.acordo)actions.push(["retirar","Retirar proposta"]);
+      for(const [mode,label] of actions){
         const button=create("button",label,"clientes-btn");button.type="button";
         button.addEventListener("click",()=>void openDetails(item.id,mode,button));
         controls.append(button);
@@ -180,12 +198,102 @@
       return node;
     }
 
+    const destinations={CAIXA_GERAL:"Caixa geral da empresa",CAIXA_RECUPERACAO:"Caixa próprio da Recuperação",REPASSE_VENDEDOR:"Caixa do vendedor de origem"};
+    function settlement(res,current,onSaved){
+      const {parcelas,recebimentos,destinoRecebimento}=res;
+      if(!parcelas?.length){
+        output.append(create("p","Acordo anterior, sem cronograma. Cadastre apenas as parcelas já aceitas pelo cliente. O valor e a primeira data do acordo não mudam."));
+        const form=create("form","","rc-settlement");
+        form.innerHTML=`<label>Número de parcelas<input name="quantidade" type="number" required min="1" max="60" step="1" value="1"></label>
+          <label>Frequência<select name="frequencia"><option value="UNICA">À vista</option><option value="SEMANAL">Semanal</option>
+          <option value="QUINZENAL">Quinzenal (15 dias)</option><option value="MENSAL">Mensal</option></select></label>
+          <label class="rc-paid-confirm"><input type="checkbox" required> Confirmo que são as condições já aceitas</label>
+          <button type="submit" class="clientes-btn buscar">Cadastrar cronograma</button>`;
+        const button=form.querySelector("button");
+        form.onsubmit=async e=>{
+          e.preventDefault();if(button.disabled||!current())return;
+          button.disabled=true;
+          try{
+            const caso=await call("CADASTRAR_CRONOGRAMA",{casoId:res.caso.id,confirmo:true,
+              quantidade:Number(form.elements.namedItem("quantidade").value),frequencia:form.elements.namedItem("frequencia").value});
+            await onSaved({caso},"Cronograma cadastrado. Nenhum pagamento foi registrado.");
+          }catch(error){if(current())feedback.textContent=text(error.message)||"Não foi possível cadastrar o cronograma.";}
+          finally{if(current())button.disabled=false;}
+        };
+        output.append(form);return;
+      }
+      const rows=create("ul","","rc-plan-list");
+      parcelas.forEach(p=>rows.append(create("li","Parcela "+p.numero+" · "+brDate(p.dia)+" · "+
+        money(p.valorCentavos)+" · "+(p.pagoCentavos===p.valorCentavos?"Paga":"Falta "+money(p.valorCentavos-p.pagoCentavos)))));
+      output.append(rows);
+      if(recebimentos?.length){
+        output.append(create("h5","Recebimentos e comprovantes"));
+        for(const receipt of recebimentos){
+          const group=create("details","","rc-receipt");
+          group.append(create("summary",money(receipt.valorCentavos)+" · Parcela "+receipt.parcela+" · "+(receipt.estornado?"Estornado":"Recebido")));
+          group.append(create("p","Comprovante interno: "+receipt.id),create("p",brDate(receipt.dia)+" · "+receipt.meio+" · "+(destinations[receipt.destino]||"Destino não identificado")));
+          if(receipt.estornado)group.append(create("p","Motivo: "+receipt.motivoEstorno));
+          else{
+            const reverse=create("form","","rc-reverse");
+            const label=create("label","Motivo do estorno");
+            const reason=create("textarea","");reason.required=true;reason.minLength=3;reason.maxLength=500;reason.rows=2;
+            label.append(reason);
+            const button=create("button","Confirmar estorno","clientes-btn");button.type="submit";
+            reverse.append(label,button);
+            reverse.onsubmit=async e=>{
+              e.preventDefault();if(button.disabled||!current())return;
+              button.disabled=true;feedback.textContent="Conferindo o estorno…";
+              try{await onSaved(await call("ESTORNAR_RECEBIMENTO",{casoId:res.caso.id,recebimentoId:receipt.id,motivo:text(reason.value)}),"Recebimento estornado.");}
+              catch(error){if(current())feedback.textContent=text(error.message)||"Não foi possível estornar.";}
+              finally{if(current())button.disabled=false;}
+            };
+            group.append(reverse);
+          }
+          output.append(group);
+        }
+        if(recebimentos.length===40)output.append(create("p","Últimos 40 recebimentos exibidos."));
+      }
+      const pending=parcelas.filter(p=>p.pagoCentavos<p.valorCentavos);
+      if(!pending.length)return;
+      if(destinoRecebimento!=="CAIXA_RECUPERACAO"){
+        output.append(create("p","Antes de baixar, selecione Caixa próprio da Recuperação em Configurações → Financeiro → Destino dos recebimentos."));
+        return;
+      }
+      output.append(create("h5","Registrar recebimento"));
+      const form=create("form","","rc-settlement");
+      form.innerHTML=`<label>Parcela<select name="parcela" required></select></label>
+        <label>Valor recebido (R$)<input name="valor" inputmode="decimal" maxlength="22" required placeholder="Ex.: 30,00"></label>
+        <label>Forma de pagamento<select name="meio" required><option value="">Selecione</option><option>PIX</option><option value="DINHEIRO">Dinheiro</option><option value="TRANSFERENCIA">Transferência</option><option value="OUTRO">Outro</option></select></label>
+        <label class="rc-paid-confirm"><input name="confirmar" type="checkbox" required> Confirmo que este valor já foi recebido</label>
+        <button type="submit" class="clientes-btn buscar">Registrar pagamento</button>`;
+      const fields=form.elements, parcel=fields.namedItem("parcela"), value=fields.namedItem("valor");
+      parcel.replaceChildren(...pending.map(p=>option(p.numero,"Parcela "+p.numero+" · falta "+money(p.valorCentavos-p.pagoCentavos))));
+      output.append(create("p","Destino: "+destinations[destinoRecebimento]),form);
+      let saving=false, operation="", signature="";
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        if(saving||!current())return;
+        const selected=pending.find(p=>p.numero===Number(parcel.value)), amount=cents(text(value.value));
+        if(!selected||!amount||amount>selected.valorCentavos-selected.pagoCentavos){
+          value.setCustomValidity("Informe um valor válido até o saldo da parcela.");value.reportValidity();return;
+        }
+        const meio=fields.namedItem("meio").value, currentSignature=[selected.numero,amount,meio].join(":");
+        if(currentSignature!==signature){signature=currentSignature;operation=global.crypto.randomUUID();}
+        saving=true;const go=form.querySelector("button");go.disabled=true;feedback.textContent="Conferindo o recebimento…";
+        try{
+          await onSaved(await call("REGISTRAR_RECEBIMENTO",{casoId:res.caso.id,parcela:selected.numero,valorCentavos:amount,meio,
+            destinoEsperado:destinoRecebimento,operacaoId:operation}),"Recebimento registrado. O comprovante está abaixo.");
+        }catch(error){if(current())feedback.textContent=text(error.message)||"Não foi possível registrar.";}
+        finally{if(current()){saving=false;go.disabled=false;}}
+      };
+      value.oninput=parcel.onchange=()=>value.setCustomValidity("");
+    }
     async function openDetails(caseId,mode,button,initial){
       if(key!==scope()||!key||panel.hidden)return false;
       const view=generation, request=++detailRequest;
       const current=()=>view===generation && request===detailRequest && key===scope() && dialog.open;
       opener=button||null;
-      dq("#rcCaseDialogTitle").textContent={cliente:"Dados do cliente",score:"Score do cliente",acordo:"Acordo de recuperação",promessa:"Promessa de pagamento"}[mode];
+      dq("#rcCaseDialogTitle").textContent={cliente:"Dados do cliente",score:"Score do cliente",acordo:"Acordo de recuperação",promessa:"Promessa de pagamento",proposta:"Proposta de acordo",retirar:"Retirar proposta"}[mode];
       output.replaceChildren();editor.hidden=true;editor.onsubmit=null;feedback.textContent="Carregando…";
       if(!dialog.open)dialog.showModal();
       const submit=editor.querySelector('[type="submit"]');
@@ -208,29 +316,66 @@
         }
         if(mode==="acordo" && item.acordo){
           line("Valor acordado",money(item.acordo.valorCentavos));line("Vencimento",brDate(item.acordo.dia));
-          line("Condições",item.acordo.condicoes);return true;
+          line("Condições",item.acordo.condicoes);
+          if(item.saldoAcordoCentavos!==null)line("Saldo do acordo",money(item.saldoAcordoCentavos));
+          settlement(res,current,async (result,message)=>{
+            if(view!==generation||key!==scope())return;
+            const old=Array.from(list.children).find(n=>n.dataset.rcCase===caseId);
+            let nextOpener=opener;
+            if(old){
+              const fresh=card({...item,...result.caso,equipeNome:item.equipeNome||old.dataset.rcTeam||"",vendedorNome:item.vendedorNome||old.dataset.rcSeller||""});
+              fresh.open=true;old.replaceWith(fresh);nextOpener=fresh.querySelector("summary");
+            }
+            void loadSummary();
+            if(current()&&await openDetails(caseId,"acordo",nextOpener))feedback.textContent=message;
+          });
+          return true;
         }
-        const agreement=mode==="acordo";
+        const agreement=mode==="acordo", offer=mode==="proposta", withdrawing=mode==="retirar";
+        const terms=agreement||offer, fromOffer=terms?item.proposta:null, locked=Boolean(agreement&&fromOffer);
+        if ((offer&&item.acordo)||(withdrawing&&(!item.proposta||item.acordo))){
+          line("Situação","A proposta não pode mais ser alterada. Reabra a fila.");return true;
+        }
         editor.reset();submit.disabled=false;value.setCustomValidity("");
-        day.min=res.hoje;day.value=agreement?"":item.promessa?.dia||"";
-        dq("[data-value]").hidden=!agreement;value.required=agreement;
-        notes.required=agreement;notes.minLength=agreement?3:0;notes.value=agreement?"":item.promessa?.observacao||"";
-        dq("[data-notes-label]").textContent=agreement?"Condições acordadas":"Observação (opcional)";
+        const quantity=editor.elements.namedItem("quantidade"),frequency=editor.elements.namedItem("frequencia");
+        dq("[data-plan]").hidden=!terms;
+        quantity.required=terms;quantity.value=fromOffer?.quantidade??1;quantity.readOnly=locked;
+        frequency.value=fromOffer?.frequencia??"UNICA";frequency.disabled=locked;
+        quantity.oninput=()=>{if(Number(quantity.value)===1)frequency.value="UNICA";else if(frequency.value==="UNICA")frequency.value="MENSAL";};
+
+        day.min=res.hoje;day.value=fromOffer?.dia||(mode==="promessa"?item.promessa?.dia||"":"");
+        dq("[data-day]").hidden=withdrawing;day.required=!withdrawing;day.readOnly=locked;
+        dq("[data-value]").hidden=!terms;value.required=terms;value.readOnly=locked;
+        value.value=fromOffer?(fromOffer.valorCentavos/100).toFixed(2).replace(".",","):"";
+        notes.required=terms||withdrawing;notes.minLength=notes.required?3:0;notes.readOnly=locked;
+        notes.value=fromOffer?.condicoes||(mode==="promessa"?item.promessa?.observacao||"":"");
+        dq("[data-notes-label]").textContent=withdrawing?"Motivo da retirada":terms?(offer?"Condições da proposta":"Condições acordadas"):"Observação (opcional)";
+        dq("[data-editor-hint]").textContent=withdrawing?"A proposta sai da fila de propostas e fica registrada no histórico.":
+          locked?"Confirme só se o cliente aceitou estes termos. Para mudar algo, edite a proposta antes.":
+          offer?"A proposta não formaliza acordo, não notifica o cliente e não movimenta o caixa.":
+          "O lembrete vai para quem registrar a data no sino do Íntegro. Nenhum pagamento será lançado.";
         line("Saldo em aberto",money(item.saldoDevedorCentavos));
-        submit.textContent=agreement?"Formalizar acordo":"Salvar promessa";
+        submit.textContent=agreement?"Formalizar acordo":offer?"Salvar proposta":withdrawing?"Retirar proposta":"Salvar promessa";
+        if(locked&&day.value<res.hoje){
+          feedback.textContent="A data da proposta passou. Edite a proposta antes de formalizar.";
+          submit.disabled=true;
+        }
         value.oninput=()=>value.setCustomValidity("");
         editor.hidden=false;
         editor.onsubmit=async event=>{
           event.preventDefault();
           if(submit.disabled||!current())return;
           const amount=cents(text(value.value));
-          if(agreement&&(!amount || amount>item.saldoDevedorCentavos)){
+          if(terms&&(!amount || amount>item.saldoDevedorCentavos)){
             value.setCustomValidity("Informe um valor acima de zero e até o saldo em aberto.");value.reportValidity();return;
           }
           submit.disabled=true;feedback.textContent="Salvando…";
           try{
-            const saved=await call(agreement?"FORMALIZAR_ACORDO":"REGISTRAR_PROMESSA",{casoId:caseId,dia:day.value,
-              ...(agreement?{valorCentavos:amount,condicoes:text(notes.value)}:{observacao:text(notes.value),versaoEsperada:item.promessa?.versao??0})});
+            const action=agreement?"FORMALIZAR_ACORDO":offer?"REGISTRAR_PROPOSTA":withdrawing?"RETIRAR_PROPOSTA":"REGISTRAR_PROMESSA";
+            const saved=await call(action,{casoId:caseId,
+              ...(terms?{dia:day.value,valorCentavos:amount,condicoes:text(notes.value),quantidade:Number(quantity.value),frequencia:frequency.value,versaoPropostaEsperada:item.propostaVersao??0}:
+                 withdrawing?{observacao:text(notes.value),versaoPropostaEsperada:item.propostaVersao??0}:
+                 {dia:day.value,observacao:text(notes.value),versaoEsperada:item.promessa?.versao??0})});
             if(view!==generation||key!==scope())return;
             const old=Array.from(list.children).find(n=>n.dataset.rcCase===caseId);
             if(old){
@@ -238,10 +383,10 @@
               updated.open=true;old.replaceWith(updated);
               if(current())opener=updated.querySelector("summary");
             }
-            if(agreement)void loadSummary();
+            if(terms||withdrawing){void loadSummary();if(activeFilters.etapa)void load(true);}
             if(!current())return;
             editor.hidden=true;
-            feedback.textContent=agreement?"Acordo formalizado. Nenhum pagamento foi registrado.":"Promessa registrada para "+brDate(saved.promessa.dia)+".";
+            feedback.textContent=agreement?"Acordo formalizado. Nenhum pagamento foi registrado.":offer?"Proposta salva. Nenhum pagamento foi registrado.":withdrawing?"Proposta retirada.":"Promessa registrada para "+brDate(saved.promessa.dia)+".";
           }catch(e){if(current())feedback.textContent=text(e.message)||"Não foi possível salvar.";}
           finally{if(current())submit.disabled=false;}
         };
@@ -348,7 +493,7 @@
       if(minimoCentavos===null){
         setFilters(true);min.setCustomValidity("Informe um valor como 150 ou 150,50.");min.reportValidity();return;
       }
-      activeFilters={busca:text(search.value),minimoCentavos,minimoParcelas:Number(installments.value)};
+      activeFilters={busca:text(search.value),minimoCentavos,minimoParcelas:Number(installments.value),etapa:stage.value};
       void loadSummary();void load(true);
     });
     candidateMore.addEventListener("click",()=>loadCandidates());

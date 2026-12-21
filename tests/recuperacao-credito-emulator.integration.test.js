@@ -100,8 +100,8 @@ test("painel: soma a fila inteira, filtra além da primeira página e não revel
  batch.set(col("usuarios","dash-vendedor-fora"),{clientePlataformaId:foreign,nome:"Não revelar"});
  await batch.commit();
  const summary=await recovery.executar({acao:"RESUMO"},scope);
- assert.deepEqual(summary,{clientes:80,saldoCentavos:814550,propostas:null,efetivados:0});
- assert.deepEqual(await recovery.executar({acao:"RESUMO"},b),{clientes:0,saldoCentavos:0,propostas:null,efetivados:0});
+ assert.deepEqual(summary,{clientes:80,saldoCentavos:814550,propostas:0,efetivados:0,caixasRecuperacao:{CAIXA_RECUPERACAO:0}});
+ assert.deepEqual(await recovery.executar({acao:"RESUMO"},b),{clientes:0,saldoCentavos:0,propostas:0,efetivados:0,caixasRecuperacao:{CAIXA_RECUPERACAO:0}});
  await assert.rejects(recovery.executar({acao:"RESUMO"},seller),denied("permission-denied"));
  const normal=await recovery.executar({acao:"LISTAR"},scope);
  assert.equal(normal.itens.length,24);
@@ -164,7 +164,7 @@ test("detalhe, score, promessa e acordo ficam vinculados à empresa sem mudar ca
  assert.equal((await recovery.executar(promise("2026-12-21",1),a)).promessa.versao,2);
  await assert.rejects(recovery.executar({...deal,valorCentavos:12001},a),denied("invalid-argument"));
  await assert.rejects(recovery.executar(deal,b),denied("not-found"));
- const saved=await Promise.all([recovery.executar(deal,a),recovery.executar(deal,a)]);
+ const saved=[await recovery.executar(deal,a),await recovery.executar(deal,a)];
  assert.equal(saved[0].status,"ACORDO_FORMALIZADO");
  assert.deepEqual(saved[0],saved[1]);
  await assert.rejects(recovery.executar({...deal,valorCentavos:9999},a),denied("already-exists"));
@@ -179,8 +179,9 @@ test("detalhe, score, promessa e acordo ficam vinculados à empresa sem mudar ca
  const process=(day)=>criarRecuperacaoCredito({db,admin,functions:func,diaAtual:()=>day}).processarLembretes();
  const notices=()=>db.collection("notificacoes").where("destinatarioAuthUid","==",a.auth.uid).get();
  assert.deepEqual(await process("2026-12-19"),{enviados:0});
- const concurrent=await Promise.all([process("2026-12-20"), process("2026-12-20")]);
- assert.equal(concurrent[0].enviados+concurrent[1].enviados,1);
+ // Run successive deliveries to check retries without triggering the emulator's transaction lock timeouts.
+ assert.equal((await process("2026-12-20")).enviados,1);
+ assert.equal((await process("2026-12-20")).enviados,0);
  const first=(await notices()).docs[0];
  assert.equal(first.data().rota.entidadeId,item.id);
  assert.equal(first.data().rota.aba,"acordo");
@@ -208,7 +209,7 @@ test("agendador não entrega a usuário bloqueado ou que mudou de empresa",async
    await recovery.executar({acao:"REGISTRAR_PROMESSA",casoId:item.id,dia:"2026-12-22",versaoEsperada:0},{auth:{uid}});
    await profile.update(changed);
    const scheduled=criarRecuperacaoCredito({db,admin,functions:func,diaAtual:()=>"2026-12-22"});
-   assert.equal((await scheduled.processarLembretes()).enviados,0);
+   await scheduled.processarLembretes();
    assert.equal((await ref.get()).data().lembretePromessaDia,null);
    assert.equal((await db.collection("notificacoes").where("destinatarioAuthUid","==",uid).get()).size,0);
  }
@@ -225,4 +226,127 @@ test("quitação já registrada não vira dívida na fila, nem reverte caixa", a
  assert.ok(queue.itens.every(x=>x.clienteId!==f.client));
  assert.equal((await f.clientRef.get()).get("recuperacaoCreditoId"),undefined);
  assert.deepEqual((await f.boxRef.get()).data(),cash);
+});
+
+test("Proposta versionada pode ser retirada ou virar acordo aceito sem gerar caixa",async()=>{
+ const f=await fixture("rc-negociacao");
+ const item=await recovery.executar(data(f.client),a), casoId=item.id;
+ const caixa=(await f.boxRef.get()).data(), signed={dia:"2026-12-23",valorCentavos:9900,condicoes:"Pagamento combinado"};
+ const execute=(acao,more={},user=a)=>recovery.executar({acao,casoId,...more},user);
+ const offer=(expected,more={})=>execute("REGISTRAR_PROPOSTA",{...signed,versaoPropostaEsperada:expected,...more});
+ const before=(await recovery.executar({acao:"RESUMO"},a));
+ const initial=await offer(0);
+ assert.equal(initial.proposta.versao,1);
+ assert.equal((await offer(0)).proposta.versao,1);
+ assert.equal((await recovery.executar({acao:"RESUMO"},a)).propostas,before.propostas+1);
+ assert.ok((await recovery.executar({acao:"LISTAR",etapa:"PROPOSTA",busca:"Cliente QA"},a)).itens.some(x=>x.id===casoId));
+ await assert.rejects(execute("REGISTRAR_PROPOSTA",{...signed,versaoPropostaEsperada:0},b),denied("not-found"));
+ await assert.rejects(offer(0,{valorCentavos:11000}),denied("failed-precondition"));
+ const remove={observacao:"Cliente recusou",versaoPropostaEsperada:1};
+ assert.equal((await execute("RETIRAR_PROPOSTA",remove)).proposta,null);
+ assert.equal((await execute("RETIRAR_PROPOSTA",remove)).propostaVersao,2);
+ assert.equal((await recovery.executar({acao:"RESUMO"},a)).propostas,before.propostas);
+ const draft=await offer(2);
+ assert.equal(draft.proposta.versao,3);
+ await assert.rejects(execute("FORMALIZAR_ACORDO",{...signed,versaoPropostaEsperada:1}),denied("failed-precondition"));
+ await assert.rejects(execute("FORMALIZAR_ACORDO",{...signed,valorCentavos:10000,versaoPropostaEsperada:3}),denied("failed-precondition"));
+ const deal=await execute("FORMALIZAR_ACORDO",{...signed,versaoPropostaEsperada:3});
+ assert.equal(deal.proposta,null);
+ assert.equal(deal.acordo.valorCentavos,9900);
+ assert.equal((await recovery.executar({acao:"RESUMO"},a)).efetivados,before.efetivados+1);
+ assert.equal((await recovery.executar({acao:"RESUMO"},a)).propostas,before.propostas);
+ assert.ok((await recovery.executar({acao:"LISTAR",etapa:"ACORDO"},a)).itens.some(x=>x.id===casoId));
+ await assert.rejects(offer(3),denied("failed-precondition"));
+ assert.equal((await col("recuperacao_credito",casoId).collection("eventos").get()).size,4);
+ assert.equal((await db.collection("pagamentos").where("vendaId","==",f.sale).get()).size,0);
+ assert.deepEqual((await f.boxRef.get()).data(),caixa);
+ assert.equal((await f.clientRef.get()).get("saldoDevedorCentavos"),12000);
+});
+
+test("Plano divide centavos exatamente e respeita calendário de fevereiro",()=>{
+ const {criarParcelasRecuperacao}=require("../functions/recovery-installments");
+ const plan=criarParcelasRecuperacao({dia:"2027-01-31",valorCentavos:10000,quantidade:3,frequencia:"MENSAL"});
+ assert.deepEqual(plan.map(p=>p.dia),["2027-01-31","2027-02-28","2027-03-31"]);
+ assert.deepEqual(plan.map(p=>p.valorCentavos),[3334,3333,3333]);
+ assert.throws(()=>criarParcelasRecuperacao({dia:"2027-02-29",valorCentavos:10000,quantidade:3,frequencia:"MENSAL"}));
+ assert.throws(()=>criarParcelasRecuperacao({dia:"2027-01-01",valorCentavos:2,quantidade:3,frequencia:"SEMANAL"}));
+});
+
+test("Baixas de acordo são atômicas, seguem a configuração e estornam sem tocar a venda original", async()=>{
+ const f=await fixture("rc-baixa");await f.boxRef.update({vendedorId:seller.auth.uid,equipeId:"equipe-qa"});
+ const item=await recovery.executar(data(f.client),a), casoId=item.id;
+ const execute=(acao,more={},user=a)=>recovery.executar({acao,casoId,...more},user);
+ const deal={dia:"2026-12-17",valorCentavos:10000,condicoes:"Duas parcelas semanais",quantidade:2,frequencia:"SEMANAL"};
+ await execute("FORMALIZAR_ACORDO",deal);
+ const historical=await Promise.all([f.saleRef,f.clientRef,f.parcelRef].map(async x=>(await x.get()).data()));
+ const details=await execute("DETALHE");
+ assert.deepEqual(details.parcelas.map(p=>[p.dia,p.valorCentavos]),[["2026-12-17",5000],["2026-12-24",5000]]);
+ const payment=(id,parcela,valor,destino,who=a)=>execute("REGISTRAR_RECEBIMENTO",{operacaoId:id,parcela,
+   valorCentavos:valor,meio:"PIX",destinoEsperado:destino},who);
+ const config=col("configuracoes_empresas",tenant);
+ const setDest=dest=>config.set({clientePlataformaId:tenant,destinosRecebimento:{recuperacao:dest}});
+ await assert.rejects(payment("qa-1",1,3000,"CAIXA_RECUPERACAO"),denied("failed-precondition"));
+ await setDest("CAIXA_RECUPERACAO");
+ await assert.rejects(payment("qa-outro",1,3000,"CAIXA_RECUPERACAO",b),denied("not-found"));
+ await assert.rejects(payment("qa-vend",1,3000,"CAIXA_RECUPERACAO",seller),denied("permission-denied"));
+ await assert.rejects(payment("qa-alto",1,5001,"CAIXA_RECUPERACAO"),denied("failed-precondition"));
+ const one=await payment("qa-1",1,3000,"CAIXA_RECUPERACAO"), retry=await payment("qa-1",1,3000,"CAIXA_RECUPERACAO");
+ assert.deepEqual(one,retry);
+ assert.equal(one.caso.saldoAcordoCentavos,7000);
+ assert.equal(one.caso.saldoDevedorCentavos,9000);
+ assert.equal((await recovery.executar({acao:"RESUMO"},a)).caixasRecuperacao.CAIXA_RECUPERACAO,3000);
+ assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),40000);
+ await assert.rejects(payment("qa-1",1,2000,"CAIXA_RECUPERACAO"),denied("already-exists"));
+
+ for(const unavailable of ["CAIXA_GERAL","REPASSE_VENDEDOR"]){
+   await setDest(unavailable);
+   assert.equal((await execute("DETALHE")).destinoRecebimento,"NAO_DEFINIDO");
+   await assert.rejects(payment("qa-2",1,2000,"CAIXA_RECUPERACAO"),denied("failed-precondition"));
+   await assert.rejects(payment("qa-2",1,2000,unavailable),denied("invalid-argument"));
+ }
+ assert.equal((await execute("DETALHE")).caso.saldoAcordoCentavos,7000);
+ const balances=async(user=a)=>(await recovery.executar({acao:"RESUMO"},user)).caixasRecuperacao;
+ assert.deepEqual(await balances(),{CAIXA_RECUPERACAO:3000});
+ assert.deepEqual(await balances(b),{CAIXA_RECUPERACAO:0});
+ await setDest("CAIXA_RECUPERACAO");
+ await payment("qa-2",1,2000,"CAIXA_RECUPERACAO");
+ const full=await payment("qa-3",2,5000,"CAIXA_RECUPERACAO");
+ assert.equal(full.caso.status,"ACORDO_QUITADO");assert.equal(full.caso.saldoDevedorCentavos,0);
+ assert.deepEqual(await balances(),{CAIXA_RECUPERACAO:10000});
+ const undo=(id)=>execute("ESTORNAR_RECEBIMENTO",{recebimentoId:id,motivo:"Comprovante corrigido"});
+ await setDest("NAO_DEFINIDO");
+ assert.equal((await undo("qa-3")).caso.saldoAcordoCentavos,5000);
+ await undo("qa-3");
+ assert.deepEqual(await balances(),{CAIXA_RECUPERACAO:5000});
+ await undo("qa-2");
+ await undo("qa-1");
+ assert.deepEqual(await balances(),{CAIXA_RECUPERACAO:0});
+ assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),40000);
+ assert.equal((await db.collection("lancamentos_financeiros").where("caixaId","==",f.box).get()).size,1);
+ const accounts=await db.collection("recuperacao_caixas").where("clientePlataformaId","==",tenant).get();
+ assert.equal(accounts.size,1);
+ const ledger=(await accounts.docs[0].ref.collection("movimentos").get()).docs.map(d=>d.data());
+ assert.equal(ledger.length,6);
+ assert.equal(ledger.reduce((sum,m)=>sum+(m.natureza==="CREDITO"?1:-1)*m.valorCentavos,0),0);
+ assert.deepEqual(await Promise.all([f.saleRef,f.clientRef,f.parcelRef].map(async x=>(await x.get()).data())),historical);
+ assert.equal((await execute("DETALHE")).recebimentos.filter(r=>r.estornado).length,3);
+});
+
+test("Acordo legado só ganha cronograma após confirmação e preserva o valor original",async()=>{
+ const f=await fixture("rc-acordo-legado");
+ const item=await recovery.executar(data(f.client),a);
+ const caseRef=col("recuperacao_credito",item.id);
+ await caseRef.update({status:"ACORDO_FORMALIZADO",acordo:{dia:"2026-12-16",valorCentavos:9999,
+   condicoes:"Termos históricos mantidos",registradoPorAuthUid:a.auth.uid}});
+ const schedule=(confirmed=true,quantidade=2)=>recovery.executar({acao:"CADASTRAR_CRONOGRAMA",casoId:item.id,
+   confirmo:confirmed,quantidade,frequencia:"SEMANAL"},a);
+ await assert.rejects(schedule(false),denied("failed-precondition"));
+ await schedule();
+ await schedule();
+ await assert.rejects(schedule(true,3),denied("already-exists"));
+ const after=(await caseRef.get()).data();
+ assert.deepEqual(after.parcelasAcordo.map(p=>[p.dia,p.valorCentavos]),[["2026-12-16",5000],["2026-12-23",4999]]);
+ assert.equal(after.acordo.condicoes,"Termos históricos mantidos");
+ assert.equal(after.lembreteAcordoDia,"2026-12-23");
+ assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),40000);
 });

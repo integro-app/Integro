@@ -17,6 +17,14 @@
       ]
     },
     {
+      "collectionGroup": "recuperacao_credito",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
+        { "fieldPath": "propostaPendente", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "lancamentos_financeiros",
       "queryScope": "COLLECTION",
       "fields": [

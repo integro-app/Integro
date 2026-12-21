@@ -3,6 +3,8 @@
 const { createHash } = require("node:crypto");
 const { hojeSP, normalizarStatus, texto } = require("./financial-core");
 
+const { criarParcelasRecuperacao } = require("./recovery-installments");
+const { criarRecebimentosRecuperacao } = require("./recovery-receipts");
 const { buildNotification } = require("./notification-core");
 const REMINDERS = [
   { key:"promessa", field:"lembretePromessaDia", title:"Promessa de pagamento" },
@@ -28,6 +30,7 @@ const activeSale = d => d.ativo !== false && d.excluido !== true && !["CANCELADA
 function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
   const fail = (code, detail) => { throw new functions.https.HttpsError(code, detail); };
   const timestamp = () => admin.firestore.FieldValue.serverTimestamp();
+  const recebimentos=criarRecebimentosRecuperacao({db,fail,timestamp,diaAtual});
   function isAuthorized(profile, uid) {
     const role = [profile.cargoChave, profile.tipoUsuario, profile.perfil, profile.cargoNome, profile.cargo].map(v=>normalizarStatus(v).replace(/\s+/g,"_")).find(r=>["MASTER_LOCAL","GERENTE","SUPERVISOR","FINANCEIRO","ADMINISTRATIVO","AUDITOR","VENDEDOR","MASTER_GLOBAL","USUARIO_INTEGRO","CAPTADOR"].includes(r));
     return role === "MASTER_LOCAL" && profile.authUid === uid && profile.acessoLiberado === true &&
@@ -46,9 +49,13 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
   const publicCase = (docId, item) => ({
     id:docId, clienteId:item.clienteId, clienteNome:item.clienteNome, vendedorNome:item.vendedorNome, equipeNome:item.equipeNome || "",
     saldoDevedorCentavos:item.saldoDevedorCentavos, parcelasVencidas:item.parcelasVencidas,
+    saldoAcordoCentavos:item.saldoAcordoCentavos??null, recebidoCentavos:item.recebidoCentavos??0,
     status:item.status, diaEncaminhamento:item.diaEncaminhamento, motivo:item.motivo,
+    proposta:item.propostaPendente===true && item.proposta ? {dia:item.proposta.dia,
+      valorCentavos:item.proposta.valorCentavos,condicoes:item.proposta.condicoes,versao:item.proposta.versao,quantidade:item.proposta.quantidade??1,frequencia:item.proposta.frequencia??"UNICA"} : null,
+    propostaVersao:item.proposta?.versao ?? 0,
     promessa:item.promessa ? {dia:item.promessa.dia, observacao:item.promessa.observacao, versao:item.promessa.versao} : null,
-    acordo:item.acordo ? {dia:item.acordo.dia, valorCentavos:item.acordo.valorCentavos, condicoes:item.acordo.condicoes} : null
+    acordo:item.acordo ? {dia:item.acordo.dia, valorCentavos:item.acordo.valorCentavos, condicoes:item.acordo.condicoes,quantidade:item.acordo.quantidade??null,frequencia:item.acordo.frequencia??null} : null
   });
 
   function caseData(snap,actor) {
@@ -75,40 +82,94 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
           telefone:texto(client.telefonePrincipal||client.telefone||client.celular||client.whatsapp||
             client.telefones?.[0]?.numero).slice(0,50),email:texto(client.email||client.emailPrincipal).slice(0,180),
           score:Number.isFinite(score)?Math.max(0,Math.min(100,score)):null
-        },hoje:diaAtual()};
+        },parcelas:Array.isArray(item.parcelasAcordo)?item.parcelasAcordo:[],hoje:diaAtual(),...await recebimentos.details(tx,ref,actor.tenant)};
       }
-      const isAgreement=data.acao==="FORMALIZAR_ACORDO", hoje=diaAtual();
-      if (!dayIsValid(data.dia) || data.dia<hoje) fail("invalid-argument","Informe uma data válida, a partir de hoje.");
-      const observation=isAgreement?data.condicoes:(data.observacao??"");
-      if(typeof observation!=="string" || observation.trim().length>500 || (isAgreement && observation.trim().length<3))
-        fail("invalid-argument",isAgreement?"Informe as condições do acordo (3 a 500 caracteres).":"A observação deve ter até 500 caracteres.");
-      const saldo=amount(item.saldoDevedorCentavos,"Saldo do caso");
-      const existing=item.acordo;
-      if(isAgreement && existing) {
-        if(existing.dia===data.dia && existing.valorCentavos===data.valorCentavos && existing.condicoes===observation.trim())
-          return publicCase(caseId,item);
+      if(["REGISTRAR_RECEBIMENTO","ESTORNAR_RECEBIMENTO"].includes(data.acao))return recebimentos.executar({tx,ref,item,actor,data,publicCase});
+      if(data.acao==="CADASTRAR_CRONOGRAMA"){
+        const original=item.acordo, saldo=amount(item.saldoDevedorCentavos,"Saldo do caso");
+        if(!original || item.status!=="ACORDO_FORMALIZADO" || data.confirmo!==true || !saldo)
+          fail("failed-precondition","Confirme os termos do acordo original.");
+        if(Array.isArray(item.parcelasAcordo)&&item.parcelasAcordo.length){
+          if(original.quantidade===data.quantidade&&original.frequencia===data.frequencia)return publicCase(caseId,item);
+          fail("already-exists","O acordo já tem cronograma.");
+        }
+        if(!Number.isSafeInteger(original.valorCentavos)||original.valorCentavos>saldo)
+          fail("failed-precondition","O valor do acordo antigo não confere com o saldo do caso.");
+        let plano;
+        try{plano=criarParcelasRecuperacao({dia:original.dia,valorCentavos:original.valorCentavos,quantidade:data.quantidade,frequencia:data.frequencia});}
+        catch(error){fail("invalid-argument",error.message);}
+        const patch={acordo:{...original,quantidade:data.quantidade,frequencia:data.frequencia},parcelasAcordo:plano,
+          saldoOriginalCentavos:saldo,saldoAcordoCentavos:original.valorCentavos,recebidoCentavos:0,
+          lembreteAcordoDia:plano.find(p=>p.dia>=diaAtual())?.dia??null,atualizadoEm:timestamp()};
+        tx.create(ref.collection("eventos").doc("cronograma"),{acao:data.acao,clientePlataformaId:actor.tenant,
+          autorAuthUid:uid,registradoEm:timestamp(),quantidade:data.quantidade,frequencia:data.frequencia});
+        tx.update(ref,patch);
+        return publicCase(caseId,{...item,...patch});
+      }
+      const isAgreement=data.acao==="FORMALIZAR_ACORDO";
+      const isOffer=data.acao==="REGISTRAR_PROPOSTA";
+      const cancelling=data.acao==="RETIRAR_PROPOSTA";
+      const usingTerms=isAgreement||isOffer;
+      const hoje=diaAtual(), saldo=amount(item.saldoDevedorCentavos,"Saldo do caso");
+      const proposal=item.proposta, proposalVersion=proposal?.versao??0;
+      const notes=usingTerms?data.condicoes:(data.observacao??"");
+      if(typeof notes!=="string" || notes.trim().length>500 || ((usingTerms||cancelling)&&notes.trim().length<3))
+        fail("invalid-argument",usingTerms||cancelling?"Informe um texto de 3 a 500 caracteres.":"A observação deve ter até 500 caracteres.");
+      const observation=notes.trim();
+      const quantidade=data.quantidade??1, frequencia=data.frequencia??"UNICA";
+      const sameTerms=entry=>entry?.dia===data.dia && entry.valorCentavos===data.valorCentavos && entry.condicoes===observation &&
+        (entry.quantidade??1)===quantidade && (entry.frequencia??"UNICA")===frequencia;
+      if(isAgreement && item.acordo) {
+        if(sameTerms(item.acordo))return publicCase(caseId,item);
         fail("already-exists","Já existe um acordo formalizado neste caso.");
       }
       if (!["A_NEGOCIAR","ACORDO_FORMALIZADO"].includes(item.status) || !saldo)
         fail("failed-precondition","Este caso não está aberto para negociação.");
+      if ((isOffer||cancelling) && item.acordo)
+        fail("failed-precondition","O acordo foi formalizado. A proposta não pode ser alterada.");
+      if (isOffer && item.propostaPendente===true && sameTerms(proposal))return publicCase(caseId,item);
+      if (cancelling && item.propostaPendente===false && proposal?.retiradaObservacao===observation &&
+          data.versaoPropostaEsperada===proposalVersion-1)return publicCase(caseId,item);
+      if ((isOffer||cancelling||(isAgreement&&proposal)) &&
+          (!Number.isSafeInteger(data.versaoPropostaEsperada)||data.versaoPropostaEsperada!==proposalVersion))
+        fail("failed-precondition","A proposta mudou. Reabra o caso e confira as condições.");
+      if (!cancelling && (!dayIsValid(data.dia) || data.dia<hoje))
+        fail("invalid-argument","Informe uma data válida, a partir de hoje.");
+      if (usingTerms && (!Number.isSafeInteger(data.valorCentavos)||data.valorCentavos<1||data.valorCentavos>saldo))
+        fail("invalid-argument","Informe um valor maior que zero e até o saldo em aberto.");
+      let plano;
+      if(usingTerms){
+        try{plano=criarParcelasRecuperacao({dia:data.dia,valorCentavos:data.valorCentavos,quantidade,frequencia});}
+        catch(error){fail("invalid-argument",error.message);}
+      }
       const base={dia:data.dia,registradoPorAuthUid:uid,registradoEm:timestamp()};
-      let patch;
-      if(isAgreement) {
-        if (!Number.isSafeInteger(data.valorCentavos) || data.valorCentavos<1 || data.valorCentavos>saldo)
-          fail("invalid-argument","O valor do acordo deve ser maior que zero e não pode ultrapassar o saldo.");
-        // Formalização não cria parcelas, não altera o saldo e não movimenta caixa.
-        patch={status:"ACORDO_FORMALIZADO",acordo:{...base,valorCentavos:data.valorCentavos,condicoes:observation.trim()},lembreteAcordoDia:data.dia};
+      let patch,eventId,eventFields;
+      if (cancelling) {
+        if(item.propostaPendente!==true||!proposal)fail("failed-precondition","Não há proposta ativa para retirar.");
+        patch={propostaPendente:false,proposta:{...proposal,versao:proposalVersion+1,retiradaObservacao:observation}};
+        eventId="proposta-"+patch.proposta.versao;eventFields={observacao:observation};
+      } else if (isOffer) {
+        patch={propostaPendente:true,proposta:{...base,valorCentavos:data.valorCentavos,condicoes:observation,quantidade,frequencia,versao:proposalVersion+1}};
+        eventId="proposta-"+patch.proposta.versao;eventFields={proposta:patch.proposta};
+      } else if(isAgreement) {
+        if(item.propostaPendente===true && !sameTerms(proposal))
+          fail("failed-precondition","Revise a proposta antes de formalizar condições diferentes.");
+        // Cria somente o cronograma de Recuperação; não toca nas parcelas da venda nem no caixa.
+        patch={status:"ACORDO_FORMALIZADO",acordo:{...base,valorCentavos:data.valorCentavos,condicoes:observation,quantidade,frequencia,
+          ...(item.propostaPendente===true?{propostaVersao:proposalVersion}:{})},propostaPendente:false,parcelasAcordo:plano,saldoOriginalCentavos:saldo,saldoAcordoCentavos:data.valorCentavos,recebidoCentavos:0,lembreteAcordoDia:data.dia};
+        eventId="acordo";eventFields={acordo:patch.acordo};
       } else {
         const previous=item.promessa;
-        if (previous?.dia===data.dia && previous.observacao===observation.trim()) return publicCase(caseId,item);
+        if (previous?.dia===data.dia && previous.observacao===observation) return publicCase(caseId,item);
         const version=previous?.versao ?? 0;
         if (data.versaoEsperada!==version) fail("failed-precondition","A promessa mudou. Reabra o caso para conferir a data.");
-        patch={promessa:{...base,observacao:observation.trim(),versao:version+1},
+        patch={promessa:{...base,observacao:observation,versao:version+1},
           lembretePromessaDia:previous?.dia===data.dia?item.lembretePromessaDia??null:data.dia};
+        eventId="promessa-"+patch.promessa.versao;eventFields={promessa:patch.promessa};
       }
-      tx.create(ref.collection("eventos").doc(isAgreement?"acordo":"promessa-"+patch.promessa.versao),{
+      tx.create(ref.collection("eventos").doc(eventId),{
         acao:data.acao,clientePlataformaId:actor.tenant,autorAuthUid:uid,
-        registradoEm:timestamp(),...(isAgreement?{acordo:patch.acordo}:{promessa:patch.promessa})
+        registradoEm:timestamp(),...eventFields
       });
       tx.update(ref,{...patch,atualizadoEm:timestamp()});
       return publicCase(caseId,{...item,...patch});
@@ -127,7 +188,11 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
           const due=current?.[field], entry=current?.[key];
           if(!dayIsValid(due)||due>today)return false;
           const uid=id(entry?.registradoPorAuthUid), tenant=id(tenantOf(current));
-          if(!uid||!tenant||entry?.dia!==due||!["A_NEGOCIAR","ACORDO_FORMALIZADO"].includes(current.status)||
+          const schedule=key==="acordo" && Array.isArray(current?.parcelasAcordo)?current.parcelasAcordo:null;
+          const installment=schedule?.find(p=>p.dia===due && p.pagoCentavos<p.valorCentavos);
+          const nextDue=schedule?.find(p=>p.dia>due && p.pagoCentavos<p.valorCentavos)?.dia??null;
+          if(schedule && !installment){tx.update(doc.ref,{[field]:nextDue});return false;}
+          if(!uid||!tenant||(!schedule&&entry?.dia!==due)||!["A_NEGOCIAR","ACORDO_FORMALIZADO"].includes(current.status)||
              !Number.isSafeInteger(current.saldoDevedorCentavos)||current.saldoDevedorCentavos<=0){
             tx.update(doc.ref,{[field]:null});return false;
           }
@@ -140,7 +205,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
             destinatarioAuthUid:uid,tenantId:tenant,eventoId:eventId,tipo:"RECUPERACAO_LEMBRETE",
             categoria:"RECUPERACAO_CREDITO",titulo:title,
             mensagem:(due===today?"A data combinada é hoje.":"A data combinada passou: "+due.split("-").reverse().join("/")+".")+
-              " Abra a Recuperação de Crédito para conferir o caso.",
+              (installment?" Parcela "+installment.numero+" de "+schedule.length+".":"")+" Abra a Recuperação de Crédito para conferir o caso.",
             origemModulo:"RECUPERACAO_CREDITO",origemTipo:"RECUPERACAO_CREDITO",origemId:doc.id,
             entidadeTipo:"RECUPERACAO_CREDITO",entidadeId:doc.id,
             rota:{tela:"clientes",modulo:"RECUPERACAO_CREDITO",acao:"ABRIR_CASO_RECUPERACAO",entidadeId:doc.id,aba:key},
@@ -152,7 +217,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
               tenantOf(existing.data())!==tenant || existing.data().destinatarioAuthUid!==uid))
             throw new Error("Conflito no identificador do lembrete.");
           if(!existing.exists)tx.create(target,payload.data);
-          tx.update(doc.ref,{[field]:null});
+          tx.update(doc.ref,{[field]:nextDue});
           return !existing.exists;
         })));
         enviados+=results.filter(Boolean).length;
@@ -165,7 +230,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
     const uid = id(ctx?.auth?.uid);
     if (!uid) fail("unauthenticated","Entre novamente no Íntegro.");
     const profile = db.collection("usuarios").doc(uid);
-    if (["DETALHE","FORMALIZAR_ACORDO","REGISTRAR_PROMESSA"].includes(data?.acao)) return caseAction(data,uid,profile);
+    if (["DETALHE","FORMALIZAR_ACORDO","REGISTRAR_PROMESSA","REGISTRAR_PROPOSTA","RETIRAR_PROPOSTA","REGISTRAR_RECEBIMENTO","ESTORNAR_RECEBIMENTO","CADASTRAR_CRONOGRAMA"].includes(data?.acao)) return caseAction(data,uid,profile);
     if (data?.acao === "CANDIDATOS") {
       const actor=authorized((await profile.get()).data()||{},uid);
       const after=data.cursor ? id(data.cursor) : "";
@@ -184,23 +249,24 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       const cases = db.collection(COL).where("clientePlataformaId","==",actor.tenant);
       if (data.acao === "RESUMO") {
         const { count, sum } = admin.firestore.AggregateField;
-        const [queue, agreements] = await Promise.all([
-          cases.orderBy("saldoDevedorCentavos").aggregate({clientes:count(),saldoCentavos:sum("saldoDevedorCentavos")}).get(),
-          cases.where("status","==","ACORDO_FORMALIZADO").count().get()
+        const [queue, agreements, proposals, caixasRecuperacao] = await Promise.all([
+          cases.where("saldoDevedorCentavos",">",0).orderBy("saldoDevedorCentavos").aggregate({clientes:count(),saldoCentavos:sum("saldoDevedorCentavos")}).get(),
+          cases.where("status","in",["ACORDO_FORMALIZADO","ACORDO_QUITADO"]).count().get(),
+          cases.where("propostaPendente","==",true).count().get(), recebimentos.accountBalances(actor.tenant)
         ]);
         const summary=queue.data();
         return { clientes:amount(summary.clientes,"Quantidade"), saldoCentavos:amount(summary.saldoCentavos,"Saldo da fila"),
-          propostas:null, efetivados:amount(agreements.data().count,"Acordos formalizados") };
+          propostas:amount(proposals.data().count,"Propostas em aberto"), efetivados:amount(agreements.data().count,"Acordos formalizados"),caixasRecuperacao };
       }
       const after = data.cursor ? id(data.cursor) : "";
       const busca = data.busca ?? "";
       const minimo = data.minimoCentavos ?? 0;
-      const parcelas = data.minimoParcelas ?? 0;
-      if ((data.cursor && !after) || typeof busca!=="string" || busca.length>100 ||
+      const parcelas = data.minimoParcelas ?? 0, etapa=data.etapa??"";
+      if (!["","A_NEGOCIAR","PROPOSTA","ACORDO","QUITADO"].includes(etapa) || (data.cursor && !after) || typeof busca!=="string" || busca.length>100 ||
           !Number.isSafeInteger(minimo) || minimo<0 || !Number.isSafeInteger(parcelas) || parcelas<0 || parcelas>LIMIT)
         fail("invalid-argument","Confira a busca, os filtros e a página.");
       const term=normalizedSearch(busca);
-      const filtered=Boolean(term || minimo || parcelas);
+      const filtered=Boolean(term || minimo || parcelas || etapa);
       const windowSize=filtered ? SEARCH_WINDOW : PAGE_SIZE;
       let q=cases.orderBy(admin.firestore.FieldPath.documentId());
       if (after) q=q.startAfter(after);
@@ -210,6 +276,8 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       for (const entry of result.docs.slice(0,windowSize)) {
         consumed++;
         const item=entry.data();
+        const current=item.status==="ACORDO_QUITADO"?"QUITADO":item.acordo?"ACORDO":item.propostaPendente===true?"PROPOSTA":"A_NEGOCIAR";
+        if(etapa&&etapa!==current)continue;
         if (term&&!normalizedSearch(item.clienteNome).includes(term)) continue;
         if (minimo&&item.saldoDevedorCentavos<minimo) continue;
         if (parcelas&&item.parcelasVencidas<parcelas) continue;

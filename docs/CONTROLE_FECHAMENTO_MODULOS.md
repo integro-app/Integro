@@ -946,3 +946,23 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Chromium desktop e Pixel 7 simulado: posição conferida; filtro de saldo aplicado e limpo; encaminhamento fictício confirmou um único caso, caixa intacto e nenhum pagamento criado. O print de produção mostra zero casos no total, mas não permite identificar a ação anterior. Nenhum cliente real foi consultado ou alterado.
 
 - Publicado somente no Hosting, com aceite do proprietário. GitHub Actions 50535508707; HTML e módulo conferidos. Nenhum registro de cliente foi consultado ou alterado.
+
+### 19/12/2026 — Recuperação de Crédito: negociação antes do acordo
+- Em homologação. Proposta tem valor em centavos, data e condições. Pode ser atualizada ou retirada com motivo. O acordo aceita a versão vigente, sem mudar silenciosamente os termos. Revisões ficam nos eventos do caso; comandos concorrentes não substituem propostas mais novas.
+- O painel conta propostas pendentes; filtro da fila combina etapa, busca, saldo e parcelas vencidas. As ações não notificam externamente nem registram dinheiro. Mantém o lembrete interno do acordo já publicado.
+- Dez integrações com Firebase Emulator e 34 regressões direcionadas aprovadas. Transição, reenvio, isolamento, saldo e caixa preservados com dados fictícios.
+- Pendente para operação completa: plano de parcelas de refinanciamento, baixa parcial/integral com idempotência e destino de recebimento da empresa, comprovante e estorno com histórico; validar cenários ponta a ponta. O encaminhamento anterior de cliente específico não foi confirmado. Este lote não regulariza registros históricos.
+- Chromium desktop e Pixel 7 simulado: registrar e retirar proposta, formalizar termos aceitos e filtrar por acordo. Caixa fictício R$400, saldo R$120 e nenhum pagamento criado.
+
+### 19/12/2026 — Recuperação de Crédito: cronograma e recebimentos
+- Candidato de homologação, ainda não publicado. Acordo pode gerar de 1 a 60 parcelas à vista, semanais, quinzenais ou mensais, com soma exata em centavos; mês curto ajusta o vencimento sem alterar o dia-base dos meses seguintes. Acordo legado exige cadastrar explicitamente o cronograma já aceito, sem migração em massa.
+- Baixa parcial ou integral de uma parcela, confirmação de dinheiro já recebido, comprovante interno e estorno motivado. Operações transacionais com chave de reenvio, isolamento por empresa e verificação da versão/rota. Saldo de vendas e parcelas de origem preservados; do acordo, o desconto só é reconhecido na quitação integral e o estorno recompõe os saldos.
+- Repasse ao caixa aberto do vendedor de origem gera ingresso operacional; estorno só debita caixa válido e aberto do mesmo dia, sem reescrever caixa fechado. O caixa próprio da Recuperação mantém saldo e movimentos privados por empresa. Sem destino confirmado, a baixa é bloqueada.
+- Antes de publicar: aguardar decisão do proprietário sobre criar Caixa Geral operacional separado, pois o indicador existente soma os caixas das equipes e não é destino de lançamento. O Financeiro Empresarial não é misturado ao operacional. Não alterar o cadastro do cliente relatado anteriormente nem reverter baixa real.
+- Chromium desktop e Pixel 7 simulado: proposta, calendário, baixa, comprovante, estorno e filtro percorridos com dados fictícios. As funções e o Hosting continuam inalterados em produção.
+- Evidência complementar: 13 testes de integração aprovados em emulador limpo (separado do navegador, para não misturar os lembretes das duas baterias); 1.062 testes gerais aprovados. Cenários cobriram caixa em R$400 → R$450 → R$400 com repasse e estorno, recebimento sem duplicar e bloqueio de estorno em caixa fechado.
+
+### 21/12/2026 — Recuperação de Crédito: fechamento com caixa próprio
+- Recorte aprovado: baixas novas somente no caixa próprio da Recuperação, quando selecionado na configuração da empresa. Sem caixa central, repasse ou troca automática de preferências; destinos indisponíveis não permitem baixa. O estorno usa a conta original, mesmo se a preferência mudar.
+- Firebase Emulator: 13 integrações passaram. Encaminhar não movimentou caixa; o caixa da Recuperação foi de R$0 a R$100 e voltou a R$0 com os estornos, sem duplicidade. O caixa do vendedor permaneceu em R$400; outra empresa não viu o saldo. As 1.062 verificações gerais passaram.
+- Sem migração ou alteração manual em dados de clientes. Este recorte não inclui a conciliação de um encaminhamento histórico específico nem habilita outros destinos.

@@ -2504,7 +2504,7 @@ body.integro-data-refreshing .section-card{
   #rcPanel .rc-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:10px 0 12px;align-items:end;}
   #rcPanel .rc-toolbar input,#rcPanel .rc-filters input,#rcPanel .rc-filters select{width:100%;min-width:0;}
   #rcPanel .rc-toolbar label,#rcPanel .rc-filters label{display:grid;gap:5px;min-width:0;}
-  #rcPanel .rc-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:10px;padding:12px;margin-bottom:14px;border:1px solid var(--line,#dbe4ef);border-radius:14px;align-items:end;}
+  #rcPanel .rc-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;padding:12px;margin-bottom:14px;border:1px solid var(--line,#dbe4ef);border-radius:14px;align-items:end;}
   #rcPanel .rc-case{align-self:start;}
   #rcPanel .rc-case-face{display:grid;gap:7px;cursor:pointer;list-style:none;border-radius:6px;}
   #rcPanel .rc-case-face::-webkit-details-marker{display:none;}
@@ -2523,6 +2523,11 @@ body.integro-data-refreshing .section-card{
   #rcPanel .rc-dialog p{margin:.35em 0;}
   #rcPanel .rc-dialog [data-message]:empty{display:none;}
   #rcPanel .rc-dialog form,#rcPanel .rc-dialog label{display:grid;gap:8px;min-width:0;}
+  #rcPanel [data-plan]{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  #rcPanel .rc-plan-list{padding-inline-start:22px;margin:.5em 0;line-height:1.5;}
+  #rcPanel .rc-receipt{padding:8px 0;border-bottom:1px solid var(--line,#dbe4ef);}
+  #rcPanel .rc-dialog .rc-paid-confirm{display:flex;align-items:center;}
+  #rcPanel .rc-dialog .rc-paid-confirm input{width:auto;flex:none;}
   #rcPanel .rc-dialog input,#rcPanel .rc-dialog textarea{box-sizing:border-box;min-width:0;width:100%;}
   #rcPanel .rc-case-meta{font-size:13px;color:#526780;}
   #rcPanel .rc-case-value{font-weight:850;}
@@ -2977,6 +2982,7 @@ body.integro-data-refreshing .section-card{
                 <div class="clientes-kpi-content"><small>Acordos formalizados</small><strong id="rcAgreements">—</strong><span id="rcAgreementsHint">Registro ainda não disponível</span></div>
               </article>
             </div>
+            <p id="rcRecoveryBalances" class="rc-case-meta" aria-live="polite"></p>
             <details id="rcForward">
               <summary>Encaminhar inadimplente</summary>
             <form id="rcForm" class="integro-shared-surface">
@@ -3003,6 +3009,7 @@ body.integro-data-refreshing .section-card{
                 <div class="rc-filters" id="rcFilters" hidden>
                   <label for="rcMin">Saldo em aberto a partir de (R$)<input id="rcMin" inputmode="decimal" type="text" maxlength="16" placeholder="0,00"></label>
                   <label for="rcParcelFilter">Parcelas vencidas<select id="rcParcelFilter"><option value="0">Qualquer quantidade</option><option value="2">2 ou mais</option><option value="3">3 ou mais</option><option value="5">5 ou mais</option></select></label>
+                  <label for="rcStage">Etapa<select id="rcStage"><option value="">Todas as etapas</option><option value="A_NEGOCIAR">A negociar</option><option value="PROPOSTA">Proposta em aberto</option><option value="ACORDO">Acordo formalizado</option><option value="QUITADO">Acordo quitado</option></select></label>
                   <button class="ghost-btn" id="rcClearFilters" type="button">Limpar filtros</button>
                 </div>
               </form>
@@ -3408,7 +3415,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/clientes-importacao-ui.js?v=20260729-1"></script>
   <script src="js/services/indicacoes-service.js?v=20260813-leads-v25-1&build=20261101-ui-october-safe2"></script>
   <script src="js/services/chat-service.js?v=20261105-chat-history-v2"></script>
-  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261219"></script>
+  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261221"></script>
   <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216"></script>
   <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1&query=20261213-paginacao-v1&reconciliacao=20261214-historico2&caixa=20261216-1"></script>
   <script src="js/services/movement-view-service.js?v=20260805-dashboard-caixa-v8"></script>
@@ -22881,7 +22888,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   setTimeout(aplicarPadrao, 2800);
 })();
 </script>
-  <script src="js/configuracoes-master-local.js?v=20260805-producao-otimizada1&fix=20261104-tenant-v1&abas=20261124&periodo=20261216-1&session30=20261216&destinos=20261219"></script>
+  <script src="js/configuracoes-master-local.js?v=20260805-producao-otimizada1&fix=20261104-tenant-v1&abas=20261124&periodo=20261216-1&session30=20261216&destinos=20261221"></script>
 
 
 
@@ -25817,7 +25824,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261219-busca-mobile"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261221-caixa-proprio"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&fechamento=20261217"></script>
   <script id="integro-caixas-premium-bridge">
   (function(){
