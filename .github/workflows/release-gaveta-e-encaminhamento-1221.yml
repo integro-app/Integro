@@ -1,0 +1,100 @@
+name: Publicar gaveta de recebimento e encaminhamento
+on:
+  push:
+    branches: [release/gaveta-e-encaminhamento-1221-deploy]
+    paths: [.github/workflows/release-gaveta-e-encaminhamento-1221.yml]
+permissions:
+  contents: read
+concurrency:
+  group: integro-clientes-functions
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    env:
+      CI: 'true'
+      PROJECT: integro-novo
+      REGION: southamerica-east1
+      BASE_SHA: d08ae277b8aecb4d5c602ef3ac7949af7c463aa8
+      APPROVED_SHA: 6ad1c87f24f3fdfd253b3edc4a5a36190af48f08
+      FUNCTIONS: transferirResponsabilidadeV27 corrigirBaixaCobrancaOperacional
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 5
+      - name: Conferir versão e escopo
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
+          test "$(git rev-parse "$APPROVED_SHA^^")" = "$BASE_SHA"
+          test "$(git diff --name-only "$APPROVED_SHA" HEAD)" = .github/workflows/release-gaveta-e-encaminhamento-1221.yml
+          test "$(git rev-parse "$APPROVED_SHA^{tree}")" = e9ce1f5ad4534aed0d82ef523a63435bd9984cbc
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Revalidar recebimento, encaminhamento e fechamento em emuladores
+        run: |
+          set -euo pipefail
+          npm ci
+          npm ci --prefix functions
+          npm run verify
+          npx --no-install firebase emulators:exec --project integro-novo --only auth,firestore "node --test tests/master-local-recebimento-emulator.integration.test.js tests/recuperacao-credito-emulator.integration.test.js"
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Mover credencial temporária para fora da raiz pública
+        run: |
+          set -euo pipefail
+          auth_file="$(mktemp "$RUNNER_TEMP/integro-firebase-XXXXXX.json")"
+          mv "$GOOGLE_APPLICATION_CREDENTIALS" "$auth_file"
+          chmod 600 "$auth_file"
+          printf '%s\n' "GOOGLE_APPLICATION_CREDENTIALS=$auth_file" "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$auth_file" "GOOGLE_GHA_CREDS_PATH=$auth_file" >> "$GITHUB_ENV"
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Publicar e confirmar somente as duas funções existentes
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+          work="$(mktemp -d "$RUNNER_TEMP/funcoes-XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          describe() { gcloud functions describe "$1" --project="$PROJECT" --region="$REGION" --format=json; }
+          scope=""
+          for f in $FUNCTIONS; do
+            describe "$f" > "$work/$f.before"
+            scope="${scope:+$scope,}functions:$f"
+          done
+          npx --no-install firebase deploy --only "$scope" --project "$PROJECT" --non-interactive
+          for f in $FUNCTIONS; do
+            describe "$f" > "$work/$f.after"
+            node -e 'const fs=require("node:fs");const [a,b]=process.argv.slice(1,3).map(p=>JSON.parse(fs.readFileSync(p)));if(b.name!==a.name||b.entryPoint!==process.argv[3]||b.status!=="ACTIVE"||!b.versionId||a.versionId===b.versionId)process.exit(1);console.log("CONFIRMADO: "+b.entryPoint+" ACTIVE versão "+b.versionId);' "$work/$f.before" "$work/$f.after" "$f"
+          done
+      - name: Publicar somente o site após o servidor
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+          npx --no-install firebase deploy --only hosting --project "$PROJECT" --non-interactive
+      - name: Conferir os três arquivos do site oficial
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          trap 'rm -f "$out"' EXIT
+          for p in master-local.html js/modules/cliente-gaveta-recebimento.js css/cliente-gaveta-recebimento.css; do
+            expected="$(git rev-parse "$APPROVED_SHA:$p")"
+            for attempt in 1 2 3 4; do
+              if curl -fsS --max-time 18 -H 'Cache-Control: no-cache' "https://integro-novo.web.app/$p?release=$APPROVED_SHA-$attempt" -o "$out" &&
+                test "$(git hash-object "$out")" = "$expected"; then
+                echo "SITE CONFIRMADO: $p $expected"
+                break
+              fi
+              if test "$attempt" = 4; then exit 1; fi
+              sleep 5
+            done
+          done
+      - name: Limpar credencial temporária
+        if: always()
+        run: |
+          case "${GOOGLE_APPLICATION_CREDENTIALS:-}" in
+            "$RUNNER_TEMP"/integro-firebase-*.json) rm -f -- "$GOOGLE_APPLICATION_CREDENTIALS";;
+          esac
