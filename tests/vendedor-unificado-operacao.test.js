@@ -714,3 +714,14 @@ test("registro de não pagamento atualiza o histórico sem reaproveitar cache an
   assert.deepEqual(historico,[visita]);
   assert.match(unificado,/agendarRefreshOperacaoVendedor\(\{ render: "cobrancas", atualizarHistorico: true \}\)/);
 });
+
+
+test("pós-venda não reabre Vendas depois que o vendedor segue para Cobranças", () => {
+  const bloco = unificado.slice(unificado.indexOf("async function confirmarNovaVenda()"), unificado.indexOf("async function abrirLeadsRecebidosVendedor("));
+  const abrirVendas = bloco.indexOf('abrirAba("vendas")');
+  const leitura = bloco.indexOf("await carregarVendaConfirmadaServidor");
+  assert.ok(abrirVendas > 0 && leitura > abrirVendas);
+  assert.equal((bloco.match(/abrirAba\("vendas"\)/g) || []).length, 1);
+  assert.doesNotMatch(bloco.slice(leitura), /trocarTela|abrirAba|setTimeout/);
+  assert.match(bloco.slice(leitura), /agendarRefreshOperacaoVendedor/);
+});

@@ -3019,8 +3019,12 @@
         UIHelpers?.alerta?.("Venda enviada para análise do Supervisor/Gerente. Você será avisado quando houver uma decisão.");
         return;
       }
-      // Não cria card otimista: lê o documento REAL devolvido pela transação
-      // e injeta a venda oficial no estado antes de exibir a aba do vendedor.
+      // Selecionar Vendas uma vez, antes da leitura assíncrona: se o vendedor
+      // seguir para Cobranças, a confirmação não pode trocar a aba de volta.
+      const itemOperacao = document.querySelector('#sidebar [data-modulo="operacao"], #sidebar [data-modulo="cobrancas"]');
+      window.trocarTela?.("cobrancas", itemOperacao || null);
+      abrirAba("vendas");
+      // A lista exibe somente documentos confirmados pela transação.
       let vendaVisivel = false;
       const vendaConfirmadaId = texto(resultadoVenda?.vendaId || resultadoVenda?.id);
       if (vendaConfirmadaId) {
@@ -3031,9 +3035,6 @@
       }
       // Força o refresh da carteira sem depender de cache de vendas anterior.
       agendarRefreshOperacaoVendedor({ render: "vendas" });
-      const itemOperacao = document.querySelector('#sidebar [data-modulo="operacao"], #sidebar [data-modulo="cobrancas"]');
-      window.trocarTela?.("cobrancas", itemOperacao || null);
-      setTimeout(() => { abrirAba("vendas"); renderVendasDia(); }, 80);
       UIHelpers?.alerta?.(vendaVisivel ? "Venda registrada e incluída nas vendas de hoje."
         : "Venda registrada. Atualizando a lista de hoje diretamente do Firebase.");
     } catch (erro) {

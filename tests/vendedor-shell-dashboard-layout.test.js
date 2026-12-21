@@ -12,6 +12,8 @@ test("Vendedor: shell desktop usa a MESMA variável para rail e conteúdo",()=>{
   assert.match(css,/--seller-rail-width:268px/);
   assert.match(css,/--seller-rail-width:78px/);
   assert.match(css,/integro-desktop-nav-compact/);
+  assert.match(css,/integro-desktop-nav-ready\s*\{\s*--seller-rail-width:var\(--integro-desktop-rail-width,268px\)/);
+  assert.match(css,/:not\(\.integro-desktop-nav-ready\):has\(\.layout > aside#sidebar\.sidebar\.collapsed\)/);
   assert.match(css,/:has\(\.layout > aside#sidebar\.sidebar\.collapsed\)/);
   assert.match(css,/\.layout > aside#sidebar\.sidebar/);
   assert.match(css,/width:var\(--seller-rail-width\)!important/);
@@ -64,7 +66,7 @@ test("Vendedor: correção não modifica regras, cálculos ou shell de outros pe
   assert.ok(css.includes(source));
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/firebase|firestore|cole[cç][aã]o\s*=|balance\s*=/i);
   assert.match(nav,/if \(body\.dataset\.integroPage === "master-local"/);
-  assert.match(nav,/sellerStyle\.href = "css\/integro-vendedor-shell-dashboard\.css\?v=20261120-shell1&scroll=20261126"/);
+  assert.match(nav,/sellerStyle\.href = "css\/integro-vendedor-shell-dashboard\.css\?v=20261120-shell1&scroll=20261126&rail=20261221"/);
   assert.match(read("master-local.html"),/integro-mobile-navigation\.js\?[^"]*&seller=20261126-rolagem/);
   assert.match(nav,/sellerStyle\.id = "integroSellerShellCss"/);
   assert.match(desktop,/body\.classList\.toggle\("integro-desktop-nav-compact", compact\)/);

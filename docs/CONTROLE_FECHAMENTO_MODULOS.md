@@ -974,3 +974,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Master Local abre caixa de R$500 uma vez; venda de R$100 a 20% cria quatro parcelas, caixa de R$400 e carteira de R$120. Baixa de R$30 resulta em R$430 no caixa e R$90 na carteira, sem duplicidade. A conferência vencida e o fechamento a R$429,99 sem justificativa são recusados; R$430 fecha com histórico, e não é possível entrar novamente com caixa fechado.
 - Master Local, Gerente e Financeiro conferem o caixa da empresa. Supervisor de outra equipe, Auditor sem acesso a este caixa operacional e Master Local de outra empresa são bloqueados nessa função. Supervisor autorizado, com motivo, registra pendência como não paga, sem recebimento, visita ou alteração de dívida.
 - Executar com `npm run test:ciclo-operacional`. A bateria foi incluída na auditoria automatizada. Esta etapa não muda o sistema publicado, não usa dados reais e não substitui testar a interface em dispositivos físicos.
+
+### 21/12/2026 — Operação do vendedor pela interface: desktop e celular simulado
+- Corrigido em homologação: no desktop, o menu lateral podia cobrir a aba Cobranças quando a classe de menu legado reaparecia. Conteúdo e menu usam agora a mesma medida do menu atual; o modo legado continua como fallback, sem alterações no drawer móvel.
+- Corrigido no pós-venda: a atualização dos dados não força de volta a aba Vendas depois de o vendedor selecionar Cobranças; a seleção inicial acontece uma vez, sem temporizador.
+- Chromium desktop (1440 px) e Pixel 7 simulado passaram pelo login, venda de R$100 (carteira de R$120), cobrança de R$30 (carteira R$90 e caixa R$430), bloqueio de fechamento em R$429,99, fechamento em R$430 e retorno ao login. Operações em Auth/Firestore emulados; nenhum dado de produção consultado ou alterado.
+- 1.063 verificações gerais aprovadas. Sem deploy. Ainda não substitui teste em Android/iPhone físicos nem homologação comercial e de assinaturas.

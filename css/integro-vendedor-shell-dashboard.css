@@ -7,10 +7,13 @@
   html body[data-integro-page="master-local"].perfil-vendedor {
     --seller-rail-width:268px;
   }
-  /* Compactador atual (body) e compacto legado (.collapsed) são equivalentes.
-     A classe antiga deixava ícones de 78px dentro de um sidebar de ~290px. */
+  /* No shell moderno, trilho e conteúdo seguem a mesma largura. O JS legado
+     pode repor .collapsed após navegar; essa classe só decide no fallback. */
+  html body[data-integro-page="master-local"].perfil-vendedor.integro-desktop-nav-ready {
+    --seller-rail-width:var(--integro-desktop-rail-width,268px);
+  }
   html body[data-integro-page="master-local"].perfil-vendedor.integro-desktop-nav-compact,
-  html body[data-integro-page="master-local"].perfil-vendedor:has(.layout > aside#sidebar.sidebar.collapsed) {
+  html body[data-integro-page="master-local"].perfil-vendedor:not(.integro-desktop-nav-ready):has(.layout > aside#sidebar.sidebar.collapsed) {
     --seller-rail-width:78px;
   }
   /* Se o mecanismo antigo ocultar a sidebar totalmente sem a navegação nova. */
