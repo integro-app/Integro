@@ -20,9 +20,10 @@
     modal.setAttribute("role","dialog");
     modal.setAttribute("aria-modal","true");
     modal.setAttribute("aria-labelledby","primeiroAcessoTitulo");
-    modal.style.cssText = "position:fixed;inset:0;z-index:30000;background:rgba(3,11,24,.90);padding:18px;display:flex;align-items:center;justify-content:center;overflow-y:auto";
+    // Em telas baixas, centralizar pelo flex faria o topo ficar fora da área rolável.
+    modal.style.cssText = "position:fixed;inset:0;z-index:30000;background:rgba(3,11,24,.90);padding:18px;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;overscroll-behavior:contain";
     modal.innerHTML = [
-      '<form id="primeiroAcessoForm" autocomplete="off" style="background:#fff;color:#162031;border-radius:20px;padding:27px;width:min(100%,440px);box-shadow:0 20px 80px #0006">',
+      '<form id="primeiroAcessoForm" autocomplete="off" style="background:#fff;color:#162031;border-radius:20px;padding:27px;width:min(100%,440px);margin-block:auto;flex:0 0 auto;box-shadow:0 20px 80px #0006">',
       '<h2 id="primeiroAcessoTitulo" style="font-size:22px;margin:0 0 10px">Defina sua senha definitiva</h2>',
       '<p style="font-size:14px;color:#475569;line-height:1.5;margin:0 0 14px">Primeiro acesso ao ÍNTEGRO. Troque a senha provisória antes de abrir os módulos.</p>',
       '<p id="primeiroAcessoEmail" style="overflow-wrap:anywhere;font-weight:700;margin-bottom:15px"></p>',

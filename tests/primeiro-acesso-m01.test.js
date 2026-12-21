@@ -105,3 +105,11 @@ test("M01: credenciais temporárias só aparecem na criação e nunca são persi
   assert.doesNotMatch(globalOnboarding,/senhaProvisoria: senha, criadoEm/);
   assert.doesNotMatch(globalManagement,/tx\.set\(.+senhaProvisoria/);
 });
+
+
+test("primeiro acesso mantém o topo e as ações alcançáveis em telas baixas",()=>{
+  const js=read("js/primeiro-acesso.js"),portal=read("index.html");
+  assert.match(js,/align-items:flex-start;justify-content:center;overflow-y:auto/);
+  assert.match(js,/id="primeiroAcessoForm"[^>]+margin-block:auto;flex:0 0 auto/);
+  assert.match(portal,/js\/primeiro-acesso\.js\?[^"]*viewport=20261221/);
+});

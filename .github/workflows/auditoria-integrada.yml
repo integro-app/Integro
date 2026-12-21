@@ -81,6 +81,8 @@ jobs:
       - run: npm ci
       - run: npm --prefix functions ci
       - run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 --test-timeout=60000 tests/clientes-emulator.integration.test.js"
+      - name: Primeiro acesso da empresa em projeto fictício
+        run: npm run test:primeira-empresa
   vendas:
     name: Integracao Vendas e Financeiro
     runs-on: ubuntu-latest

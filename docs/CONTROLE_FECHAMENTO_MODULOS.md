@@ -980,3 +980,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Corrigido no pós-venda: a atualização dos dados não força de volta a aba Vendas depois de o vendedor selecionar Cobranças; a seleção inicial acontece uma vez, sem temporizador.
 - Chromium desktop (1440 px) e Pixel 7 simulado passaram pelo login, venda de R$100 (carteira de R$120), cobrança de R$30 (carteira R$90 e caixa R$430), bloqueio de fechamento em R$429,99, fechamento em R$430 e retorno ao login. Operações em Auth/Firestore emulados; nenhum dado de produção consultado ou alterado.
 - 1.063 verificações gerais aprovadas. Sem deploy. Ainda não substitui teste em Android/iPhone físicos nem homologação comercial e de assinaturas.
+
+### 21/12/2026 — M01: entrada da primeira empresa para o piloto
+- Cadastro PF/PJ, unicidade de CPF/CNPJ, provisionamento de Master Local, senha provisória exibida uma vez, troca obrigatória e novo login validados em Auth/Firestore emulados. O Master Local liberado leu apenas sua empresa; empresa bloqueada não operou nem concluiu primeiro acesso. Reativação da empresa não dispensou a troca ainda pendente.
+- Corrigida a área rolável do formulário de troca de senha em telas baixas. Na reprodução Chromium 390 × 320, antes o topo estava a −134 px e não era alcançável; com a correção ficou a 18 px e todas as ações puderam ser alcançadas. O caminho de troca e novo login funcionou em desktop e Pixel 7 simulado.
+- `npm run test:primeira-empresa` adiciona o fluxo de ponta a ponta à auditoria, usando um projeto fictício; 1.064 verificações gerais aprovadas. Sem publicação, envio de e-mail, escolha de provedor ou dados reais.
+- Para o piloto, ainda é necessário validar a configuração inicial pelo Master Local (equipe, usuário, permissão e primeiro caixa), além de revisar em aparelhos físicos. Assinaturas continuam fora deste lote.
