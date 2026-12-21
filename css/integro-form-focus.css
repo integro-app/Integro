@@ -1,0 +1,37 @@
+/* Camada de formulários compartilhada. Não altera a geometria ao ganhar foco. */
+:root {
+  --integro-field-amber: #ffb52e;
+  --integro-field-orange: #ad4b00;
+  --integro-field-halo: rgb(255 155 24 / 20%);
+}
+:is(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="number"], [type="search"], [type="tel"], [type="url"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, select):not(:disabled):not([readonly]) {
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+  scroll-margin-block: 16px;
+}
+html body :is(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="number"], [type="search"], [type="tel"], [type="url"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, select):not(:disabled):not([readonly]):focus {
+  outline: 2px solid var(--integro-field-orange) !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 4px var(--integro-field-halo);
+}
+html body :is(input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="number"], [type="search"], [type="tel"], [type="url"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]), textarea, select):not(:disabled):not([readonly]):not([aria-invalid="true"]):not(:user-invalid):focus {
+  border-color: var(--integro-field-amber);
+}
+body:has(.login-page) {
+  --integro-field-orange: #ffb52e;
+  --integro-field-halo: rgb(255 155 24 / 24%);
+}
+@media (max-width: 760px) {
+  body:has(.login-page) .login-card label { font-size: 12px; }
+  body:has(.login-page) .login-card .input { font-size: 16px; }
+  html[data-integro-keyboard-open] body:has(.login-page) {
+    padding-bottom: calc(24px + var(--integro-keyboard-inset, 0px));
+  }
+}
+html[data-integro-keyboard-open] #integroPrimeiroAcesso {
+  top: var(--integro-keyboard-top) !important;
+  bottom: auto !important;
+  height: var(--integro-keyboard-height) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html body :is(input, textarea, select) { transition: none !important; }
+}

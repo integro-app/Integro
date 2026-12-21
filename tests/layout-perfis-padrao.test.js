@@ -180,3 +180,52 @@ test("Layout: componentes internos compartilham tokens sem liberar filtros ocult
   assert.doesNotMatch(css,/(?:^|\n)\s*(?:\.panel-head|\.panel|\.filters|\.toolbar)\s*\{/,
     "as regras não podem atingir módulos aprovados que não optaram pelo padrão");
 });
+
+test("Formulários: camada de foco e teclado entra uma vez nas nove telas", () => {
+  for (const nome of [...perfisPendentes, ...referenciasPreservadas]) {
+    const html = ler(nome);
+    assert.equal((html.match(/integro-form-focus\.css/g) || []).length, 1, nome);
+    assert.equal((html.match(/integro-field-viewport\.js/g) || []).length, 1, nome);
+    assert.match(html, /<script defer src="js\/integro-field-viewport\.js\?/);
+  }
+});
+
+test("Teclado: compensa apenas um campo móvel encoberto e limpa o estado ao fechar", () => {
+  let top = 410, matches = true, scrolled = 0;
+  const callbacks = [], events = {};
+  const attrs = new Set(), vars = new Map();
+  const root = {
+    clientWidth: 390,
+    toggleAttribute: (name, enabled) => enabled ? attrs.add(name) : attrs.delete(name),
+    removeAttribute: name => attrs.delete(name),
+    style: { setProperty: (name, value) => vars.set(name, value), removeProperty: name => vars.delete(name) },
+  };
+  const field = {
+    parentElement: root, matches: selector => !selector.startsWith(":disabled"),
+    getBoundingClientRect: () => ({ top, bottom: top+44, height: 44, width: 220 }),
+    scrollIntoView() {},
+  };
+  const visualViewport = { height: 780, scale: 1, offsetTop: 0, addEventListener: (name, fn) => { events[name]=fn; } };
+  const window = {
+    visualViewport, innerHeight: 780, matchMedia: () => ({ get matches() { return matches; } }), addEventListener() {},
+    requestAnimationFrame: fn => callbacks.push(fn), scrollBy: ({top: dy}) => { scrolled += dy; top -= dy; }
+  };
+  vm.runInNewContext(ler("js/integro-field-viewport.js"), {
+    window, document: { documentElement: root, activeElement: field, addEventListener() {} }
+  });
+  callbacks.shift()();
+  assert.equal(scrolled, 0);
+  visualViewport.height = 300;
+  events.resize(); callbacks.shift()();
+  assert.equal(top+44, 284);
+  assert.equal(vars.get("--integro-keyboard-inset"), "480px");
+  assert.ok(attrs.has("data-integro-keyboard-open"));
+  events.resize(); callbacks.shift()();
+  assert.equal(scrolled, 170, "campo já visível não deve deslocar novamente");
+  visualViewport.height = 780;
+  events.resize(); callbacks.shift()();
+  assert.equal(attrs.size + vars.size, 0);
+  matches = false; visualViewport.height = 300;
+  events.resize(); callbacks.shift()();
+  assert.equal(scrolled, 170, "desktop não deve ser reposicionado");
+});

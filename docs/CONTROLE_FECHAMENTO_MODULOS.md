@@ -1023,3 +1023,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 21/12/2026 — M12: vínculo do ingresso direto no diagnóstico de caixa
 - O diagnóstico buscava uma solicitação para todo ingresso. O fluxo de lançamento direto gera trilha de criação própria, não uma solicitação. Agora um lançamento direto só deixa de ser órfão se houver um evento correspondente da mesma empresa e caixa, com autor, data, valor e variação de saldo compatíveis. Solicitações sem origem, registros divergentes, ambíguos e consultas incompletas continuam sinalizados.
 - Consulta somente leitura, limitada ao caixa e à empresa. Nenhum ajuste de saldo, reprocessamento, mudança de Rules, função ou cadastro. A comprovação é de coerência dos registros consultados, não uma certificação bancária ou regularização de lançamentos antigos.
+
+### 21/12/2026 — Interface comercial: formulários e teclado (etapa 1)
+- Homologação: os nove pontos de entrada carregam uma camada visual compartilhada para foco amarelo-laranja, com transição curta e respeito à preferência de movimento reduzido. A borda de validação existente não é substituída em campos inválidos. No login móvel, rótulos ficam maiores e campos usam fonte de 16 px.
+- Compensação de teclado usa a área visível no celular e só desloca um campo editável se estiver encoberto. O primeiro acesso passa a usar a área acima do teclado quando aberto. A camada não muda valores, submits, IDs, permissões nem cálculos.
+- Sem publicação. Não equivale a certificar todos os módulos visualmente. Próxima revisão por tela: alinhamento e hierarquia de cabeçalhos, filtros, tabelas e cards nos painéis operacionais, além da checagem do teclado real no Android e iPhone.
