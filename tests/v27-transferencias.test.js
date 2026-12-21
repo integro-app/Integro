@@ -207,6 +207,11 @@ test("supervisor solicita, gestor decide e só então o cliente muda de carteira
   assert.equal(app.linhas("notificacoes").length, 2);
   await app.service.decidir({ solicitacaoId: pending.solicitacaoId, decisao: "APROVAR" }, app.ctx);
   assert.equal(app.dados.get("clientes_operacionais/cliente-1").vendedorAuthUid, "destino");
+  const notices=app.linhas("notificacoes").map(([,n])=>[n.destinatarioAuthUid,n.tipo]);
+  assert.ok(notices.some(([uid,tipo])=>uid==="origem"&&tipo==="TRANSFERENCIA_REALIZADA"));
+  assert.ok(notices.some(([uid,tipo])=>uid==="destino"&&tipo==="TRANSFERENCIA_RECEBIDA"));
+  assert.ok(notices.some(([uid,tipo])=>uid==="supervisor"&&tipo==="TRANSFERENCIA_APROVAR"));
+  assert.equal(notices.length,5);
 });
 
 test("redistribuição de lead devolvido sem origem reabre atendimento sem alterar saldo", async () => {

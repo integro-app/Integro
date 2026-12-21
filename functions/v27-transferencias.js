@@ -172,10 +172,19 @@ function criarTransferenciasV27({admin,functions,db}){
         mensagem: decision === "APROVAR" ? "A transferência solicitada foi executada." : "Transferência rejeitada: " + reason,
         entidadeTipo: "SOLICITACAO_TRANSFERENCIA", entidadeId: id
       }, tx);
-      if (decision === "APROVAR") notify(req.destinoAuthUid, tenant, id + "_dest", {
-        tipo: "TRANSFERENCIA_RECEBIDA", titulo: "Transferido para você",
-        mensagem: "Um cliente foi transferido para sua carteira.", entidadeId: req.itemId
-      }, tx);
+      if (decision === "APROVAR") {
+        notify(req.destinoAuthUid, tenant, id + "_dest", {
+          tipo: "TRANSFERENCIA_RECEBIDA", titulo: "Transferido para você",
+          mensagem: "Um cliente foi transferido para sua carteira.", entidadeId: req.itemId
+        }, tx);
+        const origemUid = text(source?.authUid || source?.id);
+        if (origemUid && origemUid !== text(req.destinoAuthUid) && origemUid !== text(req.solicitanteAuthUid)) {
+          notify(origemUid, tenant, id + "_source", {
+            tipo: "TRANSFERENCIA_REALIZADA", titulo: "Responsabilidade transferida",
+            mensagem: "Um cliente saiu da sua carteira após aprovação da transferência.", entidadeId: req.itemId
+          }, tx);
+        }
+      }
       return { ok: true, status };
     });
   }

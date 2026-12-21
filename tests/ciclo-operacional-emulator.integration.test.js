@@ -212,3 +212,63 @@ test("Aberturas concorrentes não duplicam caixas e jornada encerrada não admit
   assert.equal(jornadas.size, 1);
   assert.equal(jornadas.docs[0].get("dataOperacional"), isoDay);
 });
+
+test("supervisor solicita transferência de venda ativa; aprovação avisa as duas pontas e preserva caixa e autoria", async () => {
+  const origemEquipe = "qa-transferencia-origem", destinoEquipe = "qa-transferencia-destino";
+  const [origemLogin, destinoLogin, supervisorLogin, master] = await Promise.all([
+    vendedorLocal("transferencia-origem", origemEquipe),
+    vendedorLocal("transferencia-destino", destinoEquipe),
+    vendedorLocal("transferencia-supervisor", origemEquipe),
+    credencial("master.local.a@homologacao.integro.test").then(login => session(login, true))
+  ]);
+  await doc("usuarios",supervisorLogin.localId).update({tipoUsuario:"supervisor",cargoChave:"supervisor"});
+  await Promise.all([origemEquipe,destinoEquipe].map(id=>doc("equipes",id).set({
+    id,clientePlataformaId:tenant,nome:id,status:"ATIVA",ativo:true,supervisorId:supervisorLogin.localId
+  })));
+  const supervisor=await session(supervisorLogin);
+  const abrir=(login,saldo)=>call("abrirCaixaOperacional",{
+    vendedorId:login.localId,dataOperacional:isoDay,valorInicialCentavos:saldo
+  },master.token);
+  const [caixaA,caixaB]=await Promise.all([abrir(origemLogin,50000),abrir(destinoLogin,20000)]);
+  const [origem,destino]=await Promise.all([session(origemLogin),session(destinoLogin)]);
+  const clienteId="qa-cliente-transferencia";
+  await criarCliente(origem.uid,origemEquipe,clienteId,"12345678908");
+  const vendaCriada=await call("registrarVendaOperacional",venda(caixaA.caixaId,clienteId),origem.token);
+  const clienteRef=doc("clientes_operacionais",clienteId);
+  const vendaRef=doc("vendas",vendaCriada.vendaId);
+  const caixaARef=doc("caixas",caixaA.caixaId),caixaBRef=doc("caixas",caixaB.caixaId);
+  const vendaAntes=(await vendaRef.get()).data();
+  assert.equal(vendaAntes.saldoDevedorCentavos,12000);
+
+  const pendente=await call("transferirResponsabilidadeV27",{
+    tipo:"CLIENTE",itemId:clienteId,destinoAuthUid:destino.uid,motivo:"Redistribuir carteira no piloto",operacaoId:"transferencia-qa-operacional"
+  },supervisor.token);
+  assert.ok(pendente.pendente);
+  assert.equal((await clienteRef.get()).get("vendedorAuthUid"),origem.uid);
+
+  const entrada={solicitacaoId:pendente.solicitacaoId,decisao:"APROVAR"};
+  const decisao=await call("decidirTransferenciaClienteV27",entrada,master.token);
+  assert.equal(decisao.status,"APROVADA");
+  const cliente=(await clienteRef.get()).data();
+  assert.equal(cliente.vendedorAuthUid,destino.uid);
+  assert.equal(cliente.equipeId,destinoEquipe);
+  assert.equal(cliente.saldoDevedorCentavos,12000);
+  assert.equal(cliente.transferidoDeAuthUid,origem.uid);
+  assert.deepEqual((await vendaRef.get()).data(),vendaAntes);
+  assert.equal((await caixaARef.get()).get("saldoAtualCentavos"),40000);
+  assert.equal((await caixaBRef.get()).get("saldoAtualCentavos"),20000);
+
+  assert.equal((await call("decidirTransferenciaClienteV27",entrada,master.token)).jaProcessada,true);
+  const avisos=await db.collection("notificacoes").where("entidadeId","==",clienteId).get();
+  assert.deepEqual(avisos.docs.map(x=>[x.get("destinatarioAuthUid"),x.get("tipo")]).sort(),
+    [[origem.uid,"TRANSFERENCIA_REALIZADA"],[destino.uid,"TRANSFERENCIA_RECEBIDA"]].sort());
+  const trilha=await db.collection("logs").where("solicitacaoId","==",pendente.solicitacaoId).get();
+  assert.equal(trilha.docs.filter(x=>x.get("tipoAcao")==="TRANSFERENCIA_APROVAR").length,1);
+
+  const [conferenciaA,conferenciaB]=await Promise.all([
+    call("conferirCaixaOperacional",{caixaId:caixaA.caixaId},origem.token),
+    call("conferirCaixaOperacional",{caixaId:caixaB.caixaId},destino.token)
+  ]);
+  assert.equal(conferenciaA.carteiraFinalCentavos,0);
+  assert.equal(conferenciaB.carteiraFinalCentavos,12000);
+});
