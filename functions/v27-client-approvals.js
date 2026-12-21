@@ -126,7 +126,11 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
   // não concede acesso; o servidor refaz a checagem dentro da transação.
   async function cadastrarCliente(dadosRecebidos, ctx) {
     const { uid, usuario, tenantId } = await sessao(ctx);
-    if (papel(usuario) !== "VENDEDOR") erro("permission-denied", "Cadastro desta operação exige perfil vendedor.");
+    // Contas recém-provisionadas guardam o tipo da conta e o cargo operacional separadamente.
+    const vendedorProvisionado = normalizar(usuario.tipoUsuario) === "USUARIO_CLIENTE" &&
+      normalizar(usuario.cargoChave) === "VENDEDOR" && texto(usuario.authUid) === uid;
+    if (papel(usuario) !== "VENDEDOR" && !vendedorProvisionado)
+      erro("permission-denied", "Cadastro desta operação exige perfil vendedor.");
     const entrada = dadosRecebidos?.dados || {};
     const documento = documentoFiscal(entrada.documento);
     const nome = limparCampo(entrada.nome || entrada.nomeCompleto, 180);

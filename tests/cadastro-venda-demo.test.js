@@ -240,3 +240,15 @@ test("telas comerciais exigem consulta e mostram simulação; caixa permanece tr
   assert.match(indice,/CADASTRAR_CLIENTE_OPERACIONAL_V27/);
   assert.match(indice,/protegerSessao\(aprovacoesClientesV27\.cadastrarCliente\)/);
 });
+
+test("vendedor recém-provisionado cadastra cliente usando cargo do perfil autenticado", async () => {
+  const recem = {...usuario,authUid:"u",tipoUsuario:"usuario_cliente",cargoChave:"vendedor"};
+  const dados = {dados:{documento:cpf,nome:"Cliente do piloto",telefonePrincipal:"11999998888"}};
+  const db=mockDB({"usuarios/u":recem});
+  assert.equal((await contexto(db).cadastrarCliente(dados,{auth:{uid:"u"}})).ok,true);
+  for (const perfil of [{...recem,cargoChave:"supervisor"},{...recem,tipoUsuario:"master_global"},{...recem,authUid:"outro"}]) {
+    const outraSessao=mockDB({"usuarios/u":perfil});
+    await assert.rejects(contexto(outraSessao).cadastrarCliente(dados,{auth:{uid:"u"}}), e=>e.code==="permission-denied");
+    assert.equal([...outraSessao.store.keys()].filter(k=>k.startsWith("clientes_operacionais/")).length,0);
+  }
+});
