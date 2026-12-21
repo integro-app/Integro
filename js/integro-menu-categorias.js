@@ -7,7 +7,8 @@
   const text=v=>String(v||'').trim();
   const navigation=()=>global.IntegroNavegacaoUnificada;
   const user=()=>navigation()?.usuario||global.State?.getUsuario?.()||{};
-  const seller=()=>global.IntegroAcesso?.acessoUsuario?.(user())?.perfil==='vendedor';
+  const perfil=()=>global.IntegroAcesso?.acessoUsuario?.(user())?.perfil;
+  const seller=()=>perfil()==='vendedor';
   const permitted=id=>{const n=navigation();return !!n&&n.permitido(user(),n.itemPorId(id));};
   const barSelector='.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.vendedor-operacao-tabs,.vendedor-clientes-tabs,.integro-module-nav,.subnav-tabs,.indicacoes-module-nav,[data-dashboard-navigation],.movu-tabs';
   const roots={dashboard:['dashboard'],clientes:['clientes'],configuracoes:['configuracoes'],auditoria:['auditoria'],minhaConta:['minhaConta']};
@@ -44,11 +45,20 @@
     }
     if(parent==='configuracoes'){
       const items=mirrored(parent);
-      if(global.temAcessoModuloIntegro?.('cargos')!==true ||
-        typeof global.navegarEstruturaConfiguracoesIntegro!=='function')return items;
-      return [...items,{key:'configuracoes:cargos',label:'Cargos e permissões',icon:'admin_panel_settings',
-        active:document.getElementById('cargos')?.classList.contains('active')===true,
-        run:()=>global.navegarEstruturaConfiguracoesIntegro('cargos')}];
+      if(global.temAcessoModuloIntegro?.('cargos')===true &&
+        typeof global.navegarEstruturaConfiguracoesIntegro==='function'){
+        items.push({key:'configuracoes:cargos',label:'Cargos e permissões',icon:'admin_panel_settings',
+          active:document.getElementById('cargos')?.classList.contains('active')===true,
+          run:()=>global.navegarEstruturaConfiguracoesIntegro('cargos')});
+      }
+      if(perfil()==='master_local'&&permitted('minhaConta')){
+        const index=items.findIndex(item=>item.label.toLowerCase()==='minha conta');
+        if(index>=0)items.splice(index,1);
+        items.push({key:'configuracoes:minhaConta',label:'Minha conta',icon:'account_circle',
+          active:document.getElementById('minhaConta')?.classList.contains('active')===true,
+          run:()=>navigation().abrirPorId('minhaConta')});
+      }
+      return items;
     }
     if(parent==='financeiro'){
       document.querySelectorAll('[data-controle-financeiro-empresarial]>.unified-profile-tabs').forEach(b=>{if(!b.classList.contains('iv-in-sidebar'))b.classList.add('iv-in-sidebar');});
@@ -76,7 +86,7 @@
     host.querySelectorAll(':scope > [data-menu-unificado]').forEach(button=>{
       const parent=button.dataset.modulo,list=children(parent);
       let g=groups.get(parent);
-      if(list.length<2){if(g){g.panel.remove();groups.delete(parent);button.classList.remove('integro-sidebar-group-trigger');button.removeAttribute('aria-expanded');button.removeAttribute('aria-controls');button.querySelector('.iv-category-arrow')?.remove();}return;}
+      if(list.length<2&&!(parent==='configuracoes'&&list.some(v=>v.key==='configuracoes:minhaConta'))){if(g){g.panel.remove();groups.delete(parent);button.classList.remove('integro-sidebar-group-trigger');button.removeAttribute('aria-expanded');button.removeAttribute('aria-controls');button.querySelector('.iv-category-arrow')?.remove();}return;}
       if(!g){
         const panel=document.createElement('div');panel.id='iv-menu-'+parent;panel.className='iv-sidebar-children';panel.dataset.ivParent=parent;
         panel.setAttribute('aria-label',button.getAttribute('aria-label')||parent);
@@ -113,8 +123,8 @@
     if(!document.body?.dataset.integroPage)return;
     sync();
     new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','aria-selected','aria-pressed']});
-    document.addEventListener('integro-menu-unificado-renderizado',schedule);
-    document.addEventListener('integro-tela-alterada',e=>{const parent=navigation()?.MODULO_PAI[e.detail?.tela]||e.detail?.tela;expanded=groups.has(parent)?parent:'';schedule();});
+    document.addEventListener('integro-menu-unificado-renderizado',sync);
+    document.addEventListener('integro-tela-alterada',e=>{const parent=navigation()?.moduloPai?.(e.detail?.tela)||navigation()?.MODULO_PAI[e.detail?.tela]||e.detail?.tela;expanded=groups.has(parent)?parent:'';schedule();});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded){const g=groups.get(expanded);if(g?.panel.contains(e.target)){e.preventDefault();expanded='';sync();g.button.focus();}}});
   }
   global.IntegroMenuCategorias={sync,alternar};

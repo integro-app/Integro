@@ -670,7 +670,7 @@
   setViewportClasses();
   loadAuthoritativeStylesheet().then(attemptShellReady);
 
-  if (!desktopDrawer) {
+  if (!desktopDrawer && !document.getElementById("integroDesktopNavigationScript")) {
     const desktopNavigationScript = document.createElement("script");
     desktopNavigationScript.src = "js/integro-desktop-navigation.js?v=20261123-padrao2&notificacoes=20261126-topo";
     desktopNavigationScript.async = true;

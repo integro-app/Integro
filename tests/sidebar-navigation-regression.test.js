@@ -273,7 +273,7 @@ test("mobile do vendedor não reserva faixa global e coloca título com menu aci
 });
 
 
-test("vendedor mostra Dashboard antes de Operação sem reordenar os outros perfis", () => {
+test("menu prioriza Dashboard no vendedor, e Chat no topo para Master Local", () => {
   function itensParaPerfil(nome) {
     const host = {
       dataset: {}, className: "integro-sidebar-menu-unificado", innerHTML: "",
@@ -302,9 +302,10 @@ test("vendedor mostra Dashboard antes de Operação sem reordenar os outros perf
   assert.ok(vendedor.indexOf("dashboard") < vendedor.indexOf("operacao"), "Dashboard aparece primeiro no vendedor");
   assert.equal(vendedor[0], "dashboard");
   assert.equal(vendedor[1], "operacao");
-  assert.ok(local.indexOf("operacao") < local.indexOf("dashboard"), "Menu Master Local preservado");
-  assert.equal(local[0], "operacao");
-  assert.equal(local[1], "dashboard");
+  assert.deepEqual(local,["chatInterno","dashboard","operacao","clientes","movimentacoes","financeiro","auditoria","configuracoes","sair"]);
+  const supervisor=itensParaPerfil("supervisor");
+  assert.equal(supervisor[0],"operacao","ordem de perfis não envolvidos fica preservada");
+  assert.ok(supervisor.includes("minhaConta"));
 });
 
 test("Operação do vendedor seleciona apenas abas permitidas e preserva a conferência", () => {
@@ -686,7 +687,8 @@ test("a classe legada collapsed não esconde submenus controlados pelo menu desk
 
 test("Configurações oferece Cargos com a autorização e a rota existentes", () => {
   const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../js/integro-menu-categorias.js"), "utf8");
-  assert.match(source, /if\(parent==='configuracoes'\)\{[\s\S]*?temAcessoModuloIntegro\?\.\('cargos'\)!==true[\s\S]*?key:'configuracoes:cargos'[\s\S]*?navegarEstruturaConfiguracoesIntegro\('cargos'\)/);
+  assert.match(source, /perfil\(\)==='master_local'&&permitted\('minhaConta'\)/);
+  assert.match(source, /if\(parent==='configuracoes'\)\{[\s\S]*?temAcessoModuloIntegro\?\.\('cargos'\)===true[\s\S]*?key:'configuracoes:cargos'[\s\S]*?navegarEstruturaConfiguracoesIntegro\('cargos'\)/);
 });
 
 test("o fechamento legado do menu no master preserva expansão e mantém o fechamento de rotas", () => {
@@ -701,4 +703,19 @@ test("o fechamento legado do menu no master preserva expansão e mantém o fecha
   assert.equal(closed, 0);
   handler({ target, defaultPrevented: false });
   assert.equal(closed, 1);
+});
+
+test("Master Local carrega a rail no cabeçalho e reserva o controle desktop desde a primeira pintura", () => {
+  const page = read("master-local.html");
+  const head = page.slice(0, page.indexOf("</head>"));
+  const desktop = read("js/integro-desktop-navigation.js");
+  const mobile = read("js/integro-mobile-navigation.js");
+  assert.match(head, /<link id="integroDesktopNavigationCss" rel="stylesheet"/);
+  assert.match(head, /<script id="integroDesktopNavigationScript" defer src="js\/integro-desktop-navigation\.js/);
+  assert.equal((page.match(/data-integro-rail-heading>/g) || []).length, 1);
+  assert.match(page, /data-integro-desktop-rail-toggle aria-controls="sidebar"/);
+  assert.match(desktop, /trigger = fixed \|\| host\.querySelector/);
+  assert.match(desktop, /bar\.inert = false/);
+  assert.match(desktop, /requestAnimationFrame\(\(\) => global\.requestAnimationFrame/);
+  assert.match(mobile, /!document\.getElementById\("integroDesktopNavigationScript"\)/);
 });

@@ -42,6 +42,7 @@
     indicacoes: "clientes", adicionarCliente: "clientes"
   });
 
+  const ORDEM_MASTER_LOCAL = Object.freeze(["chatInterno","dashboard","operacao","clientes","movimentacoes","financeiro","auditoria","configuracoes","sair"]);
   let usuarioAtual = null;
   let navegacaoAtual = 0;
 
@@ -62,6 +63,11 @@
 
   function perfil(usuario) {
     return global.IntegroAcesso?.acessoUsuario?.(usuario || {})?.perfil || "";
+  }
+
+  function moduloPai(id) {
+    if (id === "minhaConta" && perfil(usuarioAtual || global.State?.getUsuario?.()) === "master_local") return "configuracoes";
+    return MODULO_PAI[id] || id;
   }
 
   function temPermissoesExplicitas(usuario) {
@@ -175,7 +181,15 @@
     if (!item) return false;
     navegacaoAtual++;
     if (item.abrir === "sair") return global.logout?.();
-    if (item.abrir === "chat") return global.abrirComunicacaoMasterLocal?.("chatInterno", elemento) ?? global.trocarTela?.("chatInterno", elemento);
+    if (item.abrir === "chat") {
+      const result=global.abrirComunicacaoMasterLocal?.("chatInterno", elemento) ?? global.trocarTela?.("chatInterno", elemento);
+      // O atalho legado abre a tela sem emitir o evento de navegação.
+      if (perfil(usuarioAtual) === "master_local" && result === false &&
+          document.getElementById("chatInterno")?.classList.contains("active")) {
+        document.dispatchEvent(new CustomEvent("integro-tela-alterada",{detail:{tela:"chatInterno"}}));
+      }
+      return result;
+    }
     if (item.abrir === "notificacoes") {
       if (typeof global.IntegroNotificationCenter?.toggle === "function") return global.IntegroNotificationCenter.toggle();
       if (typeof global.abrirNotificacoes === "function") return global.abrirNotificacoes();
@@ -254,7 +268,8 @@
     const host = garantirHost();
     if (!host || !usuarioAtual) return false;
     const perfilAtual = perfil(usuarioAtual);
-    const itens = CATALOGO.filter(item => item.id !== "notificacoes" && permitido(usuarioAtual, item));
+    const ordem = perfilAtual === "master_local" ? ORDEM_MASTER_LOCAL.map(itemPorId) : CATALOGO;
+    const itens = ordem.filter(item => item.id !== "notificacoes" && permitido(usuarioAtual, item));
     // O supervisor pode gerir os caixas da própria equipe sem acesso a Vendas.
     // Exponha a rota já permitida diretamente quando a categoria não existe.
     const caixas = itemPorId("caixas");
@@ -310,7 +325,7 @@
   function ativarItem(modulo) {
     const botoes = [...document.querySelectorAll("#integroSidebarMenu .menu-item")];
     const caixasDireto = modulo === "caixas" && botoes.some(item => item.dataset.modulo === "caixas");
-    const principal = caixasDireto ? modulo : MODULO_PAI[modulo] || modulo;
+    const principal = caixasDireto ? modulo : moduloPai(modulo);
     botoes.forEach(item => item.classList.toggle("active", item.dataset.modulo === principal));
   }
 
@@ -331,7 +346,7 @@
   });
 
   global.IntegroNavegacaoUnificada = Object.freeze({
-    CATALOGO, SUBMODULOS, MODULO_PAI, renderizar, permitido, abrir, abrirPorId, ativarItem, aplicarSubmodulos,
+    CATALOGO, SUBMODULOS, MODULO_PAI, moduloPai, renderizar, permitido, abrir, abrirPorId, ativarItem, aplicarSubmodulos,
     abrirFinanceiroOperacional, abrirFinanceiroEmpresarial,
     sanitizarSidebar, itemPorId, get usuario() { return usuarioAtual; }
   });

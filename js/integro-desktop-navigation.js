@@ -15,6 +15,7 @@
   let hoverTooltip = null;
   let profileObserver = null;
   let observedProfileSource = null;
+  let armingRailMotion = false;
 
   try { compact = global.localStorage.getItem(STORAGE_KEY) === "compact"; } catch (_) {}
 
@@ -31,7 +32,9 @@
     const bar = topbar();
     const host = bar || sidebar();
     if (!host) return null;
-    trigger = host.querySelector("[data-integro-menu-trigger], #btnMenu, .hamburger, [data-integro-desktop-rail-toggle]");
+    const fixed = body.dataset.integroPage === "master-local"
+      ? sidebar()?.querySelector("[data-integro-rail-heading] [data-integro-desktop-rail-toggle]") : null;
+    trigger = fixed || host.querySelector("[data-integro-menu-trigger], #btnMenu, .hamburger, [data-integro-desktop-rail-toggle]");
     if (!trigger) {
       trigger = document.createElement("button");
       trigger.type = "button";
@@ -185,6 +188,7 @@
     }
     if (!DESKTOP.matches) {
       hideTooltip();
+      delete body.dataset.integroRailMotion;
       body.classList.remove("integro-desktop-nav-ready", "integro-desktop-nav-compact", "integro-desktop-nav-unified");
       global.IntegroNotificationCenter?.syncSidebar?.();
       return;
@@ -203,11 +207,20 @@
       overlay.classList.remove("show", "open", "active");
     });
     bar.removeAttribute("aria-hidden");
+    bar.inert = false;
     body.classList.toggle("integro-desktop-nav-compact", compact);
     body.classList.add("integro-desktop-nav-ready");
     updateTrigger();
     refreshLabels();
     global.IntegroNotificationCenter?.syncSidebar?.();
+    if (body.dataset.integroPage === "master-local" && !body.dataset.integroRailMotion &&
+        !armingRailMotion && typeof global.requestAnimationFrame === "function") {
+      armingRailMotion = true;
+      global.requestAnimationFrame(() => global.requestAnimationFrame(() => {
+        armingRailMotion = false;
+        if (DESKTOP.matches && body.classList.contains("integro-desktop-nav-ready")) body.dataset.integroRailMotion = "true";
+      }));
+    }
   }
 
   function setCompact(value, persist) {
@@ -284,7 +297,7 @@
     }
     link.addEventListener("load", start, { once: true });
     link.addEventListener("error", () => console.warn("[ÍNTEGRO] Estilo do menu desktop indisponível; modo anterior preservado."), { once: true });
-    document.body.appendChild(link);
+    if (!link.isConnected) document.body.appendChild(link);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", loadCss, { once: true });

@@ -621,3 +621,101 @@
   }
 
 }
+
+[data-integro-rail-heading] {
+  display: none !important;
+}
+
+@media (min-width: 981px) {
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready #sidebar > [data-integro-rail-heading] {
+    display: flex !important;
+    order: 1;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 8px 0 13px;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready #sidebar > [data-integro-rail-heading] .integro-desktop-trigger {
+    display: grid !important;
+    place-items: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: #d9e8f8;
+    background: #ffffff0b;
+    border: 1px solid #ffffff2b;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready #sidebar > [data-integro-rail-heading] .integro-desktop-trigger:hover {
+    background: #ffffff1b;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready #sidebar > [data-integro-rail-heading] .integro-desktop-trigger:focus-visible {
+    outline: 2px solid #ff9d44;
+    outline-offset: 2px;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready #sidebar .integro-rail-heading-label {
+    color: #9ab0c8;
+    text-transform: uppercase;
+    font: 800 10px/1.3 Inter,system-ui,sans-serif;
+    letter-spacing: 1.12px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready #sidebar > [data-integro-rail-heading] ~ #integroSidebarMenu::before {
+    display: none !important;
+    content: none !important;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-compact #sidebar > [data-integro-rail-heading] {
+    justify-content: center;
+    padding: 0;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-compact #sidebar .integro-rail-heading-label {
+    display: none;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-compact #sidebar .integro-desktop-trigger svg {
+    transform: scaleX(-1);
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready #sidebar {
+    scrollbar-gutter: stable;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready #sidebar .menu-label {
+    min-width: 0 !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready:not([data-integro-rail-motion]) .layout > :is(aside#sidebar.sidebar, main.main),
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready:not([data-integro-rail-motion]) .layout > aside#sidebar.sidebar + main.main {
+    transition: none !important;
+  }
+}
+
+/* A margem legada e a largura moderna precisam usar a mesma medida,
+   inclusive no primeiro desenho e durante recolher/expandir. */
+@media (min-width: 981px) {
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready {
+    --integro-sidebar-width: var(--integro-desktop-rail-width);
+  }
+}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #sidebar #integroSidebarMenu > button[data-modulo="chatInterno"] {
+  border: 1px solid #ff963f67 !important;
+  background: #ff963f1b !important;
+  color: #ffe7cf !important;
+  margin-block-end: 9px !important;
+}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #sidebar #integroSidebarMenu > button[data-modulo="chatInterno"]:is(:hover,.active) {
+  background: #ff963f30 !important;
+}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #sidebar #integroSidebarMenu > button[data-modulo="chatInterno"] .menu-icon {
+  color: #ffad69 !important;
+}
+
+
+@media (min-width: 981px) {
+  html body[data-integro-page="master-local"].integro-desktop-nav-ready .layout > aside#sidebar.sidebar > :is(.user-card,.sidebar-profile-card,.user-card-premium) {
+    display: none !important;
+  }
+}

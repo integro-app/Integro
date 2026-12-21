@@ -1046,3 +1046,11 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 21/12/2026 — Dashboard do Master Local: ordem e alinhamento dos cards
 - Ordem da grade e da leitura: Carteira, Caixa, Recebido, Vendas, Saídas, Inadimplência. No desktop a grade evita uma fileira com um único card quando há espaço para duas fileiras de três; no celular preserva a ordem em pares. O card de Inadimplência alinha rótulo e valor no topo, com a mesma faixa inferior e atalho de Acordos no conteúdo.
 - Ajuste visual em homologação; não muda consultas, indicadores, filtros nem destinos.
+
+### 21/12/2026 — Master Local: primeira abertura do menu lateral
+- Estilo e controlador de desktop passam a carregar junto com a página. O controle fica numa posição fixa junto ao rótulo Navegação; a barra e o conteúdo compartilham a mesma medida, e o desenho inicial não anima a margem. O cartão legado de perfil não ocupa uma segunda linha no topo. Recolher/expandir depois mantém a preferência e a animação aprovada.
+- Ao retornar do celular ao desktop, a barra sai do estado inerte; no celular permanece o único hambúrguer existente, oculto enquanto o menu está aberto. Sino, acesso, links e submenus foram preservados. Ajuste em homologação; sem publicação.
+
+### 21/12/2026 — Menu do Master Local: prioridades
+- Chat fica destacado acima da navegação principal. Ordem dos módulos: Dashboard, Operação, Clientes, Movimentações, Controle Financeiro, Auditoria e Configurações. Minha conta fica dentro de Configurações.
+- Conciliação sai apenas do menu lateral; tela, dados e permissões permanecem. Não alterada a ordem dos outros perfis. Candidato sem publicação.
