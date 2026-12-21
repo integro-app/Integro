@@ -2487,10 +2487,8 @@ body.integro-data-refreshing .section-card{
   #clientes .clientes-module-tab:hover{background:#fff!important;color:#071a33!important;}
   #clientes .clientes-module-tab.active{background:#fff!important;color:#071a33!important;box-shadow:0 4px 12px rgba(15,23,42,.09)!important;}
   #clientes .clientes-module-tab .material-symbols-outlined{color:#ff8500;font-size:18px!important;}
-  #clientes #rcOpen[hidden],#clientes #rcPanel [hidden],#clientes #rcPanel[hidden]{display:none!important;}
-  #clientes[data-rc-active]>.clientes-section-card>:not(.clientes-page-header):not(.clientes-module-nav):not(#rcPanel),
-  #clientes[data-rc-active] .clientes-page-actions{display:none!important;}
-  #clientes[data-rc-active]>.clientes-section-card{height:auto!important;max-height:none!important;align-self:start;}
+  #rcPanel [hidden],#rcPanel[hidden]{display:none!important;}
+  #recuperacaoCredito>.clientes-section-card{height:auto!important;max-height:none!important;align-self:start;}
   #rcPanel{min-width:0;overflow-wrap:anywhere;}
   #rcPanel h3,#rcPanel h4{margin:0 0 .45rem;}
   #rcPanel #rcList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;}
@@ -2544,7 +2542,7 @@ body.integro-data-refreshing .section-card{
   #rcPanel .mlc-client-label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
   #rcPanel .mlc-client-label small{flex-basis:100%;}
   @media(max-width:600px){#clientes .clientes-page-actions{flex-wrap:wrap;}
-    #clientes #rcOpen,#rcForm .primary-btn{width:100%;min-height:44px;}}
+    #rcForm .primary-btn{width:100%;min-height:44px;}}
 </style>
 <style id="integro-master-local-mobile-1219">
   @media(max-width:700px){
@@ -2605,17 +2603,17 @@ body.integro-data-refreshing .section-card{
     html body #drawer .clientes-filtros-side .clientes-multi-popover{position:static;margin-top:6px;box-shadow:none;}
     html body #drawer .clientes-filtros-side .clientes-aplicar-filtros{position:sticky;bottom:0;z-index:2;min-height:48px;}
 
-    html body #clientes #rcPanel{width:100%;min-width:0;}
-    html body #clientes #rcPanel .rc-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;}
-    html body #clientes #rcPanel .rc-kpis>.clientes-kpi-card{min-height:88px;grid-template-columns:1fr;gap:4px;padding:10px!important;overflow-wrap:anywhere;}
-    html body #clientes #rcPanel .rc-kpis>.clientes-kpi-card:first-child{grid-column:1/-1;grid-template-columns:38px minmax(0,1fr);}
-    html body #clientes #rcPanel .rc-kpis>.clientes-kpi-card:not(:first-child) .clientes-kpi-icon{display:none;}
-    html body #clientes #rcPanel .rc-kpis .clientes-kpi-content>span{font-size:12px;}
-    html body #clientes #rcPanel :is(#rcSearch,#rcMin,#rcMotivo,#rcCliente,#rcParcelFilter){font-size:16px!important;}
-    html body #clientes #rcPanel :is(button,summary){min-height:44px;}
-    html body #clientes #rcPanel #rcClose{width:100%;}
-    html body #clientes #rcPanel :is(.rc-toolbar,.rc-filters,#rcList){width:100%;min-width:0;}
-    html body #clientes #rcPanel #rcList{grid-template-columns:minmax(0,1fr);}
+    html body #recuperacaoCredito #rcPanel{width:100%;min-width:0;}
+    html body #recuperacaoCredito #rcPanel .rc-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;}
+    html body #recuperacaoCredito #rcPanel .rc-kpis>.clientes-kpi-card{min-height:88px;grid-template-columns:1fr;gap:4px;padding:10px!important;overflow-wrap:anywhere;}
+    html body #recuperacaoCredito #rcPanel .rc-kpis>.clientes-kpi-card:first-child{grid-column:1/-1;grid-template-columns:38px minmax(0,1fr);}
+    html body #recuperacaoCredito #rcPanel .rc-kpis>.clientes-kpi-card:not(:first-child) .clientes-kpi-icon{display:none;}
+    html body #recuperacaoCredito #rcPanel .rc-kpis .clientes-kpi-content>span{font-size:12px;}
+    html body #recuperacaoCredito #rcPanel :is(#rcSearch,#rcMin,#rcMotivo,#rcCliente,#rcParcelFilter){font-size:16px!important;}
+    html body #recuperacaoCredito #rcPanel :is(button,summary){min-height:44px;}
+    html body #recuperacaoCredito #rcPanel #rcClose{width:100%;}
+    html body #recuperacaoCredito #rcPanel :is(.rc-toolbar,.rc-filters,#rcList){width:100%;min-width:0;}
+    html body #recuperacaoCredito #rcPanel #rcList{grid-template-columns:minmax(0,1fr);}
   }
 </style>
 <style id="integro-clientes-dashboard-demais">
@@ -2651,7 +2649,7 @@ body.integro-data-refreshing .section-card{
 <link rel="stylesheet" href="css/caixa-date-ui.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/caixas-supervisao.css?v=20261122-caixas-admin-mobile-hierarchy-v3">
 <link rel="stylesheet" href="css/integro-visual.css?v=20261112-m22-correcoes-v1&submenu=20261213-desktop-v1">
-<script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2&separacao=20261213-caixa-v1&cargos=20261214-menu1&prioridades=20261221-1"></script>
+<script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2&separacao=20261213-caixa-v1&cargos=20261214-menu1&prioridades=20261221-1&leads=20261221-1"></script>
 <link rel="stylesheet" href="css/integro-palette.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/integro-logo.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2">
@@ -2984,6 +2982,9 @@ body.integro-data-refreshing .section-card{
             <button class="primary-btn" type="button" onclick="abrirNovoUsuario()">Novo usuário</button>
           </div>
         </div>
+      </section>
+      <section id="recuperacaoCredito" class="screen integro-shared-screen clientes-standardized" aria-label="Recuperação de Crédito">
+        <div class="section-card clientes-section-card integro-shared-surface" data-integro-ui-component="surface"></div>
       </section>
 <template id="rcTemplate">
           <section id="rcPanel" aria-labelledby="rcTitle" hidden>
@@ -11581,7 +11582,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(header){
       header.hidden = false;
       header.classList.add("clientes-page-header", "integro-shared-header");
-      header.innerHTML = `<div><h2>Clientes</h2></div><div class="clientes-page-actions integro-shared-actions"><button class="ghost-btn" id="rcOpen" type="button" aria-expanded="false" aria-controls="rcPanel" hidden><span class="material-symbols-outlined" aria-hidden="true">assignment_late</span> Recuperação de Crédito</button><button class="primary-btn clientes-header-create" type="button" onclick="navegarModuloClientesMasterLocal('adicionarCliente')"><span class="material-symbols-outlined">person_add</span> Criar cliente</button></div>`;
+      header.innerHTML = `<div><h2>Clientes</h2></div><div class="clientes-page-actions integro-shared-actions"><button class="primary-btn clientes-header-create" type="button" onclick="navegarModuloClientesMasterLocal('adicionarCliente')"><span class="material-symbols-outlined">person_add</span> Criar cliente</button></div>`;
       window.IntegroRecuperacaoCredito?.atualizarAcesso();
     }
 
@@ -11942,7 +11943,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     window.IntegroClienteGavetaRecebimento?.abrir(c,c._vendaAtivaRecuperacao,abrirDrawerOperacional,({inad,result})=>{
       window.fecharDrawerClienteMaster();
       if(inad){
-        document.getElementById("rcOpen")?.click();
+        window.IntegroRecuperacaoCredito?.abrirModulo();
         notificarIntegro("Encaminhado para Acordos. O caixa não foi alterado.");
       }else{
         notificarIntegro("Recebimento confirmado: "+moeda(result.valorRecebidoCentavos/100)+" no caixa do vendedor.");
@@ -20411,6 +20412,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       const ativo = botao.dataset.leadsView === abaIndicacoesMasterLocal;
       botao.classList.toggle("active",ativo);
       botao.setAttribute("aria-selected",String(ativo));
+      if(botao.hasAttribute("aria-pressed"))botao.setAttribute("aria-pressed",String(ativo));
     });
     const gerenciar = document.getElementById("indicacoesGerenciarML");
     const relatorios = document.getElementById("indicacoesRelatoriosViewML");
@@ -21710,6 +21712,8 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     }
   }
 
+  const leadsMenuMasterLocal = () => window.IntegroAcesso?.acessoUsuario?.(window.State?.getUsuario?.()||{})?.perfil === "master_local";
+
   function htmlNavegacaoClientes(telaAtiva){
     const itens = [
       {tela:"clientes", icone:"manage_search", label:"Consultar"},
@@ -21717,6 +21721,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     ];
     const abas = itens.map(item => {
       const ativo = item.tela === telaAtiva;
+      if(item.tela === "indicacoes" && leadsMenuMasterLocal()) return `<button class="clientes-module-tab${ativo ? " active" : ""}" type="button" data-clientes-tela="indicacoes" aria-selected="${ativo}" onclick="abrirSubareaIndicacoesClientes('gerenciar')"><span class="material-symbols-outlined">campaign</span> Leads e Captação</button>`;
       if(item.tela === "indicacoes") return `<button class="clientes-module-tab${ativo ? " active" : ""}" type="button" data-clientes-tela="indicacoes" aria-selected="${ativo}" aria-haspopup="menu" aria-expanded="false" onclick="toggleSubmenuIndicacoesClientes(event,this)"><span class="material-symbols-outlined">campaign</span> Leads <span class="material-symbols-outlined clientes-module-chevron">expand_more</span></button>`;
       return `<button class="clientes-module-tab${ativo ? " active" : ""}" type="button" data-clientes-tela="${item.tela}" aria-selected="${ativo}" onclick="navegarModuloClientesMasterLocal('${item.tela}')"><span class="material-symbols-outlined">${item.icone}</span> ${item.label}</button>`;
     }).join("");
@@ -21749,6 +21754,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
 
   window.toggleSubmenuIndicacoesClientes = function(evento, botao){
     evento?.stopPropagation?.();
+    if (leadsMenuMasterLocal()) return window.abrirSubareaIndicacoesClientes("gerenciar");
     const menu = garantirSubmenuIndicacoesClientes();
     const estavaAberto = !menu.hidden && botao?.getAttribute("aria-expanded") === "true";
     fecharSubmenuIndicacoesClientes();
@@ -21767,8 +21773,34 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     window.__abaIndicacoesClientesAtiva = destino;
     fecharSubmenuIndicacoesClientes();
     window.navegarModuloClientesMasterLocal("indicacoes");
-    setTimeout(() => window.selecionarAbaIndicacoesMasterLocal?.(destino), 100);
+    setTimeout(() => {
+      if (document.getElementById("indicacoes")?.classList.contains("active")) window.selecionarAbaIndicacoesMasterLocal?.(destino);
+    }, 100);
   };
+
+  function garantirAbasLeadsMasterLocal(){
+    if(!leadsMenuMasterLocal())return;
+    for(const screen of ["indicacoes","captacao"]){
+      const card=document.querySelector(`#${screen} > .section-card`);
+      if(!card||card.querySelector(":scope > [data-integro-leads-tabs]"))continue;
+      const captacao=screen==="captacao";
+      const nav=document.createElement("nav");
+      nav.dataset.integroLeadsTabs="";
+      nav.setAttribute("aria-label","Leads e Captação");
+      nav.innerHTML=`
+        <button type="button" data-leads-view="gerenciar" aria-pressed="${!captacao}" onclick="abrirSubareaIndicacoesClientes('gerenciar')">Gerenciar leads</button>
+        <button type="button" data-leads-view="relatorios" aria-pressed="false" onclick="abrirSubareaIndicacoesClientes('relatorios')">Relatórios</button>
+        <button type="button" aria-pressed="${captacao}" onclick="IntegroNavegacaoUnificada.abrirPorId('captacao')">Captação</button>
+      `;
+      const reference=card.querySelector(":scope > .clientes-module-nav, :scope > .section-header");
+      if(reference)reference.insertAdjacentElement("afterend",nav);
+      else card.prepend(nav);
+      if(!captacao){
+        const title=card.querySelector(":scope > .section-header h2");
+        if(title)title.textContent="Leads e Captação";
+      }
+    }
+  }
 
   window.garantirNavegacaoClientesMasterLocal = function(telaPreferida){
     ["adicionarCliente", "clientes", "indicacoes"].forEach(tela => {
@@ -21781,9 +21813,10 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
         nav.className = "clientes-module-nav";
         nav.setAttribute("aria-label", "Áreas de clientes");
       }
-      if (nav.dataset.indicacoesDropdown !== "true") {
+      const navMode = leadsMenuMasterLocal() ? "direto" : "dropdown";
+      if (nav.dataset.indicacoesDropdown !== navMode) {
         nav.innerHTML = htmlNavegacaoClientes(tela);
-        nav.dataset.indicacoesDropdown = "true";
+        nav.dataset.indicacoesDropdown = navMode;
       }
       if (["clientes", "indicacoes"].includes(tela)) {
         let header = card.querySelector(":scope > .section-header");
@@ -21801,6 +21834,8 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       nav.hidden = false;
       nav.style.removeProperty("display");
     });
+
+    garantirAbasLeadsMasterLocal();
 
     if (["adicionarCliente", "clientes", "indicacoes"].includes(telaPreferida)) {
       document.querySelectorAll(".clientes-module-tab").forEach(botao => {
@@ -21877,6 +21912,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   document.addEventListener("usuario-validado", () => {
     ajustarMenuClientesConsultar();
     observarMenuClientes();
+    window.garantirNavegacaoClientesMasterLocal(document.querySelector(".screen.active")?.id);
   });
   setTimeout(() => { ajustarMenuClientesConsultar(); observarMenuClientes(); }, 300);
   setTimeout(() => window.garantirNavegacaoClientesMasterLocal(document.querySelector(".screen.active")?.id), 350);
@@ -25738,7 +25774,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
 })();
 </script>
   <script src="js/modules/unified-module-utils.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1"></script>
-  <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261101-ui-october-safe2">
+  <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261221-leads-1">
   <script src="js/modules/cliente-360.js?v=20261101-ui-october-safe2"></script>
   <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2&fluxos=20261216-1"></script>
   <script src="js/modules/financeiro-unificado.js?v=20260805-producao-otimizada1&separacao=20261213-caixa-v1&fix=20261213-caixa-v2&adm=20261214-carteira1&relatorio=20261214-m18-2&detalhe=20261214&reconciliacao=20261214-historico2&fluxos=20261216-1&historico-conferido=20261221&origem-ingresso=20261221"></script>
@@ -25747,7 +25783,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/captador-unificado.js?v=20260803-migracao2"></script>
   <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2"></script>
   <script src="js/minha-conta.js?v=20261105-perfil-seguro-v1&session30=20261216"></script>
-  <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124&separacao=20261213-caixa-v1&cargos=20261214-menu1&cxsupervisor=20261216-1&integracao=20261216-1&prioridades=20261221-1"></script>
+  <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124&separacao=20261213-caixa-v1&cargos=20261214-menu1&cxsupervisor=20261216-1&integracao=20261216-1&prioridades=20261221-1&leads=20261221-1"></script>
   <script src="js/usuarios-permissoes-config.js?v=20261104-permissoes-escopo-v1"></script>
   <script src="js/integro-connectivity-guard.js?v=20261101-ui-october-safe2"></script>
   <script src="js/integro-mobile-navigation.js?v=20260818-v272-perf1&build=20261101-ui-october-safe2&scroll=20261107-directional1&desktop=20261123-padrao2&notificacoes=20261126-topo&seller=20261126-rolagem&rail=20261221-estavel1&integracao=20261216-1"></script>
@@ -25834,7 +25870,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261221-dashboard-1"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261221-submodulo-1"></script>
   <script src="js/modules/cliente-gaveta-recebimento.js?v=20261221-1"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&fechamento=20261217"></script>
   <script id="integro-caixas-premium-bridge">

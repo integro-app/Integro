@@ -39,7 +39,7 @@
     cargos: "configuracoes",
     notificacoes: "notificacoes", minhaConta: "minhaConta",
     chat: "chatInterno", chatInterno: "chatInterno",
-    indicacoes: "clientes", adicionarCliente: "clientes"
+    indicacoes: "clientes", adicionarCliente: "clientes", recuperacaoCredito: "clientes"
   });
 
   const ORDEM_MASTER_LOCAL = Object.freeze(["chatInterno","dashboard","operacao","clientes","movimentacoes","financeiro","auditoria","configuracoes","sair"]);
@@ -66,7 +66,10 @@
   }
 
   function moduloPai(id) {
-    if (id === "minhaConta" && perfil(usuarioAtual || global.State?.getUsuario?.()) === "master_local") return "configuracoes";
+    if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "master_local") {
+      if (id === "minhaConta") return "configuracoes";
+      if (id === "captacao") return "clientes";
+    }
     return MODULO_PAI[id] || id;
   }
 

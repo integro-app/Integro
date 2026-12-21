@@ -1054,3 +1054,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 21/12/2026 — Menu do Master Local: prioridades
 - Chat fica destacado acima da navegação principal. Ordem dos módulos: Dashboard, Operação, Clientes, Movimentações, Controle Financeiro, Auditoria e Configurações. Minha conta fica dentro de Configurações.
 - Conciliação sai apenas do menu lateral; tela, dados e permissões permanecem. Não alterada a ordem dos outros perfis. Candidato sem publicação.
+
+### 21/12/2026 — Clientes / Master Local: Leads, Captação e Recuperação
+- O submenu Clientes tem Consultar, Leads e Captação, e Recuperação de Crédito. Leads entra direto na gestão; Relatórios e Captação navegam a partir de botões dentro da tela, sem o menu flutuante que podia aparecer no canto da barra lateral.
+- Recuperação tem uma tela própria. O Dashboard, encaminhamento e notificações apontam para ela; voltar abre Consulta de Clientes. A operação financeira e as permissões permanecem como estavam.
+- Em Consultar, foram ocultados só os cinco cards legados (Clientes, Ativos, Quitados, Inadimplentes e Recebidos como lead); os indicadores principais e a tabela foram preservados. Candidato de Hosting, sem publicação.

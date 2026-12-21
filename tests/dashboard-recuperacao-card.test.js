@@ -16,7 +16,7 @@ test("Inadimplentes: usa o resumo autenticado, sem misturar empresas ou transfor
   let opened=0, endpoint="";
   const context={
     by:id=>elements[id],scope:()=>current[0],money:x=>String(x/100),integer:String,
-    abrir:()=>{opened++;},global:{
+    abrirModulo:()=>{opened++;endpoint="recuperacaoCredito";},global:{
       MutationObserver:class{observe(){}},navegarModuloClientesMasterLocal:value=>{endpoint=value;},
       requestAnimationFrame:f=>f()
     },
@@ -33,7 +33,7 @@ test("Inadimplentes: usa o resumo autenticado, sem misturar empresas ou transfor
   assert.equal(saldo.textContent,"572.34");
   assert.equal(quantidade.textContent,"2 clientes com saldo em aberto");
   hooks.click();
-  assert.equal(endpoint,"clientes");assert.equal(opened,1);
+  assert.equal(endpoint,"recuperacaoCredito");assert.equal(opened,1);
   current[0]="u:c";context.update();
   requests[2].error(new Error("falha"));
   await new Promise(resolve=>setImmediate(resolve));
@@ -50,4 +50,15 @@ test("a ordem de leitura dos seis cards é a mesma na marcação e na grade visu
     "carteira-final","caixa-atual","recebido-hoje","vendas-hoje","gastos-hoje","inadimplentes-recuperacao",
   ]);
   assert.match(group,/<button[^>]*id="dashboardRecuperacaoCard"[^>]*type="button"/);
+});
+
+test("Recuperação usa sua própria tela e preserva os indicadores principais de Clientes",()=>{
+  const html=read("master-local.html"), module=read("js/modules/recuperacao-credito.js");
+  const css=read("css/cliente-gestao-final.css");
+  assert.match(html,/<section id="recuperacaoCredito" class="screen/);
+  assert.match(module,/const screen=by\("recuperacaoCredito"\)/);
+  assert.match(module,/trocarTela\("recuperacaoCredito"\)/);
+  assert.doesNotMatch(html,/id="rcOpen"/);
+  assert.match(html,/id="clientesEmpresaMasterResumo"/);
+  assert.match(css,/html\[data-perfil-integro="master_local"\] #clientes #resumoClientes\s*\{\s*display: none !important/);
 });

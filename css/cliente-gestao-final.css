@@ -18,3 +18,37 @@
 .gestao-final-toolbar label{display:grid;gap:6px;max-width:100%}
 .gestao-final-toolbar select{width:280px;margin-bottom:14px}
 @media(max-width:600px){.gestao-final > .unified-panel{padding:16px}.gestao-final .unified-panel-head .gestao-final-toolbar{width:100%}.gestao-final .unified-panel-head button{flex:1}.gestao-final-toolbar select{width:100%}}
+
+[data-integro-leads-tabs] { display: none; }
+html[data-perfil-integro="master_local"] :is(#indicacoes,#captacao) [data-integro-leads-tabs] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  margin-block: 3px 16px;
+  border: 1px solid #d7e2ef;
+  border-radius: 12px;
+  background: #f1f5fa;
+}
+html[data-perfil-integro="master_local"] :is(#indicacoes,#captacao) [data-integro-leads-tabs] > button {
+  padding: 8px 13px;
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  color: #244262;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+html[data-perfil-integro="master_local"] :is(#indicacoes,#captacao) [data-integro-leads-tabs] > button:is([aria-pressed="true"],:hover) {
+  border-color: #f1d5b7;
+  background: #fff;
+  color: #a24602;
+}
+html[data-perfil-integro="master_local"] #clientesIndicacoesDropdown { display: none !important; }
+
+/* Suprime só a faixa de cinco contadores do cadastro legado. */
+html[data-perfil-integro="master_local"] #clientes #resumoClientes {
+  display: none !important;
+}

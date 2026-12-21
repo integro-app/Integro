@@ -36,6 +36,16 @@
       return items;
     }
     if(parent==='clientes'){
+      if(perfil()==='master_local'){
+        const active=document.querySelector('main .screen.active')?.id||'';
+        sources(parent).filter(n=>n.classList.contains('clientes-module-nav')).forEach(n=>n.classList.add('iv-in-sidebar'));
+        const items=[{key:'clientes:0',label:'Consultar',icon:'manage_search',active:active==='clientes'||active==='adicionarCliente',run:()=>navigation().abrirPorId('clientes')}];
+        if(permitted('captacao'))items.push({key:'clientes:leads',label:'Leads e Captação',icon:'campaign',
+          active:active==='indicacoes'||active==='captacao',run:()=>global.abrirSubareaIndicacoesClientes?.('gerenciar')});
+        items.push({key:'clientes:recuperacao',label:'Recuperação de Crédito',icon:'assignment_late',
+          active:active==='recuperacaoCredito',run:()=>global.IntegroRecuperacaoCredito?.abrirModulo()});
+        return items;
+      }
       const current=mirrored(parent).filter(item=>!['Leads e captação','Captação'].includes(item.label));
       if(seller())current.sort((a,b)=>(a.label==='Minha carteira'?0:1)-(b.label==='Minha carteira'?0:1));
       if(!permitted('captacao'))return current;

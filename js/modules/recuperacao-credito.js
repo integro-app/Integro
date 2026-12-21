@@ -13,7 +13,7 @@
   const call=async (acao,params={})=>(await global.firebase.app().functions("southamerica-east1")
     .httpsCallable("transferirResponsabilidadeV27")({...params,__integroRota:"RECUPERACAO_CREDITO_V27",acao})).data;
   function mount(){
-    const screen=by("clientes"), template=by("rcTemplate");
+    const screen=by("recuperacaoCredito"), template=by("rcTemplate");
     const panel=template?.content.firstElementChild?.cloneNode(true);
     if(!panel||!screen)return;
     const find=id=>panel.querySelector("#"+id);
@@ -104,9 +104,6 @@
         }
       }
     }
-    function syncTrigger(){
-      by("rcOpen")?.setAttribute("aria-expanded",String(!panel.hidden));
-    }
     function close(){
       if(panel.hidden)return;
       detailRequest++;if(dialog.open)dialog.close();
@@ -115,14 +112,10 @@
       generation++;key="";busy=false;loading=false;fetchingCandidates=false;cursor="";candidateCursor="";sent.clear();candidates.clear();
       list.replaceChildren();pick.replaceChildren();reason.value="";help.textContent="";tell("");
       resetFilters();vendaSelecionada=null;forward.open=false;listMessage.textContent="";total.textContent="—";
-      syncTrigger();
     }
     const refreshAccess=()=>{
       const current=scope();
-      const trigger=by("rcOpen");
-      if(trigger)trigger.hidden=!current;
       if(!panel.hidden && (current!==key || !screen.classList.contains("active")))close();
-      if(!panel.hidden)syncTrigger();
       atualizarCardDashboard();
     };
     const tell=(msg)=>{status.textContent=msg;};
@@ -442,7 +435,7 @@
       if(!key||!surface)return;
       surface.append(panel);
       tell("");more.hidden=true;candidateMore.hidden=true;
-      panel.hidden=false;screen.dataset.rcActive="true";syncTrigger();
+      panel.hidden=false;screen.dataset.rcActive="true";
       if(selected){
         focusReferral(selected);
       }else{
@@ -450,11 +443,16 @@
       }
       void loadSummary();void load(true);
     }
-    function abrirDaVenda(selected){
+    function abrirModulo(selected){
       const allowed=scope();
-      if(!allowed||!selected?.clienteId||!selected?.vendaId||!Number.isSafeInteger(selected.saldoDevedorCentavos)||selected.saldoDevedorCentavos<=0)return;
-      global.navegarModuloClientesMasterLocal?.("clientes");
-      global.requestAnimationFrame(()=>{if(allowed===scope())abrir(selected);});
+      if(!allowed||typeof global.trocarTela!=="function"||global.trocarTela("recuperacaoCredito")===false)return false;
+      if(allowed===scope()&&screen.classList.contains("active"))abrir(selected);
+      else global.requestAnimationFrame(()=>{if(allowed===scope())abrir(selected);});
+      return true;
+    }
+    function abrirDaVenda(selected){
+      if(!selected?.clienteId||!selected?.vendaId||!Number.isSafeInteger(selected.saldoDevedorCentavos)||selected.saldoDevedorCentavos<=0)return false;
+      return abrirModulo(selected);
     }
     const dashboard=by("dashboard"), cardDashboard=by("dashboardRecuperacaoCard");
     let dashboardScope="", dashboardReq=0;
@@ -486,8 +484,7 @@
       cardDashboard.addEventListener("click",()=>{
         const allowed=scope();
         if(!allowed||!dashboard.classList.contains("active")||cardDashboard.hidden)return;
-        global.navegarModuloClientesMasterLocal?.("clientes");
-        global.requestAnimationFrame(()=>{if(allowed===scope())abrir();});
+        abrirModulo();
       });
     }
     async function abrirDaNotificacao(caseId,mode){
@@ -495,24 +492,26 @@
       if(!allowed||!caseId)return false;
       const detail=await call("DETALHE",{casoId:caseId});
       if(allowed!==scope())return false;
-      global.navegarModuloClientesMasterLocal?.("clientes");
+      if(!abrirModulo())return false;
       await new Promise(resolve=>global.requestAnimationFrame(resolve));
-      if(allowed!==scope())return false;
+      if(allowed!==scope()||!screen.classList.contains("active"))return false;
       abrir();
       return openDetails(caseId,mode==="promessa"?"promessa":detail.caso.acordo?"acordo":"promessa",null,detail);
     }
-    global.IntegroRecuperacaoCredito=Object.freeze({atualizarAcesso:refreshAccess,abrirDaVenda,abrirDaNotificacao});
+    global.IntegroRecuperacaoCredito=Object.freeze({atualizarAcesso:refreshAccess,abrirModulo,abrirDaVenda,abrirDaNotificacao});
     doc.addEventListener("click",event=>{
       if(event.target.closest?.("#rcClose")){
         close();
-        by("rcOpen")?.focus();
+        global.navegarModuloClientesMasterLocal?.("clientes");
+        const title=by("clientes")?.querySelector(".section-header h2");
+        title?.setAttribute("tabindex","-1");
+        title?.focus();
         return;
       }
-      if(event.target.closest?.("#rcOpen"))abrir();
     });
     new global.MutationObserver(refreshAccess).observe(screen,{attributes:true,attributeFilter:["class"]});
     doc.addEventListener("integro-tela-alterada",event=>{
-      if(event.detail?.tela!=="clientes")close();
+      if(event.detail?.tela!=="recuperacaoCredito")close();
     });
     pick.addEventListener("change",refreshForm);
     reason.addEventListener("input",refreshForm);
