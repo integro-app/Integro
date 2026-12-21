@@ -42,3 +42,12 @@ test("Inadimplentes: usa o resumo autenticado, sem misturar empresas ou transfor
   current[0]="";context.update();hooks.click();
   assert.equal(opened,1,"sem Master Local autenticado não há atalho");
 });
+
+test("a ordem de leitura dos seis cards é a mesma na marcação e na grade visual",()=>{
+  const html=read("master-local.html");
+  const group=html.slice(html.indexOf('<div class="kpi-grid dashboard-kpis-clean dashboard-kpis-primary"'),html.indexOf('<div class="dashboard-hidden-kpis"'));
+  assert.deepEqual(Array.from(group.matchAll(/data-dashboard-card="([^"]+)"/g),m=>m[1]),[
+    "carteira-final","caixa-atual","recebido-hoje","vendas-hoje","gastos-hoje","inadimplentes-recuperacao",
+  ]);
+  assert.match(group,/<button[^>]*id="dashboardRecuperacaoCard"[^>]*type="button"/);
+});

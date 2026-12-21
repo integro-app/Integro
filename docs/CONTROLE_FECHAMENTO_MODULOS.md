@@ -1042,3 +1042,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 21/12/2026 — Dashboard do Master Local: card Inadimplentes
 - Na Visão geral e em Carteira, mostra a quantidade de clientes com saldo em aberto e o saldo total em Recuperação de Crédito. Usa o mesmo resumo autenticado de Acordos e reflete a situação atual, independentemente do filtro de período.
 - O botão leva à fila de Acordos. Mantém zero distinto de consulta indisponível, descarta respostas de outro escopo e não altera carteira, caixa, pagamentos ou permissões. Candidato de Hosting, sem publicação.
+
+### 21/12/2026 — Dashboard do Master Local: ordem e alinhamento dos cards
+- Ordem da grade e da leitura: Carteira, Caixa, Recebido, Vendas, Saídas, Inadimplência. No celular a grade preserva a ordem em pares. O card de Inadimplência alinha rótulo e valor no topo, com a mesma faixa inferior e atalho de Acordos no conteúdo.
+- Ajuste visual em homologação; não muda consultas, indicadores, filtros nem destinos.

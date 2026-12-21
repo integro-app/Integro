@@ -2688,7 +2688,7 @@ body.integro-data-refreshing .section-card{
   <link rel="stylesheet" href="css/master-local-auditoria.css?v=20261120-v1">
   <link rel="stylesheet" href="css/master-local-conciliacao-v2.css?v=20261121-v4">
   <link rel="stylesheet" href="css/caixas-layout-aprovado.css?v=20261127-caixas-status-nome-v5">
-  <link rel="stylesheet" href="css/dashboard-master-local.css?v=20261221-recuperacao-1">
+  <link rel="stylesheet" href="css/dashboard-master-local.css?v=20261221-ordem-cards-1">
   <link rel="stylesheet" href="css/equipes-master-local.css?v=20261124-v1">
   <link rel="stylesheet" href="css/integro-sidebar-notifications.css?v=20261126-topo">
   <link rel="stylesheet" href="css/integro-ui-fundacao-20261126.css?v=20261126-oito-perfis-v1">
@@ -2811,20 +2811,6 @@ body.integro-data-refreshing .section-card{
             </div>
           </div>
 
-          <div class="kpi-card dashboard-tone-purple" data-dashboard-views="visao-geral,comercial" data-dashboard-card="vendas-hoje" title="Clique para ver as vendas do dia">
-            <div class="kpi-icon"><span class="material-symbols-rounded">shopping_cart</span></div>
-            <div class="kpi-content">
-              <div class="kpi-label">Vendas Hoje</div>
-              <div class="kpi-value" id="kpiVendasHoje">R$ 0,00</div>
-              <div class="kpi-breakdown" aria-label="Composição das vendas">
-                <span><small>Novas</small><strong id="kpiVendasNovas">R$ 0,00</strong></span>
-                <span><small>Renovadas</small><strong id="kpiVendasRenovadas">R$ 0,00</strong></span>
-              </div>
-              <div class="kpi-sub" id="kpiVendasHojeSub">0 cliente(s) vendidos</div>
-              <div class="kpi-sparkline" id="sparkVendas" aria-hidden="true"></div>
-            </div>
-          </div>
-
           <div class="kpi-card dashboard-tone-green" data-dashboard-views="visao-geral,comercial,operacao" data-dashboard-card="recebido-hoje" title="Clique para comparar o recolhimento pretendido com o recolhido real">
             <div class="kpi-icon"><span class="material-symbols-rounded">south</span></div>
             <div class="kpi-content">
@@ -2836,6 +2822,20 @@ body.integro-data-refreshing .section-card{
                 <div class="kpi-sub" id="recebidoProgressSub">Recolhido R$ 0,00 de R$ 0,00</div>
               </div>
               <div class="kpi-sparkline" id="sparkRecebido" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div class="kpi-card dashboard-tone-purple" data-dashboard-views="visao-geral,comercial" data-dashboard-card="vendas-hoje" title="Clique para ver as vendas do dia">
+            <div class="kpi-icon"><span class="material-symbols-rounded">shopping_cart</span></div>
+            <div class="kpi-content">
+              <div class="kpi-label">Vendas Hoje</div>
+              <div class="kpi-value" id="kpiVendasHoje">R$ 0,00</div>
+              <div class="kpi-breakdown" aria-label="Composição das vendas">
+                <span><small>Novas</small><strong id="kpiVendasNovas">R$ 0,00</strong></span>
+                <span><small>Renovadas</small><strong id="kpiVendasRenovadas">R$ 0,00</strong></span>
+              </div>
+              <div class="kpi-sub" id="kpiVendasHojeSub">0 cliente(s) vendidos</div>
+              <div class="kpi-sparkline" id="sparkVendas" aria-hidden="true"></div>
             </div>
           </div>
 
@@ -2856,10 +2856,11 @@ body.integro-data-refreshing .section-card{
             data-dashboard-views="visao-geral,carteira" data-dashboard-card="inadimplentes-recuperacao" hidden>
             <span class="kpi-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M12 11v4m0 3h.01"/></svg></span>
             <span class="kpi-content">
-              <span class="kpi-label">Inadimplentes</span>
+              <span class="kpi-label">Inadimplência</span>
               <span class="kpi-value" id="dashboardRecuperacaoSaldo">—</span>
               <span class="kpi-sub" id="dashboardRecuperacaoQuantidade" role="status">Saldo em recuperação</span>
               <span class="dashboard-recuperacao-atalho">Ver fila de Acordos <span aria-hidden="true">›</span></span>
+              <span class="kpi-sparkline" aria-hidden="true"></span>
             </span>
           </button>
         </div>

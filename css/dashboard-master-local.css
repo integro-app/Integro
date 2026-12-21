@@ -311,12 +311,6 @@ html[data-perfil-integro="master_local"] #dashboard .dashboard-empty-state {
   }
 }
 
-@media (max-width: 520px) {
-  html[data-perfil-integro="master_local"] #dashboard .dashboard-kpis-primary > [data-dashboard-card="vendas-hoje"] {
-    grid-column: 1 / -1;
-  }
-}
-
 #dashboard #dashboardRecuperacaoCard[hidden],
 #dashboard #dashboardRecuperacaoCard:not([data-rc-autorizado]),
 html:not([data-perfil-integro="master_local"]) #dashboard #dashboardRecuperacaoCard {
@@ -328,12 +322,17 @@ html[data-perfil-integro="master_local"] #dashboard #dashboardRecuperacaoCard {
   cursor: pointer;
   text-align: start;
 }
+html[data-perfil-integro="master_local"] #dashboard #dashboardRecuperacaoCard[data-rc-autorizado]:not([hidden]) {
+  display: flex !important;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
 #dashboard #dashboardRecuperacaoCard :is(.kpi-content,.kpi-label,.kpi-value,.kpi-sub) {
   display: block;
 }
 #dashboard .dashboard-recuperacao-atalho {
-  position: absolute;
-  inset: auto 12px 11px;
+  display: block;
+  margin-block-start: 7px;
   color: #fff;
   font-size: 11px;
   font-weight: 800;
