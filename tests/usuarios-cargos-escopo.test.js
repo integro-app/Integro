@@ -198,3 +198,66 @@ test("excluir equipe mantém o histórico e bloqueia exclusão com vínculo mult
   assert.equal(atualizacoes[0].payload.status,"INATIVA");
   assert.equal(equipes.length,0);
 });
+
+test("convite de usuário espera cargos e primeira equipe antes de mostrar o formulário",async()=>{
+  let liberarEquipes, equipes=[], tenant="tenant-a", drawerOpen=true;
+  const espera={isConnected:true,closest:()=>drawerOpen?{}:null};
+  const telas=[];
+  const ctx={window:{},console,
+    document:{getElementById:id=>id==="usuarioConviteCarregando"?espera:null},
+    State:{getTenantId:()=>tenant,getUsuario:()=>({authUid:"gestor-a"}),getEquipes:()=>equipes,
+      getCargos:()=>[{id:"cargo-v",clientePlataformaId:"tenant-a",nome:"Vendedor"}]},
+    abrirDrawer:(titulo,subtitulo,html)=>telas.push(html),
+    carregarCargos:async()=>{},
+    carregarEquipes:()=>new Promise(resolve=>{liberarEquipes=()=>{
+      equipes=[{id:"equipe-nova",nome:"Primeira equipe",clientePlataformaId:"tenant-a"},
+        {id:"outra",nome:"Equipe de fora",clientePlataformaId:"tenant-b"}];
+      resolve();
+    }}),
+  };
+  vm.runInNewContext(source("js/usuarios.js"),ctx);
+  ctx.sincronizarEquipesPermitidasUsuario=()=>{};
+  ctx.atualizarCamposUsuarioPorPerfil=()=>{};
+  const abrindo=ctx.abrirNovoUsuario();
+  assert.equal(telas.length,1);
+  assert.match(telas[0],/Carregando cargos e equipes/);
+  assert.doesNotMatch(telas[0],/usuarioDrawerSalvar/);
+  liberarEquipes();
+  await abrindo;
+  assert.equal(telas.length,2);
+  assert.match(telas[1],/Primeira equipe/);
+  assert.doesNotMatch(telas[1],/Equipe de fora|Nenhuma equipe cadastrada/);
+  const cancelado=ctx.abrirNovoUsuario();
+  drawerOpen=false;
+  liberarEquipes();
+  await cancelado;
+  assert.equal(telas.length,3);
+  drawerOpen=true;
+  const troca=ctx.abrirNovoUsuario();
+  tenant="tenant-b";
+  liberarEquipes();
+  await troca;
+  assert.equal(telas.length,4);
+});
+
+test("limpeza agendada da gaveta anterior não apaga o convite recém-aberto",()=>{
+  const script=source("js/app.js");
+  const start=script.indexOf("function fecharDrawer()");
+  const end=script.indexOf("// ===============================",start);
+  assert.ok(start>=0 && end>start);
+  const callbacks=[];
+  let isOpen=true;
+  const drawer={innerHTML:"formulário antigo",firstElementChild:{},
+    classList:{remove:()=>{isOpen=false;},contains:()=>isOpen}};
+  const ctx={document:{getElementById:()=>drawer},setTimeout:fn=>callbacks.push(fn)};
+  vm.runInNewContext(script.slice(start,end),ctx);
+  ctx.fecharDrawer();
+  drawer.innerHTML="convite";
+  drawer.firstElementChild={};
+  isOpen=true;
+  callbacks.shift()();
+  assert.equal(drawer.innerHTML,"convite");
+  ctx.fecharDrawer();
+  callbacks.shift()();
+  assert.equal(drawer.innerHTML,"");
+});

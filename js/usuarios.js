@@ -93,12 +93,27 @@ function renderUsuarios() {
   el.innerHTML='<div class="estrutura-table-scroll"><table class="usuarios-table"><thead><tr><th>Nome</th><th>Perfil e cargo</th><th>Equipes</th><th>Status</th><th>Acesso</th><th>Ações</th></tr></thead><tbody>'+linhas+'</tbody></table></div>';
   if(contador)contador.textContent=usuarios.length+' usuário'+(usuarios.length===1?'':'s')+' exibido'+(usuarios.length===1?'':'s');
 }
-function abrirNovoUsuario() {
-  abrirDrawer("Novo usuário", formularioUsuario());
-  setTimeout(() => {
-    sincronizarEquipesPermitidasUsuario();
-    atualizarCamposUsuarioPorPerfil();
-  }, 0);
+async function abrirNovoUsuario() {
+  const tenant = String(State.getTenantId?.() || "");
+  const identidade = () => {
+    const usuario = State.getUsuario?.() || {};
+    return String(usuario.authUid || usuario.uid || usuario.id || "");
+  };
+  const uid = identidade();
+  if (!tenant || !uid) return;
+
+  abrirDrawer("Novo usuário", "Crie um convite para esta empresa.",
+    '<p id="usuarioConviteCarregando" role="status">Carregando cargos e equipes…</p>');
+  const espera = document.getElementById("usuarioConviteCarregando");
+  if (!espera) return;
+
+  await Promise.all([carregarCargos(), carregarEquipes()]);
+  if (!espera.isConnected || !espera.closest("#drawer.show") ||
+      tenant !== String(State.getTenantId?.() || "") || uid !== identidade()) return;
+
+  abrirDrawer("Novo usuário", "Crie um convite para esta empresa.", formularioUsuario());
+  sincronizarEquipesPermitidasUsuario();
+  atualizarCamposUsuarioPorPerfil();
 }
 
 function abrirEditarUsuario(id) {

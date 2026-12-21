@@ -360,10 +360,13 @@ function fecharDrawer() {
 
   if (!drawer) return;
 
+  const conteudoFechado = drawer.firstElementChild;
   drawer.classList.remove("show");
 
   setTimeout(() => {
-    drawer.innerHTML = "";
+    if (!drawer.classList.contains("show") && drawer.firstElementChild === conteudoFechado) {
+      drawer.innerHTML = "";
+    }
   }, 300);
 
 }
