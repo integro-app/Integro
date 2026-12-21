@@ -23,6 +23,11 @@ const PAGE_SIZE = 24;
 const SEARCH_WINDOW = 72;
 const normalizedSearch = value => texto(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const id = val => typeof val === "string" && val.length <= 128 && /^[A-Za-z0-9_-]+$/.test(val) ? val : "";
+// O ID da venda concatena empresa, caixa, cliente e operação. Validar o
+// segmento inteiro, sem truncar ou normalizar, pois ele trava a venda selecionada.
+const idVenda = val => typeof val === "string" && val.length > 0 && val.length <= 1400 &&
+  val === val.trim() && !val.includes("/") && val !== "." && val !== ".." &&
+  Buffer.byteLength(val, "utf8") <= 1500 ? val : "";
 const tenantOf = data => texto(data?.clientePlataformaId);
 const pending = d => d.ativo !== false && d.excluido !== true && !["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(normalizarStatus(d.statusParcela || d.status));
 const activeSale = d => d.ativo !== false && d.excluido !== true && !["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO","QUITADO","QUITADA","INATIVA","INATIVO",STATUS].includes(normalizarStatus(d.statusVenda || d.status));
@@ -309,7 +314,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         data.motivo.trim().length < 3 || data.motivo.trim().length > 500) fail("invalid-argument","Informe o cliente e um motivo de 3 a 500 caracteres.");
     if (!Number.isSafeInteger(data.saldoEsperadoCentavos) || data.saldoEsperadoCentavos<=0) fail("invalid-argument","Confira primeiro o saldo em aberto do cliente.");
     const clientId = id(data.clienteId);
-    const vendaEsperadaId = data.vendaEsperadaId == null ? "" : id(data.vendaEsperadaId);
+    const vendaEsperadaId = data.vendaEsperadaId == null ? "" : idVenda(data.vendaEsperadaId);
     if (data.vendaEsperadaId != null && !vendaEsperadaId) fail("invalid-argument","Venda de origem inválida.");
     return db.runTransaction(async tx => {
       const actor = authorized((await tx.get(profile)).data() || {},uid);

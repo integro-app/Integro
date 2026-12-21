@@ -3,6 +3,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const admin = require("../functions/node_modules/firebase-admin");
 const { criarRecuperacaoCredito } = require("../functions/v27-credit-recovery");
+const { vendaIdDeterministica } = require("../functions/financial-core");
 const { calcularConferencia } = require("../functions/box-reconciliation");
 const local = /^(127\.0\.0\.1|localhost):\d+$/;
 assert.match(process.env.FIRESTORE_EMULATOR_HOST || "", local);
@@ -15,8 +16,8 @@ const tenant="rc-company-a", foreign="rc-company-b";
 const data=(client,overrides={})=>({acao:"ENCAMINHAR",clienteId:client,motivo:"Cliente parou de pagar",saldoEsperadoCentavos:12000,...overrides});
 const denied=c=>e=>e.code===c;
 const col=(n,id)=>db.collection(n).doc(id);
-async function fixture(key,{due="2026-12-11",saldo=12000}={}){
- const client=key+"-cliente",sale=key+"-venda",box=key+"-caixa",parcel=key+"-parcela";
+async function fixture(key,{due="2026-12-11",saldo=12000,gerarVendaId}={}){
+ const client=key+"-cliente",sale=gerarVendaId?.(key+"-cliente")||key+"-venda",box=key+"-caixa",parcel=key+"-parcela";
  const clientRef=col("clientes_operacionais",client),saleRef=col("vendas",sale),boxRef=col("caixas",box),parcelRef=col("parcelas",parcel);
  await Promise.all([
   clientRef.set({clientePlataformaId:tenant,nome:"Cliente QA",ativo:true,status:"INADIMPLENTE",vendedorAuthUid:seller.auth.uid,vendedorId:seller.auth.uid,equipeId:"equipe-qa",saldoDevedorCentavos:saldo,possuiVendaAtiva:true,vendaAtivaId:sale}),
@@ -132,6 +133,34 @@ test("atalho de Vendas só encaminha o contrato selecionado e não contabiliza p
  const retry=await recovery.executar(data(f.client,{vendaEsperadaId:f.sale}),a);
  assert.equal(retry.id,result.id);assert.equal(retry.repetido,true);
 });
+test("encaminha o ID composto da venda real e não aceita origem inválida ou desatualizada",async()=>{
+ const gerarVendaId=clienteId=>vendaIdDeterministica({tenantId:tenant,
+   caixaId:"subcaixa_"+tenant+"_2026-12-17_"+"A".repeat(28)+"_"+"B".repeat(28),
+   clienteId,operacaoId:"9b5f49c1-d357-44ba-ae18-33e1bf884f62"});
+ const f=await fixture("rc-venda-longa",{gerarVendaId});
+ assert.ok(f.sale.length>128);
+ const before=await Promise.all([f.saleRef,f.clientRef,f.parcelRef,f.boxRef].map(async ref=>(await ref.get()).data()));
+ for(const malformed of [f.sale+"/origem","",23,"x".repeat(1401),"é".repeat(751)]){
+   await assert.rejects(recovery.executar(data(f.client,{vendaEsperadaId:malformed}),a),denied("invalid-argument"));
+ }
+ await assert.rejects(recovery.executar(data(f.client,{vendaEsperadaId:f.sale+"-outra"}),a),denied("failed-precondition"));
+ assert.deepEqual(await Promise.all([f.saleRef,f.clientRef,f.parcelRef,f.boxRef].map(async ref=>(await ref.get()).data())),before);
+ const payload=data(f.client,{vendaEsperadaId:f.sale});
+ const result=await recovery.executar(payload,a),retry=await recovery.executar(payload,a);
+ assert.equal(result.saldoDevedorCentavos,12000);
+ assert.equal(retry.id,result.id);assert.equal(retry.repetido,true);
+ const record=(await col("recuperacao_credito",result.id).get()).data();
+ assert.equal(record.vendaId,f.sale);
+ assert.equal((await f.saleRef.get()).get("statusVenda"),"EM_RECUPERACAO");
+ assert.equal((await f.clientRef.get()).get("recuperacaoCreditoId"),result.id);
+ assert.deepEqual((await f.parcelRef.get()).data(),before[2]);
+ assert.deepEqual((await f.boxRef.get()).data(),before[3]);
+ assert.equal((await db.collection("pagamentos").where("vendaId","==",f.sale).get()).size,0);
+ const visible=await recovery.executar({acao:"LISTAR"},a);
+ assert.equal(visible.itens.filter(item=>item.id===result.id).length,1);
+ assert.equal((await recovery.executar({acao:"LISTAR"},b)).itens.some(item=>item.id===result.id),false);
+});
+
 test("índice de produção cobre a empresa e a ordem do somatório da fila",()=>{
  const {indexes}=require("../firestore.indexes.json");
  const summaryIndex=indexes.find(x=>x.collectionGroup==="recuperacao_credito" && x.queryScope==="COLLECTION");
