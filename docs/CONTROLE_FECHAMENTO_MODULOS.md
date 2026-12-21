@@ -1026,5 +1026,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 ### 21/12/2026 — Interface comercial: formulários e teclado (etapa 1)
 - Homologação: os nove pontos de entrada carregam uma camada visual compartilhada para foco amarelo-laranja, com transição curta e respeito à preferência de movimento reduzido. A borda de validação existente não é substituída em campos inválidos. No login móvel, rótulos ficam maiores e campos usam fonte de 16 px.
-- Compensação de teclado usa a área visível no celular e só desloca um campo editável se estiver encoberto. O primeiro acesso passa a usar a área acima do teclado quando aberto. A camada não muda valores, submits, IDs, permissões nem cálculos.
+- Compensação de teclado usa a área visível no celular e só desloca um campo editável se estiver encoberto. O primeiro acesso passa a usar a área acima do teclado quando aberto. Em Convites, as ações acompanham a rolagem enquanto o teclado está aberto, sem cobrir a digitação. A camada não muda valores, submits, IDs, permissões nem cálculos.
 - Sem publicação. Não equivale a certificar todos os módulos visualmente. Próxima revisão por tela: alinhamento e hierarquia de cabeçalhos, filtros, tabelas e cards nos painéis operacionais, além da checagem do teclado real no Android e iPhone.

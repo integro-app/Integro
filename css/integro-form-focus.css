@@ -32,6 +32,11 @@ html[data-integro-keyboard-open] #integroPrimeiroAcesso {
   bottom: auto !important;
   height: var(--integro-keyboard-height) !important;
 }
+/* Com pouco espaço, o rodapé do convite acompanha a rolagem, em vez
+   de encobrir o campo onde o usuário está digitando. */
+html[data-integro-keyboard-open] #drawer:focus-within .usuario-drawer-actions {
+  position: static;
+}
 @media (prefers-reduced-motion: reduce) {
   html body :is(input, textarea, select) { transition: none !important; }
 }
