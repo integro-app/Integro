@@ -59,22 +59,22 @@ test('erros globais não repetem dados do evento, URLs, stack ou payload', async
   assert.doesNotMatch(JSON.stringify(logs), /SECRETO|token|NÃO DEVE LER/);
 });
 
-test('publicação manual e automática compartilham fila e confirmam revisão exata', async () => {
+test('publicação manual e automática usam a mesma entrada e revisão exata', async () => {
   const { readFile } = await import('node:fs/promises');
   const workflow = name => readFile(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
   const [automatic, manual, backup] = await Promise.all([
     workflow('firebase-hosting-merge.yml'), workflow('firebase-manual-deploy.yml'),
     workflow('infra-rehearsal.yml')
   ]);
-  for (const item of [automatic, manual]) {
-    assert.match(item, /group: integro-novo-hosting-production/);
-    assert.match(item, /cancel-in-progress: false/);
-    assert.match(item, /git ls-remote origin refs\/heads\/main[\s\S]+test|test "\$\(git ls-remote origin refs\/heads\/main/);
-    assert.match(item, /INTEGRO_INDEX_VERIFY_ONLY: "1"/);
-    assert.match(item, /node scripts\/verify-hosting-release\.mjs/);
-  }
-  assert.match(manual, /if: github\.ref == 'refs\/heads\/main'/);
-  assert.match(manual, /ref: \$\{\{ github\.sha \}\}/);
-  assert.doesNotMatch(manual, /ref: agent\//);
+  assert.match(automatic, /group: integro-novo-hosting-production/);
+  assert.match(automatic, /cancel-in-progress: false/);
+  assert.match(automatic, /workflow_dispatch:/);
+  assert.match(automatic, /test "\$\(git ls-remote origin refs\/heads\/main/);
+  assert.match(automatic, /INTEGRO_INDEX_VERIFY_ONLY: "1"/);
+  assert.match(automatic, /node scripts\/verify-hosting-release\.mjs/);
+  assert.match(automatic, /github.ref == 'refs\/heads\/main'/);
+  assert.match(automatic, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(manual, /firebase-hosting-merge\.yml/);
+  assert.doesNotMatch(manual, /secrets\.|firebase deploy|auth@v/);
   assert.doesNotMatch(backup, /secrets\.|firebase deploy|auth@v/);
 });
