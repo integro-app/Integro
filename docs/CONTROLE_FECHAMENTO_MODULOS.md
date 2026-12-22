@@ -1138,3 +1138,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Estorno preserva o destino e caixa originais mesmo depois de mudança da preferência. Exige caixa original aberto/reaberto e saldo suficiente; grava a reversão auditável sem alterar vencimentos, pagamentos ou venda original. Carteira do vendedor permanece separada da recuperação.
 - Homologação sintética do repasse: ingresso R$30, caixa operacional R$400→430, carteira R$0, fechamento conciliado; estorno R$430→400. Testes de repetição e bloqueios aprovados. O destino Caixa Geral separado ainda depende de confirmação da política comercial/operacional; não lançar dinheiro no agregado das equipes.
 - Não houve acesso a dados reais. Publicação deve passar por índices, CI e verificação da fila única.
+
+### 22/12/2026 — Infraestrutura: verificação de backup Firestore sem leitura de clientes
+- Preparado comando administrativo privado de leitura, delimitado ao banco padrão de produção: confirma UID, agenda diária, retenção e existência de snapshot READY não vencido nas últimas 24h; PITR é mostrado à parte. Não lista documentos, não cria agendamento, não exporta, não altera IAM e não imprime tokens ou IDs de backup.
+- Consulta parcial, negativa de permissão, falha de rede, UID divergente e resposta inválida não resultam em certificação; snapshot antigo, expirado ou de outro banco não passa. Sete testes sintéticos concluídos com sucesso; nenhuma requisição ao ambiente real.
+- PENDENTE: executar a consulta privada com autorização e identidade de leitura. Cobertura de Auth/Storage, restauração real em destino isolado, custo e retenção ainda exigem comprovação e decisão. Não marcar infraestrutura 100% fechada.
