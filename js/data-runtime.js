@@ -25,11 +25,23 @@
   function agora() { return Date.now(); }
   function texto(valor) { return String(valor ?? "").trim(); }
   function docData(doc) { return { id: doc.id, ...doc.data() }; }
+  let geracaoSessao = 0;
+  function uidAutenticado() {
+    return texto(global.firebase?.auth?.()?.currentUser?.uid);
+  }
   function identidadeConsulta() {
-    const usuario = global.State?.getUsuario?.() || global.usuarioLogado || {};
-    const uid = texto(global.firebase?.auth?.()?.currentUser?.uid ||
-      usuario.authUid || usuario.uid || usuario.id);
-    return uid + ":" + tenantAtual();
+    const uid = uidAutenticado();
+    return uid ? JSON.stringify([uid, tenantAtual()]) : "";
+  }
+  function contextoValido(identidade, geracao) {
+    return !!identidade && geracao === geracaoSessao && identidadeConsulta() === identidade;
+  }
+  function verificarContexto(identidade, geracao) {
+    if (contextoValido(identidade, geracao)) return;
+    const erro = new Error("Consulta descartada: sessão ou empresa alterada.");
+    erro.name = "AbortError";
+    erro.code = "data-runtime/contexto-alterado";
+    throw erro;
   }
   function chavePrivada(identidade, consulta, alias = "") {
     return JSON.stringify({ identidade, consulta, alias: texto(alias) });
@@ -82,6 +94,8 @@
     if (!db || !colecao || !tenantId) return [];
 
     const identidade = identidadeConsulta();
+    if (!identidade) return [];
+    const geracao = geracaoSessao;
     const chave = chavePrivada(identidade, chaveConsulta({ colecao, tenantId, filtros, limite, ordem }), opcoes.chave);
     const salvo = cache.get(chave);
     if (!forcar && cacheMs > 0 && salvo && salvo.expiraEm > agora()) {
@@ -98,8 +112,10 @@
       metricas.consultas++;
       registrarColecao(colecao, "consultas", 1);
       try {
+        verificarContexto(identidade, geracao);
         const ref = construirRef({ db, colecao, tenantId, filtros, limite, ordem });
         const snap = await ref.get();
+        verificarContexto(identidade, geracao);
         const dados = snap.docs.map(docData).filter(item => item.excluido !== true);
         metricas.documentosRecebidos += dados.length;
         registrarColecao(colecao, "documentos", dados.length);
@@ -108,6 +124,7 @@
         }
         return dados.map(item => ({ ...item }));
       } catch (erro) {
+        verificarContexto(identidade, geracao);
         metricas.erros++;
         registrarColecao(colecao, "erros", 1);
         throw erro;
@@ -126,6 +143,8 @@
     const id = texto(opcoes.id);
     const cacheMs = Math.max(0, Number(opcoes.cacheMs || 0));
     const identidade = identidadeConsulta();
+    if (!identidade) return null;
+    const geracao = geracaoSessao;
     const chave = chavePrivada(identidade, "doc:" + colecao + ":" + id, opcoes.chave);
     if (!db || !colecao || !id) return null;
     const salvo = cache.get(chave);
@@ -142,7 +161,9 @@
       metricas.consultas++;
       registrarColecao(colecao, "consultas", 1);
       try {
+        verificarContexto(identidade, geracao);
         const snap = await db.collection(colecao).doc(id).get();
+        verificarContexto(identidade, geracao);
         const dados = snap.exists ? docData(snap) : null;
         if (dados) {
           metricas.documentosRecebidos++;
@@ -153,6 +174,7 @@
         }
         return dados ? { ...dados } : null;
       } catch (erro) {
+        verificarContexto(identidade, geracao);
         metricas.erros++;
         registrarColecao(colecao, "erros", 1);
         throw erro;
@@ -173,6 +195,8 @@
     const limite = Math.max(1, Number(opcoes.limite || 200));
     const ordem = Array.isArray(opcoes.ordem) ? opcoes.ordem : [];
     const identidade = identidadeConsulta();
+    if (!identidade) return () => {};
+    const geracao = geracaoSessao;
     const assinatura = chavePrivada(identidade, chaveConsulta({ colecao, tenantId, filtros, limite, ordem }));
     const chaveExterna = texto(opcoes.chave || (opcoes.escopo || "global") + ":" + assinatura);
     const chave = chavePrivada(identidade, assinatura, chaveExterna);
@@ -185,21 +209,25 @@
     let grupo = assinaturas.get(assinatura);
     if (!grupo) {
       const ref = construirRef({ db, colecao, tenantId, filtros, limite, ordem });
-      grupo = { assinatura, colecao, tenantId, inscritos: new Map(), unsubscribe: null, ultimoDados: null, ultimoSnapshot: null, criadoEm: agora() };
+      grupo = { ativo: true, assinatura, colecao, tenantId, inscritos: new Map(), unsubscribe: null, ultimoDados: null, ultimoSnapshot: null, criadoEm: agora() };
       grupo.unsubscribe = ref.onSnapshot(snapshot => {
+        if (!grupo.ativo || !contextoValido(identidade, geracao)) return;
         const dados = snapshot.docs.map(docData).filter(item => item.excluido !== true);
         metricas.documentosRecebidos += dados.length;
         registrarColecao(colecao, "documentos", dados.length);
         grupo.ultimoDados = dados;
         grupo.ultimoSnapshot = snapshot;
         [...grupo.inscritos.values()].forEach(inscrito => {
+          if (!grupo.ativo || !contextoValido(identidade, geracao) || !grupo.inscritos.has(inscrito.chave)) return;
           try { inscrito.aoAtualizar(dados.map(item => ({ ...item })), snapshot); }
           catch (erro) { console.warn("[ÍNTEGRO DataRuntime] Listener consumidor falhou.", erro); }
         });
       }, erro => {
+        if (!grupo.ativo || !contextoValido(identidade, geracao)) return;
         metricas.erros++;
         registrarColecao(colecao, "erros", 1);
         [...grupo.inscritos.values()].forEach(inscrito => {
+          if (!grupo.ativo || !contextoValido(identidade, geracao) || !grupo.inscritos.has(inscrito.chave)) return;
           try { inscrito.aoErro?.(erro); }
           catch (_) {}
         });
@@ -217,6 +245,7 @@
       const atualGrupo = assinaturas.get(assinatura);
       atualGrupo?.inscritos.delete(chave);
       if (atualGrupo && atualGrupo.inscritos.size === 0) {
+        atualGrupo.ativo = false;
         try { atualGrupo.unsubscribe?.(); } catch (_) {}
         assinaturas.delete(assinatura);
         metricas.listenersEncerrados++;
@@ -226,7 +255,7 @@
 
     grupo.inscritos.set(chave, { chave, escopo, colecao, tenantId, aoAtualizar: opcoes.aoAtualizar, aoErro: opcoes.aoErro, criadoEm: agora() });
     listeners.set(chave, { chave, chaveExterna, identidade, assinatura, escopo, colecao, tenantId, parar, criadoEm: agora() });
-    if (grupo.ultimoDados) {
+    if (grupo.ativo && contextoValido(identidade, geracao) && grupo.ultimoDados) {
       try { opcoes.aoAtualizar(grupo.ultimoDados.map(item => ({ ...item })), grupo.ultimoSnapshot); }
       catch (erro) { console.warn("[ÍNTEGRO DataRuntime] Listener consumidor falhou.", erro); }
     }
@@ -245,6 +274,14 @@
     [...listeners.values()].filter(item => item.escopo === alvo).forEach(item => item.parar());
   }
   function pararTodos() { [...listeners.values()].forEach(item => item.parar()); }
+
+  // O mesmo UID pode sair e entrar novamente; a geração distingue as sessões.
+  function invalidarSessao() {
+    geracaoSessao++;
+    pararTodos();
+    cache.clear();
+    pendentes.clear();
+  }
 
   function invalidar(prefixo = "") {
     const alvo = texto(prefixo);
@@ -293,10 +330,7 @@
   global.firebase?.auth?.()?.onAuthStateChanged?.(usuario => {
     const uid = texto(usuario?.uid);
     if (uid !== ultimoUid || !usuario) {
-      pararTodos();
-      cache.clear();
-      // Respostas iniciadas na sessão anterior não podem repopular o cache.
-      pendentes.clear();
+      invalidarSessao();
     }
     ultimoUid = uid;
   });
@@ -310,6 +344,7 @@
     pararEscopo,
     pararTodos,
     invalidar,
+    invalidarSessao,
     diagnostico,
     medirInteracao,
     definirTelaAtiva,
