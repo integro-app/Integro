@@ -68,6 +68,31 @@ test("move R$120 uma vez, mantém caixa R$400 e preserva venda efetiva",async()=
  await assert.rejects(recovery.executar({acao:"LISTAR"},seller),denied("permission-denied"));
  await assert.rejects(recovery.executar(data(f.client),b),denied("not-found"));
 });
+
+test("ficha operacional aceita espelho legado recíproco; vínculos incompletos ou externos são recusados",async()=>{
+ const valid=await fixture("rc-legado-reciproco"), legacyId="rc-legado-reciproco-espelho";
+ await valid.clientRef.update({clienteLegadoId:legacyId});
+ await col("clientes",legacyId).set({clientePlataformaId:tenant,clienteOperacionalId:valid.client,ativo:true,excluido:false});
+ const before=(await valid.boxRef.get()).data();
+ assert.ok((await recovery.executar(data(valid.client),a)).id);
+ assert.deepEqual((await valid.boxRef.get()).data(),before);
+ for(const [key,mirror] of [
+  ["faltante",null],
+  ["externo",{clientePlataformaId:foreign}],
+  ["errado",{clientePlataformaId:tenant,clienteOperacionalId:valid.client}],
+  ["excluido",{clientePlataformaId:tenant,excluido:true}]
+ ]){
+  const f=await fixture("rc-legado-"+key), leg="rc-legado-"+key+"-espelho";
+  await f.clientRef.update({clienteLegadoId:leg});
+  if(mirror) await col("clientes",leg).set({clienteOperacionalId:f.client,...mirror});
+  const boxBefore=(await f.boxRef.get()).data();
+  await assert.rejects(recovery.executar(data(f.client),a),denied("failed-precondition"));
+  assert.equal((await f.saleRef.get()).get("ativo"),true);
+  assert.equal((await f.clientRef.get()).get("recuperacaoCreditoId"),undefined);
+  assert.deepEqual((await f.boxRef.get()).data(),boxBefore);
+ }
+});
+
 test("não cria caso para saldo divergente, prazo futuro ou vendedor",async()=>{
  for (const [name,opts] of [["diverge",{saldo:11900}],["futuro",{due:"2026-12-20"}]]){
    const f=await fixture("rc-"+name,opts);
