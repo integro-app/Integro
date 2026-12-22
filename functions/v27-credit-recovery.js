@@ -330,8 +330,17 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         return { ...publicCase(caseId,item), repetido:true };
       }
       if (client.ativo === false || client.excluido === true || client.recuperacaoCreditoId ||
-          (client.clienteLegadoId && client.clienteLegadoId!==clientId) ||
           (client.clienteOperacionalId && client.clienteOperacionalId!==clientId)) fail("failed-precondition","Cliente inativo, legado ou já encaminhado. Nada foi alterado.");
+      // O cadastro seguro cria clientes_operacionais (canônico) e clientes (espelho legado).
+      // A referência ao espelho é normal, mas só é aceita se for recíproca e da mesma empresa.
+      if (client.clienteLegadoId && client.clienteLegadoId!==clientId) {
+        const legadoId = id(client.clienteLegadoId);
+        if (!legadoId) fail("failed-precondition","Vínculo legado inválido. Nenhum registro foi alterado.");
+        const legado = (await tx.get(db.collection("clientes").doc(legadoId))).data();
+        if (!legado || tenantOf(legado)!==actor.tenant || legado.clienteOperacionalId!==clientId ||
+            legado.excluido===true || (legado.recuperacaoCreditoId && legado.recuperacaoCreditoId!==caseId))
+          fail("failed-precondition","Vínculo legado não confere com a ficha operacional. Nenhum registro foi alterado.");
+      }
       const sales = db.collection("vendas").where("clientePlataformaId","==",actor.tenant);
       const matches = await Promise.all(["clienteOperacionalId","clienteId"].map(field=>tx.get(sales.where(field,"==",clientId).limit(LIMIT+1))));
       if (matches.some(s=>s.docs.length>LIMIT)) fail("failed-precondition","Histórico excede o limite do encaminhamento individual.");
