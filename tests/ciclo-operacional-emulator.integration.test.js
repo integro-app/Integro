@@ -239,6 +239,9 @@ test("supervisor solicita transferência de venda ativa; aprovação avisa as du
   const caixaARef=doc("caixas",caixaA.caixaId),caixaBRef=doc("caixas",caixaB.caixaId);
   const vendaAntes=(await vendaRef.get()).data();
   assert.equal(vendaAntes.saldoDevedorCentavos,12000);
+  // Ficha anterior pode não conter atalhos para o contrato; vínculo
+  // canônico persistido na venda/parcela é suficiente para a cobrança.
+  await clienteRef.update({vendaAtivaId:"",ultimaVendaId:"",vendaId:""});
 
   const pendente=await call("transferirResponsabilidadeV27",{
     tipo:"CLIENTE",itemId:clienteId,destinoAuthUid:destino.uid,motivo:"Redistribuir carteira no piloto",operacaoId:"transferencia-qa-operacional"

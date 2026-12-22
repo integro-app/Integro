@@ -560,3 +560,111 @@ test("encerrar detalhes descarta eventos pendentes da assinatura", async () => {
   antigo.callback([{ texto: "Mensagem atrasada", remetenteId: "user-b" }]);
   assert.equal(app.ids.chatMensagens.innerHTML, antes);
 });
+
+// A fiscalização de sessão usa o mesmo guard empregado nas callables.
+// Nenhum ref.set solto existe neste mock: toda escrita deve passar pelo tx.
+function backendTransacionalChatConfig() {
+  const { criarProtecaoSessao } = require("../functions/session-authorization");
+  const { criarChatV27 } = require("../functions/v27-chat");
+  const { criarConfiguracoesV27 } = require("../functions/v27-config");
+  const uid = "gestor-a", tenant = "tenant-a";
+  const rows = new Map([
+    ["usuarios/"+uid, {authUid:uid,tenantId:tenant,clientePlataformaId:tenant,tipoUsuario:"master_local",acessoLiberado:true,status:"ATIVO"}],
+    ["sessoes_usuarios/"+uid, {uid,clientePlataformaId:tenant,sessionId:"sid-atual",expiresAtMs:Date.now()+60000}],
+    ["configuracoes_empresas/"+tenant,{clientePlataformaId:tenant,chat:{modoExclusao:"APAGAR_PARA_TODOS"},dashboard:{periodoPadrao:"HOJE"}}],
+    ["configuracoes_empresas/tenant-b",{clientePlataformaId:"tenant-b",dashboard:{periodoPadrao:"MES_ATUAL"}}],
+    ["conversas/chat-a",{clientePlataformaId:tenant,participantesIds:[uid,"colega","terceiro"]}],
+    ["conversas/chat-a/mensagens/m1",{clientePlataformaId:tenant,remetenteId:"colega",status:"ENVIADA",texto:"Mensagem fictícia",entregueParaAuthUids:["terceiro"],lidaPorAuthUids:["terceiro"]}],
+    ["conversas/chat-a/mensagens/m2",{clientePlataformaId:tenant,remetenteId:"colega",status:"EXCLUIDA",excluida:true,texto:"Mensagem apagada"}],
+    ["conversas/chat-a/mensagens/fora",{clientePlataformaId:"tenant-b",remetenteId:"colega",texto:"Nunca alterar"}],
+  ]);
+  const writes = [];
+  const app={rows,writes,beforeTx:null};
+  function ref(path){return {path,id:path.split("/").at(-1),get:async()=>snapshot(path),collection:col=>({doc:id=>ref(path+"/"+col+"/"+id)})};}
+  function snapshot(path){const data=structuredClone(rows.get(path));return {exists:data!==undefined,id:path.split("/").at(-1),ref:ref(path),data:()=>data};}
+  const db={
+    collection:col=>({doc:id=>ref(col+"/"+id)}),
+    runTransaction:async fn=>{
+      const before=app.beforeTx;app.beforeTx=null;before?.();
+      const pending=[];
+      const result=await fn({
+        get:async r=>{assert.equal(pending.length,0,"leitura deve ocorrer antes da escrita");return snapshot(r.path);},
+        set:(r,patch,{merge})=>{assert.equal(merge,true);pending.push([r.path,patch]);}
+      });
+      for(const [path,patch] of pending){
+        const old=rows.get(path)||{}, next={...old};
+        for(const [k,v] of Object.entries(patch)){
+          next[k]=v?.arrayUnion ? [...new Set([...(old[k]||[]),v.arrayUnion])] : v;
+        }
+        rows.set(path,next);writes.push(path);
+      }
+      return result;
+    }
+  };
+  class HttpsError extends Error{constructor(code,msg,details){super(msg);this.code=code;this.details=details;}}
+  const functions={https:{HttpsError}},admin={firestore:{FieldValue:{serverTimestamp:()=>null,arrayUnion:value=>({arrayUnion:value})}}};
+  const guard=criarProtecaoSessao({db,functions});
+  const chat=criarChatV27({db:guard.db,functions,admin});
+  const config=criarConfiguracoesV27({db:guard.db,functions,admin});
+  const ctx={auth:{uid,token:{integroSessionId:"sid-atual"}}};
+  return Object.assign(app,{chat,config,guard,ctx,uid,tenant});
+}
+
+test("Chat: sessão revogada na fronteira transacional não confirma leitura nem exclusão",async()=>{
+  for(const nome of ["atualizarEstadoMensagens","excluirMensagem"]){
+    const app=backendTransacionalChatConfig();
+    const executar=app.guard.protect(app.chat[nome]);
+    app.beforeTx=()=>{app.rows.get("sessoes_usuarios/"+app.uid).encerrada=true;};
+    await assert.rejects(executar({conversaId:"chat-a",estado:"LIDA",mensagemIds:["m1"],mensagemId:"m1"},app.ctx),{code:"permission-denied"});
+    assert.deepEqual(app.writes,[]);
+  }
+});
+
+test("Chat: revalida participante e empresa da mensagem dentro da transação",async()=>{
+  const app=backendTransacionalChatConfig();
+  const ler=app.guard.protect(app.chat.atualizarEstadoMensagens);
+  const excluir=app.guard.protect(app.chat.excluirMensagem);
+  app.beforeTx=()=>{app.rows.get("conversas/chat-a").participantesIds=["colega","terceiro"];};
+  await assert.rejects(ler({conversaId:"chat-a",estado:"LIDA",mensagemIds:["m1"]},app.ctx),{code:"permission-denied"});
+  app.rows.get("conversas/chat-a").participantesIds.push(app.uid);
+  await assert.rejects(excluir({conversaId:"chat-a",mensagemId:"fora"},app.ctx),{code:"permission-denied"});
+  assert.deepEqual(app.writes,[]);
+  const resultado=await ler({conversaId:"chat-a",estado:"LIDA",mensagemIds:["m1","m2","fora"]},app.ctx);
+  assert.equal(resultado.atualizadas,1);
+  assert.equal(app.rows.get("conversas/chat-a/mensagens/m1").status,"LIDA");
+  assert.equal(app.rows.get("conversas/chat-a/mensagens/m2").status,"EXCLUIDA");
+  assert.equal(app.rows.get("conversas/chat-a/mensagens/fora").texto,"Nunca alterar");
+  assert.deepEqual(app.rows.get("conversas/chat-a/mensagens/m1").lidaPorAuthUids.sort(),[app.uid,"terceiro"].sort());
+  assert.equal((await excluir({conversaId:"chat-a",mensagemId:"m1"},app.ctx)).modo,"APAGAR_PARA_TODOS");
+  assert.equal(app.rows.get("conversas/chat-a/mensagens/m1").status,"EXCLUIDA");
+  assert.equal((await ler({conversaId:"chat-a",estado:"LIDA",mensagemIds:["m1"]},app.ctx)).atualizadas,0);
+});
+
+test("Configurações: revogação de sessão ou cargo entre verificações impede ambas as gravações",async()=>{
+  for(const metodo of ["salvar","salvarDestinosRecebimento"]){
+    for(const mutar of [
+      app=>{app.rows.get("sessoes_usuarios/"+app.uid).encerrada=true;},
+      app=>{app.rows.get("usuarios/"+app.uid).tipoUsuario="auditor";}
+    ]){
+      const app=backendTransacionalChatConfig();
+      app.beforeTx=()=>mutar(app);
+      const executar=app.guard.protect(app.config[metodo]);
+      const data={config:{dashboard:{periodoPadrao:"7_DIAS"}},clientePlataformaId:app.tenant,
+        destinos:{recebimentoNormal:"CAIXA_VENDEDOR",recuperacao:"CAIXA_RECUPERACAO"}};
+      await assert.rejects(executar(data,app.ctx),{code:"permission-denied"});
+      assert.deepEqual(app.writes,[]);
+    }
+  }
+});
+
+test("Configurações: sessão válida salva somente na empresa atual e preserva campos independentes",async()=>{
+  const app=backendTransacionalChatConfig();
+  const salvar=app.guard.protect(app.config.salvar);
+  const destinos=app.guard.protect(app.config.salvarDestinosRecebimento);
+  await salvar({config:{dashboard:{periodoPadrao:"7_DIAS"}}},app.ctx);
+  await destinos({clientePlataformaId:app.tenant,destinos:{recebimentoNormal:"CAIXA_VENDEDOR",recuperacao:"CAIXA_RECUPERACAO"}},app.ctx);
+  assert.equal(app.rows.get("configuracoes_empresas/"+app.tenant).dashboard.periodoPadrao,"7_DIAS");
+  assert.equal(app.rows.get("configuracoes_empresas/"+app.tenant).chat.modoExclusao,"APAGAR_PARA_TODOS");
+  assert.equal(app.rows.get("configuracoes_empresas/tenant-b").dashboard.periodoPadrao,"MES_ATUAL");
+  assert.deepEqual(app.writes,["configuracoes_empresas/"+app.tenant,"configuracoes_empresas/"+app.tenant]);
+});

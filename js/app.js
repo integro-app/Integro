@@ -511,23 +511,11 @@ function debounce(func, delay = CONFIG.TIMEOUTS.DEBOUNCE) {
 // GLOBAL ERROR
 // ===============================
 
-window.addEventListener("error", (event) => {
-
-  console.error(
-    "ERRO GLOBAL:",
-    event.message
-  );
-
+// Diagnóstico local, sem copiar mensagem, stack, URL, payload, tokens ou dados do usuário.
+window.addEventListener("error", () => {
+  console.error("[ÍNTEGRO] Falha de execução", { codigo: "I9-EXEC" });
 });
 
-window.addEventListener(
-  "unhandledrejection",
-  (event) => {
-
-    console.error(
-      "PROMISE ERROR:",
-      event.reason
-    );
-
-  }
-);
+window.addEventListener("unhandledrejection", () => {
+  console.error("[ÍNTEGRO] Falha de operação assíncrona", { codigo: "I9-ASYNC" });
+});

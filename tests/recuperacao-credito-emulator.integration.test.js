@@ -379,3 +379,32 @@ test("Acordo legado só ganha cronograma após confirmação e preserva o valor 
  assert.equal(after.lembreteAcordoDia,"2026-12-23");
  assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),40000);
 });
+
+test("Todos os comprovantes ficam acessíveis, inclusive acima de 40 e na mesma data",async()=>{
+ const f=await fixture("rc-recibos-paginados"), {id:casoId}=await recovery.executar(data(f.client),a);
+ const execute=(acao,more={},actor=a)=>recovery.executar({acao,casoId,...more},actor);
+ await execute("FORMALIZAR_ACORDO",{dia:"2026-12-17",valorCentavos:12000,condicoes:"Recebimentos parciais"});
+ await col("configuracoes_empresas",tenant).set({clientePlataformaId:tenant,destinosRecebimento:{recuperacao:"CAIXA_RECUPERACAO"}});
+ for(let i=0;i<41;i++)await execute("REGISTRAR_RECEBIMENTO",{operacaoId:"paging-"+String(i).padStart(2,"0"),
+  parcela:1,valorCentavos:1,meio:"PIX",destinoEsperado:"CAIXA_RECUPERACAO"});
+ const records=col("recuperacao_credito",casoId).collection("recebimentos");
+ const batch=db.batch(), sameTimestamp=admin.firestore.Timestamp.fromMillis(Date.parse("2026-12-17T12:00:00Z"));
+ for(const receipt of (await records.get()).docs)batch.update(receipt.ref,{criadoEm:sameTimestamp});
+ await batch.commit();
+ const first=await execute("DETALHE");
+ assert.equal(first.recebimentos.length,40);
+ assert.equal(first.recebimentosCursor,"paging-01");
+ const last=await execute("DETALHE",{recebimentosCursor:first.recebimentosCursor});
+ assert.deepEqual(last.recebimentos.map(r=>r.id),["paging-00"]);
+ assert.equal(last.recebimentosCursor,null);
+ assert.equal(new Set([...first.recebimentos,...last.recebimentos].map(r=>r.id)).size,41);
+ // A página é scoped ao caso e ao tenant. Não serve como atalho para outro documento.
+ await assert.rejects(execute("DETALHE",{recebimentosCursor:"not-in-this-case"}),denied("not-found"));
+ await assert.rejects(execute("DETALHE",{recebimentosCursor:"../x"}),denied("invalid-argument"));
+ await assert.rejects(execute("DETALHE",{recebimentosCursor:first.recebimentosCursor},b),denied("not-found"));
+ const reverse=await execute("ESTORNAR_RECEBIMENTO",{recebimentoId:last.recebimentos[0].id,motivo:"Estorno comprovante anterior"});
+ assert.equal(reverse.recebimento.estornado,true);
+ assert.equal(reverse.caso.saldoAcordoCentavos,11960);
+ assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),40000);
+ assert.equal((await execute("DETALHE",{recebimentosCursor:first.recebimentosCursor})).recebimentos[0].estornado,true);
+});

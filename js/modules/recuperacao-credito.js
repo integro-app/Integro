@@ -224,7 +224,12 @@
       output.append(rows);
       if(recebimentos?.length){
         output.append(create("h5","Recebimentos e comprovantes"));
-        for(const receipt of recebimentos){
+        const receiptList=create("div","","rc-receipts");
+        const seen=new Set();
+        const appendReceipts=items=>{
+        for(const receipt of items||[]){
+          if(seen.has(receipt.id))continue;
+          seen.add(receipt.id);
           const group=create("details","","rc-receipt");
           group.append(create("summary",money(receipt.valorCentavos)+" · Parcela "+receipt.parcela+" · "+(receipt.estornado?"Estornado":"Recebido")));
           group.append(create("p","Comprovante interno: "+receipt.id),create("p",brDate(receipt.dia)+" · "+receipt.meio+" · "+(destinations[receipt.destino]||"Destino não identificado")));
@@ -245,9 +250,30 @@
             };
             group.append(reverse);
           }
-          output.append(group);
+          receiptList.append(group);
         }
-        if(recebimentos.length===40)output.append(create("p","Últimos 40 recebimentos exibidos."));
+        };
+        appendReceipts(recebimentos);
+        output.append(receiptList);
+        let cursor=res.recebimentosCursor;
+        if(cursor){
+          const more=create("button","Ver recebimentos anteriores","clientes-btn");
+          more.type="button";
+          more.onclick=async()=>{
+            if(more.disabled||!cursor||!current())return;
+            more.disabled=true;
+            try{
+              const page=await call("DETALHE",{casoId:res.caso.id,recebimentosCursor:cursor});
+              if(!current())return;
+              appendReceipts(page.recebimentos);
+              cursor=page.recebimentosCursor;
+              if(!cursor)more.remove();
+              feedback.textContent="";
+            }catch(error){if(current())feedback.textContent=text(error.message)||"Não foi possível carregar os recebimentos anteriores.";}
+            finally{if(current())more.disabled=false;}
+          };
+          output.append(more);
+        }
       }
       const pending=parcelas.filter(p=>p.pagoCentavos<p.valorCentavos);
       if(!pending.length)return;

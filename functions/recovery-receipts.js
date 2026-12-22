@@ -21,10 +21,24 @@ function criarRecebimentosRecuperacao({db,fail,timestamp,diaAtual}) {
     const dest=config?.destinosRecebimento?.recuperacao;
     return tenantOf(config)===tenant&&dest===DESTINO?DESTINO:"NAO_DEFINIDO";
   }
-  async function details(tx,ref,tenant){
+  async function details(tx,ref,tenant,cursor){
     const dest=await destino(tx,tenant);
-    const snaps=await tx.get(ref.collection("recebimentos").orderBy("criadoEm","desc").limit(40));
-    return {destinoRecebimento:dest,recebimentos:snaps.docs.filter(s=>tenantOf(s.data())===tenant).map(s=>receiptSummary(s.ref,s.data()))};
+    const records=ref.collection("recebimentos");
+    // O snapshot inclui o ID como desempate mesmo com vários recibos no mesmo instante.
+    let query=records.orderBy("criadoEm","desc");
+    if(cursor!==undefined && cursor!==null){
+      if(!validId(cursor))fail("invalid-argument","Página de recebimentos inválida.");
+      const after=await tx.get(records.doc(cursor));
+      if(!after.exists||tenantOf(after.data())!==tenant||after.data().casoId!==ref.id||!after.data().criadoEm)
+        fail("not-found","Página de recebimentos não encontrada.");
+      query=query.startAfter(after);
+    }
+    const snaps=await tx.get(query.limit(41));
+    if(snaps.docs.some(s=>tenantOf(s.data())!==tenant||s.data().casoId!==ref.id))
+      fail("failed-precondition","O histórico de recebimentos contém registros inconsistentes.");
+    const page=snaps.docs.slice(0,40);
+    return {destinoRecebimento:dest,recebimentos:page.map(s=>receiptSummary(s.ref,s.data())),
+      recebimentosCursor:snaps.docs.length>40?page[page.length-1].id:null};
   }
   async function accountBalances(tenant){
     const data=(await wallet(tenant).get()).data();

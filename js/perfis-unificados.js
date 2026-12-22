@@ -49,6 +49,11 @@
       .filter(([campo, valor]) => !campo || !(valor === undefined || valor === null || valor === ""));
     const runtime = window.IntegroDataRuntime;
     const cacheMs = opcoes.cacheMs ?? cacheMsColecao(colecao);
+    // A consulta precisa satisfazer o mesmo recorte de tipos das Rules; filtros
+    // aplicados depois de baixar os documentos não autorizam o LIST no Firestore.
+    const tiposLedgerVendedor = escopo.perfil === "vendedor" &&
+      colecao === (CONFIG.COLECOES?.LANCAMENTOS_FINANCEIROS || "lancamentos_financeiros")
+      ? ["VENDA", "PAGAMENTO", "INGRESSO", "GASTO", "RETIRADA"] : null;
 
     const executar = async ([campo, valor]) => {
       if (runtime?.consultarTenant) {
@@ -56,7 +61,8 @@
           db,
           colecao,
           tenantId: escopo.tenantId,
-          filtros: campo ? [[campo, "==", String(valor)]] : [],
+          filtros: [...(campo ? [[campo, "==", String(valor)]] : []),
+            ...(tiposLedgerVendedor ? [["tipoLancamento", "in", tiposLedgerVendedor]] : [])],
           limite,
           cacheMs,
           forcar: opcoes.forcar === true,
@@ -65,6 +71,7 @@
       }
       let ref = db.collection(colecao).where("clientePlataformaId", "==", escopo.tenantId);
       if (campo) ref = ref.where(campo, "==", String(valor));
+      if (tiposLedgerVendedor) ref = ref.where("tipoLancamento", "in", tiposLedgerVendedor);
       const snap = await ref.limit(limite).get();
       return snap.docs.map(docData);
     };
@@ -119,9 +126,14 @@
     };
 
     if (nome.includes("solicit")) {
-      adicionar("solicitanteAuthUid", authUid);
+      // No painel operacional, as Rules de leitura de solicitações do vendedor
+      // reconhecem vínculo vendedor/criador; apenas solicitante não autoriza LIST.
+      // A união preserva os vínculos canônicos e o criador dos registros legados.
+      if (escopo.perfil !== "vendedor") {
+        adicionar("solicitanteAuthUid", authUid);
+        adicionar("solicitanteId", usuarioId);
+      }
       adicionar("vendedorAuthUid", authUid);
-      adicionar("solicitanteId", usuarioId);
       adicionar("vendedorId", usuarioId);
       adicionar("criadoPorId", usuarioId);
     } else if (nome.includes("indic")) {

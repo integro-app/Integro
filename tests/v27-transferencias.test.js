@@ -252,14 +252,15 @@ test("entradas normais das transferências exigem a proteção de sessão", asyn
   const start = index.indexOf('const { criarTransferenciasV27 }');
   const end = index.indexOf('const { criarAprovacoesVendaV27 }', start);
   const calls = [], exports = {};
+  const protectedDb = {};
   const handlers = {
     transferir: async () => calls.push("transferir"), decidir: async () => calls.push("decidir")
   };
   vm.runInNewContext(index.slice(start, end), {
-    exports, admin: {}, db: {}, recuperacaoCreditoV27: { executar: async () => calls.push("recuperacao") },
+    exports, admin: {}, db: {}, dbSessaoProtegida: protectedDb, recuperacaoCreditoV27: { executar: async () => calls.push("recuperacao") },
     require: name => name === "./transferred-collection-scope"
       ? { criarConsultaTransferida: () => async () => calls.push("carteira") }
-      : { criarTransferenciasV27: () => handlers },
+      : { criarTransferenciasV27: ({db}) => { assert.equal(db,protectedDb); return handlers; } },
     functions: { region: () => ({ https: { onCall: callback => callback } }) },
     protegerSessao: handler => async (data, ctx) => {
       if (!ctx.session) throw new Error("Sessão revogada");
@@ -316,4 +317,55 @@ test("recebimento transferido usa só responsabilidade atual e contrato canônic
   assert.equal(parcelaTransferida("cliente-a",venda,"venda-a",parcela),true);
   assert.equal(parcelaTransferida("cliente-a",venda,"venda-a",{...parcela,vendaId:"outra"}),false);
   assert.equal(parcelaTransferida("cliente-a",venda,"venda-a",{...parcela,clienteOperacionalId:"legado"}),false);
+});
+
+test("consulta recupera contratos canônicos antigos sem referências na ficha, sem divulgar aliases ou outro tenant",async()=>{
+  const { criarConsultaTransferida } = require("../functions/transferred-collection-scope");
+  const dados=new Map();
+  const tenant="empresa-a",uid="novo",clienteId="can";
+  dados.set("usuarios/"+uid,{authUid:uid,clientePlataformaId:tenant,acessoLiberado:true,cargoChave:"vendedor"});
+  dados.set("clientes_operacionais/"+clienteId,{clientePlataformaId:tenant,vendedorAuthUid:uid,transferidoParaAuthUid:uid,
+    transferidoDeAuthUid:"anterior",transferidoEm:"hoje",clienteLegadoId:"leg",ultimaVendaId:"v2"});
+  dados.set("clientes_operacionais/fora",{clientePlataformaId:"empresa-b",vendedorAuthUid:uid,transferidoParaAuthUid:uid,
+    transferidoDeAuthUid:"anterior",transferidoEm:"hoje"});
+  const venda={clientePlataformaId:tenant,vendedorAuthUid:"anterior",statusVenda:"ATIVA"};
+  for(const [id,extra] of [
+    ["v1",{clienteOperacionalId:clienteId,clienteId}],
+    ["v2",{clienteId}],
+    ["alias",{clienteId:"leg"}],
+    ["divergente",{clienteId,clienteOperacionalId:"outro"}],
+    ["outra",{clienteId,clientePlataformaId:"empresa-b"}],
+    ["cancelada",{clienteId,statusVenda:"CANCELADA"}],
+    ["em-recuperacao",{clienteId,recuperacaoCreditoId:"rc"}]
+  ]) dados.set("vendas/"+id,{...venda,...extra});
+  dados.set("parcelas/p1",{...venda,vendaId:"v1",clienteId});
+  dados.set("parcelas/p2",{...venda,vendaId:"v2",clienteId});
+  dados.set("parcelas/indevida",{...venda,vendaId:"v1",clienteId:"outro"});
+  const snapshot=path=>({id:path.split("/")[1],exists:dados.has(path),data:()=>dados.get(path)});
+  const db={
+    collection:col=>({
+      doc:id=>({path:col+"/"+id}),
+      where:(field,op,value)=>({limit:max=>({col,field,op,value,max})})
+    }),
+    runTransaction:fn=>fn({get:async ref=>{
+      if(ref.path)return snapshot(ref.path);
+      assert.equal(ref.op,"==");
+      const docs=[...dados.keys()].filter(path=>path.startsWith(ref.col+"/")&&dados.get(path)[ref.field]===ref.value)
+        .slice(0,ref.max).map(snapshot);
+      return {docs,size:docs.length};
+    }})
+  };
+  class HttpsError extends Error{constructor(code,msg){super(msg);this.code=code;}}
+  const consultar=criarConsultaTransferida({db,functions:{https:{HttpsError}}});
+  const consulta=()=>consultar({clientesIds:[clienteId,"fora",clienteId]},{auth:{uid}});
+  const antes=structuredClone([...dados]);
+  let resultado=await consulta();
+  assert.deepEqual(resultado.vendas.map(v=>v.id).sort(),["v1","v2"]);
+  assert.deepEqual(resultado.parcelas.map(p=>p.id).sort(),["p1","p2"]);
+  assert.deepEqual([...dados],antes,"consulta não reescreve autoria nem histórico");
+  delete dados.get("clientes_operacionais/"+clienteId).ultimaVendaId;
+  resultado=await consulta();
+  assert.deepEqual(resultado.vendas.map(v=>v.id).sort(),["v1","v2"]);
+  dados.get("clientes_operacionais/"+clienteId).vendedorAuthUid="terceiro";
+  assert.deepEqual((await consulta()).vendas,[]);
 });

@@ -72,8 +72,12 @@ test("captador respeita autoria canônica e supervisor verifica origem e destino
 function server() {
   const user = { authUid: "u", clientePlataformaId: "A", cargo: "gerente", acessoLiberado: true, status: "ATIVO" };
   const session = { uid: "u", sessionId: "s", clientePlataformaId: "A", expiresAtMs: Date.now() + 60000 };
-  const writes = [];
-  const snap = ref => ({ exists: true, data: () => structuredClone(ref.path.startsWith("usuarios/") ? user : session) });
+  const writes = [], empresas = new Map();
+  const snap = ref => {
+    const value = ref.path.startsWith("usuarios/") ? user :
+      ref.path.startsWith("sessoes_usuarios/") ? session : empresas.get(ref.path);
+    return { exists: Boolean(value), data: () => structuredClone(value) };
+  };
   const db = {
     batch: () => ({}),
     collection: col => ({ doc: id => ({ path: col + "/" + id, get: async function () { return snap(this); } }) }),
@@ -86,7 +90,7 @@ function server() {
   };
   class HttpsError extends Error { constructor(code, message, details) { super(message); this.code = code; this.details = details; } }
   const guard = criarProtecaoSessao({ db, functions: { https: { HttpsError } } });
-  return { user, session, writes, guard, ctx: { auth: { uid: "u", token: { integroSessionId: "s" } } } };
+  return { user, session, writes, empresas, guard, ctx: { auth: { uid: "u", token: { integroSessionId: "s" } } } };
 }
 
 test("sessão válida executa transação e sessão de outra empresa ou revogada é negada", async () => {
@@ -100,6 +104,21 @@ test("sessão válida executa transação e sessão de outra empresa ou revogada
   app.session.encerrada = true;
   await assert.rejects(action({}, app.ctx), /revogada/);
   assert.equal(app.writes.length, 1);
+});
+
+test("teste expirado em uma cópia da empresa bloqueia chamada e corrida transacional", async () => {
+  const app = server();
+  app.empresas.set("clientes_integro/A", { acessoLiberado: true, testeAtivo: true, dataFimTeste: new Date(Date.now() + 60000).toISOString() });
+  await app.guard.protect(() => true)({}, app.ctx);
+  app.empresas.set("clientes_plataforma/A", { acessoLiberado: true, testeAtivo: true, dataFimTeste: new Date(1).toISOString() });
+  await assert.rejects(app.guard.protect(() => true)({}, app.ctx), /teste expirado/);
+  app.empresas.delete("clientes_plataforma/A");
+  const action = app.guard.protect(async () => {
+    app.empresas.set("clientes_integro/A", { acessoLiberado: false });
+    return app.guard.db.runTransaction(tx => tx.set({}, { ok: true }));
+  });
+  await assert.rejects(action({}, app.ctx), /Empresa bloqueada/);
+  assert.equal(app.writes.length, 0);
 });
 
 test("mudança de cargo legado durante operação invalida a transação", async () => {

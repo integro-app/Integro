@@ -1,0 +1,76 @@
+name: ÍNTEGRO - publicação coordenada do piloto 20261222
+on:
+  push:
+    branches: [release/piloto-20261222]
+permissions:
+  contents: read
+concurrency:
+  group: integro-novo-hosting-production
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'integro-app/Integro' && github.ref == 'refs/heads/release/piloto-20261222'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm --prefix functions ci
+      - name: Auditoria de código e infraestrutura
+        run: |
+          npm run verify
+          node --test tests/infra-release.test.mjs tests/pilot-release-targets.test.mjs
+      - name: Segurança nas regras
+        run: npm run test:rules
+      - name: Cadastro delegado e ciclo de primeiro acesso
+        run: npm run test:primeira-empresa
+      - name: Ciclo de operação
+        run: npm run test:ciclo-operacional
+      - name: Clientes e chat em base isolada
+        run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 --test-timeout=120000 tests/clientes-emulator.integration.test.js tests/chat-direto-emulator.integration.test.js"
+      - name: Vendas e financeiro em outra base isolada
+        run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 --test-timeout=120000 tests/vendas-emulator.integration.test.js tests/vendas-aprovacoes-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js tests/financeiro-aprovacoes-emulator.integration.test.js tests/master-local-recebimento-emulator.integration.test.js tests/seller-ledger-query-emulator.integration.test.js tests/seller-requests-query-emulator.integration.test.js tests/recuperacao-credito-emulator.integration.test.js"
+      - name: Revisão imutável
+        run: test "$(git ls-remote origin refs/heads/release/piloto-20261222 | cut -f1)" = "$GITHUB_SHA"
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Criar somente índices ausentes e aguardar READY
+        run: node scripts/deploy-tenant-indexes-rest.mjs
+      - name: Confirmar endpoints existentes antes de mudar produção
+        run: |
+          npm exec -- firebase functions:list --project integro-novo --json > "$RUNNER_TEMP/integro-functions-list.json"
+          node scripts/pilot-release-targets.mjs "$RUNNER_TEMP/integro-functions-list.json" > "$RUNNER_TEMP/integro-functions-targets.txt"
+      - name: Implantar Rules e confirmar conteúdo remoto
+        run: |
+          test "$(git ls-remote origin refs/heads/release/piloto-20261222 | cut -f1)" = "$GITHUB_SHA"
+          node scripts/deploy-m02-firestore-rules-rest.mjs
+          node scripts/deploy-clientes-rules-rest.mjs
+      - name: Atualizar somente Cloud Functions existentes
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r targets; do
+            test "$(git ls-remote origin refs/heads/release/piloto-20261222 | cut -f1)" = "$GITHUB_SHA"
+            npm exec -- firebase deploy --only "$targets" --project integro-novo --non-interactive
+          done < "$RUNNER_TEMP/integro-functions-targets.txt"
+      - name: Confirmar índices novamente
+        env:
+          INTEGRO_INDEX_VERIFY_ONLY: '1'
+        run: node scripts/deploy-tenant-indexes-rest.mjs
+      - name: Publicar Hosting somente depois do backend
+        run: |
+          test "$(git ls-remote origin refs/heads/release/piloto-20261222 | cut -f1)" = "$GITHUB_SHA"
+          npm exec -- firebase deploy --only hosting --project integro-novo --non-interactive
+      - name: Confirmação remota do Hosting
+        run: node scripts/verify-hosting-release.mjs

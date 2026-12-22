@@ -1,4 +1,4 @@
-// Publicação exclusivamente aditiva dos sete índices da auditoria de isolamento. Sem DELETE ou escrita de documentos.
+// Publicação exclusivamente aditiva dos índices da auditoria de isolamento e do ledger do vendedor. Sem DELETE ou escrita de documentos.
 // Evita depender da compilação das Rules para um deploy somente de índices.
 // Usa exclusivamente a conta de serviço do GitHub Actions; não grava credenciais.
 import fs from 'node:fs';
@@ -41,6 +41,16 @@ const wanted=[
   if (!index) throw new Error('Índice não declarado: '+group+'/'+field);
   return index;
 });
+
+// Consultas do ledger do vendedor filtram o tipo de lançamento permitido pelas Rules.
+for (const campo of ['caixaId','vendedorAuthUid','vendedorId']) {
+  const fields=['clientePlataformaId',campo,'tipoLancamento','dataOperacional'];
+  const index=settings.indexes.find(i=>i.collectionGroup==='lancamentos_financeiros' &&
+    i.queryScope==='COLLECTION' && i.fields?.length===4 &&
+    i.fields.every((f,k)=>f.fieldPath===fields[k]&&f.order===(k===3?'DESCENDING':'ASCENDING')));
+  if (!index) throw new Error('Índice de consulta do ledger não declarado: '+campo);
+  wanted.push(index);
+}
 
 async function request(method,url,data) {
   for(let attempt=1;attempt<=4;attempt++) {
@@ -115,7 +125,7 @@ while(true){
   const bad=result.find(x=>x?.state==='NEEDS_REPAIR');
   if(bad) throw new Error('Índice exige reparo: '+bad.name);
   if(result.every(x=>x?.state==='READY')){
-    console.log('ÍNDICES FIRESTORE CONFIRMADOS: sete índices READY em',project);
+    console.log('ÍNDICES FIRESTORE CONFIRMADOS:',wanted.length,'índices READY em',project);
     break;
   }
   if(Date.now()-start>360000){

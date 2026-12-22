@@ -1,5 +1,6 @@
 "use strict";
 const { AsyncLocalStorage } = require("node:async_hooks");
+const { prazoTesteEmpresaSessao } = require("./company-access");
 
 // O claim pertence ao login, não às custom claims globais do usuário.
 const CLAIM = "integroSessionId";
@@ -34,6 +35,7 @@ function criarProtecaoSessao({ db, functions }) {
     if (!current || current.uid !== uid || current.sessionId !== sid || current.encerrada === true ||
         !Number.isFinite(current.expiresAtMs) || current.expiresAtMs <= Date.now() ||
         text(current.clientePlataformaId) !== text(user.clientePlataformaId)) deny("Sessão revogada, expirada ou substituída.");
+    await prazoTesteEmpresaSessao({ db, functions, usuario: user, reader });
     const fingerprint = accessVersion(user);
     if (version && fingerprint !== version) deny("Permissões ou vínculos alterados; tente novamente.");
     return fingerprint;

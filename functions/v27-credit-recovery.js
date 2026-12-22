@@ -87,7 +87,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
           telefone:texto(client.telefonePrincipal||client.telefone||client.celular||client.whatsapp||
             client.telefones?.[0]?.numero).slice(0,50),email:texto(client.email||client.emailPrincipal).slice(0,180),
           score:Number.isFinite(score)?Math.max(0,Math.min(100,score)):null
-        },parcelas:Array.isArray(item.parcelasAcordo)?item.parcelasAcordo:[],hoje:diaAtual(),...await recebimentos.details(tx,ref,actor.tenant)};
+        },parcelas:Array.isArray(item.parcelasAcordo)?item.parcelasAcordo:[],hoje:diaAtual(),...await recebimentos.details(tx,ref,actor.tenant,data.recebimentosCursor)};
       }
       if(["REGISTRAR_RECEBIMENTO","ESTORNAR_RECEBIMENTO"].includes(data.acao))return recebimentos.executar({tx,ref,item,actor,data,publicCase});
       if(data.acao==="CADASTRAR_CRONOGRAMA"){

@@ -60,10 +60,10 @@ function criarAprovacoesVendaV27({ admin, functions, db }) {
     return texto(valor).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 240);
   }
 
-  async function notificarVendedor({ tenantId, vendedorUid, solicitacaoId, aprovada, motivo }) {
+  function notificarVendedor(transaction, { tenantId, vendedorUid, solicitacaoId, aprovada, motivo }) {
     if (!vendedorUid) return;
     const ref = db.collection("notificacoes").doc(`venda_saldo_dec_${idSeguro(solicitacaoId)}_${idSeguro(vendedorUid)}`);
-    await ref.set({
+    transaction.set(ref, {
       clientePlataformaId: tenantId,
       destinatarioAuthUid: vendedorUid,
       usuarioAuthUid: vendedorUid,
@@ -188,16 +188,11 @@ function criarAprovacoesVendaV27({ admin, functions, db }) {
         valorEmprestadoCentavos: Number(solicitacao.valorEmprestadoCentavos || 0),
         criadoEmTexto: dataDecisao, criadoEm: ts()
       });
+      notificarVendedor(transaction, { tenantId, vendedorUid, solicitacaoId, aprovada: decisao === "APROVAR", motivo });
       return {ok:true, status:novoStatus, solicitacaoId,
         vendedorUid, idempotente:false};
     });
 
-    if (!registro.idempotente) {
-      await notificarVendedor({
-        tenantId, vendedorUid: registro.vendedorUid,
-        solicitacaoId, aprovada: decisao === "APROVAR", motivo
-      }).catch(falha => console.error("[ÍNTEGRO] Falha ao notificar decisão da venda:", falha));
-    }
     return {ok:true, status:registro.status, solicitacaoId,
       idempotente:registro.idempotente};
   }

@@ -16,10 +16,24 @@ service firebase.storage {
     }
 
     function isActiveUser() {
+      let user = userDoc();
+      let sessao = user.get("segurancaSessao", {});
+      let token = isAuthenticated() ? request.auth.token.get("integroSessionId", "") : "";
       return hasUserDoc() &&
-        userDoc().get("authUid", "") == request.auth.uid &&
-        userDoc().get("acessoLiberado", false) == true &&
-        !(userDoc().get("status", "") in ["BLOQUEADO", "INATIVO", "SUSPENSO"]);
+        user.get("authUid", "") == request.auth.uid &&
+        user.get("acessoLiberado", false) == true &&
+        user.get("trocaSenhaObrigatoria", false) != true &&
+        user.get("empresaBloqueada", false) != true &&
+        user.get("acessoEmpresaLiberado", true) != false &&
+        user.get("ativo", true) != false &&
+        user.get("excluido", false) != true &&
+        !(user.get("status", "") in ["BLOQUEADO", "INATIVO", "SUSPENSO"]) &&
+        ((!("segurancaSessao" in user) && token == "") ||
+          (token is string && token.size() > 0 &&
+            sessao.get("id", "") == token &&
+            sessao.get("clientePlataformaId", "") == user.get("clientePlataformaId", "") &&
+            sessao.get("encerrada", true) == false &&
+            sessao.get("expiresAtMs", 0) > request.time.toMillis()));
     }
 
     function userTenantId() {
@@ -27,7 +41,7 @@ service firebase.storage {
     }
 
     function isMasterGlobal() {
-      return hasUserDoc() && userDoc().get("tipoUsuario", "") == "master_global";
+      return isActiveUser() && userDoc().get("tipoUsuario", "") == "master_global";
     }
 
     function isMasterLocal() {
@@ -45,6 +59,7 @@ service firebase.storage {
 
     function isSameTenant(tenantId) {
       return isActiveUser() &&
+        userDoc().get("tipoUsuario", "") != "usuario_integro" &&
         userTenantId() is string &&
         userTenantId().size() > 0 &&
         userTenantId() == tenantId;

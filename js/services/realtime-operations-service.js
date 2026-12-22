@@ -214,7 +214,9 @@
         const key = `${field}:${normalized}`;
         if (!field || !normalized || seen.has(key)) return;
         seen.add(key);
-        parts.push({ id: `${logical}:${suffix}`, filters: [[field, "==", normalized]], order: definition.order });
+        const filters = [[field, "==", normalized]];
+        if (logical === "ledger") filters.push(["tipoLancamento", "in", ["VENDA", "PAGAMENTO", "INGRESSO", "GASTO", "RETIRADA"]]);
+        parts.push({ id: `${logical}:${suffix}`, filters, order: definition.order });
       };
 
       addOwnPart("vendedor-auth", "vendedorAuthUid", authUid);

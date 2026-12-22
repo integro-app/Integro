@@ -124,6 +124,7 @@ service cloud.firestore {
         usuarioAtual.get("authUid", "") == currentUid() &&
         usuarioAtual.get("trocaSenhaObrigatoria", false) != true &&
         usuarioAtual.get("empresaBloqueada", false) != true &&
+        usuarioAtual.get("acessoEmpresaLiberado", true) != false &&
         usuarioAtual.get("ativo", true) != false &&
         usuarioAtual.get("excluido", false) != true &&
         !(usuarioAtual.get("status", "") in ["BLOQUEADO", "INATIVO", "SUSPENSO"]) &&
@@ -573,16 +574,28 @@ service cloud.firestore {
           data.get("acessoLiberado", false) == true;
       }
 
+      // Também verificar os aliases lidos pelo backend e as variantes de caixa/espaços.
+      // Campos compostos não são um papel válido e não podem ser convertidos em texto.
+      function isLocalRoleAlias(value) {
+        return value == null || (value is string &&
+          !value.matches("(?i)\\s*(master[ _-]+global|usu[aá]rio[ _-]+[ií]ntegro)\\s*"));
+      }
+
       // Perfis de plataforma só podem ser atribuídos pelo Master Global/backend.
       function isLocalProfile(data) {
         return data.get("tipoUsuario", "") in ["usuario_cliente", "master_local", "gerente", "supervisor", "administrativo", "financeiro", "supervisor_financeiro", "auditor", "vendedor", "captador"] &&
-          !(data.get("tipoUsuarioOficial", "") in ["master_global", "usuario_integro", "MASTER_GLOBAL", "USUARIO_INTEGRO"]) &&
-          !(data.get("cargoChave", "") in ["master_global", "usuario_integro", "MASTER_GLOBAL", "USUARIO_INTEGRO"]);
+          isLocalRoleAlias(data.get("tipoUsuarioOficial", "")) &&
+          isLocalRoleAlias(data.get("cargoChave", "")) &&
+          isLocalRoleAlias(data.get("cargoNome", "")) &&
+          isLocalRoleAlias(data.get("cargo", "")) &&
+          isLocalRoleAlias(data.get("perfil", "")) &&
+          isLocalRoleAlias(data.get("role", "")) &&
+          isLocalRoleAlias(data.get("tipo", ""));
       }
 
       function canCreatePendingTenantUser(data) {
         return isActiveUser() && isMasterLocal() && isSameTenantWrite() &&
-          data.keys().hasAll([
+          currentUid() != uid && data.keys().hasAll([
             "authUid", "nome", "email", "tipoUsuario", "cargoId",
             "status", "acessoLiberado", "convitePendente",
             "provisionamentoAuth", "clientePlataformaId", "criadoPorUid"
@@ -613,12 +626,10 @@ service cloud.firestore {
             isAuditor() || isVendedor() || isCaptador()
           ))
         ));
-      allow create: if (
-        isAuthenticated() && currentUid() == uid &&
-        request.resource.data.keys().hasAll(["authUid", "acessoLiberado"]) &&
-        request.resource.data.get("authUid", "") == currentUid() &&
-        request.resource.data.get("acessoLiberado", true) == false
-      ) || canCreatePendingTenantUser(request.resource.data);
+      // Cadastro Auth não comprova um convite ou provisionamento. Apenas o
+      // servidor cria perfis vinculados ao Auth; o Master Local pode emitir
+      // convite pendente (authUid vazio), nunca um perfil canônico próprio.
+      allow create: if canCreatePendingTenantUser(request.resource.data);
       allow update: if (
         isOwnActiveAuthProfile(resource.data) &&
         isActiveUser() &&

@@ -28,8 +28,7 @@ function senhaTemporaria() {
 
 exports.provisionarUsuario = functions
   .region("southamerica-east1")
-  .https.onCall(async (dados, contexto) => {
-    await sessionAuthorization.validate(contexto);
+  .https.onCall(protegerSessao(async (dados, contexto) => {
     if (!contexto.auth?.uid) erroHttps("unauthenticated", "Sessao nao autenticada.");
 
     const conviteId = String(dados?.conviteId || "").trim();
@@ -107,7 +106,7 @@ exports.provisionarUsuario = functions
     if (senhaCriada) dadosCanonicos.trocaSenhaObrigatoria = true;
     else delete dadosCanonicos.trocaSenhaObrigatoria;
 
-    const lote = db.batch();
+    const lote = dbSessaoProtegida.batch();
     lote.set(canonicoRef, dadosCanonicos, { merge: true });
     if (conviteRef.path !== canonicoRef.path) {
       lote.set(conviteRef, {
@@ -130,11 +129,21 @@ exports.provisionarUsuario = functions
       usuarioAlvoEmail: email,
       criadoEm: agora
     }, { merge: false });
-    await lote.commit();
+    try { await lote.commit(); }
+    catch (erro) {
+      // Uma sessão revogada não deve deixar um Auth recém-criado órfão.
+      if (senhaCriada) {
+        try {
+          const persistido = await canonicoRef.get();
+          if (!persistido.exists) await admin.auth().deleteUser(conta.uid);
+        } catch (_) { console.error("[PROVISIONAMENTO] Reconciliação Auth pendente."); }
+      }
+      throw erro;
+    }
 
     return { ok: true, authUid: conta.uid, email, redefinicaoNecessaria: Boolean(senhaCriada),
       ...(senhaCriada ? { senhaProvisoria: senhaCriada } : {}) };
-  });
+  }));
 
 const { criarOperacoesFinanceiras } = require("./financial-callables");
 const operacoesFinanceiras = criarOperacoesFinanceiras({ admin, functions, db: dbSessaoProtegida });
@@ -165,24 +174,24 @@ exports.registrarNaoPagamentoOperacional = functions
 // A antiga ponte de retirada de recurso empresarial deixa de ser exportada nesta versão.
 
 const { criarPagamentosFinanceirosEmpresariais } = require("./enterprise-finance-payments");
-const pagamentosFinanceirosEmpresariais = criarPagamentosFinanceirosEmpresariais({ admin, functions, db });
+const pagamentosFinanceirosEmpresariais = criarPagamentosFinanceirosEmpresariais({ admin, functions, db: dbSessaoProtegida });
 
 exports.registrarPagamentoFinanceiroEmpresarial = functions
   .region("southamerica-east1")
-  .https.onCall(pagamentosFinanceirosEmpresariais.registrarPagamento);
+  .https.onCall(protegerSessao(pagamentosFinanceirosEmpresariais.registrarPagamento));
 
 const { criarFluxosFinanceirosV27 } = require("./v27-finance-workflows");
-const fluxosFinanceirosV27 = criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceirosEmpresariais });
-exports.solicitarAtribuicaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(fluxosFinanceirosV27.solicitarAtribuicao);
-exports.solicitarAlteracaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(fluxosFinanceirosV27.solicitarAlteracao);
-exports.decidirSolicitacaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(fluxosFinanceirosV27.decidirSolicitacao);
-exports.estornarPagamentoFinanceiroEmpresarialV27 = functions.region("southamerica-east1").https.onCall(fluxosFinanceirosV27.estornarPagamento);
+const fluxosFinanceirosV27 = criarFluxosFinanceirosV27({ admin, functions, db: dbSessaoProtegida, pagamentosFinanceirosEmpresariais });
+exports.solicitarAtribuicaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.solicitarAtribuicao));
+exports.solicitarAlteracaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.solicitarAlteracao));
+exports.decidirSolicitacaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.decidirSolicitacao));
+exports.estornarPagamentoFinanceiroEmpresarialV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.estornarPagamento));
 
 const { criarProcessadorLembretesFinanceiros } = require("./enterprise-finance-reminders");
 exports.processarLembretesFinanceirosEmpresariais = criarProcessadorLembretesFinanceiros({ functions, admin, db });
 
 const { criarAdministracaoV27 } = require("./v27-admin");
-const adminV27 = criarAdministracaoV27({ admin, functions, db });
+const adminV27 = criarAdministracaoV27({ admin, functions, db: dbSessaoProtegida });
 
 exports.iniciarSessaoV27 = functions.region("southamerica-east1").https.onCall(adminV27.iniciarSessao);
 exports.validarSessaoV27 = functions.region("southamerica-east1").https.onCall(adminV27.validarSessao);
@@ -198,7 +207,7 @@ exports.processarLembretesRecuperacaoCreditoV27 = functions.region("southamerica
   .schedule("*/15 * * * *").timeZone("America/Sao_Paulo")
   .onRun(() => recuperacaoCreditoV27.processarLembretes(db));
 const { criarTransferenciasV27 } = require("./v27-transferencias");
-const transferenciasV27 = criarTransferenciasV27({ admin, functions, db });
+const transferenciasV27 = criarTransferenciasV27({ admin, functions, db: dbSessaoProtegida });
 const consultarCobrancasTransferidas = require("./transferred-collection-scope").criarConsultaTransferida({ db, functions });
 exports.transferirResponsabilidadeV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
   // Reutiliza a callable existente; as rotas mantêm verificação de sessão.
@@ -218,9 +227,9 @@ exports.transferirResponsabilidadeV27 = functions.region("southamerica-east1").h
 exports.decidirTransferenciaClienteV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(transferenciasV27.decidir));
 
 const { criarAprovacoesVendaV27 } = require("./v27-sales-approvals");
-const aprovacoesVendaV27 = criarAprovacoesVendaV27({ admin, functions, db });
+const aprovacoesVendaV27 = criarAprovacoesVendaV27({ admin, functions, db: dbSessaoProtegida });
 const {criarCancelamentosVendaV27} = require("./v27-sales-cancellation");
-const cancelamentosVendaV27=criarCancelamentosVendaV27({admin,functions,db});
+const cancelamentosVendaV27=criarCancelamentosVendaV27({admin,functions,db:dbSessaoProtegida});
 exports.decidirVendaComSaldoV27 = functions.region("southamerica-east1").https.onCall((dados,contexto)=>{
   if(dados?.__integroRota==="REVISAO_VENDA_PAGA_V27") {
     const {__integroRota,...entrada}=dados;
@@ -238,7 +247,7 @@ exports.decidirVendaComSaldoV27 = functions.region("southamerica-east1").https.o
     const {__integroRota,...entrada}=dados;
     return protegerSessao(cancelamentosVendaV27.cancelar)(entrada,contexto);
   }
-  return aprovacoesVendaV27.decidir(dados,contexto);
+  return protegerSessao(aprovacoesVendaV27.decidir)(dados,contexto);
 });
 
 // Operações críticas de carteira: somente backend, sessão validada a cada commit.
@@ -249,7 +258,7 @@ exports.operarClienteV27 = functions.region("southamerica-east1").https.onCall(
 );
 
 const { criarAprovacoesClientesV27 } = require("./v27-client-approvals");
-const aprovacoesClientesV27 = criarAprovacoesClientesV27({ admin, functions, db });
+const aprovacoesClientesV27 = criarAprovacoesClientesV27({ admin, functions, db: dbSessaoProtegida });
 // Reutiliza a callable existente, cujo IAM já está provisionado no Firebase.
 // As duas novas rotas mantêm validação de sessão e isolamento por tenant no servidor.
 // Primeiro acesso autentica pelo Firebase Auth, antes da sessao operacional V27.
@@ -263,35 +272,46 @@ async function concluirPrimeiroAcessoV27(dados, contexto) {
     erroHttps("invalid-argument", "Use senha de 12 a 128 caracteres com letras e numeros.");
   }
   const perfilRef = db.collection("usuarios").doc(uid);
-  const snap = await perfilRef.get();
-  const perfil = snap.exists ? snap.data() || {} : {};
-  if (perfil.authUid !== uid || perfil.acessoLiberado !== false ||
-      perfil.trocaSenhaObrigatoria !== true || perfil.empresaBloqueada === true ||
-      perfil.provisionamentoAuth !== "PROVISIONADO" ||
-      perfil.ativo === false || perfil.excluido === true ||
-      String(perfil.status || "").toUpperCase() !== "ATIVO") {
-    erroHttps("failed-precondition", "Primeiro acesso nao autorizado para esta conta.");
+  async function validarPrimeiroAcesso(reader = { get: ref => ref.get() }) {
+    const snap = await reader.get(perfilRef);
+    const perfil = snap.exists ? snap.data() || {} : {};
+    if (perfil.authUid !== uid || perfil.acessoLiberado !== false ||
+        perfil.trocaSenhaObrigatoria !== true || perfil.empresaBloqueada === true ||
+        perfil.provisionamentoAuth !== "PROVISIONADO" ||
+        perfil.ativo === false || perfil.excluido === true ||
+        String(perfil.status || "").toUpperCase() !== "ATIVO" ||
+        String(perfil.tipoUsuario || "").toLowerCase() === "master_global") {
+      erroHttps("failed-precondition", "Primeiro acesso nao autorizado para esta conta.");
+    }
+    const tenant = String(perfil.clientePlataformaId || "").trim();
+    if (tenant) {
+      const { empresaLiberada } = require("./company-access");
+      const bases = await Promise.all(["clientes_integro", "clientes_plataforma"].map(
+        colecao => reader.get(db.collection(colecao).doc(tenant))
+      ));
+      if (bases.some(doc => doc.exists && !empresaLiberada(doc.data() || {})))
+        erroHttps("permission-denied", "Empresa bloqueada ou periodo de teste expirado.");
+    }
+    return tenant;
   }
-  const tenantInicial = String(perfil.clientePlataformaId || "").trim();
-  if (tenantInicial) {
-    const { empresaLiberada } = require("./company-access");
-    const bases = await Promise.all(["clientes_integro", "clientes_plataforma"].map(
-      colecao => db.collection(colecao).doc(tenantInicial).get()
-    ));
-    if (bases.some(doc => doc.exists && !empresaLiberada(doc.data() || {})))
-      erroHttps("permission-denied", "Empresa bloqueada ou periodo de teste expirado.");
-  }
+  const tenantInicial = await validarPrimeiroAcesso();
   const rawJwt = String(contexto.rawRequest?.headers?.authorization || "").replace(/^Bearer /i, "");
   if (rawJwt) await admin.auth().verifyIdToken(rawJwt, true);
   const usuarioAuth = await admin.auth().getUser(uid);
   if (usuarioAuth.disabled) erroHttps("permission-denied", "Conta bloqueada.");
   // Atualiza apenas a propria credencial. Nunca guarda ou registra a senha.
   await admin.auth().updateUser(uid, { password: novaSenha });
-  await perfilRef.set({
-    trocaSenhaObrigatoria: false,
-    acessoLiberado: true,
-    senhaInicialDefinidaEm: admin.firestore.FieldValue.serverTimestamp()
-  }, { merge: true });
+  // A alteração de senha no Auth é externa à transação. Uma suspensão
+  // concorrente nunca pode ser revertida pela conclusão de primeiro acesso.
+  await db.runTransaction(async tx => {
+    const tenantAtual = await validarPrimeiroAcesso(tx);
+    if (tenantAtual !== tenantInicial) erroHttps("permission-denied", "Vínculo alterado durante o primeiro acesso.");
+    tx.set(perfilRef, {
+      trocaSenhaObrigatoria: false,
+      acessoLiberado: true,
+      senhaInicialDefinidaEm: admin.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  });
   await admin.auth().revokeRefreshTokens(uid);
   return { ok: true, requerNovoLogin: true };
 }
@@ -301,6 +321,12 @@ exports.solicitarCadastroDuplicadoV27 = functions.region("southamerica-east1").h
   if (dados?.__integroRota === "MASTER_GLOBAL_ONBOARDING_V1") {
     const handlers = {
       salvarCliente: onboardingGlobal.salvarCliente,
+      salvarPermissaoAtendimentoPiloto: onboardingGlobal.salvarPermissaoAtendimentoPiloto,
+      consultarPermissaoAtendimentoPiloto: onboardingGlobal.consultarPermissaoAtendimentoPiloto,
+      listarAtendimentoPiloto: onboardingGlobal.listarAtendimentoPiloto,
+      salvarClientePiloto: onboardingGlobal.salvarClientePiloto,
+      criarMasterLocalPiloto: onboardingGlobal.criarMasterLocalPiloto,
+      ativarPrimeiroTestePiloto: onboardingGlobal.ativarPrimeiroTestePiloto,
       salvarLogoCliente: onboardingGlobal.salvarLogoCliente,
       consultarDocumento: onboardingGlobal.consultarDocumento,
       alterarAcesso: onboardingGlobal.alterarAcesso,
@@ -341,26 +367,26 @@ exports.solicitarCadastroDuplicadoV27 = functions.region("southamerica-east1").h
     const { __integroRota, ...cadastro } = dados;
     return protegerSessao(aprovacoesClientesV27.cadastrarCliente)(cadastro, contexto);
   }
-  return aprovacoesClientesV27.solicitar(dados, contexto);
+  return protegerSessao(aprovacoesClientesV27.solicitar)(dados, contexto);
 });
-exports.decidirCadastroDuplicadoV27 = functions.region("southamerica-east1").https.onCall(aprovacoesClientesV27.decidir);
+exports.decidirCadastroDuplicadoV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(aprovacoesClientesV27.decidir));
 
 const { criarConfiguracoesV27 } = require("./v27-config");
-const configuracoesV27 = criarConfiguracoesV27({ admin, functions, db });
+const configuracoesV27 = criarConfiguracoesV27({ admin, functions, db: dbSessaoProtegida });
 exports.salvarConfiguracoesEmpresaV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
   if (dados?.__integroRota === "DESTINOS_RECEBIMENTO_V27") {
     return protegerSessao(configuracoesV27.salvarDestinosRecebimento)(dados, contexto);
   }
-  return configuracoesV27.salvar(dados, contexto);
+  return protegerSessao(configuracoesV27.salvar)(dados, contexto);
 });
 
 const { criarChatV27 } = require("./v27-chat");
-const chatV27 = criarChatV27({ admin, functions, db });
-exports.atualizarEstadoMensagensChatV27 = functions.region("southamerica-east1").https.onCall(chatV27.atualizarEstadoMensagens);
-exports.excluirMensagemChatV27 = functions.region("southamerica-east1").https.onCall(chatV27.excluirMensagem);
+const chatV27 = criarChatV27({ admin, functions, db: dbSessaoProtegida });
+exports.atualizarEstadoMensagensChatV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(chatV27.atualizarEstadoMensagens));
+exports.excluirMensagemChatV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(chatV27.excluirMensagem));
 
 const { criarNotificacoesLeadV27 } = require("./v27-lead-notifications");
-const notificacoesLeadV27 = criarNotificacoesLeadV27({ db, functions, admin });
+const notificacoesLeadV27 = criarNotificacoesLeadV27({ db: dbSessaoProtegida, functions, admin });
 exports.emitirNotificacaoLeadV27 = functions.region("southamerica-east1").https.onCall(
   protegerSessao(notificacoesLeadV27.emitir)
 );
