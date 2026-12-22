@@ -1,5 +1,6 @@
 name: Deploy seguro - Aprovações do Financeiro Empresarial
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -17,6 +18,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,9 +31,27 @@ jobs:
       - run: npm ci
       - run: npm --prefix functions ci
       - name: Verificar aprovações com dados fictícios
-        run: npx --yes firebase-tools@latest emulators:exec --only auth,firestore --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test tests/financeiro-aprovacoes-emulator.integration.test.js"
+        run: npm exec -- firebase emulators:exec --only auth,firestore --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/financeiro-aprovacoes-emulator.integration.test.js"
+      - name: Detectar alteração real de backend (workflow isolado é apenas homologação)
+        id: backend
+        shell: bash
+        env:
+          EVENTO: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENTO" = "workflow_dispatch" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          elif ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BEFORE" HEAD | grep -Eq '^functions/(v27-finance-workflows|enterprise-finance-payments)[.]js$'; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: google-github-actions/auth@v2
+        if: steps.backend.outputs.deploy == 'true'
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
       - name: Atualizar somente as duas funções afetadas
-        run: npx firebase deploy --only functions:decidirSolicitacaoFinanceiraV27,functions:registrarPagamentoFinanceiroEmpresarial --project integro-novo --non-interactive
+        if: steps.backend.outputs.deploy == 'true'
+        run: npm exec -- firebase deploy --only functions:decidirSolicitacaoFinanceiraV27,functions:registrarPagamentoFinanceiroEmpresarial --project integro-novo --non-interactive
