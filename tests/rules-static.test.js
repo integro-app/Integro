@@ -95,7 +95,7 @@ test("M02: deploy REST exclusivo do Firestore valida fonte e release antes de af
 test("M02: helpers especificos ficam nos matches para reduzir custo de compilacao", () => {
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
-  assert.equal(funcoesTotais, 132, "A abertura direta de caixa não possui mais helper de permissão.");
+  assert.equal(funcoesTotais, 133, "Inclui o helper local de proteção dos aliases de perfil.");
   assert.match(rules, /function validTenantProfile\(user\)/);
   assert.match(rules, /function isLocalProfile\(data\)/);
   assert.ok(funcoesGlobais <= 65, "Helpers especificos nao devem voltar ao escopo global");

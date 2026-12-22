@@ -8,9 +8,16 @@ on:
       - main
     paths-ignore:
       - ".github/workflows/**"
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: integro-novo-hosting-production
+  cancel-in-progress: false
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,13 +26,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+      - run: node --test tests/infra-release.test.mjs
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
-      - name: Confirmar os sete indices READY antes do deploy
+      - name: Confirmar os indices de isolamento e ledger READY antes do deploy
         env:
           INTEGRO_INDEX_VERIFY_ONLY: "1"
         run: node scripts/deploy-tenant-indexes-rest.mjs
+      - name: Impedir publicação de revisão ultrapassada
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseToolsVersion: "13.35.1"
@@ -33,3 +43,5 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
           channelId: live
           projectId: integro-novo
+      - name: Confirmar versão publicada sem autenticação no aplicativo
+        run: node scripts/verify-hosting-release.mjs

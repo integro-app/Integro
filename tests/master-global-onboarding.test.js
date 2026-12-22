@@ -26,19 +26,20 @@ function ambiente() {
         doc(id) { return ref(colecao, id || "auto-" + ++sequence); },
         where(campo, operador, valor) {
           assert.equal(operador, "==");
-          return {
-            limit(n) {
-              return {
-                async get() {
-                  const prefix = colecao + "/";
-                  const docs = [...dados.entries()].filter(([key, data]) =>
-                    key.startsWith(prefix) && data[campo] === valor
-                  ).slice(0, n).map(([key]) => snapshot(colecao, key.slice(prefix.length)));
-                  return { docs, empty: docs.length === 0 };
-                }
-              };
-            }
+          let ordenado=false, cursor="";
+          const q={
+            orderBy(field){assert.equal(field,"__name__");ordenado=true;return q;},
+            startAfter(id){cursor=id;return q;},
+            limit(n){return {async get() {
+              const prefix=colecao+"/";
+              let entradas=[...dados.entries()].filter(([key,data])=>key.startsWith(prefix)&&data[campo]===valor);
+              if(ordenado)entradas=entradas.sort(([a],[b])=>a<b?-1:a>b?1:0);
+              const docs=entradas.filter(([key])=>!cursor||key.slice(prefix.length)>cursor)
+                .slice(0,n).map(([key])=>snapshot(colecao,key.slice(prefix.length)));
+              return {docs,empty:docs.length===0};
+            }};}
           };
+          return q;
         }
       };
     },
@@ -1115,4 +1116,90 @@ test("M01: miniaturas usam lazy load e cache por caminho, sem baixar logos fora 
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(chamadas.length,1,"cache da sessão reutilizado após nova busca");
   img3.onerror();assert.equal(img3.hidden,true,"fallback continua visível se imagem falhar");
+});
+
+function funcionarioPiloto(c, uid="func-1"){
+  c.dados.set("usuarios/"+uid,{authUid:uid,tipoUsuario:"usuario_integro",usuarioInternoIntegro:true,
+    acessoLiberado:true,ativo:true,status:"ATIVO",clientePlataformaId:""});
+  return {auth:{uid}};
+}
+
+test("Piloto: somente Global concede e revoga; criação e teste de cliente próprio sem reativação",async()=>{
+  const c=ambiente(), f=funcionarioPiloto(c), outro=funcionarioPiloto(c,"func-2");
+  assert.deepEqual(await c.api.listarAtendimentoPiloto({},f),{ok:true,permitido:false,clientes:[]});
+  await assert.rejects(c.api.salvarPermissaoAtendimentoPiloto({usuarioId:"func-1",permitido:true},f),e=>e.code==="permission-denied");
+  await assert.rejects(c.api.salvarClientePiloto(cliente,f),e=>e.code==="permission-denied");
+  await c.api.salvarPermissaoAtendimentoPiloto({usuarioId:"func-1",permitido:true},c.contexto);
+  assert.equal((await c.api.consultarPermissaoAtendimentoPiloto({usuarioId:"func-1"},c.contexto)).permitido,true);
+  await assert.rejects(c.api.salvarCliente(cliente,f),e=>e.code==="permission-denied");
+  await assert.rejects(c.api.salvarClientePiloto({...cliente,planoId:"PLANO"},f),e=>e.code==="permission-denied");
+  const cadastro=await c.api.salvarClientePiloto(cliente,f), id=cadastro.id;
+  const tenant=()=>c.dados.get("clientes_integro/"+id);
+  assert.equal(tenant().acessoLiberado,false);
+  assert.equal(tenant().pilotoAtendimentoPendente,true);
+  assert.equal(c.dados.get("clientes_plataforma/"+id).acessoLiberado,false);
+  assert.equal((await c.api.listarAtendimentoPiloto({},f)).clientes[0].pendente,true);
+  await assert.rejects(c.api.ativarPrimeiroTestePiloto({id},f),e=>e.code==="failed-precondition");
+  await assert.rejects(c.api.salvarClientePiloto({...cliente,id},f),e=>e.code==="permission-denied");
+  await c.api.salvarPermissaoAtendimentoPiloto({usuarioId:"func-2",permitido:true},c.contexto);
+  assert.deepEqual((await c.api.listarAtendimentoPiloto({},outro)).clientes,[]);
+  await assert.rejects(c.api.criarMasterLocalPiloto({clienteId:id,nome:"Outra pessoa",email:"outro@example.test"},outro),e=>e.code==="permission-denied");
+  const master=await c.api.criarMasterLocalPiloto({clienteId:id,nome:"Administrador piloto",email:"pilot@example.test"},f);
+  const perfil=c.dados.get("usuarios/"+master.authUid);
+  assert.ok(master.senhaProvisoria);
+  assert.equal(perfil.acessoLiberado,false);
+  assert.equal(perfil.trocaSenhaObrigatoria,true);
+  await assert.rejects(c.api.criarMasterLocalPiloto({clienteId:id,nome:"Segundo master",email:"segundo@example.test"},f),e=>e.code==="already-exists");
+  await assert.rejects(c.api.ativarTeste({id,dias:90},f),e=>e.code==="permission-denied");
+  c.dados.set("configuracoes_globais/plataforma",{diasTestePadrao:12});
+  const ativado=await c.api.ativarPrimeiroTestePiloto({id,dias:90},f);
+  assert.equal(ativado.dias,12);
+  assert.equal(tenant().acessoLiberado,true);
+  assert.equal(tenant().pilotoAtendimentoPendente,false);
+  assert.equal(c.dados.get("clientes_plataforma/"+id).dataFimTeste,ativado.dataFimTeste);
+  assert.equal(c.dados.get("usuarios/"+master.authUid).acessoLiberado,false);
+  await assert.rejects(c.api.ativarPrimeiroTestePiloto({id},f),e=>e.code==="permission-denied");
+  await assert.rejects(c.api.alterarAcesso({id,liberado:true},f),e=>e.code==="permission-denied");
+  assert.ok([...c.dados.values()].some(d=>d.tipoAcao==="ATIVAR_PRIMEIRO_TESTE_PILOTO"&&d.usuarioAuthUid==="func-1"));
+  await c.api.salvarPermissaoAtendimentoPiloto({usuarioId:"func-1",permitido:false},c.contexto);
+  assert.equal((await c.api.listarAtendimentoPiloto({},f)).permitido,false);
+  await assert.rejects(c.api.salvarClientePiloto({...cliente,documento:"52998224725",tipoPessoa:"PF"},f),e=>e.code==="permission-denied");
+});
+
+test("Piloto: bloqueio do Global preservado, e funcionário bloqueado perde delegação efetiva",async()=>{
+  const c=ambiente(), f=funcionarioPiloto(c);
+  await c.api.salvarPermissaoAtendimentoPiloto({usuarioId:"func-1",permitido:true},c.contexto);
+  const {id}=await c.api.salvarClientePiloto(cliente,f);
+  await c.api.alterarAcesso({id,liberado:false},c.contexto);
+  await assert.rejects(c.api.criarMasterLocalPiloto({clienteId:id,nome:"Master piloto",email:"master@example.test"},f),e=>e.code==="permission-denied");
+  assert.equal(c.dados.get("clientes_integro/"+id).status,"BLOQUEADO");
+  c.dados.get("usuarios/func-1").acessoLiberado=false;
+  await assert.rejects(c.api.listarAtendimentoPiloto({},f),e=>e.code==="permission-denied");
+  await assert.rejects(c.api.salvarClientePiloto(cliente,f),e=>e.code==="permission-denied");
+});
+
+test("Piloto: reserva de UID impedindo fraude por outra empresa e sessão obrigatória nas rotas",async()=>{
+  const c=ambiente(), f=funcionarioPiloto(c);
+  c.dados.set("usuarios/master-local",{authUid:"master-local",tipoUsuario:"master_local",acessoLiberado:true,status:"ATIVO",clientePlataformaId:"tenant"});
+  await assert.rejects(c.api.salvarPermissaoAtendimentoPiloto({usuarioId:"master-local",permitido:true},c.contexto),e=>e.code==="permission-denied");
+  c.dados.get("usuarios/func-1").clientePlataformaId="tenant";
+  await assert.rejects(c.api.salvarPermissaoAtendimentoPiloto({usuarioId:"func-1",permitido:true},c.contexto),e=>e.code==="permission-denied");
+  const index=fs.readFileSync(path.join(__dirname,"../functions/index.js"),"utf8");
+  for(const a of ["salvarClientePiloto","criarMasterLocalPiloto","ativarPrimeiroTestePiloto","salvarPermissaoAtendimentoPiloto","listarAtendimentoPiloto"])
+    assert.ok(index.includes(a+": onboardingGlobal."+a));
+  assert.ok(index.includes("return protegerSessao(handler)(entrada, contexto)"));
+  const rules=fs.readFileSync(path.join(__dirname,"../firestore.rules"),"utf8");
+  assert.ok(!rules.includes("match /permissoes_atendimento_piloto"));
+  assert.match(rules,/match \/\{document=\*\*\}\s*\{\s*allow read, write: if false/);
+});
+
+test("Piloto: paginação de 51 cadastros não bloqueia novos atendimentos nem inclui outra conta",async()=>{
+  const c=ambiente(), f=funcionarioPiloto(c);
+  await c.api.salvarPermissaoAtendimentoPiloto({usuarioId:"func-1",permitido:true},c.contexto);
+  for(let i=0;i<51;i++)c.dados.set("clientes_integro/p"+String(i).padStart(2,"0"),{nome:"Piloto "+i,pilotoAtendimentoCriadorUid:"func-1"});
+  c.dados.set("clientes_integro/p25a",{nome:"Alheio",pilotoAtendimentoCriadorUid:"outro"});
+  const p1=await c.api.listarAtendimentoPiloto({},f), p2=await c.api.listarAtendimentoPiloto({cursor:p1.proximoCursor},f);
+  assert.equal(p1.clientes.length,50);assert.equal(p2.clientes.length,1);
+  assert.equal(new Set([...p1.clientes,...p2.clientes].map(c=>c.id)).size,51);
+  assert.equal(p2.proximoCursor,"");
 });

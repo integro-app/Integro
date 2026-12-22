@@ -244,3 +244,23 @@ test("cliente quitado não aparece em Cobranças por saldo residual de venda ant
  });
  assert.equal(operacao.montarCarteira(dados).length,0);
 });
+
+test("carteira transferida mantém os contratos anteriores distintos para a baixa correta",()=>{
+  const cli={id:"cli-1",nome:"Cliente transferido",vendedorAuthUid:"auth-1",clientePlataformaId:"tenant-1",
+    transferidoDeAuthUid:"auth-anterior",transferidoParaAuthUid:"auth-1",transferidoEm:"2026-08-03",saldoDevedor:120};
+  const venda={clienteId:cli.id,vendedorAuthUid:"auth-anterior",clientePlataformaId:"tenant-1",status:"ATIVA"};
+  const dados=base({clientes:[cli],vendas:[{...venda,id:"antiga",saldoDevedor:90},{...venda,id:"recente",saldoDevedor:30}],
+    parcelas:[{...venda,id:"parcela-antiga",vendaId:"antiga",dataVencimento:"2026-08-03",valorCentavos:3000,status:"PENDENTE"},
+      {...venda,id:"parcela-recente",vendaId:"recente",dataVencimento:"2026-08-03",valorCentavos:3000,status:"PENDENTE"}]});
+  const carteira=operacao.montarCarteira(dados);
+  assert.deepEqual(carteira.map(c=>[c.vendaId,c.clienteId,c.parcelas[0].id,c.saldoDevedor]),
+    [["antiga",cli.id,"parcela-antiga",90],["recente",cli.id,"parcela-recente",30]]);
+  assert.ok(carteira.every(x=>x.contratoTransferidoMultiplo&&x.podeOperar&&x.pendenteHoje));
+  assert.deepEqual(operacao.montarCarteira({...dados,usuario:{...usuario,authUid:"auth-anterior"}}),[]);
+  // Pagamento no caixa do novo responsável não baixa o outro contrato.
+  const recebida=operacao.montarCarteira({...dados,caixaId:"novo-caixa",
+    pagamentosHoje:[{vendaId:"antiga",parcelaId:"parcela-antiga",caixaId:"novo-caixa",
+      clientePlataformaId:"tenant-1",vendedorAuthUid:"auth-1",valorCentavos:3000,dataOperacional:"2026-08-03"}]});
+  assert.equal(recebida.find(x=>x.vendaId==="antiga").pagoHoje,true);
+  assert.equal(recebida.find(x=>x.vendaId==="recente").pagoHoje,false);
+});

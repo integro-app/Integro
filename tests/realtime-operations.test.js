@@ -160,6 +160,14 @@ test("runtime abre somente os listeners necessários para cada vínculo", () => 
   assert.ok(sellerRuntime.listeners.some(listener => listener.filtros[0][2] === "auth-v1"));
   assert.ok(sellerRuntime.listeners.some(listener => listener.filtros[0][2] === "v1"));
   assert.ok(sellerRuntime.listeners.some(listener => listener.filtros[0][2] === "box-v1"));
+  const ledgerListeners = sellerRuntime.listeners.filter(listener=>listener.colecao === "lancamentos_financeiros");
+  const requestListeners = sellerRuntime.listeners.filter(listener=>listener.colecao === "solicitacoes");
+  assert.equal(ledgerListeners.length, 3);
+  assert.equal(requestListeners.length, 2);
+  for (const listener of ledgerListeners) assert.deepEqual(
+    JSON.parse(JSON.stringify(listener.filtros[1])),
+    ["tipoLancamento", "in", ["VENDA", "PAGAMENTO", "INGRESSO", "GASTO", "RETIRADA"]]);
+  assert.ok(requestListeners.every(listener=>listener.filtros.length===1));
 });
 
 test("vendedor inicia a atualização em tempo real antes de o painel receber caixaAtual", () => {
@@ -200,4 +208,6 @@ test("índices cobrem as consultas por tenant, equipe e vendedor", () => {
   assert.ok(hasFields(ledger, ["clientePlataformaId", "vendedorAuthUid", "dataOperacional"]));
   assert.ok(hasFields(ledger, ["clientePlataformaId", "vendedorId", "dataOperacional"]));
   assert.ok(hasFields(requests, ["clientePlataformaId", "equipeId", "criadoEm"]));
+  for (const key of ["caixaId","vendedorAuthUid","vendedorId"])
+    assert.ok(hasFields(ledger, ["clientePlataformaId", key, "tipoLancamento", "dataOperacional"]));
 });

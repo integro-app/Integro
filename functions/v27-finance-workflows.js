@@ -25,10 +25,10 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
   }
   function canReverse(user = {}) { return ["MASTER_LOCAL","GERENTE"].includes(role(user)); }
 
-  async function userByUid(uid) {
-    const direct = await db.collection("usuarios").doc(uid).get();
+  async function userByUid(uid, reader = { get: ref => ref.get() }) {
+    const direct = await reader.get(db.collection("usuarios").doc(uid));
     if (direct.exists) return { id: direct.id, ...direct.data() };
-    const query = await db.collection("usuarios").where("authUid", "==", uid).limit(1).get();
+    const query = await reader.get(db.collection("usuarios").where("authUid", "==", uid).limit(1));
     if (!query.empty) return { id: query.docs[0].id, ...query.docs[0].data() };
     return null;
   }
@@ -38,8 +38,8 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     const tenantId = text(user.clientePlataformaId); if (!tenantId) error("failed-precondition", "Usuário sem empresa vinculada.");
     return { uid, user, tenantId };
   }
-  async function targetUser(uid, tenantId) {
-    const target = await userByUid(text(uid));
+  async function targetUser(uid, tenantId, reader) {
+    const target = await userByUid(text(uid), reader);
     if (!target || text(target.clientePlataformaId) !== tenantId || !active(target)) error("failed-precondition", "Responsável selecionado está inativo ou fora da empresa.");
     return target;
   }
@@ -63,41 +63,45 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
       criadoEmTexto: nowText(), criadoEm: ts()
     };
   }
-  async function notifyApprovers(tenantId, requestId, title, message) {
-    const snap = await db.collection("usuarios").where("clientePlataformaId", "==", tenantId).limit(1000).get();
-    const batch = db.batch(); let count = 0;
-    snap.docs.forEach(doc => {
-      const u = { id:doc.id, ...doc.data() }; const uid = text(u.authUid || doc.id);
-      if (!uid || !active(u) || !canApprove(u)) return;
-      batch.set(notifyRef(uid, `${requestId}_approval`), notification(tenantId, uid, { tipo:"FINANCEIRO_APROVACAO", titulo:title, mensagem:message, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId, rota:{tela:"financeiro",aba:"aprovacoes",entidadeId:requestId} }), { merge:true }); count++;
-    });
-    if (count) await batch.commit();
+  async function approvers(tx, tenantId) {
+    const snap = await tx.get(db.collection("usuarios").where("clientePlataformaId", "==", tenantId).limit(1000));
+    const targets = snap.docs.map(doc => ({ id:doc.id, ...doc.data() })).filter(u => active(u) && canApprove(u))
+      .map(u => text(u.authUid || u.id)).filter(Boolean);
+    if (targets.length > 497) error("resource-exhausted", "Muitos aprovadores para registrar uma solicitação atômica.");
+    return [...new Set(targets)];
+  }
+  function notifyApprovers(tx, targets, tenantId, requestId, title, message) {
+    targets.forEach(uid => tx.set(notifyRef(uid, `${requestId}_approval`), notification(tenantId, uid, {
+      tipo:"FINANCEIRO_APROVACAO", titulo:title, mensagem:message, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId,
+      rota:{tela:"financeiro",aba:"aprovacoes",entidadeId:requestId} }), { merge:true }));
   }
 
   async function requestAssignment(data, context) {
     const { uid, user, tenantId } = await session(context);
     if (!canEdit(user)) error("permission-denied", "Sem permissão para atribuir lançamento.");
-    const account = await accountById(data?.contaId, tenantId);
-    const target = await targetUser(data?.responsavelAuthUid, tenantId);
-    const targetUid = text(target.authUid || target.id);
-    if (targetUid === uid) {
-      await db.collection("financeiro_contas").doc(account.id).set({ responsavelAuthUid:uid, responsavelNome:text(target.nome || target.nomeCompleto || target.email), responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
-      return { ok:true, aprovado:true };
-    }
-    const requestId = `fa_${idSafe(account.id)}_${Date.now()}`;
-    const request = {
-      clientePlataformaId:tenantId, tipo:"ATRIBUICAO", status:"PENDENTE", contaId:account.id,
-      solicitanteAuthUid:uid, solicitanteNome:text(user.nome || user.nomeCompleto || user.email),
-      responsavelAtualAuthUid:text(account.responsavelAuthUid || account.criadoPorAuthUid), responsavelAtualNome:text(account.responsavelNome || account.criadoPorNome),
-      responsavelNovoAuthUid:targetUid, responsavelNovoNome:text(data?.responsavelNome || target.nome || target.nomeCompleto || target.email),
-      criadoEmTexto:nowText(), criadoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts()
-    };
-    const batch = db.batch();
-    batch.set(db.collection("financeiro_solicitacoes").doc(requestId), request);
-    batch.set(db.collection("financeiro_contas").doc(account.id), { responsavelSolicitadoAuthUid:targetUid, responsavelSolicitadoNome:request.responsavelNovoNome, atribuicaoStatus:"PENDENTE_APROVACAO", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
-    await batch.commit();
-    await notifyApprovers(tenantId, requestId, "Aprovação financeira pendente", `${request.solicitanteNome} solicitou atribuição de ${account.descricao || "uma conta"} para ${request.responsavelNovoNome}.`);
-    return { ok:true, aprovado:false, solicitacaoId:requestId };
+    const nonce = db.collection("financeiro_solicitacoes").doc().id, now = Date.now();
+    return db.runTransaction(async tx => {
+      const account = await accountById(data?.contaId, tenantId, tx);
+      const target = await targetUser(data?.responsavelAuthUid, tenantId, tx);
+      const targetUid = text(target.authUid || target.id);
+      if (targetUid === uid) {
+        tx.set(db.collection("financeiro_contas").doc(account.id), { responsavelAuthUid:uid, responsavelNome:text(target.nome || target.nomeCompleto || target.email), responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
+        return { ok:true, aprovado:true };
+      }
+      const targets = await approvers(tx, tenantId);
+      const requestId = `fa_${idSafe(account.id)}_${now}_${nonce}`;
+      const request = {
+        clientePlataformaId:tenantId, tipo:"ATRIBUICAO", status:"PENDENTE", contaId:account.id,
+        solicitanteAuthUid:uid, solicitanteNome:text(user.nome || user.nomeCompleto || user.email),
+        responsavelAtualAuthUid:text(account.responsavelAuthUid || account.criadoPorAuthUid), responsavelAtualNome:text(account.responsavelNome || account.criadoPorNome),
+        responsavelNovoAuthUid:targetUid, responsavelNovoNome:text(data?.responsavelNome || target.nome || target.nomeCompleto || target.email),
+        criadoEmTexto:nowText(), criadoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts()
+      };
+      tx.set(db.collection("financeiro_solicitacoes").doc(requestId), request);
+      tx.set(db.collection("financeiro_contas").doc(account.id), { responsavelSolicitadoAuthUid:targetUid, responsavelSolicitadoNome:request.responsavelNovoNome, atribuicaoStatus:"PENDENTE_APROVACAO", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
+      notifyApprovers(tx, targets, tenantId, requestId, "Aprovação financeira pendente", `${request.solicitanteNome} solicitou atribuição de ${account.descricao || "uma conta"} para ${request.responsavelNovoNome}.`);
+      return { ok:true, aprovado:false, solicitacaoId:requestId };
+    });
   }
 
   const EDIT_FIELDS = new Set(["tipoMovimento","descricao","empresaId","empresaNome","fornecedorId","fornecedorNome","categoriaId","categoriaNome","centroCustoId","centroCustoNome","vencimento","competencia","formaPagamentoPrevista","bancoContaId","linhaDigitavel","chavePix","observacao","valorCentavos"]);
@@ -112,29 +116,36 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
 
   async function requestChange(data, context) {
     const { uid, user, tenantId } = await session(context); if (!canEdit(user)) error("permission-denied", "Sem permissão para alterar lançamento.");
-    const account = await accountById(data?.contaId, tenantId); const requestType = norm(data?.tipo || "EDICAO"); const patch = safePatch(data?.patch || {});
+    const requestType = norm(data?.tipo || "EDICAO"), safe = safePatch(data?.patch || {});
     const isCancellation = ["CANCELAMENTO","EXCLUSAO"].includes(requestType);
-    if (!isCancellation && !Object.keys(patch).length) error("invalid-argument", "Nenhuma alteração válida informada.");
-    if (["PAGA","PAGO","CANCELADA"].includes(norm(account.status))) error("failed-precondition", "Lançamento efetivado ou cancelado não pode ser editado.");
-    if (isCancellation && Number(account.valorPagoCentavos || 0) > 0) error("failed-precondition", "Lançamento com pagamento não pode ser cancelado.");
-    const isCreator = text(account.criadoPorAuthUid) === uid;
-    if (isCreator && sameBusinessDay(account.criadoEmTexto)) {
-      if (isCancellation) {
-        const direct={status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:text(data?.motivo || "Cancelamento pelo criador no mesmo dia"),canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText(),atualizadoEm:ts(),atualizadoEmTexto:nowText()};
-        await db.collection("financeiro_contas").doc(account.id).set(direct,{merge:true});
-        await db.collection("financeiro_auditoria").add({clientePlataformaId:tenantId,acao:"CANCELAR_CONTA_MESMO_DIA",entidadeTipo:"CONTA",entidadeId:account.id,antes:account,depois:{...account,...direct},usuarioAuthUid:uid,usuarioNome:text(user.nome||user.email),criadoEmTexto:nowText(),criadoEm:ts()});
-        return {ok:true,aprovado:true};
+    if (!isCancellation && !Object.keys(safe).length) error("invalid-argument", "Nenhuma alteração válida informada.");
+    const now = Date.now(), nonce = db.collection("financeiro_solicitacoes").doc().id;
+    return db.runTransaction(async tx => {
+      const account = await accountById(data?.contaId, tenantId, tx);
+      const patch = { ...safe }; // reconstruir após cada retry da transação
+      if (["PAGA","PAGO","CANCELADA"].includes(norm(account.status))) error("failed-precondition", "Lançamento efetivado ou cancelado não pode ser editado.");
+      if (isCancellation && Number(account.valorPagoCentavos || 0) > 0) error("failed-precondition", "Lançamento com pagamento não pode ser cancelado.");
+      const isCreator = text(account.criadoPorAuthUid) === uid;
+      if (isCreator && sameBusinessDay(account.criadoEmTexto)) {
+        if (!isCancellation && patch.valorCentavos !== undefined) {
+          const paid = Number(account.valorPagoCentavos || 0);
+          if (Number(patch.valorCentavos) < paid) error("failed-precondition", "Valor não pode ser menor que o já pago.");
+          patch.saldoCentavos = Number(patch.valorCentavos) - paid;
+        }
+        const direct = isCancellation
+          ? {status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:text(data?.motivo || "Cancelamento pelo criador no mesmo dia"),canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText(),atualizadoEm:ts(),atualizadoEmTexto:nowText()}
+          : { ...patch, atualizadoEm:ts(), atualizadoEmTexto:nowText() };
+        tx.set(db.collection("financeiro_contas").doc(account.id),direct,{merge:true});
+        tx.set(db.collection("financeiro_auditoria").doc(), { clientePlataformaId:tenantId, acao:isCancellation?"CANCELAR_CONTA_MESMO_DIA":"EDITAR_CONTA_MESMO_DIA", entidadeTipo:"CONTA", entidadeId:account.id, antes:account, depois:{...account,...direct}, usuarioAuthUid:uid, usuarioNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts() });
+        return { ok:true, aprovado:true };
       }
-      if (patch.valorCentavos !== undefined) { const paid = Number(account.valorPagoCentavos || 0); if (Number(patch.valorCentavos) < paid) error("failed-precondition", "Valor não pode ser menor que o já pago."); patch.saldoCentavos = Number(patch.valorCentavos) - paid; }
-      await db.collection("financeiro_contas").doc(account.id).set({ ...patch, atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
-      await db.collection("financeiro_auditoria").add({ clientePlataformaId:tenantId, acao:"EDITAR_CONTA_MESMO_DIA", entidadeTipo:"CONTA", entidadeId:account.id, antes:account, depois:{...account,...patch}, usuarioAuthUid:uid, usuarioNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts() });
-      return { ok:true, aprovado:true };
-    }
-    const requestId = `fe_${idSafe(account.id)}_${Date.now()}`;
-    const request = { clientePlataformaId:tenantId, tipo:requestType, status:"PENDENTE", contaId:account.id, patch, motivo:text(data?.motivo), solicitanteAuthUid:uid, solicitanteNome:text(user.nome || user.nomeCompleto || user.email), criadoEmTexto:nowText(), criadoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts() };
-    await db.collection("financeiro_solicitacoes").doc(requestId).set(request);
-    await notifyApprovers(tenantId, requestId, "Alteração financeira pendente", `${request.solicitanteNome} solicitou alteração em ${account.descricao || "um lançamento"}.`);
-    return { ok:true, aprovado:false, solicitacaoId:requestId };
+      const targets = await approvers(tx, tenantId);
+      const requestId = `fe_${idSafe(account.id)}_${now}_${nonce}`;
+      const request = { clientePlataformaId:tenantId, tipo:requestType, status:"PENDENTE", contaId:account.id, patch, motivo:text(data?.motivo), solicitanteAuthUid:uid, solicitanteNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts() };
+      tx.set(db.collection("financeiro_solicitacoes").doc(requestId),request);
+      notifyApprovers(tx, targets, tenantId, requestId, "Alteração financeira pendente", `${request.solicitanteNome} solicitou alteração em ${account.descricao || "um lançamento"}.`);
+      return { ok:true, aprovado:false, solicitacaoId:requestId };
+    });
   }
 
   async function decide(data, context) {
@@ -194,8 +205,8 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
       if(linkedRef&&linked)tx.set(linkedRef,{status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:`Estorno do pagamento ${paymentId}`,canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText(),atualizadoEm:ts(),atualizadoEmTexto:nowText()},{merge:true});
       tx.set(paymentRef,{estornado:true,status:"ESTORNADO",motivoEstorno:reason,estornadoPorAuthUid:uid,estornadoPorNome:text(user.nome||user.email),estornadoEm:ts(),estornadoEmTexto:nowText(),atualizadoEm:ts(),atualizadoEmTexto:nowText()},{merge:true});
       result={contaId:text(pay.contaId),saldoCentavos:restoredBalance,status};
+      tx.set(db.collection("financeiro_auditoria").doc(),{clientePlataformaId:tenantId,acao:"ESTORNAR_PAGAMENTO",entidadeTipo:"PAGAMENTO",entidadeId:paymentId,depois:{...result,motivo:reason},usuarioAuthUid:uid,usuarioNome:text(user.nome||user.email),criadoEmTexto:nowText(),criadoEm:ts()});
     });
-    await db.collection("financeiro_auditoria").add({clientePlataformaId:tenantId,acao:"ESTORNAR_PAGAMENTO",entidadeTipo:"PAGAMENTO",entidadeId:paymentId,depois:{...result,motivo:reason},usuarioAuthUid:uid,usuarioNome:text(user.nome||user.email),criadoEmTexto:nowText(),criadoEm:ts()});
     return {ok:true,...result};
   }
 

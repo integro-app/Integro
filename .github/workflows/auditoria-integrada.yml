@@ -48,6 +48,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+      - name: Regressão de caixas e confiabilidade mobile
+        run: node --test tests/master-local-caixas-equipes.test.js tests/master-local-confiabilidade-mobile.test.js
   regras:
     name: Seguranca Firestore e Storage
     runs-on: ubuntu-latest
@@ -80,7 +82,7 @@ jobs:
           java-version: "21"
       - run: npm ci
       - run: npm --prefix functions ci
-      - run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 --test-timeout=60000 tests/clientes-emulator.integration.test.js"
+      - run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 --test-timeout=60000 tests/clientes-emulator.integration.test.js tests/chat-direto-emulator.integration.test.js"
       - name: Primeiro acesso da empresa em projeto fictício
         run: npm run test:primeira-empresa
   vendas:
@@ -99,6 +101,8 @@ jobs:
           java-version: "21"
       - run: npm ci
       - run: npm --prefix functions ci
-      - run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/vendas-emulator.integration.test.js tests/vendas-aprovacoes-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js tests/financeiro-aprovacoes-emulator.integration.test.js"
+      - run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/vendas-emulator.integration.test.js tests/vendas-aprovacoes-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js tests/financeiro-aprovacoes-emulator.integration.test.js tests/master-local-recebimento-emulator.integration.test.js tests/seller-ledger-query-emulator.integration.test.js tests/seller-requests-query-emulator.integration.test.js"
+      - name: Ciclo de recuperação de crédito
+        run: npm exec -- firebase emulators:exec --only auth,firestore --project integro-novo "node --test --test-concurrency=1 --test-timeout=120000 tests/recuperacao-credito-emulator.integration.test.js"
       - name: Ciclo operacional no projeto fictício isolado
         run: npm run test:ciclo-operacional

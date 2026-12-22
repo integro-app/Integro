@@ -187,6 +187,7 @@ test("grava preferências do Dashboard somente na empresa do administrador", asy
     async get(){const data=(name==="usuarios"?profiles:configs)[id];return {id,exists:!!data,data:()=>data};},
     async set(patch){writes.push(id);configs[id]={...configs[id],...patch};}
   };}};}};
+  db.runTransaction = async fn => fn({get:ref=>ref.get(),set:(ref,...args)=>ref.set(...args)});
   const salvar = criarConfiguracoesV27({db,functions:{https:{HttpsError}},admin:{firestore:{FieldValue:{serverTimestamp:()=>null}}}}).salvar;
   const response = await salvar({config:{dashboard:{periodoPadrao:"7_DIAS",insightsAtivos:false}}},{auth:{uid:"adminA"}});
   assert.equal(response.config.dashboard.periodoPadrao,"7_DIAS");

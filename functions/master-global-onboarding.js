@@ -54,6 +54,121 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
     return { uid, nome: txt(perfil.nome || perfil.email) };
   }
 
+  const idValido = id => /^[a-zA-Z0-9_-]{1,128}$/.test(txt(id));
+  const grantRef = uid => db.collection("permissoes_atendimento_piloto").doc(uid);
+  function internoAtivo(perfil, uid) {
+    return perfil?.authUid === uid && perfil.tipoUsuario === "usuario_integro" &&
+      perfil.usuarioInternoIntegro !== false && perfil.acessoLiberado === true &&
+      perfil.ativo !== false && perfil.excluido !== true && perfil.empresaBloqueada !== true &&
+      upper(perfil.status) === "ATIVO" && !txt(perfil.clientePlataformaId);
+  }
+  async function validarInterno(uid, tx = null, exigir = true) {
+    const get = ref => tx ? tx.get(ref) : ref.get();
+    const [perfil, grant] = await Promise.all([get(db.collection("usuarios").doc(uid)), get(grantRef(uid))]);
+    if (!internoAtivo(perfil.data(), uid)) erro("permission-denied", "Conta interna ativa obrigatória.");
+    const permitido = grant.exists && grant.data()?.permitido === true;
+    if (exigir && !permitido) erro("permission-denied", "Atendimento do piloto não autorizado pelo Master Global.");
+    return permitido;
+  }
+  async function autorPiloto(contexto) {
+    const uid = txt(contexto?.auth?.uid);
+    if (!uid) erro("unauthenticated", "Faça login.");
+    await validarInterno(uid);
+    return { uid, piloto: true };
+  }
+  async function salvarPermissaoAtendimentoPiloto(dados, contexto) {
+    const autor = await autorGlobal(contexto);
+    const uid = txt(dados?.usuarioId), permitido = dados?.permitido;
+    if (!idValido(uid) || typeof permitido !== "boolean") erro("invalid-argument", "Usuário ou permissão inválida.");
+    await db.runTransaction(async tx => {
+      const perfil = await tx.get(db.collection("usuarios").doc(uid));
+      if (!perfil.exists || perfil.data()?.authUid !== uid || perfil.data()?.tipoUsuario !== "usuario_integro" ||
+          perfil.data()?.usuarioInternoIntegro === false || txt(perfil.data()?.clientePlataformaId))
+        erro("permission-denied", "Somente funcionário interno provisionado.");
+      tx.set(grantRef(uid), { permitido, atualizadoPorUid: autor.uid, atualizadoEm: agora() }, { merge: true });
+      tx.create(db.collection("logs").doc(), {
+        tipoAcao: permitido ? "LIBERAR_ATENDIMENTO_PILOTO" : "REVOGAR_ATENDIMENTO_PILOTO",
+        usuarioId: autor.uid, usuarioAuthUid: autor.uid, usuarioAlvoUid: uid, criadoEm: agora()
+      });
+    });
+    return { ok: true, permitido };
+  }
+  async function consultarPermissaoAtendimentoPiloto(dados, contexto) {
+    await autorGlobal(contexto);
+    const uid = txt(dados?.usuarioId);
+    if (!idValido(uid)) erro("invalid-argument", "Usuário inválido.");
+    const grant = await grantRef(uid).get();
+    return { ok: true, permitido: grant.exists && grant.data()?.permitido === true };
+  }
+  // A fila delegada contém somente cadastros iniciados pelo próprio funcionário.
+  async function listarAtendimentoPiloto(dados, contexto) {
+    const uid = txt(contexto?.auth?.uid);
+    if (!uid) erro("unauthenticated", "Faça login.");
+    if (!await validarInterno(uid, null, false)) return { ok: true, permitido: false, clientes: [] };
+    const cursor = txt(dados?.cursor);
+    if (cursor && !idValido(cursor)) erro("invalid-argument", "Cursor inválido.");
+    let query = db.collection("clientes_integro").where("pilotoAtendimentoCriadorUid", "==", uid).orderBy("__name__");
+    if (cursor) query = query.startAfter(cursor);
+    const consulta = await query.limit(51).get();
+    const pagina = consulta.docs.slice(0, 50);
+    const clientes = pagina.map(d => {
+      const c = d.data();
+      return { id: d.id, nome: txt(c.nome), tipoPessoa: txt(c.tipoPessoa),
+        masterCriado: !!c.masterLocalAuthUid, pendente: pilotoPendente(c, uid),
+        testeAtivo: c.testeAtivo === true, dataFimTeste: txt(c.dataFimTeste), status: txt(c.status) };
+    });
+    await validarInterno(uid);
+    return { ok: true, permitido: true, clientes, proximoCursor: consulta.docs.length > 50 ? pagina[49].id : "" };
+  }
+  function pilotoPendente(c, uid) {
+    return !!c && c.pilotoAtendimentoCriadorUid === uid && c.pilotoAtendimentoPendente === true &&
+      c.acessoLiberado === false && c.ativo === true && upper(c.status) === "ATIVO" &&
+      !c.testeAtivo && !c.dataInicioTeste && !c.dataFimTeste && !c.dataFimTesteEm &&
+      !c.bloqueioAssinaturaEm;
+  }
+  function exigirPilotoPendente(c, legado, uid) {
+    if (!pilotoPendente(c, uid) || !pilotoPendente(legado, uid))
+      erro("permission-denied", "Somente cadastro próprio pendente de primeiro teste; bloqueio, reativação e renovação são exclusivos do Master Global.");
+  }
+  async function ativarPrimeiroTestePiloto(dados, contexto) {
+    const autor = await autorPiloto(contexto);
+    const id = txt(dados?.id);
+    if (!idValido(id)) erro("invalid-argument", "Cliente inválido.");
+    const ref = db.collection("clientes_integro").doc(id), legado = db.collection("clientes_plataforma").doc(id);
+    const config = db.collection("configuracoes_globais").doc("plataforma");
+    return db.runTransaction(async tx => {
+      await validarInterno(autor.uid, tx);
+      const [c, l, cfg] = await Promise.all([tx.get(ref), tx.get(legado), tx.get(config)]);
+      exigirPilotoPendente(c.data(), l.data(), autor.uid);
+      const masterUid = txt(c.data()?.masterLocalAuthUid);
+      if (!idValido(masterUid) || masterUid !== l.data()?.masterLocalAuthUid)
+        erro("failed-precondition", "Crie o primeiro Master Local antes de liberar o teste.");
+      const m = await tx.get(db.collection("usuarios").doc(masterUid));
+      const perfil = m.data();
+      if (!perfil || perfil.authUid !== masterUid || perfil.clientePlataformaId !== id ||
+          perfil.tipoUsuario !== "master_local" || perfil.criadoPorUid !== autor.uid ||
+          perfil.empresaBloqueada === true || perfil.ativo === false || perfil.excluido === true ||
+          upper(perfil.status) !== "ATIVO" || perfil.acessoLiberado !== false ||
+          perfil.trocaSenhaObrigatoria !== true)
+        erro("failed-precondition", "Master Local pendente de primeiro acesso não encontrado ou bloqueado.");
+      const dias = Number(cfg.data()?.diasTestePadrao ?? 7);
+      if (!Number.isInteger(dias) || dias < 1 || dias > 90)
+        erro("failed-precondition", "Prazo de teste inválido na configuração global.");
+      const inicio = new Date(), fim = new Date(inicio.getTime() + dias * 86400000);
+      const patch = { testeAtivo: true, dataInicioTeste: inicio.toISOString(), dataFimTeste: fim.toISOString(),
+        dataFimTesteEm: admin.firestore.Timestamp.fromDate(fim), acessoLiberado: true,
+        pilotoAtendimentoPendente: false, atualizadoEm: agora(), atualizadoPorUid: autor.uid };
+      tx.set(ref, patch, { merge: true });
+      tx.set(legado, patch, { merge: true });
+      tx.create(db.collection("logs").doc(), {
+        tipoAcao: "ATIVAR_PRIMEIRO_TESTE_PILOTO", clientePlataformaId: id, usuarioId: autor.uid,
+        usuarioAuthUid: autor.uid, detalhe: String(dias) + " dias", criadoEm: agora()
+      });
+      // O Master Local continua sem acesso até finalizar a troca obrigatória da senha.
+      return { ok: true, id, dias, dataFimTeste: fim.toISOString() };
+    });
+  }
+
   async function encontrarDocumento(d, idAtual = "") {
     const normalizado = digits(d);
     const formatado = formatoDocumento(normalizado);
@@ -158,8 +273,8 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
     return patch;
   }
 
-  async function salvarCliente(dados, contexto) {
-    const autor = await autorGlobal(contexto);
+  async function salvarCliente(dados, contexto, piloto = false) {
+    const autor = piloto ? await autorPiloto(contexto) : await autorGlobal(contexto);
     const id = txt(dados?.id);
     if (id && (!/^[a-zA-Z0-9_-]{1,128}$/.test(id))) erro("invalid-argument", "ID do cliente inválido.");
     const tipoPessoa = upper(dados?.tipoPessoa);
@@ -168,6 +283,7 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
     const email = txt(dados?.email).toLowerCase();
     const telefone = digits(dados?.telefone);
     const planoId = txt(dados?.planoId);
+    if (piloto && (id || planoId)) erro("permission-denied", "Atendimento pode somente criar novo cliente de teste sem atribuir plano comercial.");
     if (!["PF", "PJ"].includes(tipoPessoa) || documentoNormalizado.length !== (tipoPessoa === "PF" ? 11 : 14) ||
         !documentoValido(documentoNormalizado)) erro("invalid-argument", "CPF/CNPJ inválido para o tipo informado.");
     if (nome.length < 3 || nome.length > 180 || !emailValido(email) || email.length > 254 ||
@@ -221,9 +337,11 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
     }
     const base = {
       ...atualizacao, status: "ATIVO", acessoLiberado: true,
-      testeAtivo: false, ativo: true, criadoEm: agora(), criadoPorUid: autor.uid
+      testeAtivo: false, ativo: true, criadoEm: agora(), criadoPorUid: autor.uid,
+      ...(piloto ? { acessoLiberado: false, pilotoAtendimentoPendente: true, pilotoAtendimentoCriadorUid: autor.uid } : {})
     };
     await db.runTransaction(async tx => {
+      if (piloto) await validarInterno(autor.uid, tx);
       const ocupada = await tx.get(reserva);
       if (ocupada.exists) erro("already-exists", "CPF/CNPJ já cadastrado na plataforma.");
       tx.create(ref, base);
@@ -372,8 +490,8 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
     return { ok: true, id, dias, dataFimTeste: fim.toISOString() };
   }
 
-  async function criarMasterLocal(dados, contexto) {
-    const autor = await autorGlobal(contexto);
+  async function criarMasterLocal(dados, contexto, piloto = false) {
+    const autor = piloto ? await autorPiloto(contexto) : await autorGlobal(contexto);
     const clienteId = txt(dados?.clienteId);
     const nome = txt(dados?.nome);
     const email = txt(dados?.email).toLowerCase();
@@ -383,7 +501,10 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
     const legadoRef = db.collection("clientes_plataforma").doc(clienteId);
     const [clienteSnap, legadoSnap] = await Promise.all([clienteRef.get(), legadoRef.get()]);
     if (!clienteSnap.exists) erro("not-found", "Cliente ÍNTEGRO não encontrado.");
-    if (!empresaLiberada(clienteSnap.data() || {}) ||
+    if (piloto) {
+      exigirPilotoPendente(clienteSnap.data(), legadoSnap.data(), autor.uid);
+      if (clienteSnap.data()?.masterLocalAuthUid) erro("already-exists", "O primeiro Master Local já foi criado.");
+    } else if (!empresaLiberada(clienteSnap.data() || {}) ||
         (legadoSnap.exists && !empresaLiberada(legadoSnap.data() || {}))) {
       erro("failed-precondition", "Empresa bloqueada ou teste expirado. Libere o acesso antes de criar o Master Local.");
     }
@@ -403,6 +524,7 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
       if (e.code !== "auth/user-not-found") throw e;
     }
     if (authUser) {
+      if (piloto) erro("already-exists", "E-mail já vinculado a uma conta.");
       const perfil = await usuarios.doc(authUser.uid).get();
       if (perfil.exists && perfil.data().clientePlataformaId === clienteId &&
           perfil.data().tipoUsuario === "master_local") {
@@ -412,7 +534,7 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
     }
     const conviteAnterior = registros.find(doc => doc.data()?.tipoUsuario === "master_local" &&
       doc.data()?.status === "CONVITE_PENDENTE");
-    if (registros.length && !conviteAnterior) {
+    if (registros.length && (piloto || !conviteAnterior)) {
       erro("already-exists", "Já existe um usuário com este e-mail.");
     }
     const senha = crypto.randomBytes(36).toString("base64url") + "A9!";
@@ -421,9 +543,14 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
       novo = await admin.auth().createUser({ email, displayName: nome, password: senha, emailVerified: false });
       const usuarioRef = usuarios.doc(novo.uid);
       await db.runTransaction(async tx => {
+        if (piloto) await validarInterno(autor.uid, tx);
         const [empresaAtual, legadoAtual, perfilExistente] =
           await Promise.all([tx.get(clienteRef), tx.get(legadoRef), tx.get(usuarioRef)]);
-        if (!empresaAtual.exists || !empresaLiberada(empresaAtual.data() || {}) ||
+        if (piloto) {
+          exigirPilotoPendente(empresaAtual.data(), legadoAtual.data(), autor.uid);
+          if (empresaAtual.data()?.masterLocalAuthUid || legadoAtual.data()?.masterLocalAuthUid)
+            erro("already-exists", "O primeiro Master Local já foi criado.");
+        } else if (!empresaAtual.exists || !empresaLiberada(empresaAtual.data() || {}) ||
             (legadoAtual.exists && !empresaLiberada(legadoAtual.data() || {}))) {
           erro("failed-precondition", "Empresa bloqueada ou teste expirado durante o provisionamento.");
         }
@@ -474,7 +601,10 @@ function criarOnboardingMasterGlobal({ admin, functions, db }) {
     }
   }
 
-  return { salvarCliente, salvarLogoCliente, consultarDocumento, alterarAcesso, ativarTeste, criarMasterLocal, documentoValido };
+  return { salvarCliente, salvarLogoCliente, consultarDocumento, alterarAcesso, ativarTeste, criarMasterLocal, documentoValido,
+    salvarPermissaoAtendimentoPiloto, consultarPermissaoAtendimentoPiloto, listarAtendimentoPiloto, ativarPrimeiroTestePiloto,
+    salvarClientePiloto: (dados, contexto) => salvarCliente(dados, contexto, true),
+    criarMasterLocalPiloto: (dados, contexto) => criarMasterLocal(dados, contexto, true) };
 }
 
 module.exports = { criarOnboardingMasterGlobal };

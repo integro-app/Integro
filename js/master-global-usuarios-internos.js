@@ -64,6 +64,7 @@
         '<details class="mgui-more"><summary aria-label="Mais opções de '+esc(name)+'"><span class="material-symbols-rounded" aria-hidden="true">more_horiz</span></summary>'+
           '<div class="mgui-more-menu">'+
             '<button type="button" data-mg-action="clientes-interno" data-id="'+esc(u.id)+'">Empresas autorizadas</button>'+
+            '<button type="button" data-mg-action="atendimento-piloto" data-id="'+esc(u.id)+'">Atendimento do piloto</button>'+
             '<button type="button" data-mg-action="acesso-usuario" data-id="'+esc(u.id)+'">'+
               (u.acessoLiberado===false?'Liberar acesso':'Bloquear acesso')+'</button>'+
           '</div></details>' :

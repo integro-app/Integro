@@ -1,5 +1,5 @@
 "use strict";
-const { exigirEmpresaOperacional } = require("./company-access");
+const { exigirEmpresaOperacional, prazoTesteEmpresaSessao } = require("./company-access");
 
 const crypto = require("node:crypto");
 const { FieldValue } = require("firebase-admin/firestore");
@@ -259,10 +259,12 @@ function criarAdministracaoV27({ admin, functions, db }) {
     // Assinar antes da gravação: falha de assinatura não substitui sessão válida.
     const customToken = await admin.auth().createCustomToken(uid, { integroSessionId: sessionId });
     const now = nowMs();
-    const expiresAtMs = now + inactivity * 60 * 1000;
+    let expiresAtMs = now + inactivity * 60 * 1000;
     let existing = null;
     await db.runTransaction(async tx => {
-      await currentActor(tx, actor, uid);
+      const atual = await currentActor(tx, actor, uid);
+      const prazoTeste = await prazoTesteEmpresaSessao({ db, functions, usuario: atual, reader: tx, agora: nowMs() });
+      expiresAtMs = Math.min(now + inactivity * 60 * 1000, prazoTeste);
       const snap = await tx.get(ref);
       existing = snap.exists ? snap.data() || {} : null;
       const existingAlive = existing && Number(existing.expiresAtMs || 0) > now && existing.encerrada !== true;
@@ -302,7 +304,7 @@ function criarAdministracaoV27({ admin, functions, db }) {
     const ref = db.collection("sessoes_usuarios").doc(uid);
     const caixaAcesso = await exigirCaixaVendedor(actor, uid);
     const sessao = await db.runTransaction(async tx => {
-      await currentActor(tx, actor, uid);
+      const atual = await currentActor(tx, actor, uid);
       const snap = await tx.get(ref);
       if (!snap.exists) error("failed-precondition", "Sessão não registrada.", { code: "SESSION_MISSING" });
       const current = snap.data() || {}, now = nowMs();
@@ -311,7 +313,8 @@ function criarAdministracaoV27({ admin, functions, db }) {
         error("failed-precondition", "Sessão expirada ou substituída.", { code: "SESSION_INVALID" });
       }
       const inactivity = 30;
-      const expiresAtMs = now + inactivity * 60 * 1000;
+      const prazoTeste = await prazoTesteEmpresaSessao({ db, functions, usuario: atual, reader: tx, agora: now });
+      const expiresAtMs = Math.min(now + inactivity * 60 * 1000, prazoTeste);
       tx.set(db.collection("usuarios").doc(actor.id), { segurancaSessao: { id: sessionId, clientePlataformaId: tenant(actor), expiresAtMs, encerrada: false } }, { merge: true });
       tx.set(ref, { ultimaAtividadeEmTexto: new Date(now).toISOString(), inactivityMinutes: inactivity, expiresAtMs, atualizadoEm: serverTimestamp() }, { merge: true });
       return { ok: true, expiresAtMs, inactivityMinutes: inactivity };

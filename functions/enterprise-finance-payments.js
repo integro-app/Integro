@@ -69,39 +69,46 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
     };
   }
 
-  async function criarSolicitacaoPagamentoRetroativo({ entrada, uid, usuario, tenantId, conta }) {
+  async function criarSolicitacaoPagamentoRetroativo({ entrada, uid, usuario, tenantId }) {
     const requestId = `fpr_${idSeguro(entrada.contaId)}_${idSeguro(entrada.operacaoId)}`;
     const ref = db.collection("financeiro_solicitacoes").doc(requestId);
-    const existente = await ref.get();
-    if (existente.exists) {
-      const dados = existente.data() || {};
-      if (texto(dados.clientePlataformaId) !== tenantId || texto(dados.contaId) !== texto(entrada.contaId)) erro("already-exists", "Conflito na solicitação retroativa.");
-      return { ok:true, pendente: String(dados.status || "PENDENTE").toUpperCase() === "PENDENTE", solicitacaoId:requestId, modo:"APROVACAO_PENDENTE", contaId:entrada.contaId };
-    }
-    const nome = texto(usuario.nome || usuario.nomeCompleto || usuario.email);
-    const agoraTexto = new Date().toISOString();
-    await ref.set({
-      clientePlataformaId:tenantId, tipo:"PAGAMENTO_RETROATIVO", status:"PENDENTE", contaId:texto(entrada.contaId),
-      pagamentoEntrada:sanitizarEntradaPagamento(entrada), solicitanteAuthUid:uid, solicitanteNome:nome,
-      descricaoConta:texto(conta.descricao), criadoEmTexto:agoraTexto, criadoEm:ts(), atualizadoEmTexto:agoraTexto, atualizadoEm:ts()
+    const contaRef = db.collection("financeiro_contas").doc(entrada.contaId);
+    return db.runTransaction(async tx => {
+      const [existente, contaSnap] = await Promise.all([tx.get(ref), tx.get(contaRef)]);
+      if (!contaSnap.exists) erro("not-found", "Conta empresarial não encontrada.");
+      const conta = contaSnap.data() || {}; validarTenant(conta, tenantId);
+      if (!podePagarConta(usuario, uid, conta)) erro("permission-denied", "Usuário sem responsabilidade ou permissão para registrar esta baixa.");
+      if (existente.exists) {
+        const dados = existente.data() || {};
+        if (texto(dados.clientePlataformaId) !== tenantId || texto(dados.contaId) !== texto(entrada.contaId)) erro("already-exists", "Conflito na solicitação retroativa.");
+        return { ok:true, pendente: String(dados.status || "PENDENTE").toUpperCase() === "PENDENTE", solicitacaoId:requestId, modo:"APROVACAO_PENDENTE", contaId:entrada.contaId };
+      }
+      const usuarios = await tx.get(db.collection("usuarios").where("clientePlataformaId", "==", tenantId).limit(1000));
+      const nome = texto(usuario.nome || usuario.nomeCompleto || usuario.email);
+      const agoraTexto = new Date().toISOString();
+      const notificacoes = [];
+      usuarios.docs.forEach(doc => {
+        const alvo = { id:doc.id, ...doc.data() };
+        const alvoUid = texto(alvo.authUid || doc.id);
+        if (!alvoUid || alvoUid === uid || alvo.acessoLiberado !== true || ["BLOQUEADO","INATIVO","SUSPENSO"].includes(perfil({tipoUsuario:alvo.status}))) return;
+        if (!podeAprovarFinanceiro(alvo)) return;
+        notificacoes.push([db.collection("notificacoes").doc(`v272_retro_${idSeguro(requestId)}_${idSeguro(alvoUid)}`), {
+          clientePlataformaId:tenantId, destinatarioAuthUid:alvoUid, usuarioAuthUid:alvoUid, usuarioUid:alvoUid,
+          tipo:"FINANCEIRO_APROVACAO", titulo:"Pagamento retroativo pendente",
+          mensagem:`${nome || "Um usuário"} solicitou baixa retroativa de ${texto(conta.descricao) || "uma conta"}.`,
+          prioridade:"ALTA", origemModulo:"FINANCEIRO_EMPRESARIAL", entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId,
+          rota:{ tela:"financeiro", aba:"aprovacoes", entidadeId:requestId }, lida:false, naLixeira:false, criadoEmTexto:agoraTexto, criadoEm:ts()
+        }]);
+      });
+      if (notificacoes.length > 498) erro("resource-exhausted", "Muitos aprovadores para registrar uma solicitação atômica.");
+      tx.set(ref, {
+        clientePlataformaId:tenantId, tipo:"PAGAMENTO_RETROATIVO", status:"PENDENTE", contaId:texto(entrada.contaId),
+        pagamentoEntrada:sanitizarEntradaPagamento(entrada), solicitanteAuthUid:uid, solicitanteNome:nome,
+        descricaoConta:texto(conta.descricao), criadoEmTexto:agoraTexto, criadoEm:ts(), atualizadoEmTexto:agoraTexto, atualizadoEm:ts()
+      });
+      notificacoes.forEach(([refNotificacao, conteudo]) => tx.set(refNotificacao, conteudo, { merge:true }));
+      return { ok:true, pendente:true, solicitacaoId:requestId, modo:"APROVACAO_PENDENTE", contaId:entrada.contaId };
     });
-    const usuarios = await db.collection("usuarios").where("clientePlataformaId", "==", tenantId).limit(1000).get();
-    const batch = db.batch(); let qtd = 0;
-    usuarios.docs.forEach(doc => {
-      const alvo = { id:doc.id, ...doc.data() };
-      const alvoUid = texto(alvo.authUid || doc.id);
-      if (!alvoUid || alvoUid === uid || alvo.acessoLiberado !== true || ["BLOQUEADO","INATIVO","SUSPENSO"].includes(perfil({tipoUsuario:alvo.status}))) return;
-      if (!podeAprovarFinanceiro(alvo)) return;
-      batch.set(db.collection("notificacoes").doc(`v272_retro_${idSeguro(requestId)}_${idSeguro(alvoUid)}`), {
-        clientePlataformaId:tenantId, destinatarioAuthUid:alvoUid, usuarioAuthUid:alvoUid, usuarioUid:alvoUid,
-        tipo:"FINANCEIRO_APROVACAO", titulo:"Pagamento retroativo pendente",
-        mensagem:`${nome || "Um usuário"} solicitou baixa retroativa de ${texto(conta.descricao) || "uma conta"}.`,
-        prioridade:"ALTA", origemModulo:"FINANCEIRO_EMPRESARIAL", entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId,
-        rota:{ tela:"financeiro", aba:"aprovacoes", entidadeId:requestId }, lida:false, naLixeira:false, criadoEmTexto:agoraTexto, criadoEm:ts()
-      }, { merge:true }); qtd++;
-    });
-    if (qtd) await batch.commit();
-    return { ok:true, pendente:true, solicitacaoId:requestId, modo:"APROVACAO_PENDENTE", contaId:entrada.contaId };
   }
 
   async function executarPagamento(dadosRecebidos, contexto, opcoes = {}) {
@@ -131,11 +138,7 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
     if (dataPagamentoSolicitada < core.hojeSP() && opcoes.aprovacaoInterna !== true) {
       const config = await configuracaoFinanceira(tenantId);
       if (config.baixaRetroativaExigeAprovacao === true) {
-        const contaSnap = await contaRef.get();
-        if (!contaSnap.exists) erro("not-found", "Conta empresarial não encontrada.");
-        const conta = { id:contaId, ...contaSnap.data() }; validarTenant(conta, tenantId);
-        if (!podePagarConta(usuario, uid, conta)) erro("permission-denied", "Usuário sem responsabilidade ou permissão para registrar esta baixa.");
-        return criarSolicitacaoPagamentoRetroativo({ entrada:{...entrada, contaId, operacaoId, dataPagamento:dataPagamentoSolicitada}, uid, usuario, tenantId, conta });
+        return criarSolicitacaoPagamentoRetroativo({ entrada:{...entrada, contaId, operacaoId, dataPagamento:dataPagamentoSolicitada}, uid, usuario, tenantId });
       }
     }
 

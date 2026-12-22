@@ -169,14 +169,31 @@
     });
 
     const candidatos = new Map();
+    const clientesComVenda = new Set();
+    const contratosTransferidos = new Map();
     vendasValidas.forEach(venda => {
       const clienteId = id(venda.clienteId || venda.clienteOperacionalId);
-      if (clienteId && !candidatos.has(clienteId)) candidatos.set(clienteId, { cliente: clientesPorId.get(clienteId) || {}, venda: (vendasPorCliente.get(clienteId) || [venda])[0] });
+      if (!clienteId) return;
+      const cliente = clientesPorId.get(clienteId) || {};
+      const canonico = id(cliente.id || cliente.clienteOperacionalId || clienteId);
+      const transferido = Boolean(cliente.transferidoEm && cliente.transferidoDeAuthUid &&
+        id(cliente.transferidoParaAuthUid) === id(usuario.authUid || usuario.uid));
+      const vendaId = id(venda.id || venda.vendaId);
+      clientesComVenda.add(canonico);
+      if (transferido && vendaId) {
+        // Um cliente pode ter mais de um contrato autorizado em aberto.
+        // A baixa usa o ID de cada contrato, nunca a autoria histórica.
+        const chave = JSON.stringify([canonico, vendaId]);
+        candidatos.set(chave, { cliente, clienteId: canonico, venda });
+        contratosTransferidos.set(canonico, (contratosTransferidos.get(canonico) || 0) + 1);
+      } else if (!candidatos.has(clienteId)) {
+        candidatos.set(clienteId, { cliente, venda: (vendasPorCliente.get(clienteId) || [venda])[0] });
+      }
     });
 
     clientesValidos.filter(cliente => saldoCliente(cliente) > 0.01).forEach(cliente => {
       const clienteId = id(cliente.id || cliente.clienteId || cliente.clienteOperacionalId);
-      if (!clienteId || candidatos.has(clienteId)) return;
+      if (!clienteId || clientesComVenda.has(clienteId) || candidatos.has(clienteId)) return;
       if (vendas.some(item => id(item.clienteId || item.clienteOperacionalId) === clienteId)) return;
       const venda = (vendasPorCliente.get(clienteId) || [])[0] || null;
       candidatos.set(clienteId, { cliente, venda });
@@ -210,7 +227,8 @@
     const visitasPorVenda = agruparPorVenda(historico, item =>
       movimentoValido(item) && maiusculo(item.tipo || item.acao || item.status) === "NAO_PAGAMENTO" && movimentoAtual(item));
 
-    return Array.from(candidatos.entries()).map(([clienteId, origem]) => {
+    return Array.from(candidatos.entries()).map(([chave, origem]) => {
+      const clienteId = origem.clienteId || chave;
       const cliente = origem.cliente || {};
       const venda = origem.venda || {};
       const vendaId = id(venda.id || venda.vendaId);
@@ -259,6 +277,7 @@
         clienteId,
         cliente,
         venda,
+        contratoTransferidoMultiplo: (contratosTransferidos.get(clienteId) || 0) > 1,
         parcelas: parcelasVenda,
         clienteNome: texto(primeiroValor(cliente, ["nome", "nomeCompleto"]) || primeiroValor(venda, ["clienteNome", "nomeCliente", "clienteNomeCompleto"]) || "Cliente"),
         clienteApelido: texto(primeiroValor(cliente, ["apelido", "nomeFantasia"]) || primeiroValor(venda, ["clienteApelido", "apelidoCliente"])),
@@ -406,6 +425,7 @@
             <div class="cobranca-identidade-clean">
               <strong class="apelido-cliente-cobranca">${escapar(apelido)}</strong>
               <small class="nome-cliente-cobranca">${escapar(nome)}</small>
+              ${item.contratoTransferidoMultiplo ? `<small>Contrato ${escapar(item.venda?.codigo || item.venda?.numero || item.vendaId.slice(-8))}</small>` : ""}
             </div>
             <button class="cobranca-whatsapp-btn" type="button" ${whatsapp ? "" : "disabled"} title="Enviar mensagem pelo WhatsApp" aria-label="Enviar mensagem pelo WhatsApp para ${escapar(apelido)}" onclick="event.stopPropagation(); abrirWhatsAppClienteCobranca('${escapar(item.clienteId)}','${escapar(item.vendaId)}')">
               <span class="material-symbols-rounded" aria-hidden="true">send</span>

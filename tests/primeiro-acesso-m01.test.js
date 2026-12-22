@@ -13,8 +13,9 @@ function ambiente() {
   let perfil={authUid:"auth-1",tipoUsuario:"master_local",status:"ATIVO",
     acessoLiberado:false,trocaSenhaObrigatoria:true,provisionamentoAuth:"PROVISIONADO"};
   let usuarioAuth={disabled:false};
+  let bloquearDuranteAuth=false;
   const chamadas=[];
-  const db={collection:n=>({doc:uid=>({
+  const db={runTransaction:async cb=>cb({get:ref=>ref.get(),set:(ref,patch)=>ref.set(patch)}),collection:n=>({doc:uid=>({
     async get(){chamadas.push(["get",n,uid]);return {exists:true,data:()=>({...perfil})};},
     async set(patch){chamadas.push(["set",n,uid,patch]);perfil={...perfil,...patch};}
   })})};
@@ -23,14 +24,14 @@ function ambiente() {
     auth:()=>({
       async getUser(uid){chamadas.push(["getAuth",uid]);return usuarioAuth;},
       async verifyIdToken(token,check){chamadas.push(["verify",token,check]);return {uid:"auth-1"};},
-      async updateUser(uid,props){chamadas.push(["updatePassword",uid,props]);},
+      async updateUser(uid,props){chamadas.push(["updatePassword",uid,props]);if(bloquearDuranteAuth)perfil={...perfil,status:"BLOQUEADO"};},
       async revokeRefreshTokens(uid){chamadas.push(["revoke",uid]);}
     })
   };
   const erroHttps=(code,message)=>{throw Object.assign(new Error(message),{code});};
   const fn=new Function("db","admin","erroHttps",
     source.slice(start,end)+"\nreturn concluirPrimeiroAcessoV27;")(db,admin,erroHttps);
-  return {fn,chamadas,getPerfil:()=>perfil,setPerfil:val=>{perfil={...perfil,...val};}};
+  return {fn,chamadas,getPerfil:()=>perfil,setPerfil:val=>{perfil={...perfil,...val};},bloquearDuranteAuth:()=>{bloquearDuranteAuth=true;}};
 }
 
 test("M01: primeiro acesso exige Auth próprio e nova senha forte",async()=>{
@@ -54,7 +55,7 @@ test("M01: conclusão troca senha apenas do próprio UID e encerra tokens anteri
   assert.equal(e.getPerfil().senhaInicialDefinidaEm,"server-timestamp");
   assert.equal(e.getPerfil().senhaProvisoria,undefined);
   const ops=e.chamadas.map(v=>v[0]);
-  assert.deepEqual(ops.slice(-4),["getAuth","updatePassword","set","revoke"]);
+  assert.deepEqual(ops.slice(-5),["getAuth","updatePassword","get","set","revoke"]);
   assert.ok(e.chamadas.some(c=>c[0]==="verify"&&c[2]===true));
   await assert.rejects(e.fn({novaSenha:"OutraSenhaForte123!"},{auth:{uid:"auth-1"}}),
     err=>err.code==="failed-precondition");
@@ -112,4 +113,17 @@ test("primeiro acesso mantém o topo e as ações alcançáveis em telas baixas"
   assert.match(js,/align-items:flex-start;justify-content:center;overflow-y:auto/);
   assert.match(js,/id="primeiroAcessoForm"[^>]+margin-block:auto;flex:0 0 auto/);
   assert.match(portal,/js\/primeiro-acesso\.js\?[^"]*viewport=20261221/);
+});
+
+test("M01: primeiro acesso não reativa perfil que foi bloqueado durante a troca da credencial",async()=>{
+  const e=ambiente();e.bloquearDuranteAuth();
+  await assert.rejects(e.fn({novaSenha:"SenhaDefinitiva123!"},{auth:{uid:"auth-1"}}),err=>err.code==="failed-precondition");
+  assert.equal(e.getPerfil().acessoLiberado,false);
+  assert.equal(e.getPerfil().status,"BLOQUEADO");
+  assert.ok(!e.chamadas.some(c=>c[0]==="set"));
+});
+test("M01: perfil master global não pode ser fabricado e liberado pelo primeiro acesso",async()=>{
+  const e=ambiente();e.setPerfil({tipoUsuario:"master_global"});
+  await assert.rejects(e.fn({novaSenha:"SenhaDefinitiva123!"},{auth:{uid:"auth-1"}}),err=>err.code==="failed-precondition");
+  assert.ok(!e.chamadas.some(c=>c[0]==="updatePassword"));
 });

@@ -65,6 +65,7 @@ test("destinos de recebimento: preferências independentes, permitidas só ao Ma
       writes.push(key);records.set(key,{...records.get(key),...data});
     }
   }) }) };
+  db.runTransaction = async fn => fn({get:ref=>ref.get(),set:(ref,...args)=>ref.set(...args)});
   class HttpsError extends Error { constructor(code,message){ super(message);this.code=code; } }
   const { salvarDestinosRecebimento, salvar } = criarConfiguracoesV27({
     admin:{firestore:{FieldValue:{serverTimestamp:()=>"timestamp"}}},functions:{https:{HttpsError}},db

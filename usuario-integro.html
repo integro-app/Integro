@@ -28,7 +28,10 @@
     .btn.primary{background:var(--orange);color:white;border-color:var(--orange)}
     .registro{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px;overflow-wrap:anywhere}
     .registro p{white-space:pre-wrap;margin:9px 0 0;line-height:1.5}
-    .form{display:grid;gap:12px}textarea{width:100%;min-height:110px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:12px}
+    .form{display:grid;gap:12px}
+    #piloto [hidden],#btnAtendimentoPiloto[hidden]{display:none!important}
+    #piloto input,#piloto select{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--text)}
+    #piloto label{display:grid;gap:5px;font-size:14px}#piloto .btn{min-height:44px}textarea{width:100%;min-height:110px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:12px}
     .status{padding:12px 16px;border-radius:12px;background:#fff4e9;color:#8d4300;margin-bottom:14px}
     .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .kpi{background:white;border:1px solid var(--line);border-radius:18px;padding:20px}
@@ -61,6 +64,7 @@
       <button class="active" data-aba="inicio" type="button">Dashboard</button>
       <button data-aba="chat" type="button">Chat interno</button>
       <button data-aba="clientes" type="button">Empresas autorizadas</button>
+      <button id="btnAtendimentoPiloto" data-aba="piloto" type="button" hidden>Atendimento do piloto</button>
       <button data-aba="perfil" type="button">Meu perfil</button>
     </nav>
     <button class="sair" id="btnSair" type="button">Sair da conta</button>
@@ -70,13 +74,41 @@
     <div id="avisoSistema" class="status" role="status">Validando autenticação e sessão...</div>
     <section class="aba active" id="inicio">
       <div class="kpis"><div class="kpi"><span class="muted">Avisos não lidos</span><strong id="kpiAvisos">—</strong></div><div class="kpi"><span class="muted">Mensagens recentes</span><strong id="kpiMensagens">—</strong></div></div>
-      <div class="panel" style="margin-top:18px"><h2>Área interna</h2><p class="muted">Esta conta pertence à equipe ÍNTEGRO. O acesso administrativo de criação de clientes e empresas permanece exclusivo do Master Global.</p></div>
+      <div class="panel" style="margin-top:18px"><h2>Área interna</h2><p class="muted">Esta conta pertence à equipe ÍNTEGRO. O Master Global pode autorizar o atendimento de novos clientes do piloto, sem conceder acesso às operações dos contratantes.</p></div>
     </section>
     <section class="aba" id="avisos"><div class="panel"><div class="linha"><h2>Avisos da plataforma</h2><button class="btn" id="btnAtualizarAvisos" type="button">Atualizar avisos</button></div><div id="listaAvisos" class="muted">Carregando avisos...</div></div></section>
     <section class="aba" id="chat" aria-label="Chat interno da equipe ÍNTEGRO">
       <div id="integroChatRoot"><div class="panel" role="status">Preparando canal interno seguro...</div></div>
     </section>
     <section class="aba" id="clientes"><div class="panel"><div class="linha"><h2>Empresas autorizadas</h2><button class="btn" id="btnAtualizarClientes" type="button">Atualizar</button></div><p class="muted">Consulta administrativa autorizada pelo Master Global. Nenhum acesso operacional é concedido nesta tela.</p><div id="listaClientesAutorizados" class="muted" style="margin-top:12px">Selecione a aba para consultar.</div><div id="detalheClienteAutorizado" class="registro" hidden aria-live="polite" style="margin-top:14px"></div></div></section>
+    <section class="aba" id="piloto" aria-label="Atendimento do piloto">
+      <div class="panel"><div class="linha"><h2>Atendimento do piloto</h2><button type="button" id="pilotoAtualizar" class="btn">Atualizar</button></div>
+        <p class="muted">Cadastre um cliente, crie o primeiro Master Local e libere seu primeiro período de teste. Renovações e bloqueios são exclusivos do Master Global.</p>
+        <div id="pilotoStatus" class="status" role="status">Validando autorização...</div>
+        <div id="pilotoConteudo" hidden>
+          <form id="pilotoCadastro" class="form">
+            <h2>Novo cliente ÍNTEGRO</h2>
+            <label>Tipo de pessoa<select id="pilotoTipo"><option value="PF">Pessoa física</option><option value="PJ">Pessoa jurídica</option></select></label>
+            <label>CPF / CNPJ<input id="pilotoDocumento" required inputmode="numeric" maxlength="18" autocomplete="off"></label>
+            <label>Nome / razão social<input id="pilotoNome" required minlength="3" maxlength="180" autocomplete="organization"></label>
+            <label>E-mail<input id="pilotoEmail" type="email" required maxlength="254"></label>
+            <label>Telefone com DDD<input id="pilotoTelefone" type="tel" maxlength="22"></label>
+            <button class="btn primary" type="submit">Cadastrar cliente</button>
+          </form>
+          <h2 style="margin-top:24px">Meus cadastros de piloto</h2><div id="pilotoLista"></div><button id="pilotoMais" class="btn" type="button" hidden>Mais cadastros</button>
+          <form id="pilotoMaster" class="form registro" hidden>
+            <h2>Criar o primeiro Master Local</h2><p id="pilotoMasterEmpresa" class="muted"></p>
+            <label>Nome do administrador<input id="pilotoMasterNome" required minlength="3" maxlength="180"></label>
+            <label>E-mail de login<input id="pilotoMasterEmail" type="email" required maxlength="254"></label>
+            <button class="btn primary" type="submit">Criar conta</button>
+            <button class="btn" id="pilotoCancelarMaster" type="button">Cancelar</button>
+          </form>
+          <div id="pilotoCredencial" class="registro" hidden><h2>Senha provisória</h2><p class="muted">Exibida uma única vez. Compartilhe apenas com o titular, em canal privado. A troca da senha é obrigatória.</p>
+            <input id="pilotoSenha" type="text" readonly autocomplete="off"><button type="button" id="pilotoApagarSenha" class="btn">Concluir e ocultar senha</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="aba" id="perfil"><div class="panel"><h2>Meu perfil</h2><div id="dadosPerfil" class="muted">Carregando dados...</div></div></section>
   </main>
 </div>
@@ -106,7 +138,7 @@
     document.body.classList.toggle('integro-platform-chat-active',aba==='chat');
     document.querySelectorAll('.aba').forEach(x=>x.classList.toggle('active',x.id===aba));
     document.querySelectorAll('[data-aba]').forEach(x=>x.classList.toggle('active',x.dataset.aba===aba));
-    el('titulo').textContent={inicio:'Dashboard interno',avisos:'Avisos globais',chat:'Chat interno',clientes:'Empresas autorizadas',perfil:'Meu perfil'}[aba]||'Equipe ÍNTEGRO';
+    el('titulo').textContent={inicio:'Dashboard interno',avisos:'Avisos globais',chat:'Chat interno',clientes:'Empresas autorizadas',piloto:'Atendimento do piloto',perfil:'Meu perfil'}[aba]||'Equipe ÍNTEGRO';
     const sino=el('integroSidebarBell');
     if(aba==='avisos'){
       sino.setAttribute('aria-current','page');
@@ -114,6 +146,8 @@
     }else sino.removeAttribute('aria-current');
     if(aba==='chat')carregarChat().catch(erro);
     if(aba==='clientes')carregarClientesAutorizados().catch(erro);
+    if(aba==='piloto')carregarPiloto().catch(erro);
+    else ocultarSenhaPiloto();
   }
   async function carregarAvisos(){
     const r=await chamar('listarAvisosInternos');avisosInternos=r.notificacoes||[];
@@ -183,9 +217,83 @@
       erro(e);
     }
   }
+  let pilotoClientes=[],pilotoSelecionado='',pilotoOcupado=false,pilotoGeracao=0,pilotoCursor="";
+  function ocultarSenhaPiloto(){el('pilotoSenha').value='';el('pilotoCredencial').hidden=true;}
+  function statusPiloto(m){const n=el('pilotoStatus');n.textContent=m;n.hidden=!m;}
+  async function carregarPiloto(mais=false){
+    const sequencia=++pilotoGeracao;
+    if(authInterno?.currentUser==null)return;
+    let r;
+    try{r=await chamar('listarAtendimentoPiloto',mais?{cursor:pilotoCursor}:{});}catch(e){
+      if(sequencia===pilotoGeracao){
+        el('btnAtendimentoPiloto').hidden=true;el('pilotoConteudo').hidden=true;ocultarSenhaPiloto();
+        statusPiloto(e.message||'Não foi possível confirmar sua permissão.');
+      }
+      return;
+    }
+    if(sequencia!==pilotoGeracao)return;
+    el('btnAtendimentoPiloto').hidden=r.permitido!==true;
+    el('pilotoConteudo').hidden=r.permitido!==true;
+    if(r.permitido!==true){pilotoClientes=[];ocultarSenhaPiloto();el('pilotoMaster').hidden=true;statusPiloto('Atendimento não autorizado.');return;}
+    statusPiloto('');pilotoClientes=[...(mais?pilotoClientes:[]),...(Array.isArray(r.clientes)?r.clientes:[])];
+    pilotoCursor=r.proximoCursor||'';el('pilotoMais').hidden=!pilotoCursor;
+    el('pilotoLista').innerHTML=pilotoClientes.length?pilotoClientes.map(c=>{
+      const acao=c.pendente?(c.masterCriado?'Liberar primeiro teste':'Criar Master Local'):'';
+      return '<div class="registro"><strong>'+esc(c.nome)+'</strong><p class="muted">'+esc(c.tipoPessoa)+
+        ' · '+esc(c.pendente?'Primeiro acesso pendente':c.testeAtivo?'Teste liberado até '+data(c.dataFimTeste):c.status)+'</p>'+
+        (acao?'<button class="btn primary" type="button" data-piloto-id="'+esc(c.id)+'">'+acao+'</button>':'')+'</div>';
+    }).join(''):'<p class="muted">Nenhum cadastro de piloto nesta conta.</p>';
+  }
+  async function executarPiloto(acao,entrada){
+    if(pilotoOcupado)return;
+    pilotoOcupado=true;
+    el('piloto').querySelectorAll('button[type="submit"],button[data-piloto-id]').forEach(b=>b.disabled=true);
+    statusPiloto('Processando...');
+    try{
+      const r=await chamar(acao,entrada);
+      if(acao==='salvarClientePiloto')el('pilotoCadastro').reset();
+      if(acao==='criarMasterLocalPiloto'){
+        el('pilotoMaster').reset();el('pilotoMaster').hidden=true;pilotoSelecionado='';
+      }
+      await carregarPiloto();
+      if(el('pilotoConteudo').hidden)return;
+      if(acao==='criarMasterLocalPiloto'&&r.senhaProvisoria&&document.querySelector('#piloto.aba.active')){
+        el('pilotoSenha').value=r.senhaProvisoria;el('pilotoCredencial').hidden=false;
+      }
+      statusPiloto(acao==='ativarPrimeiroTestePiloto'?'Primeiro teste liberado por '+r.dias+' dias.':acao==='criarMasterLocalPiloto'?'Master Local criado. Libere o teste antes do primeiro acesso.':'Cliente cadastrado. Crie o primeiro Master Local.');
+    }catch(e){
+      await carregarPiloto();
+      statusPiloto(e.message||'Não foi possível concluir a operação.');
+    }finally{
+      pilotoOcupado=false;el('piloto').querySelectorAll('button[type="submit"],button[data-piloto-id]').forEach(b=>b.disabled=false);
+    }
+  }
+  el('pilotoCadastro').onsubmit=e=>{
+    e.preventDefault();
+    executarPiloto('salvarClientePiloto',{tipoPessoa:el('pilotoTipo').value,documento:el('pilotoDocumento').value,
+      nome:el('pilotoNome').value,email:el('pilotoEmail').value,telefone:el('pilotoTelefone').value});
+  };
+  el('pilotoLista').addEventListener('click',e=>{
+    const botao=e.target.closest('[data-piloto-id]');if(!botao||botao.disabled||pilotoOcupado)return;
+    const c=pilotoClientes.find(x=>x.id===botao.dataset.pilotoId&&x.pendente);if(!c)return;
+    if(c.masterCriado){
+      if(window.confirm('Liberar o primeiro teste deste cliente pelo prazo definido pelo Master Global?'))executarPiloto('ativarPrimeiroTestePiloto',{id:c.id});
+    }else{
+      pilotoSelecionado=c.id;el('pilotoMasterEmpresa').textContent=c.nome;el('pilotoMaster').hidden=false;
+      el('pilotoMasterNome').focus();
+    }
+  });
+  el('pilotoMaster').onsubmit=e=>{
+    e.preventDefault();if(!pilotoSelecionado)return;
+    executarPiloto('criarMasterLocalPiloto',{clienteId:pilotoSelecionado,nome:el('pilotoMasterNome').value,email:el('pilotoMasterEmail').value});
+  };
+  el('pilotoCancelarMaster').onclick=()=>{pilotoSelecionado='';el('pilotoMaster').reset();el('pilotoMaster').hidden=true;};
+  el('pilotoApagarSenha').onclick=ocultarSenhaPiloto;
+  el('pilotoAtualizar').onclick=()=>carregarPiloto().catch(erro);
+  el('pilotoMais').onclick=async()=>{const b=el('pilotoMais');if(!pilotoCursor||b.disabled)return;b.disabled=true;try{await carregarPiloto(true)}finally{b.disabled=false}};
   async function atualizar(){
     mostrar('Atualizando informações...');
-    try{await Promise.all([carregarAvisos(),carregarChat()]);mostrar('');}
+    try{await Promise.all([carregarAvisos(),carregarChat(),carregarPiloto()]);mostrar('');}
     catch(e){erro(e);}
   }
   async function sair(){

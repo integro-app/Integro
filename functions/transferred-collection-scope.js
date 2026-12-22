@@ -53,9 +53,24 @@ function criarConsultaTransferida({ db, functions }) {
       const grupos = await Promise.all(clientes.map(async snap => {
         const c = snap.data();
         if (!c || !responsavelTransferido(c, uid, tenant)) return [];
-        const ids = [...new Set([c.vendaAtivaId,c.ultimaVendaId,c.vendaId].map(texto).filter(id => id && !id.includes("/")))];
-        return Promise.all(ids.map(async id => {
-          const v = (await tx.get(db.collection("vendas").doc(id))).data();
+        const vendas = db.collection("vendas");
+        const ids = [...new Set([c.vendaAtivaId,c.ultimaVendaId,c.vendaId].map(texto).filter(id => id && !id.includes("/") && id.length <= 1400))];
+        // Os atalhos na ficha podem faltar em contratos anteriores à
+        // transferência ou apontar apenas para a última venda. Localizar o
+        // vínculo canônico real, como na conferência do caixa, sem aliases.
+        // O mesmo contrato retornado por dois campos aparece uma única vez.
+        const [referencias, porOperacional, porCliente] = await Promise.all([
+          Promise.all(ids.map(id => tx.get(vendas.doc(id)))),
+          tx.get(vendas.where("clienteOperacionalId", "==", snap.id).limit(101)),
+          tx.get(vendas.where("clienteId", "==", snap.id).limit(101))
+        ]);
+        if (porOperacional.size > 100 || porCliente.size > 100)
+          erro("failed-precondition","Carteira transferida excede o limite seguro de contratos.");
+        const contratos = new Map([...referencias, ...porOperacional.docs, ...porCliente.docs]
+          .filter(d => d.exists).map(d => [d.id, d.data()]));
+        if (contratos.size > 100)
+          erro("failed-precondition","Carteira transferida excede o limite seguro de contratos.");
+        return Promise.all([...contratos].map(async ([id, v]) => {
           if (!v || !vendaTransferida(c,snap.id,v,uid,tenant) || v.ativo === false || v.excluido === true ||
               ["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(normalizarStatus(v.statusVenda || v.status))) return null;
           const p = await tx.get(db.collection("parcelas").where("vendaId", "==", id).limit(121));

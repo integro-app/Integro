@@ -37,13 +37,13 @@
     const pending = notificacoes.filter(n=>!ehLida(n));
     const total = clientes.length;
     const status = {
-      regular: [], teste: [], vencer: [], restrito: [], inativo: [], expirado: [], bloqueado: []
+      regular: [], teste: [], vencer: [], restrito: [], inativo: [], expirado: [], bloqueado: [], pilotoPendente: []
     };
     for (const cliente of clientes) {
       const situation = String(cliente?.situacao || "ACESSO RESTRITO").toUpperCase();
       if (!cliente?.liberado || ["BLOQUEADO","INATIVO","TESTE EXPIRADO","ACESSO RESTRITO"].includes(situation)) {
         status.restrito.push(cliente);
-        const tipo=situation==="INATIVO"?"inativo":situation==="TESTE EXPIRADO"?"expirado":"bloqueado";
+        const tipo=situation==="INATIVO"?"inativo":situation==="TESTE EXPIRADO"?"expirado":situation==="PENDENTE PILOTO"?"pilotoPendente":"bloqueado";
         status[tipo].push(cliente);
       } else if (situation === "A VENCER")
         status.vencer.push(cliente);
@@ -112,6 +112,7 @@
       {key:"vencer",name:"A vencer",className:"is-soon",filter:"A_VENCER",count:model.status.vencer.length},
       {key:"inativo",name:"Inativo",className:"is-inactive",filter:"INATIVO",count:model.status.inativo.length},
       {key:"expirado",name:"Teste expirado",className:"is-expired",filter:"TESTE_EXPIRADO",count:model.status.expirado.length},
+      {key:"pilotoPendente",name:"Primeiro teste pendente",className:"is-soon",filter:"PENDENTE_PILOTO",count:model.status.pilotoPendente.length},
       {key:"bloqueado",name:"Bloqueado / restrito",className:"is-restricted",filter:"RESTRITO_EXCLUSIVO",count:model.status.bloqueado.length}
     ];
     const bar = document.getElementById("mgdDistributionBar");

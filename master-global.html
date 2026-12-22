@@ -495,7 +495,7 @@
         </form>
         <div id="filtrosClientes" class="mg-clientes-filtros" hidden>
           <label class="form-label" for="filtroTipoClientes">Tipo de contratante<select id="filtroTipoClientes" class="form-select" onchange="renderClientes()"><option value="">Todos (PF e PJ)</option><option value="PF">Pessoa física</option><option value="PJ">Pessoa jurídica</option></select></label>
-          <label class="form-label" for="filtroStatusClientes">Situação de acesso<select id="filtroStatusClientes" class="form-select" onchange="renderClientes()"><option value="">Todas as situações</option><option value="LIBERADO">Acesso liberado</option><option value="BLOQUEADO">Acesso restrito</option><option value="ATIVO">Ativo (fora de teste)</option><option value="INATIVO">Inativo</option><option value="A_VENCER">A vencer (até 7 dias)</option><option value="TESTE">Em teste</option><option value="EM_TESTE">Em teste, fora do vencimento próximo</option><option value="TESTE_EXPIRADO">Teste expirado</option><option value="RESTRITO_EXCLUSIVO">Bloqueado ou restrito, exceto inativo e teste expirado</option><option value="SEM_PLANO">Sem plano identificado</option></select></label>
+          <label class="form-label" for="filtroStatusClientes">Situação de acesso<select id="filtroStatusClientes" class="form-select" onchange="renderClientes()"><option value="">Todas as situações</option><option value="LIBERADO">Acesso liberado</option><option value="BLOQUEADO">Acesso restrito</option><option value="ATIVO">Ativo (fora de teste)</option><option value="INATIVO">Inativo</option><option value="A_VENCER">A vencer (até 7 dias)</option><option value="TESTE">Em teste</option><option value="EM_TESTE">Em teste, fora do vencimento próximo</option><option value="TESTE_EXPIRADO">Teste expirado</option><option value="PENDENTE_PILOTO">Primeiro teste pendente</option><option value="RESTRITO_EXCLUSIVO">Bloqueado ou restrito, exceto inativo, teste expirado e piloto pendente</option><option value="SEM_PLANO">Sem plano identificado</option></select></label>
           <label class="form-label" for="filtroPlanoClientes">Plano comercial<select id="filtroPlanoClientes" class="form-select" onchange="renderClientes()"><option value="">Todos os planos</option></select></label>
           <label class="form-label" for="ordenacaoClientes">Ordenar por<select id="ordenacaoClientes" class="form-select" onchange="renderClientes()"><option value="NOME_ASC">Nome (A–Z)</option><option value="NOME_DESC">Nome (Z–A)</option><option value="NOVOS">Cadastros mais recentes</option><option value="ANTIGOS">Cadastros mais antigos</option></select></label>
           <button type="button" class="btn btn-light mg-clientes-limpar" onclick="limparFiltrosClientes()"><span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>Limpar filtros</button>
@@ -589,7 +589,7 @@
   </main>
   <div id="drawerOverlay" class="drawer-overlay"></div><aside id="drawer" class="drawer"><div class="drawer-head"><div><h2 id="drawerTitle">Detalhes</h2><p id="drawerSubtitle">Informações</p></div><button class="close-btn" onclick="fecharDrawer()" aria-label="Fechar detalhes">×</button></div><div id="drawerBody" class="drawer-body"></div></aside>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script><script src="js/firebase-config.js?v=20260728-3&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216"></script><script src="js/utils/ui-helpers.js"></script><script src="js/utils/operational.js"></script>
-  <script src="js/master-global-usuarios-internos.js?v=20261120-usuarios1"></script>
+  <script src="js/master-global-usuarios-internos.js?v=20261222-piloto1"></script>
   <script src="js/master-global-departamentos.js?v=20261120-departamentos1"></script>
   <script>
     let mgDb=null,mgAuth=null,usuarioLogado=null,fireOk=false,processandoCadastroGlobal=false,carregandoGlobal=false,promessaCarregamentoGlobal=null;
@@ -671,6 +671,7 @@
             'vinculos-master':()=>abrirVinculosMasterLocal(id),
             'editar-interno':()=>abrirFormUsuarioInterno(id),
             'clientes-interno':()=>abrirClientesConsultaFuncionario(id),
+            'atendimento-piloto':()=>abrirPermissaoAtendimentoPiloto(id),
             'provisionar-interno':()=>provisionarInternoLegado(id),
             'acesso-usuario':()=>alternarAcessoUsuario(id),
             'ler-notificacao':()=>marcarNotificacaoLida(id),
@@ -776,7 +777,9 @@
       const contratoVencimento=c.vencimentoAssinaturaEm||c.dataVencimentoAssinatura||null;
       const contratoMs=dataGlobalMs(contratoVencimento);
       const diasContrato=Number.isFinite(contratoMs)?Math.ceil((contratoMs-agora)/86400000):null;
-      const estado=inativo?{nome:'INATIVO',cor:'inativo'}:
+      const pilotoPendente=c.pilotoAtendimentoPendente===true&&c.acessoLiberado===false&&status(c.status)==='ATIVO'&&
+        !inativo&&!c.testeAtivo&&!c.dataInicioTeste&&!c.dataFimTeste&&!c.bloqueioAssinaturaEm;
+      const estado=pilotoPendente?{nome:'PENDENTE PILOTO',cor:'vencer'}:inativo?{nome:'INATIVO',cor:'inativo'}:
         bloqueado?{nome:'BLOQUEADO',cor:'bloqueado'}:
         expirou?{nome:'TESTE EXPIRADO',cor:'expirado'}:
         !liberado?{nome:'ACESSO RESTRITO',cor:'bloqueado'}:
@@ -952,11 +955,11 @@
         if(situacao==='LIBERADO')return estado.liberado;
         if(situacao==='BLOQUEADO')return !estado.liberado;
         if(situacao==='TESTE')return c.testeAtivo===true&&estado.liberado;
-        if(situacao==='RESTRITO_EXCLUSIVO')return !estado.liberado&&!['INATIVO','TESTE EXPIRADO'].includes(estado.nome);
+        if(situacao==='RESTRITO_EXCLUSIVO')return !estado.liberado&&!['INATIVO','TESTE EXPIRADO','PENDENTE PILOTO'].includes(estado.nome);
         if(situacao==='SEM_PLANO')return !c.planoId||!planos.some(p=>String(p.id)===String(c.planoId));
         return estado.nome===({
           ATIVO:'ATIVO',INATIVO:'INATIVO',A_VENCER:'A VENCER',
-          TESTE_EXPIRADO:'TESTE EXPIRADO',EM_TESTE:'EM TESTE'
+          TESTE_EXPIRADO:'TESTE EXPIRADO',EM_TESTE:'EM TESTE',PENDENTE_PILOTO:'PENDENTE PILOTO'
         }[situacao]||'__DESCONHECIDO__');
       });
       const nomeCliente=c=>String(c.nome||c.nomeCompleto||c.razaoSocial||c.fantasia||'Cliente');
@@ -1735,6 +1738,19 @@
       setVal('uiDepartamento',u?.departamentoId||'');
       byId('btnSalvarInterno').onclick=()=>salvarUsuarioInterno(id);
     }
+    async function abrirPermissaoAtendimentoPiloto(usuarioId){
+      const u=usuariosSistema.find(x=>x.id===usuarioId&&x.authUid===x.id&&x.tipoUsuario==='usuario_integro');
+      if(!u)return notificarIntegro('Funcionário não provisionado.');
+      try{
+        const r=await chamarGestaoGlobal('consultarPermissaoAtendimentoPiloto',{usuarioId});
+        abrirDrawer('Atendimento do piloto',u.nome||u.email,
+          '<div class="grid"><div class="notice">Permite cadastrar novas empresas, criar o primeiro Master Local e liberar exclusivamente o primeiro teste de cadastros próprios. Não permite renovar testes, reativar empresas, alterar planos ou acessar operações financeiras.</div>'+
+          '<label class="form-label"><input id="mgAtendimentoPiloto" type="checkbox" '+(r.permitido?'checked':'')+'> Autorizar atendimento do piloto</label>'+
+          '<button id="mgSalvarAtendimentoPiloto" class="btn btn-primary" type="button">Salvar permissão</button></div>');
+        byId('mgSalvarAtendimentoPiloto').onclick=()=>executarAcaoGlobal('salvarPermissaoAtendimentoPiloto',
+          {usuarioId,permitido:byId('mgAtendimentoPiloto').checked},'Permissão de atendimento atualizada.');
+      }catch(e){notificarIntegro(mensagemErroGlobal(e));}
+    }
     // M02: apenas o Master Global altera as empresas que um funcionário interno pode consultar.
     function abrirClientesConsultaFuncionario(usuarioId){
       const u=usuariosSistema.find(x=>x.id===usuarioId&&x.authUid===x.id&&x.tipoUsuario==='usuario_integro');
@@ -2281,6 +2297,7 @@
       const actions=auth?
         '<button type="button" class="btn btn-light" data-mg-action="editar-interno" data-id="'+esc(id)+'">Editar cadastro</button>'+
         '<button type="button" class="btn btn-light" data-mg-action="clientes-interno" data-id="'+esc(id)+'">Empresas autorizadas</button>'+
+        '<button type="button" class="btn btn-light" data-mg-action="atendimento-piloto" data-id="'+esc(id)+'">Atendimento do piloto</button>'+
         '<button type="button" class="btn '+(u.acessoLiberado===false?'btn-success':'btn-danger')+'" data-mg-action="acesso-usuario" data-id="'+esc(id)+'">'+
         (u.acessoLiberado===false?'Liberar acesso':'Bloquear acesso')+'</button>':
         '<button type="button" class="btn btn-primary" data-mg-action="provisionar-interno" data-id="'+esc(id)+'">Regularizar conta Auth</button>';
@@ -2334,7 +2351,7 @@
     });
     Object.assign(window,{abrirFormCliente,salvarClienteIntegro,abrirFormMasterLocal,salvarMasterLocal,abrirFormUsuarioInterno,salvarUsuarioInterno,abrirFormDepartamento,salvarDepartamento,abrirFormPlano,salvarPlano,abrirFormNotificacao,salvarNotificacao,renderClientes,limparBusca,fecharDrawer,alternarAcessoCliente,ativarTesteCliente,alternarAcessoUsuario,marcarNotificacaoLida,salvarConfiguracoesGlobais,carregarLogs,renderLogs,abrirDetalheCliente,abrirDetalheUsuario,abrirEdicaoMasterLocal,exportarRelatorioGlobal,carregarChatGlobal,enviarMensagemGlobal});
   </script>
-  <script src="js/master-global-dashboard.js?v=20261221-piloto-1"></script>
+  <script src="js/master-global-dashboard.js?v=20261222-piloto-2"></script>
   <script src="js/integro-platform-chat.js?v=20261119-chat-saas1"></script>
   <script>
     window.IntegroPlatformChat?.mount?.({

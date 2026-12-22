@@ -53,6 +53,7 @@ function backend(existing = null, legacyMinutes = 15) {
   } };
   const ctx = vm.createContext({ db, actorContext: async () => user, currentActor: async () => user,
     exigirCaixaVendedor: async () => null, consultarAcessoEmpresaLogin: async () => ({}),
+    prazoTesteEmpresaSessao: async () => Infinity, functions: {},
     configForTenant: async () => ({ seguranca: { sessaoInatividadeMinutos: legacyMinutes } }),
     tenant: () => "A", text: value => String(value ?? "").trim(), lower: value => String(value || "").toLowerCase(),
     error: (code, message) => { const error = new Error(message);error.code = code;throw error; },
@@ -95,6 +96,7 @@ test("salvamento autorizado normaliza os dois campos e preserva outras configura
     get: async () => ({ exists: rows.has(col + "/" + id), data: () => rows.get(col + "/" + id) }),
     set: async patch => rows.set(col + "/" + id, { ...rows.get(col + "/" + id), ...patch })
   }) }) };
+  db.runTransaction = async fn => fn({get:ref=>ref.get(),set:(ref,...args)=>ref.set(...args)});
   class HttpsError extends Error {}
   const api = criarConfiguracoesV27({ db, functions: { https: { HttpsError } }, admin: { firestore: { FieldValue: { serverTimestamp: () => "TS" } } } });
   const result = await api.salvar({ config: { operacao: { sessaoMinutos: 15 }, seguranca: { sessaoInatividadeMinutos: 720 } } }, { auth: { uid: "u" } });

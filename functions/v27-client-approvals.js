@@ -38,13 +38,14 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     return !equipeId || equipes(usuario).includes(equipeId);
   }
 
-  async function notificarAprovadores(tenantId, solicitacao) {
-    const snap = await db.collection("usuarios").where("clientePlataformaId", "==", tenantId).limit(1000).get();
+  async function notificarAprovadores(tx, tenantId, solicitacao) {
+    const snap = await tx.get(db.collection("usuarios").where("clientePlataformaId", "==", tenantId).limit(1000));
     const aprovadores = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) })).filter(u => ativo(u) && autorizador(u, solicitacao));
-    await Promise.all(aprovadores.map(u => {
+    if (aprovadores.length > 498) erro("resource-exhausted", "Muitos aprovadores para registrar solicitação atômica.");
+    aprovadores.forEach(u => {
       const uid = texto(u.authUid || u.uid || u.id);
       if (!uid) return null;
-      return db.collection("notificacoes").doc(`dup_ap_${idSeguro(solicitacao.id)}_${idSeguro(uid)}`).set({
+      tx.set(db.collection("notificacoes").doc(`dup_ap_${idSeguro(solicitacao.id)}_${idSeguro(uid)}`), {
         clientePlataformaId: tenantId,
         destinatarioAuthUid: uid,
         usuarioAuthUid: uid,
@@ -62,7 +63,7 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
         criadoEmTexto: agoraTexto(),
         criadoEm: ts()
       }, { merge: true });
-    }));
+    });
   }
 
 
@@ -264,75 +265,79 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
       erro("invalid-argument", "Chave de duplicidade não corresponde ao documento.");
     }
     const telefones = Array.isArray(entrada.telefonesNormalizados) ? entrada.telefonesNormalizados.map(texto).filter(Boolean).slice(0, 5) : [];
-    // Sempre deriva conflitos no servidor. IDs recebidos do navegador não concedem autorização.
-    const consultas = [
-      db.collection("clientes_operacionais").where("clientePlataformaId", "==", tenantId)
-        .where("documentoNormalizado", "==", documento).limit(10).get(),
-      db.collection("clientes").where("clientePlataformaId", "==", tenantId)
-        .where("documentoNormalizado", "==", documento).limit(10).get()
-    ];
-    for (const numero of telefones) consultas.push(
-      db.collection("clientes_operacionais").where("clientePlataformaId", "==", tenantId)
-        .where("telefonesNormalizados", "array-contains", numero).limit(10).get());
-    const resultados = await Promise.all(consultas);
-    const duplicados = resultados.flatMap(snap => snap.docs)
-      .filter(doc => doc.data()?.excluido !== true);
-    const clientesIds = [...new Set(duplicados.map(doc => doc.id))].slice(0, 10);
-    if (!chave || (!documento && !telefones.length) || !clientesIds.length)
-      erro("invalid-argument", "Nenhum cadastro conflitante validado na empresa.");
-    if (!duplicados.every(doc => texto(doc.data()?.clientePlataformaId) === tenantId &&
-      (texto(doc.data()?.documentoNormalizado) === documento ||
-      (Array.isArray(doc.data()?.telefonesNormalizados) &&
-      doc.data().telefonesNormalizados.some(numero => telefones.includes(texto(numero)))))))
-      erro("permission-denied", "Cadastro conflitante sem vínculo válido.");
-    // Documentos internos não são enviados ao navegador: só o ID da solicitação volta.
+    return db.runTransaction(async tx => {
+      // Sempre deriva conflitos no servidor. IDs recebidos do navegador não concedem autorização.
+      const consultas = [
+        db.collection("clientes_operacionais").where("clientePlataformaId", "==", tenantId)
+          .where("documentoNormalizado", "==", documento).limit(10),
+        db.collection("clientes").where("clientePlataformaId", "==", tenantId)
+          .where("documentoNormalizado", "==", documento).limit(10)
+      ];
+      for (const numero of telefones) consultas.push(
+        db.collection("clientes_operacionais").where("clientePlataformaId", "==", tenantId)
+          .where("telefonesNormalizados", "array-contains", numero).limit(10));
+      const resultados = await Promise.all(consultas.map(query => tx.get(query)));
+      const duplicados = resultados.flatMap(snap => snap.docs)
+        .filter(doc => doc.data()?.excluido !== true);
+      const clientesIds = [...new Set(duplicados.map(doc => doc.id))].slice(0, 10);
+      if (!chave || (!documento && !telefones.length) || !clientesIds.length)
+        erro("invalid-argument", "Nenhum cadastro conflitante validado na empresa.");
+      if (!duplicados.every(doc => texto(doc.data()?.clientePlataformaId) === tenantId &&
+        (texto(doc.data()?.documentoNormalizado) === documento ||
+        (Array.isArray(doc.data()?.telefonesNormalizados) &&
+        doc.data().telefonesNormalizados.some(numero => telefones.includes(texto(numero)))))))
+        erro("permission-denied", "Cadastro conflitante sem vínculo válido.");
+      // Documentos internos não são enviados ao navegador: só o ID da solicitação volta.
 
-    // Supervisor/Gerente/Master Local já são autoridades locais para esta política.
-    if (["MASTER_LOCAL", "GERENTE", "SUPERVISOR"].includes(papel(usuario))) {
-      const autorizacaoId = `dup_${idSeguro(uid)}_${chave}`;
-      await db.collection("clientes_duplicidade_autorizacoes").doc(autorizacaoId).set({
+      // Supervisor/Gerente/Master Local já são autoridades locais para esta política.
+      if (["MASTER_LOCAL", "GERENTE", "SUPERVISOR"].includes(papel(usuario))) {
+        const autorizacaoId = `dup_${idSeguro(uid)}_${chave}`;
+        tx.set(db.collection("clientes_duplicidade_autorizacoes").doc(autorizacaoId), {
+          clientePlataformaId: tenantId,
+          usuarioAuthUid: uid,
+          chaveDuplicidade: chave,
+          status: "ATIVA",
+          autorizadoPorAuthUid: uid,
+          autorizadoPorNome: texto(usuario.nome || usuario.email),
+          expiraEmMs: Date.now() + 24 * 60 * 60 * 1000,
+          criadoEmTexto: agoraTexto(),
+          criadoEm: ts()
+        }, { merge: true });
+        return { ok: true, autorizado: true, autorizacaoId };
+      }
+
+      const solicitacaoId = `dup_${idSeguro(tenantId)}_${idSeguro(uid)}_${chave}_${core.hojeSP().replace(/-/g, "")}`;
+      const solicitacao = {
+        id: solicitacaoId,
         clientePlataformaId: tenantId,
-        usuarioAuthUid: uid,
+        tipo: "CADASTRO_DUPLICADO",
+        tipoSolicitacao: "CADASTRO_DUPLICADO",
+        status: "PENDENTE",
+        statusSolicitacao: "PENDENTE",
+        solicitanteAuthUid: uid,
+        solicitanteNome: texto(usuario.nome || usuario.nomeCompleto || usuario.email),
+        vendedorAuthUid: uid,
+        vendedorUid: uid,
+        vendedorId: texto(usuario.id || uid),
+        equipeId: texto(usuario.equipeId),
         chaveDuplicidade: chave,
-        status: "ATIVA",
-        autorizadoPorAuthUid: uid,
-        autorizadoPorNome: texto(usuario.nome || usuario.email),
-        expiraEmMs: Date.now() + 24 * 60 * 60 * 1000,
+        documentoNormalizado: documento,
+        telefonesNormalizados: telefones,
+        clientesDuplicadosIds: clientesIds,
+        valorCentavos: 0,
+        criadoPorId: uid,
         criadoEmTexto: agoraTexto(),
-        criadoEm: ts()
-      }, { merge: true });
-      return { ok: true, autorizado: true, autorizacaoId };
-    }
-
-    const solicitacaoId = `dup_${idSeguro(tenantId)}_${idSeguro(uid)}_${chave}_${core.hojeSP().replace(/-/g, "")}`;
-    const solicitacao = {
-      id: solicitacaoId,
-      clientePlataformaId: tenantId,
-      tipo: "CADASTRO_DUPLICADO",
-      tipoSolicitacao: "CADASTRO_DUPLICADO",
-      status: "PENDENTE",
-      statusSolicitacao: "PENDENTE",
-      solicitanteAuthUid: uid,
-      solicitanteNome: texto(usuario.nome || usuario.nomeCompleto || usuario.email),
-      vendedorAuthUid: uid,
-      vendedorUid: uid,
-      vendedorId: texto(usuario.id || uid),
-      equipeId: texto(usuario.equipeId),
-      chaveDuplicidade: chave,
-      documentoNormalizado: documento,
-      telefonesNormalizados: telefones,
-      clientesDuplicadosIds: clientesIds,
-      valorCentavos: 0,
-      criadoPorId: uid,
-      criadoEmTexto: agoraTexto(),
-      criadoEm: ts(),
-      atualizadoEm: ts()
-    };
-    const ref = db.collection("solicitacoes").doc(solicitacaoId);
-    const existente = await ref.get();
-    if (!existente.exists || !["PENDENTE", "APROVADA"].includes(normalizar(existente.data()?.status))) await ref.set(solicitacao, { merge: true });
-    await notificarAprovadores(tenantId, solicitacao).catch(falha => console.error("[V27.2] Falha notificando duplicidade", falha));
-    return { ok: true, autorizado: false, pendente: true, solicitacaoId };
+        criadoEm: ts(),
+        atualizadoEm: ts()
+      };
+      const ref = db.collection("solicitacoes").doc(solicitacaoId);
+      const existente = await tx.get(ref);
+      if (!existente.exists || !["PENDENTE", "APROVADA"].includes(normalizar(existente.data()?.status))) {
+        await notificarAprovadores(tx, tenantId, solicitacao);
+        tx.set(ref, solicitacao, { merge: true });
+      }
+      return { ok: true, autorizado: false, pendente: true, solicitacaoId };
+    });
   }
 
   async function decidir(dadosRecebidos, ctx) {
@@ -343,62 +348,62 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     const motivo = texto(entrada.motivo);
     if (!["APROVAR", "REJEITAR"].includes(decisao)) erro("invalid-argument", "Decisão inválida.");
     if (decisao === "REJEITAR" && motivo.length < 3) erro("invalid-argument", "Informe o motivo da rejeição.");
+    if (!solicitacaoId || solicitacaoId.includes("/") || solicitacaoId.length > 1200) erro("invalid-argument", "Solicitação inválida.");
     const ref = db.collection("solicitacoes").doc(solicitacaoId);
-    const snap = await ref.get();
-    if (!snap.exists) erro("not-found", "Solicitação não encontrada.");
-    const sol = { id: snap.id, ...(snap.data() || {}) };
-    if (texto(sol.clientePlataformaId) !== tenantId || normalizar(sol.tipo) !== "CADASTRO_DUPLICADO") erro("permission-denied", "Solicitação inválida.");
-    if (normalizar(sol.status) !== "PENDENTE") erro("failed-precondition", "Solicitação já foi decidida.");
-    if (!autorizador(usuario, sol)) erro("permission-denied", "Sem permissão para autorizar este cadastro.");
+    return db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) erro("not-found", "Solicitação não encontrada.");
+      const sol = { id: snap.id, ...(snap.data() || {}) };
+      if (texto(sol.clientePlataformaId) !== tenantId || normalizar(sol.tipo) !== "CADASTRO_DUPLICADO") erro("permission-denied", "Solicitação inválida.");
+      if (normalizar(sol.status) !== "PENDENTE") erro("failed-precondition", "Solicitação já foi decidida.");
+      if (!autorizador(usuario, sol)) erro("permission-denied", "Sem permissão para autorizar este cadastro.");
 
-    const lote = db.batch();
-    lote.set(ref, {
-      status: decisao === "APROVAR" ? "APROVADA" : "REJEITADA",
-      statusSolicitacao: decisao === "APROVAR" ? "APROVADA" : "RECUSADA",
-      decisaoPorAuthUid: uid,
-      decisaoPorNome: texto(usuario.nome || usuario.email),
-      motivoDecisao: motivo,
-      decididoEmTexto: agoraTexto(),
-      decididoEm: ts(),
-      atualizadoEm: ts()
-    }, { merge: true });
-    if (decisao === "APROVAR") {
-      const autorizacaoId = `dup_${idSeguro(sol.solicitanteAuthUid)}_${idSeguro(sol.chaveDuplicidade)}`;
-      lote.set(db.collection("clientes_duplicidade_autorizacoes").doc(autorizacaoId), {
+      tx.set(ref, {
+        status: decisao === "APROVAR" ? "APROVADA" : "REJEITADA",
+        statusSolicitacao: decisao === "APROVAR" ? "APROVADA" : "RECUSADA",
+        decisaoPorAuthUid: uid,
+        decisaoPorNome: texto(usuario.nome || usuario.email),
+        motivoDecisao: motivo,
+        decididoEmTexto: agoraTexto(),
+        decididoEm: ts(),
+        atualizadoEm: ts()
+      }, { merge: true });
+      if (decisao === "APROVAR") {
+        const autorizacaoId = `dup_${idSeguro(sol.solicitanteAuthUid)}_${idSeguro(sol.chaveDuplicidade)}`;
+        tx.set(db.collection("clientes_duplicidade_autorizacoes").doc(autorizacaoId), {
+          clientePlataformaId: tenantId,
+          usuarioAuthUid: texto(sol.solicitanteAuthUid),
+          chaveDuplicidade: idSeguro(sol.chaveDuplicidade),
+          status: "ATIVA",
+          solicitacaoId,
+          autorizadoPorAuthUid: uid,
+          autorizadoPorNome: texto(usuario.nome || usuario.email),
+          expiraEmMs: Date.now() + 24 * 60 * 60 * 1000,
+          criadoEmTexto: agoraTexto(),
+          criadoEm: ts()
+        }, { merge: true });
+      }
+      const destinoUid = texto(sol.solicitanteAuthUid);
+      if (destinoUid) tx.set(db.collection("notificacoes").doc(`dup_dec_${idSeguro(solicitacaoId)}_${idSeguro(destinoUid)}`), {
         clientePlataformaId: tenantId,
-        usuarioAuthUid: texto(sol.solicitanteAuthUid),
-        chaveDuplicidade: idSeguro(sol.chaveDuplicidade),
-        status: "ATIVA",
-        solicitacaoId,
-        autorizadoPorAuthUid: uid,
-        autorizadoPorNome: texto(usuario.nome || usuario.email),
-        expiraEmMs: Date.now() + 24 * 60 * 60 * 1000,
+        destinatarioAuthUid: destinoUid,
+        usuarioAuthUid: destinoUid,
+        usuarioUid: destinoUid,
+        tipo: decisao === "APROVAR" ? "CADASTRO_DUPLICADO_APROVADO" : "CADASTRO_DUPLICADO_REJEITADO",
+        titulo: decisao === "APROVAR" ? "Cadastro duplicado autorizado" : "Cadastro duplicado não autorizado",
+        mensagem: decisao === "APROVAR" ? "A autorização foi concedida por 24 horas. Tente salvar o cadastro novamente." : `Solicitação rejeitada: ${motivo}`,
+        prioridade: "NORMAL",
+        origemModulo: "CLIENTES",
+        entidadeTipo: "SOLICITACAO",
+        entidadeId: solicitacaoId,
+        rota: { tela: "clientes" },
+        lida: false,
+        naLixeira: false,
         criadoEmTexto: agoraTexto(),
         criadoEm: ts()
       }, { merge: true });
-    }
-    await lote.commit();
-
-    const destinoUid = texto(sol.solicitanteAuthUid);
-    if (destinoUid) await db.collection("notificacoes").doc(`dup_dec_${idSeguro(solicitacaoId)}_${idSeguro(destinoUid)}`).set({
-      clientePlataformaId: tenantId,
-      destinatarioAuthUid: destinoUid,
-      usuarioAuthUid: destinoUid,
-      usuarioUid: destinoUid,
-      tipo: decisao === "APROVAR" ? "CADASTRO_DUPLICADO_APROVADO" : "CADASTRO_DUPLICADO_REJEITADO",
-      titulo: decisao === "APROVAR" ? "Cadastro duplicado autorizado" : "Cadastro duplicado não autorizado",
-      mensagem: decisao === "APROVAR" ? "A autorização foi concedida por 24 horas. Tente salvar o cadastro novamente." : `Solicitação rejeitada: ${motivo}`,
-      prioridade: "NORMAL",
-      origemModulo: "CLIENTES",
-      entidadeTipo: "SOLICITACAO",
-      entidadeId: solicitacaoId,
-      rota: { tela: "clientes" },
-      lida: false,
-      naLixeira: false,
-      criadoEmTexto: agoraTexto(),
-      criadoEm: ts()
-    }, { merge: true });
-    return { ok: true, status: decisao === "APROVAR" ? "APROVADA" : "REJEITADA" };
+      return { ok: true, status: decisao === "APROVAR" ? "APROVADA" : "REJEITADA" };
+    });
   }
 
   return { solicitar, decidir, consultarDocumento, cadastrarCliente };

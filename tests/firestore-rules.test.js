@@ -1188,6 +1188,46 @@ test("documentos privados: somente carteira autorizada pode enviar e listar", as
 });
 
 
+test("Storage: arquivos privados rejeitam sessão anterior, revogação e bloqueios administrativos", async () => {
+  const perfil = profiles.vendedor1;
+  const root = "tenants/tenant_a/clientes-documentos/cliente_a_1";
+  const id = "sessao-arquivos";
+  const sessao = { id, clientePlataformaId: perfil.tenant, encerrada: false, expiresAtMs: Date.now() + 300000 };
+  const gravarPerfil = async extra => testEnv.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "usuarios", perfil.uid), { ...userDoc(perfil), ...extra });
+  });
+  await gravarPerfil({ segurancaSessao: sessao });
+  const novo = testEnv.authenticatedContext(perfil.uid, { integroSessionId: id }).storage();
+  const antigo = testEnv.authenticatedContext(perfil.uid, { integroSessionId: "sessao-anterior" }).storage();
+  const semToken = testEnv.authenticatedContext(perfil.uid).storage();
+  await assertSucceeds(uploadBytes(ref(novo, root + "/sessao.pdf"), new Uint8Array([37, 80, 68, 70]), { contentType: "application/pdf" }));
+  await assertSucceeds(listAll(ref(novo, root)));
+  await assertFails(listAll(ref(antigo, root)));
+  await assertFails(listAll(ref(semToken, root)));
+  for (const extra of [
+    { segurancaSessao: { ...sessao, encerrada: true } },
+    { segurancaSessao: { ...sessao, expiresAtMs: 1 } },
+    { segurancaSessao: sessao, empresaBloqueada: true },
+    { segurancaSessao: sessao, acessoEmpresaLiberado: false },
+    { segurancaSessao: sessao, ativo: false },
+    { segurancaSessao: sessao, excluido: true },
+    { segurancaSessao: sessao, trocaSenhaObrigatoria: true }
+  ]) { await gravarPerfil(extra); await assertFails(listAll(ref(novo, root))); }
+  const global = profiles.masterGlobal;
+  await testEnv.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "usuarios", global.uid), { ...userDoc(global), acessoLiberado: false });
+  });
+  await assertFails(uploadBytes(ref(testEnv.authenticatedContext(global.uid).storage(), "tenants/tenant_a/chat/bloqueado.png"),
+    new Uint8Array([1,2,3]), { contentType: "image/png" }));
+  // Funcionário interno legado com tenant e cargo financeiro não ganha acesso ao Storage operacional.
+  const interno = profiles.usuarioIntegro;
+  await testEnv.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "usuarios", interno.uid), { ...userDoc(interno), cargoChave: "financeiro" });
+  });
+  await assertFails(uploadBytes(ref(testEnv.authenticatedContext(interno.uid).storage(), "tenants/tenant_a/chat/indevido.png"),
+    new Uint8Array([1,2,3]), { contentType: "image/png" }));
+});
+
 test("usuarios: perfil legado autenticado por authUid pode editar apenas campos seguros proprios", async () => {
   const legacyId = "vendedor_1_legado_perfil";
   await testEnv.withSecurityRulesDisabled(async context => {
@@ -1265,12 +1305,14 @@ test("isolamento: master local não pode promover usuário a perfil de plataform
   await assertFails(updateDoc(alvo, { tipoUsuario: "usuario_integro" }));
   await assertFails(updateDoc(alvo, { tipoUsuario: "MASTER_GLOBAL" }));
   for (const target of [alvo, doc(db, "usuarios", profiles.masterA.uid)]) {
-    for (const field of ["tipoUsuario", "tipoUsuarioOficial", "cargoChave"]) {
-      for (const role of ["master_global", "usuario_integro", "MASTER_GLOBAL", "USUARIO_INTEGRO"]) {
+    for (const field of ["tipoUsuario", "tipoUsuarioOficial", "cargoChave", "cargoNome", "cargo", "perfil", "role", "tipo"]) {
+      for (const role of ["master_global", "usuario_integro", "MASTER_GLOBAL", "USUARIO_INTEGRO", " Master_Global ", "Usuario_InTeGro"]) {
         await assertFails(updateDoc(target, { [field]: role }));
       }
     }
   }
+  await assertFails(updateDoc(alvo, { perfil: ["master_global"] }));
+  await assertFails(updateDoc(doc(db, "usuarios", profiles.masterA.uid), { cargo: ["usuario_integro"] }));
   await assertFails(updateDoc(alvo, { authUid: profiles.masterB.uid }));
   await assertSucceeds(updateDoc(alvo, { nome: "Vendedor atualizado" }));
 });
@@ -1311,7 +1353,7 @@ test("perfis com acesso suspenso, desativado ou excluído não leem dados do pr�
   const db = appDb(seller);
   const caixaRef = doc(db, "caixas", "caixa_a_1");
   await assertSucceeds(getDoc(caixaRef));
-  for (const restriction of [{ empresaBloqueada: true }, { ativo: false }, { excluido: true }]) {
+  for (const restriction of [{ empresaBloqueada: true }, { acessoEmpresaLiberado: false }, { ativo: false }, { excluido: true }]) {
     await testEnv.withSecurityRulesDisabled(async context => {
       await setDoc(doc(context.firestore(), "usuarios", seller.uid), { ...userDoc(seller), ...restriction });
     });

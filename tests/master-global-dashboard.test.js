@@ -153,16 +153,16 @@ test("Painel do piloto separa inativo, expirado e bloqueado, com lista por situa
   const dados={clientes:[
     make("ativo","ATIVO"),make("teste","EM TESTE",true,true),make("vencendo","A VENCER",true,true),
     make("i","INATIVO",false),make("e","TESTE EXPIRADO",false,true),make("b","BLOQUEADO",false),
-    make("r","ACESSO RESTRITO",false)
+    make("r","ACESSO RESTRITO",false),make("p","PENDENTE PILOTO",false)
   ]};
   const model=api.renderizar(dados);
-  assert.equal(model.total,7);
+  assert.equal(model.total,8);
   assert.equal(model.liberados,3);
   assert.equal(model.emTeste,2);
-  assert.equal(model.bloqueados,4);
-  assert.deepEqual(["regular","teste","vencer","inativo","expirado","bloqueado"].map(k=>model.status[k].length),[1,1,1,1,1,2]);
+  assert.equal(model.bloqueados,5);
+  assert.deepEqual(["regular","teste","vencer","inativo","expirado","pilotoPendente","bloqueado"].map(k=>model.status[k].length),[1,1,1,1,1,1,2]);
   const legend=cell("mgdDistributionLegend").innerHTML;
-  const filters=["ATIVO","EM_TESTE","A_VENCER","INATIVO","TESTE_EXPIRADO","RESTRITO_EXCLUSIVO"];
+  const filters=["ATIVO","EM_TESTE","A_VENCER","INATIVO","TESTE_EXPIRADO","PENDENTE_PILOTO","RESTRITO_EXCLUSIVO"];
   assert.deepEqual([...legend.matchAll(/data-mgd-filter="([^"]+)"/g)].map(x=>x[1]),filters);
   const html=read("master-global.html");
   for(const key of filters)assert.ok(html.includes('value="'+key+'"'),"filtro existente: "+key);
