@@ -144,6 +144,15 @@
       "collectionGroup": "caixas",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
+        { "fieldPath": "vendedorAuthUid", "order": "ASCENDING" },
+        { "fieldPath": "dataOperacional", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "caixas",
+      "queryScope": "COLLECTION",
+      "fields": [
         {
           "fieldPath": "clientePlataformaId",
           "order": "ASCENDING"

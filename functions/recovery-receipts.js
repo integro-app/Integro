@@ -4,6 +4,8 @@ const { texto } = require("./financial-core");
 const { createHash } = require("node:crypto");
 
 const DESTINO = "CAIXA_RECUPERACAO";
+const {prepararRepasseVendedor,DESTINO:REPASSE_VENDEDOR}=require("./recovery-seller-receipts");
+const habilitados=[DESTINO,REPASSE_VENDEDOR];
 const validId = val => typeof val==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(val);
 const accountKey = (tenant,destino) => createHash("sha256").update(JSON.stringify([tenant,destino])).digest("hex");
 const tenantOf = data => texto(data?.clientePlataformaId);
@@ -19,7 +21,7 @@ function criarRecebimentosRecuperacao({db,fail,timestamp,diaAtual}) {
   async function destino(tx,tenant){
     const config=(await tx.get(configRef(tenant))).data();
     const dest=config?.destinosRecebimento?.recuperacao;
-    return tenantOf(config)===tenant&&dest===DESTINO?DESTINO:"NAO_DEFINIDO";
+    return tenantOf(config)===tenant&&habilitados.includes(dest)?dest:"NAO_DEFINIDO";
   }
   async function details(tx,ref,tenant,cursor){
     const dest=await destino(tx,tenant);
@@ -59,7 +61,7 @@ function criarRecebimentosRecuperacao({db,fail,timestamp,diaAtual}) {
       if(previous.estornado)return {caso:publicCase(ref.id,item),recebimento:receiptSummary(rec,previous)};
     }else{
       if(!["PIX","DINHEIRO","TRANSFERENCIA","OUTRO"].includes(data.meio)||!Number.isSafeInteger(data.parcela)||
-         !Number.isSafeInteger(data.valorCentavos)||data.valorCentavos<=0||data.destinoEsperado!==DESTINO)
+         !Number.isSafeInteger(data.valorCentavos)||data.valorCentavos<=0||!habilitados.includes(data.destinoEsperado))
         fail("invalid-argument","Confira parcela, valor, forma de recebimento e destino.");
       if(previous){
         if(previous.parcela!==data.parcela||previous.valorCentavos!==data.valorCentavos||
@@ -76,18 +78,33 @@ function criarRecebimentosRecuperacao({db,fail,timestamp,diaAtual}) {
        parcel.pagoCentavos>parcel.valorCentavos||(reverse?value>parcel.pagoCentavos:value>parcel.valorCentavos-parcel.pagoCentavos))
       fail("failed-precondition","O valor não confere com o saldo da parcela. Atualize o acordo.");
     const dest=reverse?previous.destino:await destino(tx,actor.tenant);
-    if(dest!==DESTINO)
-      fail("failed-precondition","O recebimento exige o caixa próprio da Recuperação configurado para a empresa.");
-    const account=wallet(actor.tenant);
-    if(reverse&&previous.caixaId!==account.id)
-      fail("failed-precondition","Caixa original do recebimento não confere.");
-    const current=(await tx.get(account)).data();
-    if((reverse&&!current)||(current&&(tenantOf(current)!==actor.tenant||current.destino!==DESTINO)))
-      fail("failed-precondition","Caixa próprio da Recuperação indisponível.");
-    const balance=current?.saldoCentavos??0;
-    const nextBalance=balance+(reverse?-value:value);
-    if(!validCents(balance)||!validCents(nextBalance))
-      fail("failed-precondition","Saldo indisponível ou insuficiente no caixa do recebimento.");
+    if(!habilitados.includes(dest)||(!reverse&&dest!==data.destinoEsperado))
+      fail("failed-precondition","O destino do recebimento mudou ou não está disponível. Confira a configuração da empresa.");
+    const now=timestamp();
+    const movimentoId="recup_"+accountKey(ref.id,id+(reverse?":estorno":""));
+    let cash;
+    if(dest===REPASSE_VENDEDOR){
+      cash=await prepararRepasseVendedor({db,tx,ref,item,actor,id,value,today,reverse,previous,motivo,now,fail});
+    }else{
+      const account=wallet(actor.tenant);
+      if(reverse&&previous.caixaId!==account.id)
+        fail("failed-precondition","Caixa original do recebimento não confere.");
+      const current=(await tx.get(account)).data();
+      if((reverse&&!current)||(current&&(tenantOf(current)!==actor.tenant||current.destino!==dest)))
+        fail("failed-precondition","Caixa próprio da Recuperação indisponível.");
+      const balance=current?.saldoCentavos??0;
+      const nextBalance=balance+(reverse?-value:value);
+      if(!validCents(balance)||!validCents(nextBalance))
+        fail("failed-precondition","Saldo indisponível ou insuficiente no caixa do recebimento.");
+      const movement={clientePlataformaId:actor.tenant,origem:"RECUPERACAO_CREDITO",origemId:id,casoId:ref.id,
+        natureza:reverse?"DEBITO":"CREDITO",valorCentavos:value,valor:value/100,dataOperacional:today,
+        criadoPorId:actor.uid,criadoPorCargo:"MASTER_LOCAL",criadoEm:now,atualizadoEm:now,statusLancamento:"CONFIRMADO",
+        descricao:reverse?"Estorno de recebimento de Recuperação":"Recebimento de Recuperação de Crédito",versao:1};
+      cash={caixaId:account.id,movimentoId,estornoMovimentoId:reverse?movimentoId:null,apply(){
+        tx.set(account,{clientePlataformaId:actor.tenant,destino:dest,saldoCentavos:nextBalance,atualizadoEm:now},{merge:true});
+        tx.create(account.collection("movimentos").doc(movimentoId),{...movement,...(reverse?{motivoEstorno:motivo}:{})});
+      }};
+    }
     const updated=plan.map((p,i)=>i===position?{...p,pagoCentavos:p.pagoCentavos+(reverse?-value:value)}:p);
     if(updated.some(p=>!validCents(p.pagoCentavos)||!validCents(p.valorCentavos)||p.pagoCentavos>p.valorCentavos))
       fail("failed-precondition","Cronograma inconsistente.");
@@ -95,23 +112,17 @@ function criarRecebimentosRecuperacao({db,fail,timestamp,diaAtual}) {
     const agreementTotal=updated.reduce((sum,p)=>sum+p.valorCentavos,0);
     if(!validCents(paid)||agreementTotal!==item.acordo.valorCentavos||agreementTotal>item.saldoOriginalCentavos)
       fail("failed-precondition","O saldo não concilia com o acordo.");
-    const settled=agreementTotal===paid, now=timestamp();
+    const settled=agreementTotal===paid;
     const previousDue=item.lembreteAcordoDia;
     const nextDue=updated.find(p=>p.pagoCentavos<p.valorCentavos&&p.dia>=(previousDue||today))?.dia??null;
     const patch={parcelasAcordo:updated,saldoDevedorCentavos:settled?0:item.saldoOriginalCentavos-paid,
       saldoAcordoCentavos:agreementTotal-paid,recebidoCentavos:paid,
       status:settled?"ACORDO_QUITADO":"ACORDO_FORMALIZADO",lembreteAcordoDia:nextDue,atualizadoEm:now};
-    const movimentoId="recup_"+accountKey(ref.id,id+(reverse?":estorno":""));
-    const movement={clientePlataformaId:actor.tenant,origem:"RECUPERACAO_CREDITO",origemId:id,casoId:ref.id,
-      natureza:reverse?"DEBITO":"CREDITO",valorCentavos:value,valor:value/100,dataOperacional:today,
-      criadoPorId:actor.uid,criadoPorCargo:"MASTER_LOCAL",criadoEm:now,atualizadoEm:now,statusLancamento:"CONFIRMADO",
-      descricao:reverse?"Estorno de recebimento de Recuperação":"Recebimento de Recuperação de Crédito",versao:1};
-    tx.set(account,{clientePlataformaId:actor.tenant,destino:dest,saldoCentavos:nextBalance,atualizadoEm:now},{merge:true});
-    tx.create(account.collection("movimentos").doc(movimentoId),{...movement,...(reverse?{motivoEstorno:motivo}:{})});
+    cash.apply();
     const record=reverse?{...previous,estornado:true,motivoEstorno:motivo}:{
       clientePlataformaId:actor.tenant,casoId:ref.id,parcela:parcel.numero,valorCentavos:value,meio:data.meio,dia:today,destino:dest,
-      caixaId:account.id,movimentoId,criadoEm:now,criadoPorAuthUid:actor.uid,estornado:false};
-    if(reverse)tx.update(rec,{estornado:true,motivoEstorno:motivo,estornadoEm:now,estornadoPorAuthUid:actor.uid,estornoMovimentoId:movimentoId});
+      caixaId:cash.caixaId,movimentoId:cash.movimentoId,criadoEm:now,criadoPorAuthUid:actor.uid,estornado:false};
+    if(reverse)tx.update(rec,{estornado:true,motivoEstorno:motivo,estornadoEm:now,estornadoPorAuthUid:actor.uid,estornoMovimentoId:cash.estornoMovimentoId});
     else tx.create(rec,record);
     tx.update(ref,patch);
     return {caso:publicCase(ref.id,{...item,...patch}),recebimento:receiptSummary(rec,record)};
