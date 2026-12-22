@@ -109,8 +109,8 @@ function criarConfiguracoesV27({ admin, functions, db }) {
         fail("permission-denied", "A empresa da configuração deve ser a da sessão.");
       const { recebimentoNormal, recuperacao } = data.destinos || {};
       if (!["NAO_DEFINIDO", "CAIXA_VENDEDOR", "CAIXA_GERAL"].includes(recebimentoNormal) ||
-          !["NAO_DEFINIDO", "REPASSE_VENDEDOR", "CAIXA_GERAL", "CAIXA_RECUPERACAO"].includes(recuperacao))
-        fail("invalid-argument", "Selecione destinos válidos para os dois tipos de recebimento.");
+          !["NAO_DEFINIDO", "REPASSE_VENDEDOR", "CAIXA_RECUPERACAO"].includes(recuperacao))
+        fail("invalid-argument", "Escolha os destinos válidos. Na Recuperação, selecione caixa próprio, vendedor de origem ou A definir.");
 
       // Preferência apenas: não autoriza baixa, não gera ingresso e não cria caixas.
       const destinosRecebimento = { recebimentoNormal, recuperacao };

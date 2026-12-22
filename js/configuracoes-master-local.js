@@ -118,6 +118,8 @@
   function renderDestinosRecebimento(c) {
     if(global.IntegroAcesso?.acessoUsuario?.(usuario())?.perfil!=="master_local") return "";
     const d=c.destinosRecebimento||{};
+    const recuperacaoDisponivel=[["REPASSE_VENDEDOR","Caixa do vendedor de origem"],["CAIXA_RECUPERACAO","Caixa próprio da Recuperação"]];
+    const destinoLegado=!!d.recuperacao && !["NAO_DEFINIDO", ...recuperacaoDisponivel.map(([id])=>id)].includes(d.recuperacao);
     const selects=(items,v)=>[["NAO_DEFINIDO","A definir"],...items]
       .map(([id,label])=>`<option value="${id}" ${v===id?"selected":""}>${label}</option>`).join("");
     return `<form data-config-destinos-recebimento onsubmit="salvarDestinosRecebimentoIntegro(event)">
@@ -127,10 +129,12 @@
         <label>Baixa ou quitação pelo Master Local<select name="recebimentoNormal">
           ${selects([["CAIXA_VENDEDOR","Caixa aberto do vendedor"],["CAIXA_GERAL","Caixa geral da empresa"]],d.recebimentoNormal)}
         </select></label>
-        <label>Dinheiro recebido na Recuperação de Crédito<select name="recuperacao">
-          ${selects([["REPASSE_VENDEDOR","Repasse ao caixa aberto do vendedor de origem"],["CAIXA_GERAL","Caixa geral da empresa (indisponível para baixa)"],["CAIXA_RECUPERACAO","Caixa próprio da Recuperação"]],d.recuperacao)}
-        </select></label>
-      </div><p>Encaminhar como inadimplente permanece sem entrada no caixa. Para registrar recebimentos do acordo, selecione o Caixa próprio da Recuperação. Caixa geral e repasse ao vendedor não recebem lançamentos neste módulo.</p>
+        <label>Dinheiro recebido na Recuperação de Crédito<select name="recuperacao" required>
+          ${destinoLegado?'<option value="" disabled selected>Destino anterior indisponível</option>':""}
+          ${selects(recuperacaoDisponivel,destinoLegado?"":d.recuperacao)}
+        </select><small>O repasse ao vendedor exige caixa aberto e único no dia.</small></label>
+      </div>${destinoLegado?'<p class="config-note" data-destino-legado role="status">Destino anterior indisponível. Escolha um dos destinos operacionais ou A definir antes de salvar. Nada foi mudado automaticamente.</p>':""}
+      <p>Encaminhar como inadimplente não movimenta dinheiro. Somente um recebimento efetivo do acordo entra no destino configurado; repassar ao vendedor não reativa a dívida anterior.</p>
       ${saveBar("cfgDestinosSalvar","Salvar destinos")}</section></form>`;
   }
   global.salvarDestinosRecebimentoIntegro=async function(event){
@@ -143,11 +147,17 @@
     try{
       button.disabled=true;
       const data=new FormData(form);
+      const recuperacao=data.get("recuperacao");
+      if(!["NAO_DEFINIDO","REPASSE_VENDEDOR","CAIXA_RECUPERACAO"].includes(recuperacao)){
+        avisar("Escolha um destino disponível para a Recuperação de Crédito ou A definir.");return;
+      }
       const salvo=await global.IntegroConfiguracoesEmpresa.salvarDestinosRecebimento(id,{
-        recebimentoNormal:data.get("recebimentoNormal"),recuperacao:data.get("recuperacao")
+        recebimentoNormal:data.get("recebimentoNormal"),recuperacao
       });
       if(String(tenantId()||"")!==id||configuracaoTenantAtual!==id)return;
       configuracaoAtual={...configuracaoAtual,destinosRecebimento:salvo};
+      form.querySelector("[data-destino-legado]")?.remove();
+      form.querySelector('select[name="recuperacao"] option[value=""]')?.remove();
       global.IntegroDataRuntime?.invalidar?.("configuracoes_empresas");
       avisar("Destinos salvos para esta empresa. Nenhum lançamento foi feito.");
     }catch(err){avisar(err.message||"Não foi possível salvar os destinos.");}
