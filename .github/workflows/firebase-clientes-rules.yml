@@ -1,39 +1,16 @@
-name: Deploy secure Clientes document rules
+name: Deploy secure Clientes document rules (histórico)
+# A publicação de produção agora é exclusiva de firebase-hosting-merge.yml.
+# O atalho histórico não possui credenciais ou comandos de publicação.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/firebase-clientes-rules.yml"
-      - "scripts/deploy-clientes-rules-rest.mjs"
-      - "firestore.rules"
   workflow_dispatch:
-
 permissions:
   contents: read
-
-concurrency:
-  group: integro-clientes-security-rules
-  cancel-in-progress: false
-
 jobs:
-  validate_and_deploy:
+  encaminhamento:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - name: Validate entire application before security rules deploy
-        run: npm run verify
-      - name: Verify private customer document permissions with Firebase emulator
-        run: npx firebase emulators:exec --only firestore,storage --project integro-novo "node --test --test-name-pattern='documentos privados|revisões pagas' tests/firestore-rules.test.js"
-      - name: Authenticate Firebase service account
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
-      - name: Publish rules using official Rules REST API
-        run: node scripts/deploy-clientes-rules-rest.mjs
+      - name: Orientação para publicação coordenada
+        run: |
+          echo "Publicação antiga desativada para impedir concorrência."
+          echo "Use a publicação única de produção na branch main."
+          echo "https://github.com/integro-app/Integro/actions/workflows/firebase-hosting-merge.yml"

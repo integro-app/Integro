@@ -17,7 +17,8 @@ const obrigatorios = [
 const opcionais = [
   "registrarFalhaLoginV27","redefinirSenhaUsuarioV27","desbloquearUsuarioV27",
   "bloquearUsuarioV27","invalidarSessoesUsuarioV27","operarClienteV27",
-  "emitirNotificacaoLeadV27","processarLembretesRecuperacaoCreditoV27"
+  "emitirNotificacaoLeadV27","processarLembretesRecuperacaoCreditoV27",
+  "processarLembretesFinanceirosEmpresariais","limparNotificacoesLixeiraV27"
 ];
 export function prepararTargets(payload) {
   if (payload?.status !== "success" || !Array.isArray(payload.result))

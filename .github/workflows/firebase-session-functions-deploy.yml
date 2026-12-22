@@ -1,41 +1,16 @@
-name: Deploy Firebase session functions
-
+name: Deploy Firebase session functions (histórico)
+# A publicação de produção agora é exclusiva de firebase-hosting-merge.yml.
+# O atalho histórico não possui credenciais ou comandos de publicação.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "functions/v27-admin.js"
-      - "functions/index.js"
-      - "functions/package.json"
-      - "functions/package-lock.json"
-      - "js/services/v27-session-service.js"
-      - "js/services/v27-policy-service.js"
-      - "js/services/configuracoes-empresa-service.js"
-      - ".github/workflows/firebase-session-functions-deploy.yml"
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
-  verify_and_deploy:
+  encaminhamento:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm --prefix functions ci
-      - run: npm run verify
-      - name: Prepare Firebase credentials
-        shell: bash
-        env:
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
+      - name: Orientação para publicação coordenada
         run: |
-          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
-      - name: Deploy session Functions only
-        run: npx firebase deploy --only functions:iniciarSessaoV27,functions:validarSessaoV27,functions:encerrarSessaoV27,functions:registrarFalhaLoginV27 --project integro-novo
+          echo "Publicação antiga desativada para impedir concorrência."
+          echo "Use a publicação única de produção na branch main."
+          echo "https://github.com/integro-app/Integro/actions/workflows/firebase-hosting-merge.yml"

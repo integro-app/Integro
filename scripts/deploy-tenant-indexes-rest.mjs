@@ -52,6 +52,19 @@ for (const campo of ['caixaId','vendedorAuthUid','vendedorId']) {
   wanted.push(index);
 }
 
+// Additional composites are calculated from the confirmed production revision.
+// Never delete indexes or create any index absent from the checked-out manifest.
+if (process.env.INTEGRO_INDEX_EXTRA_FILE) {
+  const additional = JSON.parse(fs.readFileSync(process.env.INTEGRO_INDEX_EXTRA_FILE,'utf8'));
+  if (!Array.isArray(additional)) throw new Error('Plano adicional de índices inválido.');
+  const key = i => JSON.stringify([i.collectionGroup,i.queryScope,i.fields]);
+  for (const index of additional) {
+    const declared = settings.indexes.find(i => key(i) === key(index));
+    if (!declared) throw new Error('Índice adicional fora do manifesto homologado.');
+    if (!wanted.some(i => key(i) === key(declared))) wanted.push(declared);
+  }
+}
+
 async function request(method,url,data) {
   for(let attempt=1;attempt<=4;attempt++) {
     try {
