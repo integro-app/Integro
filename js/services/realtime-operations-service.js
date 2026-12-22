@@ -409,7 +409,7 @@
       } else if (type === "PAGAMENTO" && originId) {
         origin = await readDocument(collections.payments, originId);
         publishHydrated("pagamentos", origin);
-      } else if (["INGRESSO", "GASTO", "RETIRADA"].includes(type) && originId) {
+      } else if (["INGRESSO", "GASTO", "RETIRADA"].includes(type) && originId && upper(entry.origem)!=="RECUPERACAO_CREDITO") {
         origin = await readDocument(collections.requests, originId);
         publishHydrated("solicitacoes", origin);
       }

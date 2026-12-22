@@ -128,7 +128,7 @@
           ${selects([["CAIXA_VENDEDOR","Caixa aberto do vendedor"],["CAIXA_GERAL","Caixa geral da empresa"]],d.recebimentoNormal)}
         </select></label>
         <label>Dinheiro recebido na Recuperação de Crédito<select name="recuperacao">
-          ${selects([["REPASSE_VENDEDOR","Repasse ao vendedor de origem (indisponível para baixa)"],["CAIXA_GERAL","Caixa geral da empresa (indisponível para baixa)"],["CAIXA_RECUPERACAO","Caixa próprio da Recuperação"]],d.recuperacao)}
+          ${selects([["REPASSE_VENDEDOR","Repasse ao caixa aberto do vendedor de origem"],["CAIXA_GERAL","Caixa geral da empresa (indisponível para baixa)"],["CAIXA_RECUPERACAO","Caixa próprio da Recuperação"]],d.recuperacao)}
         </select></label>
       </div><p>Encaminhar como inadimplente permanece sem entrada no caixa. Para registrar recebimentos do acordo, selecione o Caixa próprio da Recuperação. Caixa geral e repasse ao vendedor não recebem lançamentos neste módulo.</p>
       ${saveBar("cfgDestinosSalvar","Salvar destinos")}</section></form>`;

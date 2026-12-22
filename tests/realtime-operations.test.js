@@ -211,3 +211,7 @@ test("índices cobrem as consultas por tenant, equipe e vendedor", () => {
   for (const key of ["caixaId","vendedorAuthUid","vendedorId"])
     assert.ok(hasFields(ledger, ["clientePlataformaId", key, "tipoLancamento", "dataOperacional"]));
 });
+
+test("repasse de Recuperação hidrata o caixa sem buscar solicitação inexistente",()=>{
+  assert.match(service, /\["INGRESSO", "GASTO", "RETIRADA"\]\.includes\(type\) && originId && upper\(entry\.origem\)!=="RECUPERACAO_CREDITO"/);
+});

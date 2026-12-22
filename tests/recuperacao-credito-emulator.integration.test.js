@@ -327,12 +327,15 @@ test("Baixas de acordo são atômicas, seguem a configuração e estornam sem to
  assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),40000);
  await assert.rejects(payment("qa-1",1,2000,"CAIXA_RECUPERACAO"),denied("already-exists"));
 
- for(const unavailable of ["CAIXA_GERAL","REPASSE_VENDEDOR"]){
+ for(const unavailable of ["CAIXA_GERAL"]){
    await setDest(unavailable);
    assert.equal((await execute("DETALHE")).destinoRecebimento,"NAO_DEFINIDO");
    await assert.rejects(payment("qa-2",1,2000,"CAIXA_RECUPERACAO"),denied("failed-precondition"));
    await assert.rejects(payment("qa-2",1,2000,unavailable),denied("invalid-argument"));
  }
+ await setDest("REPASSE_VENDEDOR");
+ assert.equal((await execute("DETALHE")).destinoRecebimento,"REPASSE_VENDEDOR");
+ await assert.rejects(payment("qa-2",1,2000,"CAIXA_RECUPERACAO"),denied("failed-precondition"));
  assert.equal((await execute("DETALHE")).caso.saldoAcordoCentavos,7000);
  const balances=async(user=a)=>(await recovery.executar({acao:"RESUMO"},user)).caixasRecuperacao;
  assert.deepEqual(await balances(),{CAIXA_RECUPERACAO:3000});
@@ -407,4 +410,62 @@ test("Todos os comprovantes ficam acessíveis, inclusive acima de 40 e na mesma 
  assert.equal(reverse.caso.saldoAcordoCentavos,11960);
  assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),40000);
  assert.equal((await execute("DETALHE",{recebimentosCursor:first.recebimentosCursor})).recebimentos[0].estornado,true);
+});
+
+test("Repasse credita o caixa único aberto do vendedor de origem, não a carteira, e estorna no caixa original",async()=>{
+ const f=await fixture("rc-repasse"), originalSeller="rc-repasse-vendedor";
+ const ownerFields={vendedorAuthUid:originalSeller,vendedorId:originalSeller,equipeId:"rc-repasse-equipe"};
+ await Promise.all([
+  col("usuarios",originalSeller).set({authUid:originalSeller,cargoChave:"vendedor",clientePlataformaId:tenant,equipeId:ownerFields.equipeId,ativo:true,acessoLiberado:true,status:"ATIVO"}),
+  f.clientRef.update(ownerFields),f.saleRef.update(ownerFields),f.boxRef.update({...ownerFields,carteiraFinalCentavos:0,totalIngressosCentavos:0})
+ ]);
+ const item=await recovery.executar(data(f.client),a),casoId=item.id;
+ const execute=(acao,more={},who=a)=>recovery.executar({acao,casoId,...more},who);
+ await execute("FORMALIZAR_ACORDO",{dia:"2026-12-17",valorCentavos:12000,condicoes:"À vista",quantidade:1,frequencia:"UNICA"});
+ const history=await Promise.all([f.saleRef,f.clientRef,f.parcelRef].map(async x=>(await x.get()).data()));
+ const config=col("configuracoes_empresas",tenant);
+ const setDest=dest=>config.set({clientePlataformaId:tenant,destinosRecebimento:{recuperacao:dest}});
+ await setDest("REPASSE_VENDEDOR");
+ const payment=(id,valor=3000,destinoEsperado="REPASSE_VENDEDOR",who=a)=>execute("REGISTRAR_RECEBIMENTO",{operacaoId:id,parcela:1,valorCentavos:valor,meio:"PIX",destinoEsperado},who);
+ await assert.rejects(payment("fora",3000,"REPASSE_VENDEDOR",b),denied("not-found"));
+ await assert.rejects(payment("troca",3000,"CAIXA_RECUPERACAO"),denied("failed-precondition"));
+ // Abertura duplicada não seleciona um caixa arbitrário.
+ const duplicate=col("caixas","rc-repasse-duplicado");
+ await duplicate.set((await f.boxRef.get()).data());
+ await assert.rejects(payment("duplicado"),denied("failed-precondition"));
+ await duplicate.delete();
+ await f.boxRef.update({status:"FECHADO"});
+ await assert.rejects(payment("fechado"),denied("failed-precondition"));
+ await f.boxRef.update({status:"ABERTO"});
+ const [first,retry]=await Promise.all([payment("recebido"),payment("recebido")]);
+ assert.deepEqual(first,retry);assert.equal(first.caso.saldoAcordoCentavos,9000);
+ assert.equal(first.recebimento.destino,"REPASSE_VENDEDOR");
+ assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),43000);
+ assert.equal((await f.boxRef.get()).get("totalIngressosCentavos"),3000);
+ assert.equal((await f.boxRef.get()).get("carteiraFinalCentavos"),0);
+ const getLedger=async()=>(await db.collection("lancamentos_financeiros").where("caixaId","==",f.box).get()).docs.map(x=>({id:x.id,...x.data()}));
+ const check=async(expected)=>{
+   const close=calcularConferencia({box:{id:f.box,...(await f.boxRef.get()).data()},sales:[{id:f.sale,...history[0]}],clients:[{id:f.client,...history[1]}],
+    installments:[{id:f.parcel,...history[2]}],payments:[],requests:[],visits:[],ledger:await getLedger(),ownerUid:originalSeller,fail:(code,msg)=>{throw Error(code+":"+msg);}});
+   assert.deepEqual(close.inconsistencias,[]);assert.equal(close.caixaFinalEsperadoCentavos,expected);assert.equal(close.carteiraFinalCentavos,0);
+ };
+ await check(43000);
+ const undo=()=>execute("ESTORNAR_RECEBIMENTO",{recebimentoId:"recebido",motivo:"Comprovante corrigido"});
+ // Estorno usa a origem, mesmo depois de a empresa trocar sua configuração.
+ await setDest("CAIXA_RECUPERACAO");await f.boxRef.update({status:"FECHADO"});
+ await assert.rejects(undo(),denied("failed-precondition"));
+ await f.boxRef.update({status:"REABERTO",saldoAtualCentavos:2000});
+ await assert.rejects(undo(),denied("failed-precondition"));
+ await f.boxRef.update({saldoAtualCentavos:43000});
+ const reversed=await undo(), idem=await undo();
+ assert.deepEqual(reversed,idem);
+ assert.equal(reversed.caso.saldoAcordoCentavos,12000);
+ assert.equal((await f.boxRef.get()).get("saldoAtualCentavos"),40000);
+ assert.equal((await f.boxRef.get()).get("totalIngressosCentavos"),0);
+ await check(40000);
+ const ledger=await getLedger();
+ assert.equal(ledger.filter(x=>x.origem==="RECUPERACAO_CREDITO").length,2);
+ assert.equal(ledger.find(x=>x.tipoLancamento==="INGRESSO").statusLancamento,"ESTORNADO");
+ assert.equal(ledger.find(x=>x.tipoLancamento==="ESTORNO").natureza,"DEBITO");
+ assert.deepEqual(await Promise.all([f.saleRef,f.clientRef,f.parcelRef].map(async x=>(await x.get()).data())),history);
 });

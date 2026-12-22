@@ -277,8 +277,8 @@
       }
       const pending=parcelas.filter(p=>p.pagoCentavos<p.valorCentavos);
       if(!pending.length)return;
-      if(destinoRecebimento!=="CAIXA_RECUPERACAO"){
-        output.append(create("p","Antes de baixar, selecione Caixa próprio da Recuperação em Configurações → Financeiro → Destino dos recebimentos."));
+      if(!["CAIXA_RECUPERACAO","REPASSE_VENDEDOR"].includes(destinoRecebimento)){
+        output.append(create("p","Antes de baixar, escolha um destino disponível em Configurações → Financeiro → Destino dos recebimentos."));
         return;
       }
       output.append(create("h5","Registrar recebimento"));
@@ -290,7 +290,7 @@
         <button type="submit" class="clientes-btn buscar">Registrar pagamento</button>`;
       const fields=form.elements, parcel=fields.namedItem("parcela"), value=fields.namedItem("valor");
       parcel.replaceChildren(...pending.map(p=>option(p.numero,"Parcela "+p.numero+" · falta "+money(p.valorCentavos-p.pagoCentavos))));
-      output.append(create("p","Destino: "+destinations[destinoRecebimento]),form);
+      output.append(create("p","Destino: "+destinations[destinoRecebimento]+(destinoRecebimento==="REPASSE_VENDEDOR"?" · exige caixa aberto e único do vendedor de origem; não retorna dívida à carteira.":"")),form);
       let saving=false, operation="", signature="";
       form.onsubmit=async e=>{
         e.preventDefault();
