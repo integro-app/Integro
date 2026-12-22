@@ -45,7 +45,8 @@ const State = {
     const uidAnterior = String(this.authUid || this.usuario?.id || "");
     if (this.usuario && (String(this.tenantId || "") !== proximoTenant || uidAnterior !== proximoUid)) {
       this.limparDados();
-      window.IntegroDataRuntime?.invalidar?.();
+      if (window.IntegroDataRuntime?.invalidarSessao) window.IntegroDataRuntime.invalidarSessao();
+      else window.IntegroDataRuntime?.invalidar?.();
     }
 
     this.usuario = usuario;
@@ -310,7 +311,8 @@ const State = {
     this.authUid = null;
     this.empresaNome = null;
     this.limparDados();
-    window.IntegroDataRuntime?.invalidar?.();
+    if (window.IntegroDataRuntime?.invalidarSessao) window.IntegroDataRuntime.invalidarSessao();
+    else window.IntegroDataRuntime?.invalidar?.();
     if (window.IntegroOperacional?.limparSessaoLocal) {
       window.IntegroOperacional.limparSessaoLocal({
         usuario: usuarioAnterior,

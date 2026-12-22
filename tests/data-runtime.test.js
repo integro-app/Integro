@@ -19,13 +19,14 @@ function carregarRuntime() {
       addEventListener(nome, callback) { listenersDocumento.set(nome, callback); }
     },
     addEventListener() {},
-    State: { getTenantId: () => "tenant_a", getUsuario: () => ({ clientePlataformaId: "tenant_a" }) }
+    State: { getTenantId: () => "tenant_a", getUsuario: () => ({ clientePlataformaId: "tenant_a" }) },
+    firebase: { auth: () => ({ currentUser: { uid: "usuario_a" } }) }
   };
   contexto.window = contexto;
   vm.createContext(contexto);
   const fonte = fs.readFileSync(path.join(__dirname, "..", "js", "data-runtime.js"), "utf8");
   vm.runInContext(fonte, contexto);
-  return { runtime: contexto.IntegroDataRuntime, listenersDocumento };
+  return { runtime: contexto.IntegroDataRuntime, listenersDocumento, contexto };
 }
 
 function bancoFake() {
@@ -110,7 +111,8 @@ test("runtime e idempotente quando o script e executado duas vezes", () => {
     clearTimeout,
     document: { addEventListener(nome, callback) { listenersDocumento.push({ nome, callback }); } },
     addEventListener() {},
-    State: { getTenantId: () => "tenant_a", getUsuario: () => ({ clientePlataformaId: "tenant_a" }) }
+    State: { getTenantId: () => "tenant_a", getUsuario: () => ({ clientePlataformaId: "tenant_a" }) },
+    firebase: { auth: () => ({ currentUser: { uid: "usuario_a" } }) }
   };
   contexto.window = contexto;
   vm.createContext(contexto);
@@ -275,6 +277,114 @@ test("logout invalida consultas pendentes e impede repopular o cache", async () 
   onAuthChanged(null);
   assert.equal(runtime.diagnostico().consultasPendentes, 0);
   concluir({ docs: [{ id: "caixa_antigo", data: () => ({ clientePlataformaId: "tenant_a" }) }] });
-  await leitura;
+  await assert.rejects(leitura, erro => erro.code === "data-runtime/contexto-alterado");
   assert.equal(runtime.diagnostico().cacheEntradas, 0);
+});
+
+test("sem Auth UID o runtime não consulta nem assina mesmo com perfil local antigo", async () => {
+  const { runtime, contexto } = carregarRuntime();
+  contexto.firebase.auth = () => ({ currentUser: null });
+  const fake = bancoFake();
+  const opcoes = { db: fake.db, colecao: "caixas", tenantId: "tenant_a" };
+  assert.equal((await runtime.consultarTenant(opcoes)).length, 0);
+  assert.equal(await runtime.lerDocumento({ ...opcoes, id: "a" }), null);
+  runtime.ouvir({ ...opcoes, aoAtualizar() { assert.fail("sem sessão"); } });
+  assert.equal(fake.metricas().gets, 0);
+  assert.equal(fake.metricas().snapshots, 0);
+});
+
+test("troca de empresa invalida lista e documento pendentes, mesmo quando a conta retorna", async () => {
+  const { runtime, contexto } = carregarRuntime();
+  let tenant = "tenant_a";
+  contexto.State.getTenantId = () => tenant;
+  const resolvers = [];
+  const db = { collection: () => ({
+    where() { return this; }, limit() { return this; },
+    get() { return new Promise(resolve => resolvers.push(resolve)); },
+    doc() { return { get() { return new Promise(resolve => resolvers.push(resolve)); } }; }
+  }) };
+  const options = { db, colecao: "caixas", tenantId: "tenant_a", cacheMs: 30000 };
+  const lista = runtime.consultarTenant(options);
+  const doc = runtime.lerDocumento({...options, id:"a"});
+  await Promise.resolve();
+  assert.equal(resolvers.length, 2);
+  runtime.invalidarSessao();
+  tenant = "tenant_b";
+  runtime.invalidarSessao();
+  tenant = "tenant_a";
+  const registro = { id:"a", exists:true, data:()=>({ clientePlataformaId:"tenant_a", valor:100 }) };
+  resolvers[0]({docs:[registro]}); resolvers[1](registro);
+  await assert.rejects(lista, erro=>erro.code==="data-runtime/contexto-alterado");
+  await assert.rejects(doc, erro=>erro.code==="data-runtime/contexto-alterado");
+  assert.equal(runtime.diagnostico().cacheEntradas,0);
+});
+
+test("callbacks enfileirados de listener encerrado não voltam a entregar registros ou erros", () => {
+  const { runtime } = carregarRuntime();
+  let callback, falha, recebidos=0, erros=0, fechados=0;
+  const ref = { where(){return this;},limit(){return this;},
+    onSnapshot(fn,err){callback=fn;falha=err;return ()=>fechados++;}
+  };
+  runtime.ouvir({db:{collection:()=>ref},colecao:"caixas",tenantId:"tenant_a",
+    aoAtualizar(){recebidos++;},aoErro(){erros++;}});
+  const snap={docs:[{id:"x",data:()=>({clientePlataformaId:"tenant_a"})}]};
+  callback(snap);
+  runtime.invalidarSessao();
+  callback(snap);falha(new Error("callback antigo"));
+  assert.equal(recebidos,1);assert.equal(erros,0);assert.equal(fechados,1);
+  assert.equal(runtime.diagnostico().listenersAtivos,0);
+});
+
+test("troca do Auth antes do evento assíncrono bloqueia resultados e callbacks da conta antiga", async () => {
+  const { runtime, contexto } = carregarRuntime();
+  let uid = "usuario_a", resolve, callback, recebidos=0;
+  contexto.firebase.auth = () => ({ currentUser: {uid} });
+  const ref = {where(){return this;},limit(){return this;},get(){return new Promise(r=>resolve=r);},
+    onSnapshot(fn){callback=fn;return ()=>{};}};
+  const opcoes={db:{collection:()=>ref},colecao:"caixas",tenantId:"tenant_a",cacheMs:1000};
+  runtime.ouvir({...opcoes,aoAtualizar(){recebidos++;}});
+  const leitura=runtime.consultarTenant(opcoes);
+  await Promise.resolve();
+  uid="usuario_b";
+  const snap={docs:[{id:"antigo",data:()=>({clientePlataformaId:"tenant_a"})}]};
+  callback(snap);resolve(snap);
+  await assert.rejects(leitura, erro=>erro.code==="data-runtime/contexto-alterado");
+  assert.equal(recebidos,0);
+  const proxima=runtime.consultarTenant(opcoes);
+  await Promise.resolve();
+  resolve({docs:[{id:"novo",data:()=>({clientePlataformaId:"tenant_a"})}]});
+  assert.equal((await proxima)[0].id,"novo");
+});
+
+test("State real limpa caixa e invalida consultas quando muda de empresa ou encerra sessão", async () => {
+  const {runtime, contexto} = carregarRuntime();
+  contexto.localStorage = {removeItem(){}};
+  contexto.sessionStorage = {setItem(){}};
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"..","js","state.js"),"utf8"),contexto);
+  const state = contexto.State;
+  const usuarioA={id:"usuario_a",authUid:"usuario_a",clientePlataformaId:"tenant_a"};
+  const usuarioB={...usuarioA,clientePlataformaId:"tenant_b"};
+  state.setUsuario(usuarioA);
+  state.setCaixas([{id:"caixa-a",clientePlataformaId:"tenant_a"}]);
+  let resolver, callback, abertas=0, fechadas=0;
+  const ref={where(){return this;},limit(){return this;},
+    get(){return new Promise(r=>resolver=r);}, onSnapshot(fn){callback=fn;abertas++;return ()=>fechadas++;}};
+  const opcoes={db:{collection:()=>ref},colecao:"caixas",tenantId:"tenant_a",cacheMs:10000};
+  runtime.ouvir({...opcoes,aoAtualizar:dados=>state.setCaixas(dados)});
+  const consulta=runtime.consultarTenant(opcoes);
+  await Promise.resolve();
+  state.setUsuario(usuarioB);
+  assert.equal(state.caixas.length,0);
+  assert.equal(fechadas,1);
+  state.setUsuario(usuarioA);
+  const snap={docs:[{id:"atrasado",data:()=>({clientePlataformaId:"tenant_a"})}]};
+  callback(snap); resolver(snap);
+  await assert.rejects(consulta,e=>e.code==="data-runtime/contexto-alterado");
+  assert.equal(state.caixas.length,0);
+  runtime.ouvir({...opcoes,aoAtualizar:dados=>state.setCaixas(dados)});
+  assert.equal(abertas,2);
+  state.limparSessao();
+  callback(snap);
+  assert.equal(state.caixas.length,0);
+  assert.equal(fechadas,2);
 });
