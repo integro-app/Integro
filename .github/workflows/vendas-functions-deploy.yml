@@ -49,12 +49,12 @@ jobs:
       - name: Verificar aplicação e regras existentes
         run: npm run verify
       - name: Confirmar a criação e renovação de vendas no emulador isolado
-        run: npx --yes firebase-tools@latest emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/vendas-emulator.integration.test.js tests/vendas-aprovacoes-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js"
+        run: npm exec -- firebase emulators:exec --only auth,firestore,storage --project integro-novo "node scripts/seed-homologacao-clientes.js && node --test --test-concurrency=1 tests/vendas-emulator.integration.test.js tests/vendas-aprovacoes-emulator.integration.test.js tests/vendas-cancelamento-emulator.integration.test.js"
       - name: Autenticar com conta de serviço já configurada
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_INTEGRO_NOVO }}
-      - name: Confirmar os sete indices READY antes do deploy
+      - name: Confirmar os índices de isolamento e ledger READY antes do deploy
         env:
           INTEGRO_INDEX_VERIFY_ONLY: "1"
         run: node scripts/deploy-tenant-indexes-rest.mjs
@@ -78,7 +78,7 @@ jobs:
           fi
       - name: Publicar endpoints financeiros de Vendas
         if: steps.endpoints.outputs.vendas == 'true'
-        run: npx firebase deploy --only functions:registrarVendaOperacional,functions:registrarPagamentoOperacional,functions:registrarNaoPagamentoOperacional,functions:decidirVendaComSaldoV27 --project integro-novo --non-interactive
+        run: npm exec -- firebase deploy --only functions:registrarVendaOperacional,functions:registrarPagamentoOperacional,functions:registrarNaoPagamentoOperacional,functions:decidirVendaComSaldoV27 --project integro-novo --non-interactive
       - name: Publicar apenas a correção de baixa
         if: steps.endpoints.outputs.correcoes == 'true'
-        run: npx firebase deploy --only functions:corrigirBaixaCobrancaOperacional --project integro-novo --non-interactive
+        run: npm exec -- firebase deploy --only functions:corrigirBaixaCobrancaOperacional --project integro-novo --non-interactive
