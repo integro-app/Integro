@@ -70,3 +70,18 @@ Documentação oficial: [Firebase Emulator Suite](https://firebase.google.com/do
 - Storage: bytes, tipo de conteúdo e metadado fictício recuperados.
 - Sete testes unitários de publicação/diagnóstico passaram; sete regressões pré-existentes de inicialização e configuração Firebase passaram. Superfície de Hosting aprovada (152 arquivos); três YAMLs analisados com parser.
 - Ambiente de teste isolado; nenhum dado real, serviço pago, backup ou publicação de produção alterado. A infraestrutura não pode ser marcada como 100% fechada antes da comprovação de restauração real, monitoramento e aceite.
+
+## Metadados de backup Firestore — verificação privada e somente leitura
+
+Após autorização do responsável, execute no Cloud Shell **privado**, com identidade de leitura (permissões `datastore.databases.get`, `datastore.backupSchedules.list`, `datastore.backups.list`) e checkout da revisão aprovada. Não execute em Actions públicas, não copie tokens, logs ou relatórios para GitHub.
+
+```bash
+set -o pipefail
+gcloud auth print-access-token | node scripts/firestore-backup-preflight.mjs --auditar-producao
+```
+
+O comando usa exclusivamente três GETs administrativos do Firestore: banco padrão de `integro-novo`, agenda de backup e metadados dos backups do UID confirmado (não inclui documentos). Relata agenda diária, retenção, idade do último snapshot READY não expirado e PITR; não exibe IDs de recursos, resposta bruta ou token. Códigos de saída: 0 = atende aos critérios propostos de backup Firestore (24h/30 dias); 2 = lacuna identificada; 1 = consulta inconclusiva. Agenda e backup atual não certificam restauração. Auth e Storage continuam pendentes; não tratar PITR como substituto de backup separado. Nenhuma gravação, configuração ou exportação de produção é realizada.
+
+Referências: [Database](https://cloud.google.com/firestore/docs/reference/rest/v1/projects.databases), [agendas](https://cloud.google.com/firestore/docs/reference/rest/v1/projects.databases.backupSchedules/list), [metadados de backups](https://cloud.google.com/firestore/docs/reference/rest/v1/projects.locations.backups/list).
+
+Teste local sem credenciais: `node --test tests/firestore-backup-preflight.test.mjs`.
