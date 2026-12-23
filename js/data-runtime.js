@@ -5,6 +5,7 @@
 
   const cache = new Map();
   const pendentes = new Map();
+  const consultasEmCurso = new Map();
   const listeners = new Map();
   const assinaturas = new Map();
   const metricas = {
@@ -97,6 +98,7 @@
     if (!identidade) return [];
     const geracao = geracaoSessao;
     const chave = chavePrivada(identidade, chaveConsulta({ colecao, tenantId, filtros, limite, ordem }), opcoes.chave);
+    if (forcar) cache.delete(chave);
     const salvo = cache.get(chave);
     if (!forcar && cacheMs > 0 && salvo && salvo.expiraEm > agora()) {
       metricas.consultasCache++;
@@ -108,14 +110,18 @@
     }
 
     // Registra a consulta antes do primeiro acesso assíncrono ao Firestore.
+    const consulta = { chave, invalidada: false };
+    const repetir = () => consultarTenant({ ...opcoes, forcar: false });
     const promessa = Promise.resolve().then(async () => {
       metricas.consultas++;
       registrarColecao(colecao, "consultas", 1);
       try {
         verificarContexto(identidade, geracao);
+        if (consulta.invalidada) return repetir();
         const ref = construirRef({ db, colecao, tenantId, filtros, limite, ordem });
         const snap = await ref.get();
         verificarContexto(identidade, geracao);
+        if (consulta.invalidada) return repetir();
         const dados = snap.docs.map(docData).filter(item => item.excluido !== true);
         metricas.documentosRecebidos += dados.length;
         registrarColecao(colecao, "documentos", dados.length);
@@ -125,14 +131,17 @@
         return dados.map(item => ({ ...item }));
       } catch (erro) {
         verificarContexto(identidade, geracao);
+        if (consulta.invalidada) return repetir();
         metricas.erros++;
         registrarColecao(colecao, "erros", 1);
         throw erro;
       } finally {
         // Uma consulta antiga nunca deve remover a atualização forçada mais recente.
+        consultasEmCurso.delete(promessa);
         if (pendentes.get(chave) === promessa) pendentes.delete(chave);
       }
     });
+    consultasEmCurso.set(promessa, consulta);
     pendentes.set(chave, promessa);
     return promessa;
   }
@@ -147,6 +156,7 @@
     const geracao = geracaoSessao;
     const chave = chavePrivada(identidade, "doc:" + colecao + ":" + id, opcoes.chave);
     if (!db || !colecao || !id) return null;
+    if (opcoes.forcar === true) cache.delete(chave);
     const salvo = cache.get(chave);
     if (opcoes.forcar !== true && cacheMs > 0 && salvo && salvo.expiraEm > agora()) {
       metricas.consultasCache++;
@@ -157,13 +167,17 @@
       return pendentes.get(chave);
     }
     // Registra a consulta antes do primeiro acesso assíncrono ao Firestore.
+    const consulta = { chave, invalidada: false };
+    const repetir = () => lerDocumento({ ...opcoes, forcar: false });
     const promessa = Promise.resolve().then(async () => {
       metricas.consultas++;
       registrarColecao(colecao, "consultas", 1);
       try {
         verificarContexto(identidade, geracao);
+        if (consulta.invalidada) return repetir();
         const snap = await db.collection(colecao).doc(id).get();
         verificarContexto(identidade, geracao);
+        if (consulta.invalidada) return repetir();
         const dados = snap.exists ? docData(snap) : null;
         if (dados) {
           metricas.documentosRecebidos++;
@@ -175,14 +189,17 @@
         return dados ? { ...dados } : null;
       } catch (erro) {
         verificarContexto(identidade, geracao);
+        if (consulta.invalidada) return repetir();
         metricas.erros++;
         registrarColecao(colecao, "erros", 1);
         throw erro;
       } finally {
         // Uma consulta antiga nunca deve remover a atualização forçada mais recente.
+        consultasEmCurso.delete(promessa);
         if (pendentes.get(chave) === promessa) pendentes.delete(chave);
       }
     });
+    consultasEmCurso.set(promessa, consulta);
     pendentes.set(chave, promessa);
     return promessa;
   }
@@ -281,11 +298,22 @@
     pararTodos();
     cache.clear();
     pendentes.clear();
+    consultasEmCurso.clear();
   }
 
   function invalidar(prefixo = "") {
     const alvo = texto(prefixo);
-    [...cache.keys()].forEach(chave => { if (!alvo || chave.includes(alvo)) cache.delete(chave); });
+    // A chave de consulta é JSON dentro de JSON. Filtros enviados por Cliente 360
+    // devem ser comparados também na forma original, sem o escape da chave privada.
+    const corresponde = chave => !alvo || chave.includes(alvo) || JSON.parse(chave).consulta.includes(alvo);
+    [...cache.keys()].forEach(chave => { if (corresponde(chave)) cache.delete(chave); });
+    // Uma confirmação de mutação também invalida leituras iniciadas anteriormente.
+    // Não deduplicar uma leitura nova com a antiga, nem entregar seu saldo obsoleto.
+    for (const [promessa, consulta] of consultasEmCurso) {
+      if (!corresponde(consulta.chave)) continue;
+      consulta.invalidada = true;
+      if (pendentes.get(consulta.chave) === promessa) pendentes.delete(consulta.chave);
+    }
   }
 
   function medirInteracao(nome, inicio = agora()) {
@@ -352,7 +380,7 @@
   });
 
   global.IntegroDataRuntime = api;
-  global.IntegroPerformance = Object.freeze({ diagnostico, limparCache: () => cache.clear(), pararListeners: pararTodos });
+  global.IntegroPerformance = Object.freeze({ diagnostico, limparCache: () => invalidar(), pararListeners: pararTodos });
 })(window);
 
 

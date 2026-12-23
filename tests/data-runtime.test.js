@@ -388,3 +388,104 @@ test("State real limpa caixa e invalida consultas quando muda de empresa ou ence
   assert.equal(state.caixas.length,0);
   assert.equal(fechadas,2);
 });
+
+test("abertura ou baixa de caixa invalida consulta em trânsito antes de reutilizar o saldo", async () => {
+  const { runtime } = carregarRuntime();
+  const requisicoes = [];
+  const ref = {
+    where() { return this; }, limit() { return this; },
+    get() { return new Promise(resolve => requisicoes.push(resolve)); }
+  };
+  const opcoes = { db: { collection: () => ref }, colecao: "caixas", tenantId: "tenant_a",
+    chave: "caixas-tela:caixas:tenant_a:200", cacheMs: 30000 };
+  const snapshot = saldo => ({ docs: [{ id: "caixa-a", data: () => ({ saldo }) }] });
+  const anterior = runtime.consultarTenant(opcoes);
+  await Promise.resolve();
+  runtime.invalidar("caixas-tela:");
+  const posterior = runtime.consultarTenant(opcoes);
+  await Promise.resolve();
+  assert.equal(requisicoes.length, 2, "a consulta pós-mutação precisa consultar o servidor");
+  requisicoes[1](snapshot(430));
+  assert.equal((await posterior)[0].saldo, 430);
+  requisicoes[0](snapshot(400));
+  assert.equal((await anterior)[0].saldo, 430, "resposta antiga não pode sobrescrever o saldo confirmado");
+  assert.equal((await runtime.consultarTenant(opcoes))[0].saldo, 430);
+  assert.equal(requisicoes.length, 2);
+});
+
+test("invalidacao de documento não permite que leitura anterior ressuscite cache", async () => {
+  const { runtime } = carregarRuntime();
+  const requisicoes = [];
+  const db = { collection: () => ({ doc: id => ({
+    get: () => new Promise(resolve => requisicoes.push(resolve))
+  }) }) };
+  const opcoes = { db, colecao: "clientes", id: "cliente-a", cacheMs: 30000 };
+  const snapshot = saldo => ({ exists: true, id: "cliente-a", data: () => ({ saldo }) });
+  const anterior = runtime.lerDocumento(opcoes);
+  await Promise.resolve();
+  runtime.invalidar("clientes");
+  const posterior = runtime.lerDocumento(opcoes);
+  await Promise.resolve();
+  assert.equal(requisicoes.length, 2);
+  requisicoes[1](snapshot(90));
+  assert.equal((await posterior).saldo, 90);
+  requisicoes[0](snapshot(120));
+  assert.equal((await anterior).saldo, 90);
+  assert.equal((await runtime.lerDocumento(opcoes)).saldo, 90);
+});
+
+test("invalidar uma coleção preserva consultas sem relação com a alteração", async () => {
+  const { runtime } = carregarRuntime();
+  const fake = bancoFake();
+  const opcoes = { db: fake.db, colecao: "equipes", tenantId: "tenant_a", cacheMs: 30000 };
+  const anterior = runtime.consultarTenant(opcoes);
+  await Promise.resolve();
+  runtime.invalidar("caixas");
+  const posterior = runtime.consultarTenant(opcoes);
+  await Promise.all([anterior, posterior]);
+  assert.equal(fake.metricas().gets, 1);
+});
+
+test("atualização forçada em andamento não disponibiliza cache antigo a outro consumidor", async () => {
+  const { runtime } = carregarRuntime();
+  const requisicoes = [];
+  const ref = { where() { return this; }, limit() { return this; },
+    get() { return new Promise(resolve => requisicoes.push(resolve)); } };
+  const opcoes = { db: { collection: () => ref }, colecao: "caixas", cacheMs: 30000 };
+  const snap = saldo => ({ docs: [{ id: "a", data: () => ({ saldo }) }] });
+  const primeira = runtime.consultarTenant(opcoes);
+  await Promise.resolve();
+  requisicoes[0](snap(400));
+  await primeira;
+  const nova = runtime.consultarTenant({ ...opcoes, forcar: true });
+  await Promise.resolve();
+  const compartilhada = runtime.consultarTenant(opcoes);
+  requisicoes[1](snap(430));
+  assert.equal((await nova)[0].saldo, 430);
+  assert.equal((await compartilhada)[0].saldo, 430);
+});
+
+test("transferência invalida filtros do vendedor antigo e do novo sem invalidar terceiro vendedor", async () => {
+  const { runtime } = carregarRuntime();
+  let gets = 0;
+  const ref = {
+    where(campo, operador, valor) { return { ...this, vendedor: campo === "vendedorAuthUid" ? valor : this.vendedor }; },
+    limit() { return this; },
+    async get() {
+      gets++;
+      return { docs: [{ id: this.vendedor, data: () => ({ vendedor: this.vendedor, versao: gets }) }] };
+    }
+  };
+  const base = { db: { collection: () => ref }, colecao: "vendas", cacheMs: 30000 };
+  const opcoes = vendedor => ({ ...base, filtros: [["vendedorAuthUid", "==", vendedor]] });
+  await runtime.consultarTenant(opcoes("antigo"));
+  await runtime.consultarTenant(opcoes("novo"));
+  await runtime.consultarTenant(opcoes("terceiro"));
+  // Mesma forma que IntegroCliente360.refresh usa ao confirmar a transferência.
+  runtime.invalidar(JSON.stringify(["vendedorAuthUid", "==", "antigo"]));
+  runtime.invalidar(JSON.stringify(["vendedorAuthUid", "==", "novo"]));
+  assert.equal((await runtime.consultarTenant(opcoes("antigo")))[0].versao, 4);
+  assert.equal((await runtime.consultarTenant(opcoes("novo")))[0].versao, 5);
+  assert.equal((await runtime.consultarTenant(opcoes("terceiro")))[0].versao, 3);
+  assert.equal(gets, 5);
+});
