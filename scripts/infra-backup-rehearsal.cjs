@@ -8,17 +8,30 @@ const assert = require("node:assert/strict");
 const project = "demo-integro-backup";
 const ports = { auth: 43991, firestore: 43992, storage: 43993, hub: 43994, logging: 43995 };
 const root = path.resolve(__dirname, "..");
-const scope = Object.freeze({ tenant: "empresa-ficticia", uid: "homolog-backup-vendedor",
-  sale: "venda-sintetica", receipt: "recibo-sintetico.txt" });
-const bytes = Buffer.from("ÍNTEGRO — comprovante exclusivamente fictício\n", "utf8");
-const email = "backup@exemplo.invalid", password = "SomenteEmulador!12";
-const fixture = {
-  tenant: { nome: "Empresa fictícia", status: "ATIVO" },
-  user: { clientePlataformaId: scope.tenant, authUid: scope.uid, tipoUsuario: "vendedor" },
-  sale: { clientePlataformaId: scope.tenant, vendedorId: scope.uid, saldoCentavos: 9000 },
-  ledger: { clientePlataformaId: scope.tenant, vendaId: scope.sale, valorCentavos: 3000 },
-  box: { clientePlataformaId: scope.tenant, vendedorId: scope.uid, saldoCentavos: 43000 }
-};
+const password = "SomenteEmulador!12";
+const fixtures = [
+  { key: "a", total: 12000, recebido: 3000, abertura: 40000 },
+  { key: "b", total: 20000, recebido: 5000, abertura: 80000 }
+].map(({ key, total, recebido, abertura }) => {
+  const tenant = "empresa-ficticia-" + key;
+  const uid = "homolog-backup-vendedor-" + key;
+  return {
+    tenant, uid, email: "backup-" + key + "@exemplo.invalid",
+    bytes: Buffer.from("ÍNTEGRO — comprovante exclusivamente fictício " + key + "\n", "utf8"),
+    filePath: "tenants/" + tenant + "/comprovantes/recibo-sintetico.txt",
+    docs: {
+      clientes_integro: [tenant, { nome: "Empresa fictícia " + key, status: "ATIVO" }],
+      usuarios: [uid, { clientePlataformaId: tenant, authUid: uid, tipoUsuario: "vendedor", acessoLiberado: true }],
+      vendas: ["venda-sintetica-" + key, { clientePlataformaId: tenant, vendedorAuthUid: uid,
+        valorTotalVendaCentavos: total, saldoDevedorCentavos: total - recebido }],
+      lancamentos_financeiros: ["baixa-sintetica-" + key, { clientePlataformaId: tenant,
+        vendedorAuthUid: uid, vendaId: "venda-sintetica-" + key, caixaId: "caixa-sintetico-" + key,
+        tipoLancamento: "PAGAMENTO", valorCentavos: recebido }],
+      caixas: ["caixa-sintetico-" + key, { clientePlataformaId: tenant, vendedorAuthUid: uid,
+        valorInicialCentavos: abertura, saldoAtualCentavos: abertura + recebido }]
+    }
+  };
+});
 
 function requireLocal() {
   assert.equal(process.env.GCLOUD_PROJECT, project);
@@ -34,43 +47,79 @@ async function scenario(mode) {
   const admin = require("../functions/node_modules/firebase-admin");
   const app = admin.initializeApp({ projectId: project, storageBucket: project + ".appspot.com" });
   const auth = app.auth(), db = app.firestore(), storage = app.storage();
-  const docs = {
-    tenant: db.collection("clientes_plataforma").doc(scope.tenant),
-    user: db.collection("usuarios").doc(scope.uid),
-    sale: db.collection("vendas").doc(scope.sale),
-    ledger: db.collection("lancamentos_financeiros").doc("baixa-sintetica"),
-    box: db.collection("caixas").doc("caixa-sintetico")
-  };
-  const file = storage.bucket().file("synthetic/" + scope.receipt);
   try {
     if (mode === "seed") {
-      await auth.createUser({ uid: scope.uid, email, password, emailVerified: true });
-      await auth.setCustomUserClaims(scope.uid, { role: "vendedor", tenant: scope.tenant });
-      for (const [key, ref] of Object.entries(docs)) await ref.create(fixture[key]);
-      await file.save(bytes, { resumable: false, contentType: "text/plain",
-        metadata: { metadata: { tenant: scope.tenant } } });
-      console.log("BACKUP FIXTURE CRIADA: Auth, cinco documentos, um objeto Storage");
-    } else {
-      const account = await auth.getUser(scope.uid);
-      assert.equal(account.email, email);
-      assert.equal(account.emailVerified, true);
-      assert.deepEqual(account.customClaims, { role: "vendedor", tenant: scope.tenant });
-      const signIn = await fetch(`http://127.0.0.1:${ports.auth}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, returnSecureToken: true })
-      });
-      assert.equal(signIn.status, 200);
-      assert.equal((await signIn.json()).localId, scope.uid);
-      for (const [key, ref] of Object.entries(docs)) {
-        const doc = await ref.get();
-        assert.equal(doc.exists, true, key);
-        assert.deepEqual(doc.data(), fixture[key], key);
+      for (const item of fixtures) {
+        await auth.createUser({ uid: item.uid, email: item.email, password, emailVerified: true });
+        await auth.setCustomUserClaims(item.uid, { role: "vendedor", tenant: item.tenant });
+        for (const [collection, [id, data]] of Object.entries(item.docs)) {
+          await db.collection(collection).doc(id).create(data);
+        }
+        await storage.bucket().file(item.filePath).save(item.bytes, { resumable: false,
+          contentType: "text/plain", metadata: { metadata: { tenant: item.tenant } } });
       }
-      const [actual] = await file.download(), [metadata] = await file.getMetadata();
-      assert.deepEqual(actual, bytes);
-      assert.equal(metadata.contentType, "text/plain");
-      assert.equal(metadata.metadata.tenant, scope.tenant);
-      console.log("RESTAURAÇÃO LOCAL OK: login, claims, 5 documentos, saldo/caixa e bytes/metadados Storage");
+      console.log("BACKUP FIXTURE CRIADA: 2 identidades, 10 documentos, 2 objetos Storage");
+    } else {
+      const { initializeApp, deleteApp } = require("firebase/app");
+      const { getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut } = require("firebase/auth");
+      const { getFirestore, connectFirestoreEmulator, doc, getDoc } = require("firebase/firestore");
+      const { getStorage, connectStorageEmulator, ref, getBytes } = require("firebase/storage");
+      for (const collection of Object.keys(fixtures[0].docs)) {
+        assert.equal((await db.collection(collection).get()).size, fixtures.length, collection);
+      }
+      assert.equal((await auth.listUsers()).users.length, fixtures.length);
+      assert.equal((await storage.bucket().getFiles())[0].length, fixtures.length);
+      for (const item of fixtures) {
+        const other = fixtures.find(candidate => candidate.uid !== item.uid);
+        const account = await auth.getUser(item.uid);
+        assert.equal(account.email, item.email);
+        assert.equal(account.emailVerified, true);
+        assert.deepEqual(account.customClaims, { role: "vendedor", tenant: item.tenant });
+        for (const [collection, [id, expected]] of Object.entries(item.docs)) {
+          const record = await db.collection(collection).doc(id).get();
+          assert.equal(record.exists, true, collection);
+          assert.deepEqual(record.data(), expected, collection);
+        }
+        const [actual] = await storage.bucket().file(item.filePath).download();
+        const [metadata] = await storage.bucket().file(item.filePath).getMetadata();
+        assert.deepEqual(actual, item.bytes);
+        assert.equal(metadata.contentType, "text/plain");
+        assert.equal(metadata.metadata.tenant, item.tenant);
+
+        // Real client SDK against local rules, not an administrative bypass.
+        const clientApp = initializeApp({ projectId: project, apiKey: "demo-key",
+          storageBucket: project + ".appspot.com" }, "backup-client-" + item.uid);
+        const clientAuth = getAuth(clientApp);
+        connectAuthEmulator(clientAuth, "http://127.0.0.1:" + ports.auth, { disableWarnings: true });
+        const clientDb = getFirestore(clientApp);
+        connectFirestoreEmulator(clientDb, "127.0.0.1", ports.firestore);
+        const clientStorage = getStorage(clientApp);
+        connectStorageEmulator(clientStorage, "127.0.0.1", ports.storage);
+        try {
+          const { user } = await signInWithEmailAndPassword(clientAuth, item.email, password);
+          assert.equal(user.uid, item.uid);
+          const claims = (await user.getIdTokenResult()).claims;
+          assert.equal(claims.role, "vendedor");
+          assert.equal(claims.tenant, item.tenant);
+          const reads = {};
+          for (const collection of ["vendas", "lancamentos_financeiros", "caixas"]) {
+            const own = await getDoc(doc(clientDb, collection, item.docs[collection][0]));
+            assert.equal(own.exists(), true, collection);
+            reads[collection] = own.data();
+            await assert.rejects(getDoc(doc(clientDb, collection, other.docs[collection][0])), /permission|insufficient/i);
+          }
+          assert.equal(reads.vendas.valorTotalVendaCentavos - reads.lancamentos_financeiros.valorCentavos,
+            reads.vendas.saldoDevedorCentavos);
+          assert.equal(reads.caixas.valorInicialCentavos + reads.lancamentos_financeiros.valorCentavos,
+            reads.caixas.saldoAtualCentavos);
+          assert.deepEqual(Buffer.from(await getBytes(ref(clientStorage, item.filePath))), item.bytes);
+          await assert.rejects(getBytes(ref(clientStorage, other.filePath)), error => error.code === "storage/unauthorized");
+        } finally {
+          await signOut(clientAuth).catch(() => {});
+          await deleteApp(clientApp);
+        }
+      }
+      console.log("RESTAURAÇÃO LOCAL OK: 2 logins/claims, 10 documentos exatos, 2 objetos Storage, 2 conciliações e isolamento cruzado");
     }
   } finally {
     await app.delete();
