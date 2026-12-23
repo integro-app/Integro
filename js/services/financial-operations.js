@@ -800,6 +800,15 @@
     return resumo;
   }
 
+  async function corrigirDestinoIngresso(entrada = {}) {
+    return chamarBackendFinanceiro("registrarVendaOperacional", {
+      acaoMovimentacaoCaixa:"CORRIGIR_DESTINO_INGRESSO", lancamentoOriginalId:entrada.lancamentoOriginalId,
+      caixaDestinoId:entrada.caixaDestinoId, valorCentavos:entrada.valorCentavos, motivo:entrada.motivo,
+      saldoOrigemEsperadoCentavos:entrada.saldoOrigemEsperadoCentavos,
+      saldoDestinoEsperadoCentavos:entrada.saldoDestinoEsperadoCentavos
+    });
+  }
+
   async function registrarEstornoFinanceiro(entrada = {}) {
     const db = getDb();
     const usuario = entrada.usuario || {};
@@ -3379,6 +3388,7 @@
     editarLancamentoFinanceiroAdministrativoTransacional,
     registrarRegularizacaoFinanceiraCaixa,
     registrarEstornoFinanceiro,
+    corrigirDestinoIngresso,
     listarLancamentosCaixa,
     calcularSaldoLedgerCaixa,
     reconciliarLedgerCaixaSomenteLeitura,

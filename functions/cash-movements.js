@@ -17,7 +17,7 @@ async function movimentarCaixa({admin,functions,db},input,context){
  const fail=(c,m)=>{throw new functions.https.HttpsError(c,m);};
  const id=(v,n)=>{const s=txt(v);if(!s||s.includes("/")||s.length>500)fail("invalid-argument",n+" inválido.");return s;};
  const uid=id(context?.auth?.uid,"Usuário"),acao=input.acaoMovimentacaoCaixa;
- if(!["CRIAR","APROVAR"].includes(acao))fail("invalid-argument","Ação de caixa inválida.");
+ if(!["CRIAR","APROVAR","CORRIGIR_DESTINO_INGRESSO"].includes(acao))fail("invalid-argument","Ação de caixa inválida.");
  const ts=()=>admin.firestore.FieldValue.serverTimestamp();
  return db.runTransaction(async tx=>{
   const us=await tx.get(db.collection("usuarios").doc(uid)),u=us.exists?us.data():null;
@@ -25,6 +25,7 @@ async function movimentarCaixa({admin,functions,db},input,context){
   if(!u||u.authUid!==uid||u.acessoLiberado!==true||u.ativo===false||u.excluido===true||u.trocaSenhaObrigatoria===true||["MASTER_GLOBAL","USUARIO_INTEGRO"].includes(up(u.tipoUsuario))||["BLOQUEADO","INATIVO","SUSPENSO"].includes(up(u.status))||!perfil||!tenant)fail("permission-denied","Perfil sem acesso ao caixa.");
   await exigirEmpresaOperacional({db:{collection:c=>({doc:k=>({get:()=>tx.get(db.collection(c).doc(k))})})},functions,usuario:u,tenantId:tenant});
   const same=r=>r&&txt(r.clientePlataformaId)===tenant&&(!txt(r.tenantId)||txt(r.tenantId)===tenant);
+  if(acao==="CORRIGIR_DESTINO_INGRESSO")return require("./cash-ingress-destination").corrigirDestinoIngresso({db,tx,uid,u,perfil,tenant,input,fail,id,ts,same});
   let req,reqRef,origin;
   if(acao==="APROVAR"){
    if(perfil==="VENDEDOR")fail("permission-denied","Vendedor não pode aprovar ingressos.");

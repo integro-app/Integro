@@ -108,6 +108,11 @@
   function sellerName(item = {}) {
     return txt(item.vendedorNome || item.solicitanteNome || item.criadoPorNome || userByItem(item)?.nome || userByItem(item)?.nomeCompleto || userByItem(item)?.email || sellerId(item) || "-");
   }
+  function boxSellerName(box = {}) {
+    const uid=txt(box.vendedorAuthUid||box.vendedorUid||box.vendedorId);
+    const canonical=state.users.find(u=>txt(u.authUid||u.uid||u.id)===uid);
+    return txt(canonical?.nome||canonical?.nomeCompleto||box.vendedorNome||box.nomeVendedor||uid||"-");
+  }
   function teamName(item = {}) {
     const id = teamId(item);
     return txt(item.equipeNome || state.teams.find(t => txt(t.id) === id)?.nome || state.teams.find(t => txt(t.id) === id)?.nomeEquipe || id || "-");
@@ -283,8 +288,54 @@
     const box=boxById(boxId(item)); const pending=source==="solicitacao"&&status(item)==="PENDENTE";
     let html=`<div class="movu-detail-grid"><div><small>Tipo</small>${badgeType(type(item))}</div><div><small>Status</small>${badgeStatus(status(item))}</div><div><small>Valor</small><strong>${moneyCents(cents(item))}</strong></div><div><small>Vendedor</small><strong>${esc(sellerName(item))}</strong></div><div><small>Equipe</small><strong>${esc(teamName(item))}</strong></div><div><small>Caixa</small><strong>${esc(boxId(item)||"-")}</strong></div><div><small>Status do caixa</small><strong>${esc(up(box?.status||box?.statusCaixa||"Não localizado"))}</strong></div><div><small>Categoria</small><strong>${esc(item.categoriaNome||item.categoria||"-")}</strong></div><div class="full"><small>Observação</small><p>${esc(item.observacao||item.motivo||item.descricao||"Nenhuma observação.")}</p></div>${txt(item.respostaFinanceiro||item.motivoRecusa)?`<div class="full answer"><small>Resposta</small><p>${esc(item.respostaFinanceiro||item.motivoRecusa)}</p></div>`:""}</div>${pending&&canApprove()?`<div class="drawer-actions"><button class="danger-btn" onclick="IntegroMovimentacoesUnificadas.openReject('${esc(id)}')">Recusar</button><button class="success-btn" onclick="IntegroMovimentacoesUnificadas.openApprove('${esc(id)}')">Aprovar e lançar</button></div>`:""}`;
     if(source==="ledger"&&editable(item))html+=`<div class="drawer-actions"><button class="ghost-btn" onclick="IntegroMovimentacoesUnificadas.openEdit('${esc(id)}')">Editar</button><button class="danger-btn" onclick="IntegroMovimentacoesUnificadas.openDelete('${esc(id)}')">Excluir</button></div>`;
+    if(source==="ledger"&&destinosCorrecao(item).length)html+=`<div class="drawer-actions"><button class="primary-btn" onclick="IntegroMovimentacoesUnificadas.openCorrectDestination('${esc(id)}')">Corrigir caixa de destino</button></div>`;
     html+=`<div class="movu-detail-grid"><div><small>Autorizado/cancelado por</small><strong>${esc(decisionBy(item))}</strong></div><div><small>Registrado em</small><strong>${esc(dateLabel(item))}</strong></div><div><small>Motivo da alteração</small><p>${esc(item.motivoEdicao||item.motivoCancelamento||item.motivoEstorno||'-')}</p></div></div>`;
     openDrawer(`${type(item)} • ${status(item)}`, sellerName(item), html);
+  }
+
+  function caixaSaldoCents(box){
+    return Number.isSafeInteger(box?.saldoAtualCentavos)?box.saldoAtualCentavos:null;
+  }
+  function destinosCorrecao(item){
+    if(!item||access().perfil!=="master_local"||type(item)!=="INGRESSO"||status(item)!=="CONFIRMADO"||
+      up(item.natureza)!=="CREDITO"||up(item.origem)!=="INGRESSO"||up(item.criadoPorCargo)!=="MASTER_LOCAL"||
+      item.metadados?.solicitacaoId||item.solicitacaoId||item.estornoId||item.correcaoDestinoId)return [];
+    const box=boxById(boxId(item)),dia=b=>txt(b?.dataOperacional||b?.dataCaixa);
+    const origem=box&&caixaSaldoCents(box);
+    if(!box||!openBoxes().includes(box)||box.ativo===false||origem===null||origem<cents(item)||dia(box)!==txt(item.dataOperacional))return [];
+    return openBoxes().filter(b=>b.id!==box.id&&b.ativo!==false&&txt(b.clientePlataformaId)===tenant()&&dia(b)===dia(box)&&
+      caixaSaldoCents(b)!==null&&sellerId(b)&&sellerId(b)!==sellerId(box));
+  }
+  function openCorrectDestination(id){
+    const item=find("ledger",id),box=item&&boxById(boxId(item)),list=destinosCorrecao(item);
+    if(!list.length)return notify("Não há outro caixa aberto, da mesma data, elegível para correção.","err");
+    // Nome do cadastro + equipe e data; nunca apenas a equipe.
+    openDrawer("Corrigir caixa de destino",`${moneyCents(cents(item))} • ${sellerName(item)}`,
+      `<div class="movu-approval-box"><strong>${moneyCents(cents(item))}</strong><span>O ingresso original será estornado e creditado no caixa correto, sem novo aporte.</span></div>
+      <div class="unified-form"><label>Caixa de origem <strong>${esc(boxSellerName(box))} • ${esc(teamName(box))} • ${esc(createdDate(box))}</strong></label>
+      <label>Caixa correto<select id="movuCorrectBox" onchange="IntegroMovimentacoesUnificadas.previewDestination('${esc(id)}')"><option value="">Selecione o vendedor</option>${list.map(b=>`<option value="${esc(b.id)}">${esc(boxSellerName(b))} • ${esc(teamName(b))} • ${esc(createdDate(b))}</option>`).join("")}</select></label>
+      <label class="full">Motivo<textarea id="movuCorrectReason" maxlength="500" placeholder="Informe o motivo da correção"></textarea></label></div>
+      <p id="movuCorrectPreview" role="status">Escolha o caixa correto para conferir os saldos.</p>
+      <label><input type="checkbox" id="movuCorrectConfirm"> Confirmo a correção integral deste ingresso, sem registrar dinheiro novo.</label>
+      <div class="drawer-actions"><button class="ghost-btn" onclick="IntegroMovimentacoesUnificadas.openDetail('ledger','${esc(id)}')">Voltar</button><button class="primary-btn" type="button" onclick="IntegroMovimentacoesUnificadas.correctDestination('${esc(id)}')">Confirmar correção</button></div>`);
+  }
+  function previewDestination(id){
+    const item=find("ledger",id),src=item&&boxById(boxId(item)),dst=destinosCorrecao(item).find(b=>b.id===document.getElementById("movuCorrectBox")?.value);
+    const preview=document.getElementById("movuCorrectPreview");
+    const check=document.getElementById("movuCorrectConfirm");if(check)check.checked=false;
+    if(preview)preview.textContent=dst?`${boxSellerName(src)}: ${moneyCents(caixaSaldoCents(src))} → ${moneyCents(caixaSaldoCents(src)-cents(item))}. ${boxSellerName(dst)}: ${moneyCents(caixaSaldoCents(dst))} → ${moneyCents(caixaSaldoCents(dst)+cents(item))}.`:"Escolha o caixa correto para conferir os saldos.";
+  }
+  async function correctDestination(id){
+    const item=find("ledger",id),src=item&&boxById(boxId(item)),dst=destinosCorrecao(item).find(b=>b.id===document.getElementById("movuCorrectBox")?.value),lock=`correct:${id}`;
+    const motivo=txt(document.getElementById("movuCorrectReason")?.value);
+    if(!item||!src||!dst||motivo.length<5||!document.getElementById("movuCorrectConfirm")?.checked)return notify("Selecione o destino, informe o motivo e confirme os saldos.","err");
+    if(state.locks.has(lock))return;state.locks.add(lock);
+    try{
+      await service().corrigirDestinoIngresso({lancamentoOriginalId:id,caixaDestinoId:dst.id,valorCentavos:cents(item),motivo,saldoOrigemEsperadoCentavos:caixaSaldoCents(src),saldoDestinoEsperadoCentavos:caixaSaldoCents(dst)});
+      global.IntegroDataRuntime?.invalidar?.("caixas");global.IntegroDataRuntime?.invalidar?.("lancamentos_financeiros");
+      closeDrawer();await load(true);notify("Destino corrigido. Os dois caixas e a auditoria foram atualizados.","ok");
+    }catch(e){notify(e.message||"Não foi possível corrigir o destino. Atualize antes de repetir.","err");}
+    finally{state.locks.delete(lock);}
   }
 
   function openDrawer(title,subtitle,html) {
@@ -334,7 +385,7 @@
     if(!activeBoxes.length)return notify("Abra ou reabra um caixa antes de registrar uma movimentação administrativa.","err");
     const cats=kind=>state.categories.filter(c=>{const k=up(c.tipo||c.tipoCategoria||c.categoriaTipo);return kind==="GASTO"?(k.includes("DESP")||k.includes("GAST")):kind==="RETIRADA"?k.includes("RETIR"):k.includes("INGRESS");});
     global.__movuCats=cats;
-    openDrawer("Novo lançamento","Movimentação administrativa em caixa aberto ou reaberto",`<div class="unified-form movu-new-form"><label>Caixa<select id="movuNewBox"><option value="">Selecione</option>${activeBoxes.map(b=>`<option value="${esc(b.id)}">${esc(b.vendedorNome||b.nomeVendedor||b.id)} • ${esc(b.dataOperacional||"")}</option>`).join("")}</select></label><label>Tipo<select id="movuNewType" onchange="IntegroMovimentacoesUnificadas.updateNewCategories()"><option value="">Selecione</option><option>INGRESSO</option><option>GASTO</option><option>RETIRADA</option></select></label><label>Categoria<select id="movuNewCategory"><option value="">Selecione o tipo</option></select></label><label>Valor<input id="movuNewValue" inputmode="decimal" placeholder="0,00"></label><label class="full">Observação<textarea id="movuNewObs" placeholder="Motivo ou observação do lançamento"></textarea></label></div><div class="drawer-actions"><button class="ghost-btn" onclick="IntegroMovimentacoesUnificadas.closeDrawer()">Cancelar</button><button class="primary-btn" onclick="IntegroMovimentacoesUnificadas.createDirect()">Salvar lançamento</button></div>`);
+    openDrawer("Novo lançamento","Movimentação administrativa em caixa aberto ou reaberto",`<div class="unified-form movu-new-form"><label>Caixa<select id="movuNewBox"><option value="">Selecione</option>${activeBoxes.map(b=>`<option value="${esc(b.id)}">${esc(boxSellerName(b))} • ${esc(teamName(b))} • ${esc(b.dataOperacional||"")}</option>`).join("")}</select></label><label>Tipo<select id="movuNewType" onchange="IntegroMovimentacoesUnificadas.updateNewCategories()"><option value="">Selecione</option><option>INGRESSO</option><option>GASTO</option><option>RETIRADA</option></select></label><label>Categoria<select id="movuNewCategory"><option value="">Selecione o tipo</option></select></label><label>Valor<input id="movuNewValue" inputmode="decimal" placeholder="0,00"></label><label class="full">Observação<textarea id="movuNewObs" placeholder="Motivo ou observação do lançamento"></textarea></label></div><div class="drawer-actions"><button class="ghost-btn" onclick="IntegroMovimentacoesUnificadas.closeDrawer()">Cancelar</button><button class="primary-btn" onclick="IntegroMovimentacoesUnificadas.createDirect()">Salvar lançamento</button></div>`);
   }
 
   function updateNewCategories(){
@@ -403,5 +454,5 @@
   document.addEventListener("integro-tela-alterada",e=>{if(e.detail?.tela==="movimentacoes"&&access().perfil!=="vendedor")load(false);});
   document.addEventListener("DOMContentLoaded",()=>setTimeout(install,120));
 
-  global.IntegroMovimentacoesUnificadas=Object.freeze({get selectedType(){return state.filters.type;},load,render,openType,openEdit,saveEdit,openDelete,deleteMovement,openTab,toggleFilters,readFilters,clearFilters,allDates,openDetail,openApprove,approve,openReject,reject,openNew,updateNewCategories,createDirect,closeDrawer,install});
+  global.IntegroMovimentacoesUnificadas=Object.freeze({get selectedType(){return state.filters.type;},load,render,openType,openEdit,saveEdit,openDelete,deleteMovement,openTab,toggleFilters,readFilters,clearFilters,allDates,openDetail,openApprove,approve,openReject,reject,openCorrectDestination,previewDestination,correctDestination,openNew,updateNewCategories,createDirect,closeDrawer,install});
 })(window);
