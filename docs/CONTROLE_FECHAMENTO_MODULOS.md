@@ -1,5 +1,12 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 22/12/2026 — M12/M14: elegibilidade de abertura e vínculo do caixa do vendedor (em homologação)
+- Relato do proprietário: duas equipes ativas no dashboard, três caixas individuais no seletor de ingresso. Também relatou ingresso que não refletiu no vendedor. Não foi realizada leitura autenticada dos registros reais.
+- O servidor consultava só o cadastro Firestore para elegibilidade. Agora exige perfil ativo, não excluído e conta Auth existente/habilitada; acesso por data e em lote usam a mesma validação. Confirmação em lote identifica cada vendedor/equipe, e a gaveta de ingresso mostra a equipe e não oferece caixas excluídos/inativos.
+- O vendedor passa a consultar diretamente, no servidor, o caixa indicado pela sessão validada antes de operar, evitando cache obsoleto ou vínculo de autoria confundido com propriedade. Não altera valores nem regulariza históricos.
+- Evidência local: 1.111 testes gerais, 132 testes focados, ciclo operacional 6/6. Caso sintético reproduz registro órfão e conta desabilitada; abre dois caixas válidos, registra ingresso administrativo idempotente, reconcilia e permite venda no caixa correto. Dados reais preservados. Pendentes: identificar o terceiro registro real e conciliar ingressos já lançados; publicação somente autorizada e aceite físico.
+
+
 ### 22/12/2026 — Piloto: revogação do Atendimento (M01, em homologação)
 - Base publicada e confirmada: `c03ba8d1bc76b026ca3bda087272b73685b49cce` (PR #166). Auditoria e implantação de Functions/Hosting aprovadas.
 - Novo teste integrado: concessão e revogação pelo Master Global, sessão interna com token já emitido, fila vazia após revogação, bloqueio de cadastro/criação de Master Local/ativação, ausência de novos registros, nova autorização e trilha de auditoria. A empresa previamente ativada manteve seu acesso.

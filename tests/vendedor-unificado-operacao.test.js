@@ -725,3 +725,27 @@ test("pós-venda não reabre Vendas depois que o vendedor segue para Cobranças"
   assert.doesNotMatch(bloco.slice(leitura), /trocarTela|abrirAba|setTimeout/);
   assert.match(bloco.slice(leitura), /agendarRefreshOperacaoVendedor/);
 });
+
+test("venda confirma o caixa da sessão no servidor após ingresso do gestor e não usa caixa antigo ou de outro vendedor",async()=>{
+ const vm=require("node:vm");
+ let caixas=[{id:"antigo",clientePlataformaId:"empresa",vendedorAuthUid:"v",status:"ABERTO",saldoAtualCentavos:0},
+   {id:"atual",clientePlataformaId:"empresa",vendedorAuthUid:"v",status:"ABERTO",saldoAtualCentavos:0}];
+ const usuario={authUid:"v",clientePlataformaId:"empresa"};
+ let payload={clientePlataformaId:"empresa",vendedorAuthUid:"v",status:"ABERTO",saldoAtualCentavos:15000},idSessao="atual",pedidos=[];
+ const State={getUsuario:()=>usuario,getTenantId:()=>"empresa",getCaixas:()=>caixas,setCaixas:x=>{caixas=x;}};
+ const localStorage={getItem:()=>null,setItem(){}};
+ const window={State,localStorage,caixaAtual:caixas[0],firebase:{auth:()=>({currentUser:{uid:"v"}})},
+  IntegroV27Session:{caixaId:()=>idSessao,sessionId:()=>"sessao"},db:{collection:()=>({doc:id=>({get:async opts=>{
+    pedidos.push([id,opts.source]);return {exists:true,id,data:()=>payload};}})})}};
+ const ctx=vm.createContext({window,State,localStorage,usuarioAtual:usuario,console,texto:v=>String(v??"").trim(),
+   idsUsuario:u=>new Set([u.authUid]),dataRegistro:()=>""});
+ vm.runInContext(unificado.slice(unificado.indexOf("  function caixaPertenceSessaoVendedor("),unificado.indexOf("  function valorCentavosMovimentacao(")),ctx);
+ assert.equal(ctx.caixaAberto().id,"atual");
+ let confirmado=await ctx.garantirCaixaAberto();
+ assert.equal(confirmado.id,"atual");assert.equal(confirmado.saldoAtualCentavos,15000);
+ assert.deepEqual(pedidos,[["atual","server"]]);assert.equal(window.caixaAtual.saldoAtualCentavos,15000);
+ payload={...payload,vendedorAuthUid:"outro"};
+ assert.equal(await ctx.garantirCaixaAberto(),null,"não utilizar o caixa de outro vendedor");
+ payload={...payload,vendedorAuthUid:"v",status:"FECHADO"};
+ assert.equal(await ctx.garantirCaixaAberto(),null,"não reutilizar o caixa local aberto após fechamento");
+});

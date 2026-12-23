@@ -129,7 +129,15 @@
   }
 
   function openBoxes() {
-    return state.boxes.filter(box => ["ABERTO", "REABERTO"].includes(U().upper(box.status || box.statusCaixa)));
+    return state.boxes.filter(box => box.ativo !== false && box.excluido !== true &&
+      ["ABERTO", "REABERTO"].includes(U().upper(box.status || box.statusCaixa)));
+  }
+  function movementBoxLabel(box) {
+    const teamId=String(box.equipeId||"");
+    const team=state.teams.find(item=>String(item.id||item.docId)===teamId);
+    const nomeEquipe=team?.nome||team?.nomeEquipe||box.equipeNome||"Equipe não identificada";
+    return [nomeEquipe,box.vendedorNome||box.nomeVendedor||box.vendedorId||"Vendedor não identificado",
+      box.dataOperacional||box.data||"-",box.status||""].join(" • ");
   }
 
   function categoryName(category = {}) {
@@ -163,7 +171,7 @@
     const categoryId = String(item?.categoriaId || item?.metadados?.categoriaId || "");
     const boxes = openBoxes();
     return `<div class="unified-filterbar" style="display:grid;grid-template-columns:1fr;gap:12px">
-      <label>Caixa<select id="finMovCaixa" ${editing ? "disabled" : ""}><option value="">Selecione o caixa</option>${boxes.map(box => `<option value="${U().esc(box.id)}"${String(box.id) === boxId ? " selected" : ""}>${U().esc(box.vendedorNome || box.nomeVendedor || box.vendedorId || "Caixa")} • ${U().esc(box.dataOperacional || box.data || "-")} • ${U().esc(box.status || "")}</option>`).join("")}</select></label>
+      <label>Caixa<select id="finMovCaixa" ${editing ? "disabled" : ""}><option value="">Selecione o caixa</option>${boxes.map(box => `<option value="${U().esc(box.id)}"${String(box.id) === boxId ? " selected" : ""}>${U().esc(movementBoxLabel(box))}</option>`).join("")}</select></label>
       <label>Tipo<select id="finMovTipo" onchange="IntegroFinanceiroUnificado.updateMovementCategories()"><option value="">Selecione</option><option value="INGRESSO"${type === "INGRESSO" ? " selected" : ""}>Ingresso</option><option value="GASTO"${type === "GASTO" ? " selected" : ""}>Gasto</option><option value="RETIRADA"${type === "RETIRADA" ? " selected" : ""}>Retirada</option></select></label>
       <label>Categoria<select id="finMovCategoria" data-selected="${U().esc(categoryId)}"><option value="">Selecione primeiro o tipo</option></select></label>
       <label>Valor<input id="finMovValor" inputmode="decimal" value="${item ? (Math.abs(Number(item.valorCentavos || 0)) / 100).toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></label>
@@ -785,8 +793,8 @@
     if (!boxId || !["INGRESSO", "GASTO", "RETIRADA"].includes(type) || !category) return U().notify("Selecione o caixa, o tipo e uma categoria válida.", "err");
     if (valueCents <= 0) return U().notify("Informe um valor positivo, com até duas casas decimais.", "err");
     if (editingId && !editReason) return U().notify("Informe o motivo da edição.", "err");
-    const box = state.boxes.find(item => String(item.id) === String(boxId));
-    if (!box || !["ABERTO", "REABERTO"].includes(U().upper(box.status || box.statusCaixa))) return U().notify("O caixa precisa estar aberto ou reaberto.", "err");
+    const box = openBoxes().find(item => String(item.id) === String(boxId));
+    if (!box) return U().notify("O caixa precisa estar ativo, aberto ou reaberto.", "err");
     const lock = `${editingId ? "edit" : "new"}:${editingId || boxId}`;
     if (state.locks.has(lock)) return;
     state.locks.add(lock);

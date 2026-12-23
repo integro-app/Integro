@@ -34,6 +34,23 @@ function criarCicloCaixa({ db, functions }) {
   function roleOf(user) {
     return [user.cargoChave,user.tipoUsuario,user.perfil,user.cargoNome,user.cargo].map(value => core.normalizarStatus(value).replace(/\s+/g,"_")).find(role => ["MASTER_LOCAL","GERENTE","SUPERVISOR","VENDEDOR","FINANCEIRO"].includes(role));
   }
+  // Cadastro ativo sem conta Auth existente/habilitada não é vendedor apto a abrir caixa.
+  function sellerProfileEligible(seller) {
+    return roleOf(seller) === "VENDEDOR" && !!core.texto(seller.authUid) &&
+      seller.acessoLiberado === true && seller.ativo !== false && seller.excluido !== true &&
+      !["INATIVO","BLOQUEADO","SUSPENSO","EXCLUIDO","EXCLUIDA","CONVITE_PENDENTE"].includes(core.normalizarStatus(seller.status));
+  }
+  async function sellerAuthEligible(uid) {
+    try {
+      // O SDK Auth é necessário apenas na abertura; os testes unitários de
+      // conferência/fechamento não instalam o pacote das Functions.
+      const account = await require("firebase-admin/auth").getAuth().getUser(uid);
+      return account.uid === uid && account.disabled !== true;
+    } catch (error) {
+      if (error?.code === "auth/user-not-found") return false;
+      fail("unavailable", "Não foi possível conferir a conta de acesso do vendedor. Tente novamente.");
+    }
+  }
   async function sellerSnapshot(reader, sellerId) {
     const source = await reader.get(db.collection("usuarios").doc(sellerId));
     if (!source.exists || !source.data().authUid || source.data().authUid === source.id) return source;
@@ -100,10 +117,20 @@ function criarCicloCaixa({ db, functions }) {
       if (identities.has(uid) && identities.get(uid).id !== doc.id) fail("failed-precondition", "Cadastros de vendedor ambíguos. Regularize a identidade.");
       identities.set(uid,doc);
     }
-    const sellers = [...identities.values()].filter(doc => {
+    const candidates = [...identities.values()].filter(doc => {
       const seller = doc.data();
-      return String(seller.equipeId) === teamId && roleOf(seller) === "VENDEDOR" && seller.authUid && seller.acessoLiberado === true && seller.ativo !== false && !["INATIVO","BLOQUEADO","SUSPENSO"].includes(core.normalizarStatus(seller.status));
-    }).map(doc => ({id:doc.id,nome:doc.data().nome || doc.data().nomeCompleto || doc.data().email || doc.id}));
+      return String(seller.equipeId) === teamId && sellerProfileEligible(seller);
+    });
+    const sellers = [], semContaAtiva = [];
+    // Consultas limitadas em pequenos lotes para não sobrecarregar Auth em equipes grandes.
+    for (let offset=0; offset<candidates.length; offset+=10) {
+      const group=candidates.slice(offset,offset+10);
+      const checked=await Promise.all(group.map(doc=>sellerAuthEligible(doc.data().authUid)));
+      group.forEach((doc,i)=>{
+        const item={id:doc.id,nome:doc.data().nome || doc.data().nomeCompleto || doc.data().email || doc.id};
+        (checked[i]?sellers:semContaAtiva).push(item);
+      });
+    }
     if (!sellers.length) fail("failed-precondition","A equipe não possui vendedores com acesso ativo.");
     const [history,control] = await Promise.all([
       teamHistory({get:ref=>ref.get()},who,teamId,members),
@@ -115,7 +142,7 @@ function criarCicloCaixa({ db, functions }) {
     const memberUids = new Map(members.docs.map(doc => [doc.id,doc.data().authUid]));
     const pending = sellers.filter(seller => !history.some(box => (box.vendedorAuthUid || memberUids.get(box.vendedorId) || box.vendedorId) === sellerUids.get(seller.id) && boxDay(box) === latest));
     const continuation = latest && open.length && open.every(box => boxDay(box) === latest) && pending.length ? latest : "";
-    return {hoje:core.hojeSP(),ultimaData:latest,temCaixaAberto:open.length > 0,dataParaConcluir:continuation,vendedores:sellers,pendentes:pending.map(seller=>seller.id)};
+    return {hoje:core.hojeSP(),ultimaData:latest,temCaixaAberto:open.length > 0,dataParaConcluir:continuation,vendedores:sellers,vendedoresSemContaAtiva:semContaAtiva,pendentes:pending.map(seller=>seller.id)};
   }
   function exigirPermissao(who, action) {
     if(who.role==="FINANCEIRO") {
@@ -154,7 +181,8 @@ function criarCicloCaixa({ db, functions }) {
       const controlRef = db.collection("controle_caixas").doc(who.tenant + "_" + sellerSnap.data().authUid);
       await transaction.get(controlRef);
       const seller = sellerSnap.data(); scope(who,seller);
-      if (roleOf(seller) !== "VENDEDOR" || !seller.authUid || seller.acessoLiberado !== true || seller.ativo === false || seller.excluido === true || ["INATIVO","BLOQUEADO","SUSPENSO"].includes(core.normalizarStatus(seller.status))) fail("failed-precondition","Vendedor sem acesso ativo.");
+      if (!sellerProfileEligible(seller) || !await sellerAuthEligible(seller.authUid))
+        fail("failed-precondition","Vendedor sem acesso ativo. Confira o cadastro e a conta de acesso antes de abrir caixa.");
       const linked = await transaction.get(db.collection("usuarios").where("clientePlataformaId","==",who.tenant).where("authUid","==",seller.authUid).limit(3));
       if (linked.docs.length >= 3) fail("failed-precondition","Cadastros de vendedor exigem revisão de identidade.");
       const sellerIds = new Set([sellerId,requestedSellerId,...linked.docs.map(doc => doc.id)]);
