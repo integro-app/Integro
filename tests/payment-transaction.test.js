@@ -2213,3 +2213,57 @@ test("falha na leitura da trilha não inventa aceite nem apaga o saldo",async()=
   assert.ok(r.divergencias.some(d=>d.tipo==="ORIGEM_DIRETA_NAO_VERIFICADA"&&d.origemId==="ing_rec"));
   assert.equal(r.saldoLedger.saldoLedgerCentavos,13300);
 });
+
+function contextoIngressoCorrigido({ audit={}, original={}, estorno={}, credito={}, omitir="" }={}) {
+  const hash="a".repeat(32), correcao="correcao_destino_ingresso_"+hash,
+    creditoId="lf_ingresso_corrigido_"+hash, estornoId="lf_estorno_"+hash,
+    originalId="lf_ingresso_original", hora={seconds:1782835200,nanoseconds:100};
+  const common={clientePlataformaId:"tenant_1",valorCentavos:1000,dataOperacional:"2026-06-30"};
+  const actor={criadoPorId:"gestor_1",criadoPorCargo:"MASTER_LOCAL",criadoEm:hora};
+  const dados={
+    "solicitacoes/ing_rec":undefined,
+    "lancamentos_financeiros/lf_ingresso_ing_rec":undefined,
+    ["lancamentos_financeiros/"+creditoId]:{...common,...actor,lancamentoId:creditoId,caixaId:"caixa_rec",tipoLancamento:"INGRESSO",natureza:"CREDITO",origem:"INGRESSO",origemId:correcao,operacaoId:correcao,categoriaId:"capital",statusLancamento:"CONFIRMADO",metadados:{correcaoDestinoId:correcao,lancamentoOriginalId:originalId,caixaOrigem:"caixa_origem"},...credito},
+    ["lancamentos_financeiros/"+originalId]:omitir==="original"?undefined:{...common,...actor,lancamentoId:originalId,caixaId:"caixa_origem",tipoLancamento:"INGRESSO",natureza:"CREDITO",origem:"INGRESSO",statusLancamento:"ESTORNADO",estornoId,lancamentoCorrigidoId:creditoId,correcaoDestinoId:correcao,estornadoPorId:"gestor_1",estornadoEm:hora,...original},
+    ["lancamentos_financeiros/"+estornoId]:omitir==="estorno"?undefined:{...common,...actor,lancamentoId:estornoId,caixaId:"caixa_origem",tipoLancamento:"ESTORNO",natureza:"DEBITO",origem:"ESTORNO",origemId:originalId,reversaoDeId:originalId,operacaoId:correcao,statusLancamento:"CONFIRMADO",metadados:{correcaoDestinoId:correcao,lancamentoOriginalId:originalId},...estorno},
+    ["logs/"+correcao]:omitir==="audit"?undefined:{...common,tipoAcao:"CORRECAO_DESTINO_INGRESSO",correcaoId:correcao,originalId,estornoId,lancamentoCorrigidoId:creditoId,caixaOrigem:"caixa_origem",caixaDestino:"caixa_rec",origemAntesCentavos:3400,origemDepoisCentavos:2400,destinoAntesCentavos:12300,destinoDepoisCentavos:13300,usuarioAuthUid:"gestor_1",motivo:"Corrigir destino",criadoEm:hora,...audit}
+  };
+  return {...contextoLedgerReconciliacao(dados),correcao};
+}
+
+test("ingresso corrigido com estorno, original e auditoria conciliados não é órfão",async()=>{
+  const {db,caixaId}=contextoIngressoCorrigido();
+  const antes=structuredClone(db.ler("caixas/caixa_rec"));
+  const r=await reconciliarLedgerCaixaSomenteLeitura(caixaId,{db,clientePlataformaId:"tenant_1"});
+  assert.equal(r.saldoLedger.saldoLedgerCentavos,13300);
+  assert.deepEqual(r.divergencias,[]);
+  assert.deepEqual(db.ler("caixas/caixa_rec"),antes);
+});
+
+test("ingresso corrigido sem todos os vínculos íntegros permanece sinalizado",async()=>{
+  for(const opts of [
+    {omitir:"audit"},{omitir:"original"},{omitir:"estorno"},
+    {audit:{clientePlataformaId:"tenant_2"}},{audit:{caixaDestino:"outra"}},
+    {audit:{origemDepoisCentavos:2401}},{audit:{destinoDepoisCentavos:13301}},
+    {audit:{usuarioAuthUid:"outro"}},{audit:{criadoEm:{seconds:1782835200,nanoseconds:101}}},
+    {original:{clientePlataformaId:"tenant_2"}},{original:{statusLancamento:"CONFIRMADO"}},
+    {original:{lancamentoCorrigidoId:"outro"}},{original:{valorCentavos:999}},
+    {estorno:{clientePlataformaId:"tenant_2"}},{estorno:{natureza:"CREDITO"}},
+    {estorno:{reversaoDeId:"outro"}},{estorno:{valorCentavos:999}},
+    {credito:{criadoPorCargo:"VENDEDOR"}}
+  ]){
+    const {db,caixaId,correcao}=contextoIngressoCorrigido(opts);
+    const r=await reconciliarLedgerCaixaSomenteLeitura(caixaId,{db,clientePlataformaId:"tenant_1"});
+    assert.ok(r.divergencias.some(d=>d.tipo==="LANCAMENTO_SEM_ORIGEM"&&d.origemId===correcao),JSON.stringify(opts));
+    assert.equal(r.saldoLedger.saldoLedgerCentavos,13300);
+  }
+});
+
+test("correção com trilha inacessível mantém aviso e saldo oficial",async()=>{
+  const {db,caixaId,correcao}=contextoIngressoCorrigido();
+  const collection=db.collection.bind(db);
+  db.collection=nome=>nome==="logs"?{doc(id){assert.equal(id,correcao);return {async get(){throw new Error("permission-denied");}};}}:collection(nome);
+  const r=await reconciliarLedgerCaixaSomenteLeitura(caixaId,{db,clientePlataformaId:"tenant_1"});
+  assert.ok(r.divergencias.some(d=>d.tipo==="ORIGEM_DIRETA_NAO_VERIFICADA"&&d.origemId===correcao));
+  assert.equal(r.saldoLedger.saldoLedgerCentavos,13300);
+});
