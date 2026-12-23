@@ -56,7 +56,33 @@ test("Piloto integrado: atendimento delegado, empresa nova, caixa, venda, recupe
  await g("salvarPermissaoAtendimentoPiloto",{usuarioId:employee.authUid,permitido:true});
  const {id:tenant}=await internal("salvarClientePiloto",input);
  const own=await internal("criarMasterLocalPiloto",{clienteId:tenant,nome:"Master Local QA",email:input.email});
+ // A retirada deve valer inclusive com o mesmo token emitido antes da revogação.
+ const fila=await internal("listarAtendimentoPiloto",{});
+ assert.equal(fila.permitido,true);
+ assert.deepEqual(fila.clientes.map(c=>c.id),[tenant]);
+ await assert.rejects(internal("salvarPermissaoAtendimentoPiloto",{usuarioId:employee.authUid,permitido:true}),deny("permission-denied"));
+ assert.equal((await g("salvarPermissaoAtendimentoPiloto",{usuarioId:employee.authUid,permitido:false})).permitido,false);
+ assert.deepEqual(await internal("listarAtendimentoPiloto",{}),{ok:true,permitido:false,clientes:[]});
+ const cadastrosAntes=(await db.collection("clientes_integro").get()).size;
+ const usuariosAntes=(await db.collection("usuarios").get()).size;
+ await assert.rejects(internal("salvarClientePiloto",{...input,nome:"Cadastro impedido",email:"negado@piloto-final.test",documento:"39053344705"}),deny("permission-denied"));
+ await assert.rejects(internal("criarMasterLocalPiloto",{clienteId:tenant,nome:"Outro Master",email:"negado@piloto-final.test"}),deny("permission-denied"));
+ await assert.rejects(internal("ativarPrimeiroTestePiloto",{id:tenant}),deny("permission-denied"));
+ assert.equal((await db.collection("clientes_integro").get()).size,cadastrosAntes);
+ assert.equal((await db.collection("usuarios").get()).size,usuariosAntes);
+ assert.equal((await doc("clientes_integro",tenant).get()).get("acessoLiberado"),false);
+ assert.equal((await doc("clientes_plataforma",tenant).get()).get("acessoLiberado"),false);
+ assert.equal((await g("salvarPermissaoAtendimentoPiloto",{usuarioId:employee.authUid,permitido:true})).permitido,true);
+ assert.equal((await internal("listarAtendimentoPiloto",{})).clientes[0].id,tenant);
  await internal("ativarPrimeiroTestePiloto",{id:tenant});
+ // Revogação posterior não bloqueia o cliente já ativado nem permite nova liberação.
+ await g("salvarPermissaoAtendimentoPiloto",{usuarioId:employee.authUid,permitido:false});
+ await assert.rejects(internal("ativarPrimeiroTestePiloto",{id:tenant}),deny("permission-denied"));
+ assert.equal((await doc("clientes_integro",tenant).get()).get("testeAtivo"),true);
+ const audit=await db.collection("logs").where("usuarioAlvoUid","==",employee.authUid).get();
+ assert.equal(audit.docs.filter(d=>d.get("tipoAcao")==="REVOGAR_ATENDIMENTO_PILOTO").length,2);
+ assert.equal(audit.docs.filter(d=>d.get("tipoAcao")==="LIBERAR_ATENDIMENTO_PILOTO").length,2);
+ console.log("ATENDIMENTO OK: token anterior revogado, fila protegida, zero novos cadastros, reautorização e trilha de auditoria.");
  const masterLogin=await activate(input.email,own.senhaProvisoria);
  const master=await start(masterLogin.login.idToken);
  assert.equal(await read("clientes_integro",tenant,master),200);
