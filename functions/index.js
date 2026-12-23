@@ -14,6 +14,7 @@ const { criarOnboardingMasterGlobal } = require("./master-global-onboarding");
 const onboardingGlobal = criarOnboardingMasterGlobal({ admin, functions, db: dbSessaoProtegida });
 const { criarGestaoMasterGlobal } = require("./master-global-management");
 const gestaoGlobal = criarGestaoMasterGlobal({ admin, functions, db: dbSessaoProtegida });
+const aceiteLegal = require("./legal-acceptance").criarAceiteLegal({ admin, functions, db: dbSessaoProtegida });
 // O Firebase do projeto não permite criar novos endpoints por IAM.
 // Rotas globais seguem a callable existente com invoker autorizado,
 // mantendo a validação de sessão e o papel master_global no servidor.
@@ -317,6 +318,10 @@ async function concluirPrimeiroAcessoV27(dados, contexto) {
 }
 
 exports.solicitarCadastroDuplicadoV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
+  if (dados?.__integroRota === "ACEITE_DOCUMENTOS_V1") {
+    const { __integroRota, ...entrada } = dados;
+    return protegerSessao(aceiteLegal.executar)(entrada, contexto);
+  }
   if (dados?.__integroRota === "PRIMEIRO_ACESSO_V1") return concluirPrimeiroAcessoV27(dados, contexto);
   if (dados?.__integroRota === "MASTER_GLOBAL_ONBOARDING_V1") {
     const handlers = {
