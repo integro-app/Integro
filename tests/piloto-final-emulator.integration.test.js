@@ -131,6 +131,8 @@ test("Piloto integrado: atendimento delegado, empresa nova, caixa, venda, recupe
  const offer=await rc("REGISTRAR_PROPOSTA",{...terms,versaoPropostaEsperada:0});
  await rc("FORMALIZAR_ACORDO",{...terms,versaoPropostaEsperada:offer.proposta.versao});
  const config=dest=>call("salvarConfiguracoesEmpresaV27",{__integroRota:"DESTINOS_RECEBIMENTO_V27",clientePlataformaId:tenant,destinos:{recebimentoNormal:"CAIXA_VENDEDOR",recuperacao:dest}},master);
+ await assert.rejects(config("CAIXA_GERAL"),deny("invalid-argument"));
+ assert.equal((await boxRef.get()).get("saldoAtualCentavos"),43000);
  await config("CAIXA_RECUPERACAO");
  const settle=(id,parcela,destino)=>rc("REGISTRAR_RECEBIMENTO",{operacaoId:id,parcela,valorCentavos:3000,meio:"PIX",destinoEsperado:destino});
  const ownReceipt=await settle("piloto-rec-1",1,"CAIXA_RECUPERACAO");
