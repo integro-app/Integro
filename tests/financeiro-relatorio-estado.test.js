@@ -120,3 +120,23 @@ test("snapshot antigo do cache não substitui lançamento mais recente lido no s
   app.api.applyRealtimeData({ tenantId: "tenant-a" });
   assert.equal(app.api.state.summary.saldoCentavos, 300);
 });
+
+test("correção de ingresso mantém total e CSV após atualização em tempo real, sem contar estorno duas vezes", async()=>{
+ const base={clientePlataformaId:"tenant-a",dataOperacional:"2026-12-16",natureza:"CREDITO",tipoLancamento:"INGRESSO"};
+ const original={...base,id:"orig",valorCentavos:30000};
+ const app=relatorioOperacional({rows:async()=>[original]});
+ await app.api.load();
+ app.context.lancamentosFinanceirosCache=[
+  {...original,statusLancamento:"ESTORNADO",estornoId:"reversal"},
+  {...base,id:"reversal",tipoLancamento:"ESTORNO",natureza:"DEBITO",valorCentavos:30000,statusLancamento:"CONFIRMADO",reversaoDeId:"orig"},
+  {...base,id:"new",valorCentavos:30000,statusLancamento:"CONFIRMADO"}
+ ];
+ assert.equal(app.api.applyRealtimeData({tenantId:"tenant-a",vendedorAuthUid:"admin-a"}),true);
+ assert.equal(app.api.state.summary.totalCreditosCentavos,30000);
+ assert.equal(app.api.state.summary.totalDebitosCentavos,0);
+ assert.equal(app.api.state.summary.saldoCentavos,30000);
+ assert.equal(app.api.exportCsv(),true);
+ const csv=await app.downloads[0].blob.text();
+ assert.equal(csv.split("\n").length,2);
+ assert.doesNotMatch(csv,/ESTORNO/);
+});

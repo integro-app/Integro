@@ -429,3 +429,24 @@ test("gaveta de ingresso identifica a equipe de cada caixa e não oferece regist
  assert.equal(calls.length,0);
  assert.match(notices.at(-1),/caixa precisa estar ativo/);
 });
+
+test("rota Lançamentos do caixa do Master Local corrige destino pela nova função, com confirmação", async()=>{
+  const vm=require("node:vm");
+  let role="master_local",drawer="",calls=[],notices=[];
+  const fields={finCorrectBox:{value:"destino"},finCorrectReason:{value:"Ingresso no caixa errado"},finCorrectConfirm:{checked:false},finCorrectPreview:{textContent:""}};
+  const document={getElementById:id=>fields[id]||null,addEventListener(){}};
+  const window={document,IntegroModuloUtils:{access:()=>({perfil:role}),tenant:()=> "tenant-a",user:()=>({authUid:"master"}),can:()=>true,upper:v=>String(v||"").toUpperCase(),esc:v=>String(v||""),moneyCents:v=>String(v),detailsHtml:()=>"",openDrawer:(t,s,html)=>{drawer=html;},closeDrawer(){},notify:(m,s)=>notices.push({m,s})},IntegroFinanceiroOperacional:{corrigirDestinoIngresso:async p=>{calls.push(p);return {ok:true};}}};
+  vm.runInNewContext(financeiroUnificado,{window,document,console,setTimeout(){}});
+  const ui=window.IntegroFinanceiroUnificado,day="2026-12-20";
+  ui.state.entries=[{id:"ingresso",caixaId:"origem",dataOperacional:day,valorCentavos:30000,tipoLancamento:"INGRESSO",natureza:"CREDITO",origem:"INGRESSO",criadoPorCargo:"MASTER_LOCAL",statusLancamento:"CONFIRMADO"}];
+  const b=(id,uid,tenant,date,status,saldo)=>({id,vendedorAuthUid:uid,vendedorId:uid,clientePlataformaId:tenant,dataOperacional:date,status,saldoAtualCentavos:saldo,equipeId:"norte"});
+  ui.state.boxes=[b("origem","usuario-a","tenant-a",day,"ABERTO",34000),b("destino","usuario-b","tenant-a",day,"ABERTO",-2000),b("outra-data","usuario-c","tenant-a","2026-12-19","ABERTO",0),b("outra-empresa","usuario-d","tenant-b",day,"ABERTO",0),b("fechado","usuario-e","tenant-a",day,"FECHADO",0)];
+  ui.state.users=[{authUid:"usuario-a",nome:"Origem QA"},{authUid:"usuario-b",nome:"Destino QA"}];ui.state.teams=[{id:"norte",nome:"Norte"}];
+  ui.openEntry("ingresso");assert.match(drawer,/Corrigir caixa de destino/);
+  ui.openCorrectDestination("ingresso");assert.match(drawer,/Destino QA/);assert.doesNotMatch(drawer,/outra-data|outra-empresa|fechado/);
+  fields.finCorrectConfirm.checked=true;ui.previewDestination("ingresso");assert.equal(fields.finCorrectConfirm.checked,false);assert.match(fields.finCorrectPreview.textContent,/34000 → 4000/);assert.match(fields.finCorrectPreview.textContent,/-2000 → 28000/);
+  await ui.correctDestination("ingresso");assert.equal(calls.length,0);
+  fields.finCorrectConfirm.checked=true;await ui.correctDestination("ingresso");assert.equal(calls.length,1);
+  assert.equal(calls[0].caixaDestinoId,"destino");assert.equal(calls[0].saldoOrigemEsperadoCentavos,34000);assert.equal(calls[0].saldoDestinoEsperadoCentavos,-2000);assert.equal(calls[0].valorCentavos,30000);
+  role="gerente";ui.openEntry("ingresso");assert.doesNotMatch(drawer,/Corrigir caixa de destino/);await ui.correctDestination("ingresso");assert.equal(calls.length,1);
+});
