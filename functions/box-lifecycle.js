@@ -2,7 +2,6 @@
 const { exigirEmpresaOperacional } = require("./company-access");
 const core = require("./financial-core");
 const { FieldValue } = require("firebase-admin/firestore");
-const { getAuth } = require("firebase-admin/auth");
 
 function criarCicloCaixa({ db, functions }) {
   const fail = (code, message) => { throw new functions.https.HttpsError(code, message); };
@@ -43,7 +42,9 @@ function criarCicloCaixa({ db, functions }) {
   }
   async function sellerAuthEligible(uid) {
     try {
-      const account = await getAuth().getUser(uid);
+      // O SDK Auth é necessário apenas na abertura; os testes unitários de
+      // conferência/fechamento não instalam o pacote das Functions.
+      const account = await require("firebase-admin/auth").getAuth().getUser(uid);
       return account.uid === uid && account.disabled !== true;
     } catch (error) {
       if (error?.code === "auth/user-not-found") return false;
