@@ -442,7 +442,7 @@
       throw Error('Serviços de abertura indisponíveis. Atualize a página.');
     const callable=global.firebase.app().functions('southamerica-east1')
       .httpsCallable('consultarDatasCaixaEquipe');
-    const propostas=[],bloqueadas=[];
+    const propostas=[],bloqueadas=[],avisosElegibilidade=[];
     for(const row of equipes){
       try{
         const response=await callable({equipeId:text(row.id)});
@@ -461,6 +461,8 @@
           continue;
         }
         const sellers=Array.isArray(info.vendedores)?info.vendedores:[];
+        const semConta=Array.isArray(info.vendedoresSemContaAtiva)?info.vendedoresSemContaAtiva:[];
+        if(semConta.length)avisosElegibilidade.push(text(row.nome)+': vendedores sem conta ativa excluídos da abertura: '+semConta.map(v=>text(v.nome||v.id)).join(', ')+'.');
         const pendentes=new Set((info.pendentes||[]).map(text));
         for(const seller of sellers){
           if(info.dataParaConcluir && !pendentes.has(text(seller.id)))continue;
@@ -477,12 +479,12 @@
       throw Error('Nenhum caixa elegível. '+bloqueadas.slice(0,2).join(' '));
     validarContextoOperacao(contextoOperacao,tenantOperacao);
     const retro=propostas.filter(p=>p.retro);
-    const resumoPorEquipe=[...new Set(propostas.map(p=>p.equipeNome+' · '+dateBR(p.dia)))].join('\n');
+    const resumoPorEquipe=propostas.map(p=>'• '+p.equipeNome+' · '+dateBR(p.dia)+' — '+p.vendedorNome).join('\n');
     if(!global.confirm?.(
       'Abrir '+propostas.length+' caixa(s) individuais em '+equipes.length+
       ' equipe(s)?\n'+resumoPorEquipe+
       '\nO saldo inicial será herdado do último caixa fechado de cada vendedor.'+
-      (bloqueadas.length?'\nEquipes bloqueadas: '+bloqueadas.length+'.':'')
+      ([...bloqueadas,...avisosElegibilidade].length?'\nAtenção: '+[...bloqueadas,...avisosElegibilidade].join('\n'):'')
     )){
       actionFeedback('Abertura cancelada; nenhum caixa foi criado.');
       return null;
@@ -518,7 +520,8 @@
       await global.IntegroAberturaCaixa.executar(tarefas,{equipes:equipes.length});
       if(!bloqueadas.length)ui.selected.clear();
       actionFeedback(confirmados+' caixa(s) aberto(s) e confirmados no servidor.'+
-        (bloqueadas.length?' '+bloqueadas.length+' equipe(s) sem abertura: '+bloqueadas[0]:''),
+        (bloqueadas.length?' '+bloqueadas.length+' equipe(s) sem abertura: '+bloqueadas[0]:'')+
+        (avisosElegibilidade.length?' '+avisosElegibilidade.join(' '):''),
         bloqueadas.length>0);
       return {abertos:confirmados,bloqueados:bloqueadas.length};
     }catch(error){

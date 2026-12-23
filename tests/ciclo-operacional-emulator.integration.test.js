@@ -321,3 +321,73 @@ test("supervisor solicita transferência de venda ativa; aprovação avisa as du
   }
 
 });
+
+test("Abertura por duas equipes ignora perfis órfãos ou desabilitados e só cria dois caixas",async()=>{
+  const master=await session(await credencial("master.local.a@homologacao.integro.test"),true);
+  const norte="equipe-qa-norte-validacao",sul="equipe-qa-sul-validacao";
+  for(const [id,nome] of [[norte,"Norte QA"],[sul,"Sul QA"]])
+    await doc("equipes",id).set({id,nome,clientePlataformaId:tenant,ativo:true,status:"ATIVO"});
+  const a=await vendedorLocal("norte-caixa",norte);
+  const b=await vendedorLocal("sul-caixa",sul);
+  const disabled=await vendedorLocal("desabilitado-caixa",norte);
+  await app.auth().updateUser(disabled.localId,{disabled:true});
+  const ghost="qa-vendedor-sem-auth";
+  await doc("usuarios",ghost).set({authUid:ghost,nome:"VENDEDOR",cargoChave:"vendedor",
+    tipoUsuario:"usuario_cliente",clientePlataformaId:tenant,equipeId:norte,
+    acessoLiberado:true,ativo:true,status:"ATIVO"});
+  const deleted=await vendedorLocal("excluido-caixa",sul);
+  await doc("usuarios",deleted.localId).update({excluido:true});
+  const data=await Promise.all([norte,sul].map(equipeId=>call("consultarDatasCaixaEquipe",{equipeId},master.token)));
+  assert.deepEqual(data[0].vendedores.map(v=>v.id),[a.localId]);
+  assert.deepEqual(data[1].vendedores.map(v=>v.id),[b.localId]);
+  assert.deepEqual(data[0].vendedoresSemContaAtiva.map(v=>v.id).sort(),[disabled.localId,ghost].sort());
+  assert.equal(data[1].vendedores.some(v=>v.id===deleted.localId),false);
+  const abrir=(vendedorId,equipeId)=>call("abrirCaixaOperacional",{vendedorId,equipeId,dataOperacional:isoDay,valorInicialCentavos:0},master.token);
+  for(const [vendedorId,equipeId] of [[ghost,norte],[disabled.localId,norte],[deleted.localId,sul]])
+    await assert.rejects(abrir(vendedorId,equipeId),status("FAILED_PRECONDITION"));
+  await Promise.all([abrir(a.localId,norte),abrir(b.localId,sul)]);
+  const caixas=await Promise.all([norte,sul].map(equipeId=>db.collection("caixas")
+    .where("clientePlataformaId","==",tenant).where("equipeId","==",equipeId).get()));
+  assert.deepEqual(caixas.map(x=>x.size),[1,1]);
+  assert.deepEqual(caixas.map(x=>x.docs[0].get("vendedorAuthUid")),[a.localId,b.localId]);
+  // O ingresso do gestor deve entrar no caixa certo e liberar venda com saldo suficiente.
+  const seller=await session(b), caixaId=caixas[1].docs[0].id;
+  assert.equal(seller.caixaId,caixaId);
+  const categoriaId="qa-ingresso-duas-equipes";
+  await doc("categoriasMovimentacao",categoriaId).set({clientePlataformaId:tenant,nome:"Ingresso QA",tipo:"INGRESSO",ativo:true,status:"ATIVO"});
+  const clienteId="qa-cliente-ingresso-sul";
+  await criarCliente(b.localId,sul,clienteId,"52998224725");
+  const pedido=venda(caixaId,clienteId);
+  await assert.rejects(call("registrarVendaOperacional",pedido,seller.token),status("FAILED_PRECONDITION"));
+  const ingresso={acaoMovimentacaoCaixa:"CRIAR",caixaId,tipoLancamento:"INGRESSO",valorCentavos:15000,
+    categoriaId,origemId:"qa-ingresso-duas-equipes",operacaoId:"qa-ingresso-duas-equipes"};
+  const creditado=await call("registrarVendaOperacional",ingresso,master.token);
+  assert.equal(creditado.saldoCaixaCentavos,15000);
+  const repetido=await call("registrarVendaOperacional",ingresso,master.token);
+  assert.equal(repetido.lancamentoId,creditado.lancamentoId);
+  assert.equal((await doc("caixas",caixaId).get()).get("saldoAtualCentavos"),15000);
+  assert.equal((await caixas[0].docs[0].ref.get()).get("saldoAtualCentavos"),0);
+  const recibo=(await doc("lancamentos_financeiros",creditado.lancamentoId).get()).data();
+  assert.equal(recibo.vendedorAuthUid,b.localId);
+  assert.equal(recibo.caixaId,caixaId);
+  const resumo=await call("conferirCaixaOperacional",{caixaId},seller.token);
+  assert.equal(resumo.caixaFinalEsperadoCentavos,15000);
+  assert.equal(resumo.totalIngressosCentavos,15000);
+  const resultado=await call("registrarVendaOperacional",pedido,seller.token);
+  assert.equal(resultado.saldoCaixaCentavos,5000);
+  assert.equal((await doc("caixas",caixaId).get()).get("saldoAtualCentavos"),5000);
+  const caixaNorte=caixas[0].docs[0].id, sellerNorte=await session(a);
+  const ingressoNorte={...ingresso,caixaId:caixaNorte,valorCentavos:20000,
+    origemId:"qa-ingresso-norte",operacaoId:"qa-ingresso-norte"};
+  const creditadoNorte=await call("registrarVendaOperacional",ingressoNorte,master.token);
+  assert.equal(creditadoNorte.saldoCaixaCentavos,20000);
+  assert.equal((await doc("caixas",caixaId).get()).get("saldoAtualCentavos"),5000);
+  assert.equal((await doc("lancamentos_financeiros",creditadoNorte.lancamentoId).get()).get("vendedorAuthUid"),a.localId);
+  const resumoNorte=await call("conferirCaixaOperacional",{caixaId:caixaNorte},sellerNorte.token);
+  assert.equal(resumoNorte.caixaFinalEsperadoCentavos,20000);
+  const clienteNorte="qa-cliente-ingresso-norte";
+  await criarCliente(a.localId,norte,clienteNorte,"39053344705");
+  const vendidoNorte=await call("registrarVendaOperacional",venda(caixaNorte,clienteNorte),sellerNorte.token);
+  assert.equal(vendidoNorte.saldoCaixaCentavos,10000);
+  assert.equal((await doc("caixas",caixaId).get()).get("saldoAtualCentavos"),5000);
+});

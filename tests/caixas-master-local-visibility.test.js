@@ -557,7 +557,7 @@ test("M12: abertura em lote informa a jornada anterior e libera a nova data apó
   caixaAnterior={...caixaAnterior,status:"FECHADO"};
   assert.equal((await abrir()).abertos,1);
   assert.equal(aberturas[0].dataOperacional,novaData);
-  assert.match(confirmacoes[0],/Norte · 25\/11\/2026/);
+  assert.match(confirmacoes[0],/Norte · 25\/11\/2026 — Vendedor/);
 });
 
 test("Caixas incorpora fechamento vindo de outra sessão depois do snapshot confirmado",()=>{

@@ -402,3 +402,30 @@ test("diagnóstico distingue valor informado de zero e de fechamento que não ex
   assert.match(html, /Registro de fechamento não encontrado/);
   assert.doesNotMatch(html, /class="unified-badge ok">Conferido/);
 });
+
+test("gaveta de ingresso identifica a equipe de cada caixa e não oferece registros excluídos ou inativos",async()=>{
+ const vm=require("node:vm");
+ let html="",notices=[],calls=[];
+ const fields={finMovCaixa:{value:"inativo"},finMovTipo:{value:"INGRESSO"},finMovCategoria:{value:"cat"},finMovValor:{value:"30"},finMovObservacao:{value:""}};
+ const document={getElementById:id=>fields[id]||null,addEventListener(){}};
+ const window={document,IntegroModuloUtils:{access:()=>({perfil:"master_local"}),tenant:()=>"a",user:()=>({authUid:"gestor"}),
+   upper:v=>String(v||"").toUpperCase(),esc:v=>String(v??""),notify:(message)=>notices.push(message),
+   openDrawer:(_title,_sub,body)=>{html=body;},closeDrawer(){}},
+   IntegroFinanceiroOperacional:{criarLancamentoFinanceiroTransacional:async p=>{calls.push(p);return {ok:true};}}};
+ vm.runInNewContext(financeiroUnificado,{window,document,console,setTimeout:()=>0});
+ const ui=window.IntegroFinanceiroUnificado;
+ ui.state.teams=[{id:"n",nome:"Norte"},{id:"s",nome:"Sul"}];
+ ui.state.boxes=[
+  {id:"caixa-n",equipeId:"n",vendedorNome:"Vendedor 1",status:"ABERTO",ativo:true,dataOperacional:"2026-12-22"},
+  {id:"caixa-s",equipeId:"s",vendedorNome:"Vendedor 2",status:"REABERTO",ativo:true,dataOperacional:"2026-12-22"},
+  {id:"inativo",equipeId:"n",vendedorNome:"Vendedor inativo",status:"ABERTO",ativo:false},
+  {id:"excluido",equipeId:"s",vendedorNome:"Vendedor excluído",status:"ABERTO",excluido:true}];
+ ui.state.categories=[{id:"cat",nome:"Caixa",tipo:"INGRESSO",ativo:true}];
+ ui.openNewMovement();
+ assert.match(html,/Norte • Vendedor 1 • 2026-12-22 • ABERTO/);
+ assert.match(html,/Sul • Vendedor 2 • 2026-12-22 • REABERTO/);
+ assert.doesNotMatch(html,/value="inativo"|value="excluido"/);
+ await ui.saveMovement();
+ assert.equal(calls.length,0);
+ assert.match(notices.at(-1),/caixa precisa estar ativo/);
+});

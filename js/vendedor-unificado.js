@@ -2040,9 +2040,22 @@
     return window.IntegroVendedorOperacao?.montarCarteira?.({ clientes: window.clientesCache, vendas: window.vendasCache, parcelas: window.parcelasCache, pagamentosHoje: window.pagamentosHojeCache, historico: window.historicoCobrancasCache, usuario: usuarioAtual || State.getUsuario?.(), hoje: dataCaixa() }).find(registro => texto(registro.vendaId) === texto(vendaId));
   }
 
+  function caixaPertenceSessaoVendedor(caixa, usuario, tenantId) {
+    if (!caixa || !tenantId || texto(caixa.clientePlataformaId || caixa.tenantId || caixa.empresaId) !== tenantId) return false;
+    if (!["ABERTO","REABERTO"].includes(texto(caixa.status || caixa.situacao || caixa.estado).toUpperCase()) ||
+        caixa.ativo === false || caixa.excluido === true) return false;
+    const uid=texto(window.firebase?.auth?.()?.currentUser?.uid || usuario.authUid || usuario.uid);
+    const owner=texto(caixa.vendedorAuthUid || caixa.vendedorUid);
+    if (!uid) return false;
+    if (owner) return owner === uid;
+    // Somente o vínculo de vendedor, nunca o usuário que abriu/criou o caixa.
+    return [caixa.vendedorId,caixa.usuarioId].filter(Boolean).some(id=>idsUsuario(usuario).has(String(id)));
+  }
+
   function caixaAberto() {
     const usuario = usuarioAtual || State.getUsuario?.() || {};
     const tenantId = texto(State.getTenantId?.() || usuario.clientePlataformaId || usuario.tenantId || usuario.empresaId);
+    const caixaSessao=texto(window.IntegroV27Session?.caixaId?.());
     const caixas = [...(State.getCaixas?.() || [])];
 
     if (window.caixaAtual) caixas.push(window.caixaAtual);
@@ -2057,15 +2070,10 @@
       if (id && !mapa.has(id)) mapa.set(id, { ...caixa, id });
     });
 
-    const candidatos = [...mapa.values()].filter(caixa => {
-      const status = texto(caixa.status || caixa.situacao || caixa.estado).toUpperCase();
-      const tenantCaixa = texto(caixa.clientePlataformaId || caixa.tenantId || caixa.empresaId);
-      return ["ABERTO", "REABERTO"].includes(status) &&
-        caixa.ativo !== false &&
-        caixa.excluido !== true &&
-        (!tenantCaixa || !tenantId || tenantCaixa === tenantId) &&
-        pertenceAoVendedor(caixa, usuario);
-    }).sort((a, b) => dataRegistro(b).localeCompare(dataRegistro(a)) || texto(b.id).localeCompare(texto(a.id)));
+    const candidatos = [...mapa.values()].filter(caixa =>
+      (!caixaSessao || texto(caixa.id)===caixaSessao) &&
+      caixaPertenceSessaoVendedor(caixa,usuario,tenantId)
+    ).sort((a, b) => dataRegistro(b).localeCompare(dataRegistro(a)) || texto(b.id).localeCompare(texto(a.id)));
 
     const caixa = candidatos[0] || null;
     if (caixa) {
@@ -2078,6 +2086,35 @@
   }
 
   async function garantirCaixaAberto() {
+    const usuario=usuarioAtual || State.getUsuario?.() || {};
+    const tenantId=texto(State.getTenantId?.() || usuario.clientePlataformaId);
+    const uid=texto(window.firebase?.auth?.()?.currentUser?.uid || usuario.authUid);
+    const sessao=texto(window.IntegroV27Session?.sessionId?.());
+    const caixaSessao=texto(window.IntegroV27Session?.caixaId?.());
+    if (caixaSessao) {
+      try {
+        const db=window.db || window.firebase?.firestore?.();
+        if(!db || !uid || !tenantId)return null;
+        const snap=await db.collection("caixas").doc(caixaSessao).get({source:"server"});
+        const mudou=texto(window.IntegroV27Session?.caixaId?.())!==caixaSessao ||
+          texto(window.IntegroV27Session?.sessionId?.())!==sessao ||
+          texto(window.firebase?.auth?.()?.currentUser?.uid || State.getUsuario?.()?.authUid)!==uid ||
+          texto(State.getTenantId?.() || State.getUsuario?.()?.clientePlataformaId)!==tenantId;
+        if(mudou || !snap.exists)return null;
+        const caixa={...snap.data(),id:snap.id};
+        if(!caixaPertenceSessaoVendedor(caixa,usuario,tenantId))return null;
+        const atuais=State.getCaixas?.()||[];
+        const confirmados=[caixa,...atuais.filter(c=>texto(c.id)!==caixaSessao)];
+        State.setCaixas?.(confirmados);
+        window.caixasCache=confirmados;
+        window.caixaAtual=caixa;
+        try{localStorage.setItem("caixaAtual",JSON.stringify(caixa));}catch(_){}
+        return caixa;
+      }catch(erro){
+        console.warn("[ÍNTEGRO VENDEDOR] Não foi possível confirmar o caixa atual no servidor.",erro?.message||erro);
+        return null;
+      }
+    }
     let caixa = caixaAberto();
     if (caixa) return caixa;
 
