@@ -101,3 +101,15 @@ test("progresso do loading nao retrocede de 92 porcento apos a troca de rota", (
   assert.equal(control.percentual(100), 100);
   assert.equal(typeof handlers.DOMContentLoaded, "function");
 });
+
+test("loading ocupa a altura dinâmica visível sem mínimo de 100vh", () => {
+  const style = read("css/integro-loading.css");
+  const bloco = style.match(/html body \.login-flow-loader,\s*html body \.integro-boot-loader \{([\s\S]*?)\}/)?.[1] || "";
+  assert.match(bloco, /height: 100vh !important;[\s\S]*height: 100dvh !important;/);
+  assert.match(bloco, /min-height: 0 !important;/);
+  assert.doesNotMatch(bloco, /min-height: 100vh/);
+  assert.match(bloco, /align-items: center !important;/);
+  assert.match(bloco, /justify-content: center !important;/);
+  for(const page of ["index","master-global","master-local","vendedor","financeiro","supervisor"])
+    assert.match(read(page+".html"), /css\/integro-loading\.css\?v=[^"]+&viewport=20261222/);
+});

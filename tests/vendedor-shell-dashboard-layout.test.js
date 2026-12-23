@@ -79,3 +79,18 @@ test("Vendedor: correção não modifica regras, cálculos ou shell de outros pe
   }
   assert.equal(nesting,0,"CSS precisa fechar todos os blocos");
 });
+
+test("dashboard mobile compacta os cinco KPIs, centraliza título e oculta somente o atalho redundante",()=>{
+  const pro=read("css/dashboard-vendedor-pro.css");
+  const visual=read("css/integro-visual.css");
+  const mobile=read("css/integro-mobile.css");
+  const compact=pro.slice(pro.indexOf("@media (max-width: 699px) {"),pro.indexOf("@media (max-width: 360px) {"));
+  assert.match(compact,/grid-template-columns: repeat\(2,minmax\(0,1fr\)\) !important/);
+  assert.match(compact,/dashboard-seller-go\s*\{\s*display: none !important;/);
+  assert.match(compact,/dashboard-page-title h2\s*\{\s*text-align: center !important/);
+  assert.match(compact,/data-dashboard-card="gastos-hoje"\]\s*\{\s*grid-column: 1 \/ -1 !important/);
+  assert.match(pro,/padding-top: max\(8px, env\(safe-area-inset-top\)\) !important/);
+  assert.match(mobile,/Títulos de página mobile centralizados/);
+  assert.match(visual,/#sidebar\.sidebar\s*\{[\s\S]*?background: linear-gradient\(180deg,#11233c 0%,#0a182a 100%\)/);
+  assert.match(visual,/#vendasDiaSincronizacao\[hidden\]/);
+});

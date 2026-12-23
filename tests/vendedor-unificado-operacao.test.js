@@ -21,7 +21,10 @@ test("painel unificado carrega a operação específica do vendedor", () => {
   assert.match(master, /js\/vendedor-operacao\.js\?v=20261107-vendedor-icone-send2/);
   assert.match(master, /js\/vendedor-unificado\.js\?v=20261120-m06-global-header-fix5/);
   assert.match(master, /css\/vendedor-operacao\.css\?v=20261112-vendas-busca-instantanea-v1/);
-  assert.match(unificado, /Encontre o cliente e registre a baixa de hoje/);
+  assert.doesNotMatch(unificado, /Encontre o cliente e registre a baixa de hoje|Consulte as vendas de hoje ou crie uma nova/);
+  assert.match(unificado, /id="vendedorOperacaoSubtitulo" hidden/);
+  assert.match(unificado, /Não foi possível conferir o Firebase/);
+  assert.doesNotMatch(unificado, /Vendas conferidas no servidor às/);
   assert.match(unificado, /dataset\.modulo = "cobrancas"/);
 });
 
@@ -34,7 +37,8 @@ test("vendedor entra no dashboard e visualiza apenas visão geral", () => {
 
 test("operação abre cobranças por padrão e possui ferramentas solicitadas", () => {
   assert.match(unificado, /abrirOperacaoVendedor/);
-  assert.match(unificado, /abrirAba\("cobrancas"\)/);
+  assert.match(unificado, /function abrirOperacao\(itemMenu, aba = "cobrancas"\)/);
+  assert.match(unificado, /abrirAba\(aba\)/);
   assert.match(unificado, /buscaCobrancaInput/);
   assert.match(unificado, /toggleFiltrosCobrancasVendedor/);
   assert.match(unificado, /buscarCobrancasVendedor/);
@@ -535,6 +539,10 @@ test("resumo parcial do caixa permanece visível com visitas pendentes, mas fech
   assert.match(html, /5 de 7 visitas com baixa/);
   assert.match(html, /value="71"/);
   assert.match(html, /Conciliação automática/);
+  const compacto = htmlResumo(snapshot, {}, true);
+  assert.doesNotMatch(compacto, /Conciliação automática|Consulte os valores atualizados|Dados oficiais do Firebase|Valores confirmados pelo servidor/);
+  assert.match(compacto, /Consulta liberada — fechamento ainda bloqueado/);
+  assert.match(compacto, /integroFechamentoValorInformado/);
   assert.match(html, /Conferência final/);
   assert.match(html, /Consulta liberada — fechamento ainda bloqueado/);
   assert.match(html, /2 visita\(s\) ainda sem baixa/);

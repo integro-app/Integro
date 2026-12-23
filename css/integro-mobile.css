@@ -1885,3 +1885,27 @@ body[data-integro-page] [class*="table-container"] {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Títulos de página mobile centralizados; ações continuam visíveis abaixo
+   quando não cabem, e cabeçalhos de gavetas/diálogos permanecem intactos. */
+@media (max-width: 980px) {
+  body[data-integro-page].integro-mobile-app-mode .screen.active > :is(.section-header,.page-header,.vendedor-operacao-header),
+  body[data-integro-page].integro-mobile-app-mode .screen.active > :is(.section-card,.panel,.card,.vendedor-operacao-unificada,.vendedor-clientes-gestao) > :is(.section-header,.page-header,.vendedor-operacao-header) {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    align-items: center !important;
+  }
+  body[data-integro-page].integro-mobile-app-mode .screen.active > :is(.section-header,.page-header,.vendedor-operacao-header) > :is(h1,h2,div:has(> h1),div:has(> h2)),
+  body[data-integro-page].integro-mobile-app-mode .screen.active > :is(.section-card,.panel,.card,.vendedor-operacao-unificada,.vendedor-clientes-gestao) > :is(.section-header,.page-header,.vendedor-operacao-header) > :is(h1,h2,div:has(> h1),div:has(> h2)) {
+    flex-basis: 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    text-align: center !important;
+    align-items: center !important;
+  }
+  body[data-integro-page].integro-mobile-app-mode .screen.active > :is(.section-header,.page-header,.vendedor-operacao-header) h2,
+  body[data-integro-page].integro-mobile-app-mode .screen.active > :is(.section-card,.panel,.card,.vendedor-operacao-unificada,.vendedor-clientes-gestao) > :is(.section-header,.page-header,.vendedor-operacao-header) h2 {
+    text-align: center !important;
+    overflow-wrap: anywhere !important;
+  }
+}

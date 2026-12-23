@@ -42,6 +42,7 @@
     indicacoes: "clientes", adicionarCliente: "clientes", recuperacaoCredito: "clientes"
   });
 
+  const ORDEM_VENDEDOR = Object.freeze(["chatInterno","dashboard","operacao","movimentacoes","minhaConta","sair"]);
   const ORDEM_MASTER_LOCAL = Object.freeze(["chatInterno","dashboard","operacao","clientes","movimentacoes","financeiro","auditoria","configuracoes","sair"]);
   let usuarioAtual = null;
   let navegacaoAtual = 0;
@@ -66,6 +67,7 @@
   }
 
   function moduloPai(id) {
+    if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "vendedor" && ["clientes","adicionarCliente","indicacoes","captacao"].includes(id)) return "operacao";
     if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "master_local") {
       if (id === "minhaConta") return "configuracoes";
       if (id === "captacao") return "clientes";
@@ -93,6 +95,8 @@
     if (item.id === "conciliacao") return perfil(usuario) === "master_local";
     const perfilAtual = perfil(usuario);
     if (perfilAtual === "vendedor" && item.id === "caixas") return false;
+    if (perfilAtual === "vendedor" && item.id === "operacao")
+      return ["operacao.ver","operacao.cobrancas","operacao.vendas","cobrancas.ver","vendas.ver","clientes.ver"].some(chave=>pode(usuario,chave));
     if (item.id === "movimentacoes") {
       if (perfilAtual === "vendedor") {
         return ["financeiro.movimentacoes", "solicitacoes.criar", "caixa.ver_proprio", "caixas.ver"]
@@ -271,23 +275,14 @@
     const host = garantirHost();
     if (!host || !usuarioAtual) return false;
     const perfilAtual = perfil(usuarioAtual);
-    const ordem = perfilAtual === "master_local" ? ORDEM_MASTER_LOCAL.map(itemPorId) : CATALOGO;
+    const ordem = perfilAtual === "master_local" ? ORDEM_MASTER_LOCAL.map(itemPorId) :
+      perfilAtual === "vendedor" ? ORDEM_VENDEDOR.map(itemPorId) : CATALOGO;
     const itens = ordem.filter(item => item.id !== "notificacoes" && permitido(usuarioAtual, item));
     // O supervisor pode gerir os caixas da própria equipe sem acesso a Vendas.
     // Exponha a rota já permitida diretamente quando a categoria não existe.
     const caixas = itemPorId("caixas");
     if (perfilAtual === "supervisor" && !itens.some(item => item.id === "operacao") && permitido(usuarioAtual, caixas)) {
       itens.unshift(caixas);
-    }
-    // Apenas no vendedor, Dashboard vem antes de Operação. Mantém os demais
-    // perfis, permissões e ações do menu na ordem já homologada.
-    if (perfilAtual === "vendedor") {
-      const indiceDashboard = itens.findIndex(item => item.id === "dashboard");
-      const indiceOperacao = itens.findIndex(item => item.id === "operacao");
-      if (indiceDashboard >= 0 && indiceOperacao >= 0 && indiceDashboard > indiceOperacao) {
-        const [dashboard] = itens.splice(indiceDashboard, 1);
-        itens.splice(indiceOperacao, 0, dashboard);
-      }
     }
     // A validação de acesso pode disparar várias renderizações com o mesmo menu.
     // Reaproveitar os nós mantém foco, grupos expandidos e badges atuais no desktop/mobile.

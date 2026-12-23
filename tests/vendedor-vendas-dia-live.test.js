@@ -128,7 +128,7 @@ test("Vendas usa pesquisa dinâmica e apenas Filtros, sem botão Buscar gerado n
   const toolbar=source.split('class="vendedor-operacao-barra vendedor-vendas-barra">')[1].split("</div>")[0];
   assert.match(toolbar,/oninput="renderVendasDia\(\)"/);
   assert.doesNotMatch(toolbar,/vendedor-buscar-btn|buscarVendasVendedor/);
-  assert.match(drawer,/if\(!isSalesQuery\)bar\.append\(submit\)/);
+  assert.match(drawer,/if\(!isDynamicQuery\)bar\.append\(submit\)/);
   assert.match(drawer,/input\.addEventListener\('input',pesquisaInstantanea\)/);
   assert.match(drawer,/original\.dispatchEvent\(new Event\('input'/);
   assert.match(css,/grid-template-columns: minmax\(0, 1fr\) 42px !important/);

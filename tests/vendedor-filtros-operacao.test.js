@@ -148,7 +148,7 @@ test("Vendas mantém busca visível e Nova venda no canto inferior direito", () 
   assert.match(sales, /id="btnNovaVendaOperacao"[\s\S]*onclick="abrirListaNovaVendaVendedor\(\)"/);
   assert.match(drawer, /if\(first\.id==='filtrosVendasVendedor'\)/);
   assert.match(drawer, /toolbar\?\.querySelector\('label\[for="buscaVendaVendedorInput"\]'\)/);
-  assert.match(drawer, /if\(!isSalesQuery\)bar\.append\(submit\)/);
+  assert.match(drawer, /if\(!isDynamicQuery\)bar\.append\(submit\)/);
   assert.match(drawer, /input\.addEventListener\('input',pesquisaInstantanea\)/);
   assert.match(drawer, /original\.dispatchEvent\(new Event\('input'/);
   assert.match(drawer, /\['filtrosCobrancasVendedor','filtrosVendasVendedor'\]\.includes/);
@@ -212,4 +212,17 @@ test("busca de Cobranças aceita nome sem acento e telefone ou documento com ou 
     busca.value=termo;
     assert.deepEqual(Array.from(filtrar([atual])),[],termo);
   }
+});
+
+test("Cobranças combina texto instantâneo e filtros sem botão Buscar nem alterar posição da operação",()=>{
+  const cobrancas=trecho(vendedor,'        <div id="abaCobrancas"','        <div id="abaVendasDia"');
+  const toolbar=cobrancas.split('class="vendedor-operacao-barra"')[1]?.split('</div>')[0]||"";
+  assert.match(toolbar,/oninput="buscarCobrancasVendedor\(\)"/);
+  assert.doesNotMatch(toolbar,/vendedor-buscar-btn|aria-label="Buscar cobranças"/);
+  assert.match(cobrancas,/Aplicar filtros/);
+  assert.match(drawer,/isDynamicQuery=isSalesQuery\|\|isCollectionQuery/);
+  assert.match(drawer,/if\(!isDynamicQuery\)bar\.append\(submit\)/);
+  assert.match(drawer,/input\.addEventListener\('input',pesquisaInstantanea\)/);
+  assert.match(css,/#abaCobrancas \.ig-querybar\s*\{\s*grid-template-columns: minmax\(0,1fr\) 44px !important/);
+  assert.match(read("css/integro-visual.css"),/A área de Operação do vendedor não muda de posição entre abas/);
 });

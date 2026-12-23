@@ -311,3 +311,104 @@ html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #c
 html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-contador {
   display: none !important;
 }
+
+/* Menu mobile de referência do vendedor, também no Master Local.
+   Mantém os grupos autorizados, o sino e o controlador de abertura existentes. */
+@media (max-width: 980px) {
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar.sidebar {
+    width: min(88vw,310px) !important;
+    max-width: min(88vw,310px) !important;
+    background: linear-gradient(180deg,#11233c 0%,#0a182a 100%) !important;
+    border-right: 1px solid rgba(170,193,220,.15) !important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar #integroSidebarMenu {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 12px 14px 22px !important;
+    gap: 4px !important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar #integroSidebarMenu > button.menu-item {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-height: 46px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    padding: 10px 13px !important;
+    border-radius: 12px !important;
+    text-align: left !important;
+    font-size: 14px !important;
+    font-weight: 650 !important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar #integroSidebarMenu > button.menu-item[hidden],
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar #integroSidebarMenu > button.menu-item[aria-hidden="true"] {
+    display: none !important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar #integroSidebarMenu > button.menu-item.active {
+    background: linear-gradient(135deg,#193552,#112840) !important;
+    border-color: rgba(166,192,225,.18) !important;
+    box-shadow: inset 3px 0 #ffab58 !important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar #integroSidebarMenu .menu-icon {
+    width: 23px !important;
+    max-width: 23px !important;
+    flex: 0 0 23px !important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar #integroSidebarMenu .iv-nav-child {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode #sidebar .user-card {
+    background: rgba(255,255,255,.045) !important;
+    border: 1px solid rgba(166,192,225,.18) !important;
+    border-radius: 15px !important;
+  }
+}
+html body[data-integro-page="master-local"].perfil-vendedor #sidebar #integroSidebarMenu > button[data-modulo="chatInterno"] {
+  border: 1px solid #ff963f67 !important;
+  background: #ff963f1b !important;
+  color: #ffe7cf !important;
+  margin-block-end: 8px !important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #sidebar #integroSidebarMenu > button[data-modulo="chatInterno"] .menu-icon {
+  color: #ffad69 !important;
+}
+
+/* Só reservar espaço no painel para informações que realmente existem. */
+html body[data-integro-page] #vendedorOperacaoSubtitulo[hidden],
+html body[data-integro-page] #vendedorOperacaoSubtitulo:empty,
+html body[data-integro-page] #vendasDiaSincronizacao[hidden],
+html body[data-integro-page] #vendasDiaSincronizacao:empty {
+  display: none !important;
+}
+
+/* A área de Operação do vendedor não muda de posição entre abas. */
+@media (max-width: 760px) {
+  html body[data-integro-page="master-local"].perfil-vendedor.integro-mobile-app-mode:has(#cobrancas.screen.active) .layout > main.main {
+    padding-top: max(8px,env(safe-area-inset-top)) !important;
+  }
+  html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-unificada {
+    margin: 0 !important;
+    padding-top: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+  html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-header {
+    box-sizing: border-box !important;
+    min-height: 42px !important;
+    height: 42px !important;
+    margin: 0 0 8px !important;
+    padding: 0 52px !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+  html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-header > div {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #vendedorOperacaoTitulo {
+    text-align: center !important;
+  }
+}

@@ -406,51 +406,108 @@ html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-day-no-mo
 }
 @media (max-width: 699px) {
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-page-header {
-    min-height: 36px !important;
-    margin-top: 0 !important;
-    margin-bottom: 11px !important;
-    padding: 0 !important;
+    min-height: 44px !important;
+    margin: 0 0 8px !important;
+    padding: 0 48px !important;
     flex-direction: row !important;
+    justify-content: center !important;
     align-items: center !important;
-    gap: 8px;
+    gap: 0 !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-page-title {
+    width: 100%;
+    align-items: center !important;
+    text-align: center !important;
   }
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-page-title h2 {
-    font-size: clamp(20px, 5.8vw, 24px) !important;
+    text-align: center !important;
+    font-size: clamp(20px,5vw,23px) !important;
   }
+  /* Operação permanece disponível no menu lateral, sem ocupar o Dashboard. */
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-seller-go {
-    position: static;
-    transform: none !important;
-    min-height: 36px;
-    width: auto;
-    max-width: none;
-    padding: 0 10px;
-    font-size: 11px;
-    flex-shrink: 0;
+    display: none !important;
   }
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary {
-    grid-template-columns: minmax(0,1fr) !important;
-    gap: 11px !important;
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    grid-auto-rows: minmax(104px,max-content) !important;
+    align-content: start !important;
+    gap: 8px !important;
+    margin: 0 0 12px !important;
   }
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary > .kpi-card,
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary > .kpi-card:nth-child(n+4) {
-    grid-column: 1 !important;
-    min-height: 152px !important;
+    grid-column: span 1 !important;
+    min-height: 104px !important;
     height: auto !important;
-    flex-direction: row !important;
-    padding: 16px !important;
-    gap: 12px !important;
-    border-radius: 16px !important;
+    flex-direction: column !important;
+    padding: 10px 11px !important;
+    gap: 4px !important;
+    border-radius: 13px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary > .kpi-card[data-dashboard-card="gastos-hoje"] {
+    grid-column: 1 / -1 !important;
   }
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-icon {
-    width: 42px !important;
-    height: 42px !important;
-    flex-basis: 42px !important;
+    position: absolute !important;
+    inset: 8px 8px auto auto !important;
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    flex-basis: 26px !important;
+    border-radius: 8px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-icon .material-symbols-rounded {
+    font-size: 17px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-label {
+    padding-inline-end: 26px !important;
+    margin: 0 0 4px !important;
+    min-height: 25px;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    letter-spacing: .2px !important;
+    overflow-wrap: anywhere !important;
   }
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-value {
-    font-size: clamp(22px, 6.6vw, 28px) !important;
+    font-size: clamp(17px,4.7vw,22px) !important;
+    letter-spacing: -.5px !important;
+    line-height: 1.15 !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary :is(.kpi-sub,.kpi-trend,.progress-head) {
+    margin-top: 5px !important;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-trend {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 3px !important;
   }
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-breakdown {
-    gap: 6px;
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    gap: 4px !important;
+    margin-top: 5px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-breakdown span {
+    padding: 4px !important;
+    border-radius: 5px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-breakdown small,
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-breakdown strong {
+    font-size: 9px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-progress {
+    margin-top: 5px !important;
+    width: 100% !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .progress-bar {
+    height: 5px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-sparkline {
+    display: none !important; /* decorativo; os valores e os detalhes seguem disponíveis */
   }
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-evolution-panel {
     padding: 16px !important;
@@ -471,10 +528,20 @@ html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-day-no-mo
   }
 }
 @media (max-width: 360px) {
-  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-seller-go {
-    padding: 0 8px;
-    gap: 4px;
-    font-size: 10px;
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary {
+    grid-auto-rows: minmax(88px,max-content) !important;
+    gap: 5px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary > .kpi-card {
+    min-height: 88px !important;
+    padding: 6px 8px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-label {
+    min-height: 15px;
+    margin-bottom: 3px !important;
+  }
+  html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary .kpi-value {
+    font-size: 17px !important;
   }
   html body.perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-day-breakdown {
     grid-template-columns: 1fr;
@@ -509,4 +576,12 @@ html body.perfil-vendedor .seller-duplicate-notification-bell {
 html body.perfil-vendedor main.main :is(header, .topbar, .top-actions)
   button:is([aria-label*="notifica" i], [title*="notifica" i]) {
   display: none !important;
+}
+
+
+@media (max-width: 699px) {
+  /* Título na mesma linha visual do botão do menu, sem o vazio de 76px. */
+  html body[data-integro-page="master-local"].perfil-vendedor:has(#dashboard.screen.active) .layout > main.main {
+    padding-top: max(8px, env(safe-area-inset-top)) !important;
+  }
 }

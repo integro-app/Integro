@@ -1928,3 +1928,27 @@ html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .v
   font-weight: 500 !important;
   line-height: 1.45 !important;
 }
+
+/* Consulta de Cobranças igual à de Vendas: texto dinâmico e um único botão de filtros. */
+html body[data-integro-page] #abaCobrancas > .vendedor-operacao-barra,
+html body[data-integro-page] #abaCobrancas .ig-querybar {
+  grid-template-columns: minmax(0,1fr) auto !important;
+}
+html body[data-integro-page] #abaCobrancas .vendedor-operacao-barra > .vendedor-filtro-btn {
+  grid-column: 2 !important;
+}
+@media (max-width: 760px) {
+  html body[data-integro-page] #abaCobrancas > .vendedor-operacao-barra,
+  html body[data-integro-page] #abaCobrancas .ig-querybar {
+    grid-template-columns: minmax(0,1fr) 44px !important;
+  }
+}
+
+html body[data-integro-page] #abaFechamentoCaixa .integro-fechamento-origem[hidden] {
+  display: none !important;
+}
+@media (max-width:760px) {
+  html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #abaFechamentoCaixa .integro-fechamento-body {
+    padding-top: 0 !important;
+  }
+}
