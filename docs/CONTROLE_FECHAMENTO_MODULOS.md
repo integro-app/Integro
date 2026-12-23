@@ -1,5 +1,12 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 22/12/2026 — Piloto: revogação do Atendimento (M01, em homologação)
+- Base publicada e confirmada: `c03ba8d1bc76b026ca3bda087272b73685b49cce` (PR #166). Auditoria e implantação de Functions/Hosting aprovadas.
+- Novo teste integrado: concessão e revogação pelo Master Global, sessão interna com token já emitido, fila vazia após revogação, bloqueio de cadastro/criação de Master Local/ativação, ausência de novos registros, nova autorização e trilha de auditoria. A empresa previamente ativada manteve seu acesso.
+- `npm run test:ciclo-operacional`: cinco cenários passaram em Auth/Firestore fictícios, inclusive operação integral após revogação. Nenhuma alteração de regra de negócio, interface, dados reais ou serviços pagos.
+- M01 continua em homologação: aceite em aparelhos físicos, piloto acompanhado, backup/restauração de produção e monetização permanecem pendentes. O teste adicional será integrado ao CI após revisão.
+
+
 **Criado em:** 06/11/2026  
 **Referência funcional obrigatória:** [ESPECIFICACAO_MESTRA_INTEGRO.md](ESPECIFICACAO_MESTRA_INTEGRO.md)  
 **Propósito:** conduzir o projeto por **um tópico ativo de cada vez**; não sair do tópico sem 100% de aceite verificável.
