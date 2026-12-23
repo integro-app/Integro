@@ -136,7 +136,10 @@
     const teamId=String(box.equipeId||"");
     const team=state.teams.find(item=>String(item.id||item.docId)===teamId);
     const nomeEquipe=team?.nome||team?.nomeEquipe||box.equipeNome||"Equipe não identificada";
-    return [nomeEquipe,box.vendedorNome||box.nomeVendedor||box.vendedorId||"Vendedor não identificado",
+    const owner=String(box.vendedorAuthUid||box.vendedorUid||box.vendedorId||"");
+    const canonical=state.users.find(user=>String(user.authUid||user.uid||user.id)===owner);
+    const vendedor=canonical?.nome||canonical?.nomeCompleto||box.vendedorNome||box.nomeVendedor||owner||"Vendedor não identificado";
+    return [nomeEquipe,vendedor,
       box.dataOperacional||box.data||"-",box.status||""].join(" • ");
   }
 
@@ -298,17 +301,21 @@
     document.querySelectorAll("[data-fin-view]").forEach(view => { if (!view.hidden) view.innerHTML = `<div class="unified-empty"><div><span class="material-symbols-rounded">error</span><strong>Financeiro indisponível</strong><p>${U().esc(message)}</p></div></div>`; });
   }
 
-  function realtimeEntryImpact(item = {}) {
+  function realtimeEntryImpact(item = {}, byId) {
     const status = U().upper(item.statusLancamento || "CONFIRMADO");
-    if (["PENDENTE", "CANCELADO", "ESTORNADO"].includes(status)) return 0;
+    if (item.excluido===true || ["PENDENTE", "CANCELADO", "ESTORNADO"].includes(status)) return 0;
+    // Mesmo critério do ledger oficial: o original ESTORNADO já tem impacto zero.
+    if (U().upper(item.tipoLancamento)==="ESTORNO" &&
+        U().upper(byId?.get(String(item.reversaoDeId || ""))?.statusLancamento)==="ESTORNADO") return 0;
     const value = Math.abs(Math.round(Number(item.valorCentavos || 0)));
     return U().upper(item.natureza) === "CREDITO" ? value : -value;
   }
 
   function realtimeSummary(entries = []) {
     const summary = { totalCreditosCentavos: 0, totalDebitosCentavos: 0, saldoCentavos: 0, porTipo: {} };
+    const byId = new Map(entries.map(item => [String(item.id || item.lancamentoId || ""), item]));
     entries.forEach(item => {
-      const impact = realtimeEntryImpact(item);
+      const impact = realtimeEntryImpact(item, byId);
       if (!impact) return;
       const value = Math.abs(impact);
       const type = U().upper(item.tipoLancamento || "OUTRO");
@@ -709,11 +716,74 @@
       actions.push(`<button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openEditMovement('${U().esc(itemId)}')">Editar</button>`);
       actions.push(`<button class="danger-btn" type="button" onclick="IntegroFinanceiroUnificado.deleteMovement('${U().esc(itemId)}')">Excluir</button>`);
     }
+    if (correctionTargets(item).length) actions.push(`<button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.openCorrectDestination('${U().esc(itemId)}')">Corrigir caixa de destino</button>`);
     if (canReverse) actions.push(`<button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.reverse('${U().esc(itemId)}')">Estornar lançamento</button>`);
     const closedHint = canManageMovements() && !openBox && ["INGRESSO", "GASTO", "RETIRADA"].includes(type) && status === "CONFIRMADO"
       ? '<div class="unified-status show aviso" style="margin-top:14px">Reabra o caixa para editar ou excluir este lançamento. Em caixa fechado, utilize estorno ou regularização.</div>'
       : "";
     U().openDrawer(item.tipoLancamento || "Lançamento", itemId || "", `${U().detailsHtml(item)}${closedHint}${actions.length ? `<div class="drawer-actions">${actions.join("")}</div>` : ""}`);
+  }
+
+  function correctionBalance(box) {
+    return Number.isSafeInteger(box?.saldoAtualCentavos) ? box.saldoAtualCentavos : null;
+  }
+  function correctionTargets(item) {
+    if (!item || U().access().perfil !== "master_local" ||
+        U().upper(item.tipoLancamento) !== "INGRESSO" || U().upper(item.natureza) !== "CREDITO" ||
+        U().upper(item.origem) !== "INGRESSO" || U().upper(item.criadoPorCargo) !== "MASTER_LOCAL" ||
+        U().upper(item.statusLancamento) !== "CONFIRMADO" || item.metadados?.solicitacaoId ||
+        item.solicitacaoId || item.estornoId || item.correcaoDestinoId ||
+        !Number.isSafeInteger(item.valorCentavos) || item.valorCentavos <= 0) return [];
+    const boxes = openBoxes(), origin = boxes.find(b => String(b.id) === String(item.caixaId));
+    const owner = b => String(b.vendedorAuthUid || b.vendedorUid || b.vendedorId || "");
+    const day = b => String(b.dataOperacional || b.dataCaixa || "");
+    if (!origin || correctionBalance(origin) === null || correctionBalance(origin) < item.valorCentavos ||
+        day(origin) !== String(item.dataOperacional) || !owner(origin)) return [];
+    return boxes.filter(b => String(b.id) !== String(origin.id) && String(b.clientePlataformaId) === String(U().tenant()) &&
+      owner(b) && owner(b) !== owner(origin) && day(b) === day(origin) && correctionBalance(b) !== null);
+  }
+
+  function openCorrectDestination(id) {
+    const item = entryById(id), targets = correctionTargets(item);
+    if (!targets.length) return U().notify("Não há outro caixa aberto na mesma data para corrigir este ingresso.", "err");
+    const origin = state.boxes.find(b => String(b.id) === String(item.caixaId));
+    U().openDrawer("Corrigir caixa de destino", U().moneyCents(item.valorCentavos),
+      `<div class="unified-status show aviso">O ingresso original será estornado e creditado no caixa correto, sem novo aporte.</div>
+      <div class="unified-filterbar" style="display:grid;grid-template-columns:1fr;gap:12px">
+        <label>Caixa de origem<strong>${U().esc(movementBoxLabel(origin))}</strong></label>
+        <label>Caixa correto<select id="finCorrectBox" onchange="IntegroFinanceiroUnificado.previewDestination('${U().esc(id)}')"><option value="">Selecione o vendedor</option>${targets.map(b => `<option value="${U().esc(b.id)}">${U().esc(movementBoxLabel(b))}</option>`).join("")}</select></label>
+        <label>Motivo da correção<textarea id="finCorrectReason" rows="3" maxlength="500" placeholder="Informe por que o ingresso foi lançado no caixa errado"></textarea></label>
+        <p id="finCorrectPreview" role="status">Escolha o caixa correto para conferir os saldos.</p>
+        <label><input type="checkbox" id="finCorrectConfirm"> Confirmo a correção integral deste ingresso, sem registrar dinheiro novo.</label>
+      </div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openEntry('${U().esc(id)}')">Voltar</button><button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.correctDestination('${U().esc(id)}')">Confirmar correção</button></div>`);
+  }
+
+  function previewDestination(id) {
+    const item = entryById(id), origin = item && state.boxes.find(b => String(b.id) === String(item.caixaId));
+    const target = correctionTargets(item).find(b => String(b.id) === document.getElementById("finCorrectBox")?.value);
+    const preview = document.getElementById("finCorrectPreview"), confirm = document.getElementById("finCorrectConfirm");
+    if (confirm) confirm.checked = false;
+    if (preview) preview.textContent = target ?
+      `${movementBoxLabel(origin)}: ${U().moneyCents(correctionBalance(origin))} → ${U().moneyCents(correctionBalance(origin)-item.valorCentavos)}. ${movementBoxLabel(target)}: ${U().moneyCents(correctionBalance(target))} → ${U().moneyCents(correctionBalance(target)+item.valorCentavos)}.` :
+      "Escolha o caixa correto para conferir os saldos.";
+  }
+
+  async function correctDestination(id) {
+    const item = entryById(id), origin = item && state.boxes.find(b => String(b.id) === String(item.caixaId));
+    const target = correctionTargets(item).find(b => String(b.id) === document.getElementById("finCorrectBox")?.value);
+    const motivo = String(document.getElementById("finCorrectReason")?.value || "").trim(), lock = `correct:${id}`;
+    if (!item || !origin || !target || motivo.length < 5 || !document.getElementById("finCorrectConfirm")?.checked)
+      return U().notify("Selecione o caixa correto, informe o motivo e confirme os saldos.", "err");
+    if (state.locks.has(lock)) return;
+    state.locks.add(lock);
+    try {
+      await service().corrigirDestinoIngresso({lancamentoOriginalId:id,caixaDestinoId:target.id,valorCentavos:item.valorCentavos,motivo,
+        saldoOrigemEsperadoCentavos:correctionBalance(origin),saldoDestinoEsperadoCentavos:correctionBalance(target)});
+      global.IntegroDataRuntime?.invalidar?.("caixas");
+      global.IntegroDataRuntime?.invalidar?.("lancamentos_financeiros");
+      U().closeDrawer(); await load(); U().notify("Destino corrigido. Os dois caixas e a auditoria foram atualizados.", "ok");
+    } catch (error) { U().notify(error.message || "Não foi possível corrigir o destino. Atualize antes de repetir.", "err"); }
+    finally { state.locks.delete(lock); }
   }
 
   function updateMovementCategories() {
@@ -926,8 +996,9 @@
     }
     const header = ["data","tipo","natureza","origem","caixa","vendedor","valorCentavos","status"];
     // O relatório usa o resumo do período, não os filtros da aba Lançamentos.
-    const rows = state.entries.filter(item => item.excluido !== true && realtimeEntryImpact(item) !== 0)
-      .map(item => [item.dataOperacional || "", item.tipoLancamento || "", item.natureza || "", item.origemId || item.origem || "", item.caixaId || "", item.vendedorId || item.criadoPorId || "", Math.abs(realtimeEntryImpact(item)), item.statusLancamento || "CONFIRMADO"].map(value => `"${String(value).replace(/^[\s]*([=+@-])/u, "'$1").replace(/"/g, '""')}"`).join(";"));
+    const byId = new Map(state.entries.map(item => [String(item.id || item.lancamentoId || ""), item]));
+    const rows = state.entries.filter(item => item.excluido !== true && realtimeEntryImpact(item, byId) !== 0)
+      .map(item => [item.dataOperacional || "", item.tipoLancamento || "", item.natureza || "", item.origemId || item.origem || "", item.caixaId || "", item.vendedorId || item.criadoPorId || "", Math.abs(realtimeEntryImpact(item, byId)), item.statusLancamento || "CONFIRMADO"].map(value => `"${String(value).replace(/^[\s]*([=+@-])/u, "'$1").replace(/"/g, '""')}"`).join(";"));
     const blob = new Blob([[header.join(";"), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `integro-financeiro-${state.reportPeriod.start}-${state.reportPeriod.end}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     return true;
@@ -950,5 +1021,5 @@
   });
   document.addEventListener("DOMContentLoaded", () => setTimeout(() => activate(U()?.user?.()), 0));
 
-  global.IntegroFinanceiroUnificado = Object.freeze({ mount, load, applyRealtimeData, openTab, setPeriod, applyCustomPeriod, readFilters, clearFilters, setSort, loadMore, openEntry, openNewMovement, openEditMovement, updateMovementCategories, saveMovement, deleteMovement, reverse, openBox, regularize, exportCsv, renderApprovals, readApprovalFilters, clearApprovalFilters, openApproval, openApproveRequest, approveRequest, openRejectRequest, rejectRequest, get state() { return state; } });
+  global.IntegroFinanceiroUnificado = Object.freeze({ mount, load, applyRealtimeData, openTab, setPeriod, applyCustomPeriod, readFilters, clearFilters, setSort, loadMore, openEntry, openCorrectDestination, previewDestination, correctDestination, openNewMovement, openEditMovement, updateMovementCategories, saveMovement, deleteMovement, reverse, openBox, regularize, exportCsv, renderApprovals, readApprovalFilters, clearApprovalFilters, openApproval, openApproveRequest, approveRequest, openRejectRequest, rejectRequest, get state() { return state; } });
 })(window);
