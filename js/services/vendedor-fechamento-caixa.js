@@ -525,7 +525,7 @@
     return { podeFechar: motivos.length === 0, pendencias, motivos };
   }
 
-  function htmlResumo(snapshot, caixa) {
+  function htmlResumo(snapshot, caixa, inline = false) {
     const resumo = resumoOficial(snapshot, caixa);
     const situacao = impedimentosFechamento(snapshot, operacoesAindaSincronizando());
     const totalVisitas = Math.max(0, inteiro(snapshot.totalCobrancas));
@@ -564,12 +564,12 @@
         <p>Esses contratos permanecem no histórico financeiro. O gestor deve conciliar/migrar as fichas antigas antes de cobrar novamente. Eles não impedem o encerramento do caixa atual, pois não pertencem à rota operacional exibida.</p>
       </details>` : "";
     return `
-      <div class="integro-fechamento-head">
-        <div><span class="integro-fechamento-origem">Dados oficiais do Firebase · conferência sem fechar</span><h2>Conferência do caixa</h2><p>Consulte os valores atualizados, confira todas as visitas e confirme o dinheiro físico. Esta tela não encerra o caixa sem sua confirmação.</p></div>
+      ${inline ? '<span class="integro-fechamento-origem" role="status" hidden></span>' : `<div class="integro-fechamento-head">
+        <div><span class="integro-fechamento-origem">Dados oficiais do Firebase · conferência sem fechar</span><h2>Conferência do caixa</h2><p>Confira todas as visitas e confirme o dinheiro físico. Esta tela não encerra o caixa sem sua confirmação.</p></div>
         <button class="integro-fechamento-close" type="button" data-fechamento-cancelar aria-label="Fechar">×</button>
-      </div>
+      </div>`}
       <div class="integro-fechamento-body">
-        <div class="integro-fechamento-secao-cabeca"><h3>Movimentações do caixa</h3><small>Valores confirmados pelo servidor</small></div>
+        <div class="integro-fechamento-secao-cabeca"><h3>Movimentações do caixa</h3>${inline ? "" : "<small>Valores confirmados pelo servidor</small>"}</div>
         <div class="integro-fechamento-grid">
           <div class="integro-fechamento-card destaque"><small>Caixa atual</small><strong>${moedaCentavos(resumo.caixaAtualCentavos)}</strong></div>
           <div class="integro-fechamento-card"><small>Caixa inicial</small><strong>${moedaCentavos(resumo.caixaInicialCentavos)}</strong></div>
@@ -582,7 +582,7 @@
           <div class="integro-fechamento-card"><small>Carteira final</small><strong>${moedaCentavos(resumo.carteiraFinalCentavos)}</strong></div>
           <div class="integro-fechamento-card"><small>Recolhido</small><strong>${moedaCentavos(resumo.recolhimentosCentavos)}</strong></div>
         </div>
-        <div class="integro-fechamento-equacao"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span><p><strong>Conciliação automática:</strong> caixa inicial + recebimentos + ingressos − vendas − gastos − retiradas − recolhimentos, considerando os ajustes oficiais. O valor esperado acima é calculado pelo servidor.</p></div>
+        ${inline ? "" : `<div class="integro-fechamento-equacao"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span><p><strong>Conciliação automática:</strong> caixa inicial + recebimentos + ingressos − vendas − gastos − retiradas − recolhimentos, considerando os ajustes oficiais. O valor esperado acima é calculado pelo servidor.</p></div>`}
         <div class="integro-fechamento-visitas" aria-label="Resumo das visitas">
           <div class="integro-fechamento-secao-cabeca"><h3>Visitas e baixas</h3><small>Controle de produtividade</small></div>
           <div class="integro-fechamento-progresso"><div><strong>${visitadas} de ${totalVisitas} visitas com baixa</strong><span>${progressoPercentual}%</span></div><progress max="100" value="${progressoPercentual}" aria-label="Progresso das visitas com baixa"></progress></div>
@@ -763,13 +763,14 @@
     const anterior = dialog.querySelector?.("#integroFechamentoValorInformado");
     const valorDigitado = anterior?.value || "";
     const mantinhaFoco = global.document?.activeElement === anterior;
-    dialog.innerHTML = htmlResumo(snapshot, caixa);
+    dialog.innerHTML = htmlResumo(snapshot, caixa, inline);
     const informativo = dialog.querySelector(".integro-fechamento-origem");
     const compartilhado = obterResumoCompartilhado(caixa);
     if (informativo && compartilhado) {
+      informativo.hidden = inline && !compartilhado.desatualizado;
       informativo.textContent = compartilhado.desatualizado
-        ? "Última conferência do Firebase · atualizando movimentações…"
-        : "Dados conferidos no Firebase · " + new Date(compartilhado.confirmadoEm)
+        ? "Atualizando movimentações…"
+        : inline ? "" : "Dados conferidos no Firebase · " + new Date(compartilhado.confirmadoEm)
           .toLocaleTimeString("pt-BR", { timeZone:"America/Sao_Paulo", hour:"2-digit", minute:"2-digit" });
     }
     const input = dialog.querySelector("#integroFechamentoValorInformado");
@@ -994,7 +995,7 @@
         const resumo = obterResumoCompartilhado();
         if (resumo) atualizarConferencia(dialog, resumo.snapshot);
         const origem = dialog.querySelector(".integro-fechamento-origem");
-        if (origem) origem.textContent = "Última conferência do Firebase · atualizando movimentações…";
+        if (origem) { origem.textContent = "Atualizando movimentações…"; origem.hidden = false; }
       }
     });
     instalarObserverBotao();

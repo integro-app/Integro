@@ -29,8 +29,21 @@
       const ids=[['caixas','Caixas','account_balance_wallet'],['operacao','Vendas','shopping_cart'],['aprovacoesFinanceiro','Aprovações','task_alt'],['supervisao','Gestão de equipes','groups']];
       const active=document.querySelector('main .screen.active')?.id||'';
       document.querySelectorAll('.integro-horizontal-module-nav[data-nav-unified="operacao"]').forEach(b=>{if(!b.classList.contains('iv-in-sidebar'))b.classList.add('iv-in-sidebar');});
-      // Vendedor: Operação é item único; Cobranças/Vendas ficam nas abas da tela.
-      if(seller())return [];
+      // Vendedor: a categoria dá acesso às três áreas já autorizadas, sem ampliar permissão.
+      if(seller()){
+        const can=chaves=>chaves.some(chave=>global.IntegroAcesso?.pode?.(user(),chave,{})===true);
+        const items=[];
+        if(permitted('clientes'))items.push({key:'operacao:clientes',label:'Clientes',icon:'groups',
+          active:['clientes','adicionarCliente','indicacoes','captacao'].includes(active),run:()=>navigation().abrirPorId('clientes')});
+        const naOperacao=['cobrancas','vendas','operacao'].includes(active);
+        if(can(['operacao.cobrancas','cobrancas.ver']))items.push({key:'operacao:cobrancas',label:'Cobranças',icon:'payments',
+          active:naOperacao&&document.getElementById('tabCobrancasBtn')?.classList.contains('active')===true,
+          run:()=>global.abrirOperacaoVendedor?.(null,'cobrancas')});
+        if(can(['operacao.vendas','vendas.ver']))items.push({key:'operacao:vendas',label:'Vendas',icon:'shopping_cart',
+          active:naOperacao&&document.getElementById('tabVendasDiaBtn')?.classList.contains('active')===true,
+          run:()=>global.abrirOperacaoVendedor?.(null,'vendas')});
+        return items;
+      }
       const items = ids.filter(([id])=>permitted(id)).map(([id,name,icon])=>({key:id,label:name,icon,active:id===(['vendas','cobrancas'].includes(active)?'operacao':active),run:()=>navigation().abrirPorId(id)}));
       if(global.IntegroAcesso?.pode?.(user(),'financeiro.ver',{})) items.push({key:'extrato-operacional',label:'Extrato operacional',icon:'receipt_long',active:active==='financeiroOperacional',run:()=>navigation().abrirFinanceiroOperacional('lancamentos',null,'operacao')});
       return items;
@@ -96,7 +109,7 @@
     host.querySelectorAll(':scope > [data-menu-unificado]').forEach(button=>{
       const parent=button.dataset.modulo,list=children(parent);
       let g=groups.get(parent);
-      if(list.length<2&&!(parent==='configuracoes'&&list.some(v=>v.key==='configuracoes:minhaConta'))){if(g){g.panel.remove();groups.delete(parent);button.classList.remove('integro-sidebar-group-trigger');button.removeAttribute('aria-expanded');button.removeAttribute('aria-controls');button.querySelector('.iv-category-arrow')?.remove();}return;}
+      if(list.length<2&&!(seller()&&parent==='operacao'&&list.length>0)&&!(parent==='configuracoes'&&list.some(v=>v.key==='configuracoes:minhaConta'))){if(g){g.panel.remove();groups.delete(parent);button.classList.remove('integro-sidebar-group-trigger');button.removeAttribute('aria-expanded');button.removeAttribute('aria-controls');button.querySelector('.iv-category-arrow')?.remove();}return;}
       if(!g){
         const panel=document.createElement('div');panel.id='iv-menu-'+parent;panel.className='iv-sidebar-children';panel.dataset.ivParent=parent;
         panel.setAttribute('aria-label',button.getAttribute('aria-label')||parent);

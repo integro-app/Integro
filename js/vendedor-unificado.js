@@ -299,7 +299,7 @@
     if (!forcar && Date.now() - ultimaConsultaVendasDiaEm < 5000) return;
     if (consultaVendasDiaPromessa) return consultaVendasDiaPromessa;
     const statusSync = window.document?.getElementById?.("vendasDiaSincronizacao");
-    if (statusSync) statusSync.textContent = "Conferindo vendas no Firebase…";
+    if (statusSync) { statusSync.hidden = false; statusSync.textContent = "Conferindo vendas no Firebase…"; }
     consultaVendasDiaPromessa = (async () => {
       try {
       const vendas = await svc.carregarVendasVendedor(State.getClientes?.() || [],
@@ -310,10 +310,14 @@
       ultimaConsultaVendasDiaEm = Date.now();
       if (abaAtual === "vendas") renderVendasDia();
       if (statusSync && escopo === escopoVendasDiaAtual()) {
-        statusSync.textContent = "Vendas conferidas no servidor às " + new Date().toLocaleTimeString("pt-BR", {timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"});
+        statusSync.textContent = "";
+        statusSync.hidden = true;
       }
       } catch (erro) {
-        if (statusSync && escopo === escopoVendasDiaAtual()) statusSync.textContent = "Não foi possível conferir o Firebase. Exibindo a última lista carregada.";
+        if (statusSync && escopo === escopoVendasDiaAtual()) {
+          statusSync.textContent = "Não foi possível conferir o Firebase. Exibindo a última lista carregada.";
+          statusSync.hidden = false;
+        }
         throw erro;
       }
     })();
@@ -943,17 +947,16 @@
             <button id="tabVendasDiaBtn" class="btn tab-operacao-clean" type="button" role="tab" aria-selected="false" aria-controls="abaVendasDia" tabindex="-1" onclick="abrirAbaVendasCobrancas('vendas')"><svg class="vendedor-operacao-aba-icone" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 12 9-9h7l2 2v7l-9 9-9-9Z"/><circle cx="16" cy="8" r="1"/></svg><span>Vendas</span></button>
             <button class="btn tab-operacao-clean vendedor-fechar-caixa-topo" id="btnFecharCaixaCobrancas" onclick="abrirAbaVendasCobrancas('fechamento')" type="button" role="tab" aria-selected="false" aria-controls="abaFechamentoCaixa" tabindex="-1"><svg class="vendedor-operacao-aba-icone" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h11v6H5zM4 11h14l2 6v3H3v-3l1-6Zm3 6h9"/><path d="M8 8h5"/></svg><span>Fechar caixa</span></button>
           </div>
-          <p id="vendedorOperacaoSubtitulo">Encontre o cliente e registre a baixa de hoje.</p>
+          <p id="vendedorOperacaoSubtitulo" hidden></p>
         </div>
 
         <div id="abaCobrancas" role="tabpanel" aria-labelledby="tabCobrancasBtn">
           <div class="vendedor-operacao-barra">
             <label class="vendedor-operacao-busca" for="buscaCobrancaInput">
               <span class="material-symbols-rounded">search</span>
-              <input id="buscaCobrancaInput" aria-label="Buscar cliente em cobranças" type="search" placeholder="Buscar por nome, apelido ou telefone" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarCobrancasVendedor()}">
+              <input id="buscaCobrancaInput" aria-label="Buscar cliente em cobranças" type="search" placeholder="Buscar por nome, apelido ou telefone" oninput="buscarCobrancasVendedor()" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarCobrancasVendedor()}">
             </label>
             <button class="ghost-btn vendedor-filtro-btn" type="button" aria-label="Filtros de cobranças" onclick="toggleFiltrosCobrancasVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
-            <button class="primary-btn vendedor-buscar-btn" type="button" aria-label="Buscar cobranças" onclick="buscarCobrancasVendedor()"><span class="material-symbols-rounded">search</span>Buscar</button>
           </div>
           <div id="filtrosCobrancasVendedor" class="vendedor-filtros-panel" hidden>
             <div class="vendedor-filtros-grid">
@@ -995,7 +998,7 @@
             <div class="vendedor-filtros-actions"><button class="ghost-btn" type="button" onclick="limparFiltrosVendasVendedor()">Limpar</button><button class="primary-btn" type="button" onclick="renderVendasDia()">Aplicar filtros</button></div>
           </div>
           <div id="contadorVendasDia" class="vendedor-operacao-contador" aria-live="polite"></div>
-          <div id="vendasDiaSincronizacao" class="vendedor-vendas-sync" role="status" aria-live="polite"></div>
+          <div id="vendasDiaSincronizacao" class="vendedor-vendas-sync" role="status" aria-live="polite" hidden></div>
           <div id="listaVendasDia" class="vendedor-vendas-dia"></div>
           <div class="vendedor-nova-venda-acoes">
             <button id="btnNovaVendaOperacao" class="primary-btn vendedor-nova-venda-btn" type="button" onclick="abrirListaNovaVendaVendedor()" aria-label="Criar nova venda"><span class="material-symbols-rounded" aria-hidden="true">add</span><span>Nova venda</span></button>
@@ -1023,7 +1026,7 @@
     if (!document.getElementById("integro-dashboard-vendedor-pro-script")) {
       const proScript = document.createElement("script");
       proScript.id = "integro-dashboard-vendedor-pro-script";
-      proScript.src = "js/dashboard-vendedor-pro.js?v=20261120-m06-referencia-aprovada4";
+      proScript.src = "js/dashboard-vendedor-pro.js?v=20261120-m06-referencia-aprovada4&compacto=20261222";
       proScript.async = true;
       document.head.appendChild(proScript);
     }
@@ -1360,12 +1363,13 @@
     const titulo = document.getElementById("vendedorOperacaoTitulo");
     const subtitulo = document.getElementById("vendedorOperacaoSubtitulo");
     if (titulo) titulo.textContent = abaAtual === "cobrancas" ? "Cobranças" : abaAtual === "vendas" ? "Vendas" : "Conferência do caixa";
-    if (subtitulo) subtitulo.textContent = abaAtual === "cobrancas" ? "Encontre o cliente e registre a baixa de hoje."
-      : abaAtual === "vendas" ? "Consulte as vendas de hoje ou crie uma nova."
-      : "Confira o saldo e os movimentos antes de encerrar o expediente.";
+    if (subtitulo) {
+      subtitulo.textContent = "";
+      subtitulo.hidden = !subtitulo.textContent;
+    }
     if (!abaAtual) {
       if (titulo) titulo.textContent = "Operação indisponível";
-      if (subtitulo) subtitulo.textContent = "Seu perfil não possui acesso a Cobranças ou Vendas.";
+      if (subtitulo) { subtitulo.textContent = "Seu perfil não possui acesso a Cobranças ou Vendas."; subtitulo.hidden = false; }
       return;
     }
     if (abaAtual === "cobrancas") {
@@ -3166,9 +3170,11 @@
       UIHelpers?.alerta?.("Decisão do lead registrada.");
     } finally { botao.disabled = false; }
   }
-  function abrirOperacao(itemMenu) {
+  function abrirOperacao(itemMenu, aba = "cobrancas") {
     window.trocarTela?.("cobrancas", itemMenu);
-    setTimeout(() => abrirAba("cobrancas"), 0);
+    setTimeout(() => {
+      if(document.getElementById("cobrancas")?.classList.contains("active")) abrirAba(aba);
+    }, 0);
   }
 
   function abrirDashboardInicial() {

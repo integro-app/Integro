@@ -207,51 +207,24 @@ test("desktop: reaplicar permissões não altera abas cuja visibilidade já est�
 });
 
 
-test("vendedor usa Operação como item único e alterna Cobranças/Vendas por abas no topo", () => {
-  const categorias = read("js/integro-menu-categorias.js");
-  const visual = read("css/integro-visual.css");
-  const vendedor = read("js/vendedor-unificado.js");
-  const navegacao = read("js/unified-navigation.js");
-
-  assert.match(categorias, /if\(seller\(\)\)return \[\];/);
-  assert.doesNotMatch(categorias, /key:'operacao:'\+tab/);
-  assert.match(navegacao, /perfil\(usuarioAtual\) === "vendedor" && typeof global\.abrirOperacaoVendedor === "function"/);
-  assert.match(vendedor, /function abrirOperacao\(itemMenu\) \{\s*window\.trocarTela\?\.\("cobrancas", itemMenu\);\s*setTimeout\(\(\) => abrirAba\("cobrancas"\), 0\);/);
-  assert.match(vendedor, /function abaDisponivelVendedor\(aba\)/);
-  assert.match(vendedor, /abaAtual = abaDisponivelVendedor\(aba\)/);
-  assert.match(vendedor, /id="tabCobrancasBtn"[^>]*onclick="abrirAbaVendasCobrancas\('cobrancas'\)"/);
-  assert.match(vendedor, /id="tabVendasDiaBtn"[^>]*onclick="abrirAbaVendasCobrancas\('vendas'\)"/);
-  assert.match(visual, /\.perfil-vendedor\.integro-menu-categorias main #cobrancas\.screen \.vendedor-operacao-tabs\s*\{\s*display:\s*flex !important/);
-  assert.match(visual, /\.vendedor-operacao-tabs > button\[hidden\]\s*\{\s*display:\s*none !important/);
-
-  // Exercita o construtor do menu: vendedor com acesso não ganha um grupo expansível.
-  let submenuCriado = 0;
-  const usuario = { tipoUsuario: "vendedor" };
-  const botao = { dataset: { modulo: "operacao" }, classList: { contains: () => false } };
-  const host = {
-    querySelector: () => ({}),
-    querySelectorAll: seletor => seletor === ":scope > [data-menu-unificado]" ? [botao] : []
-  };
-  const document = {
-    readyState: "loading",
-    body: { dataset: { integroPage: "master-local" }, classList: { contains: () => true, add() {} } },
-    getElementById: id => id === "integroSidebarMenu" ? host : null,
-    querySelectorAll: () => [],
-    querySelector: () => null,
-    createElement: () => { submenuCriado++; return {}; },
-    addEventListener() {}
-  };
-  const window = {
-    document,
-    State: { getUsuario: () => usuario },
-    IntegroAcesso: { acessoUsuario: () => ({ perfil: "vendedor" }), pode: () => true },
-    IntegroNavegacaoUnificada: {
-      usuario, itemPorId: id => ({ id }), permitido: () => true, ativarItem() {}
-    }
-  };
-  vm.runInNewContext(categorias, { window, document });
-  window.IntegroMenuCategorias.sync();
-  assert.equal(submenuCriado, 0, "Operação não cria submenu para vendedor");
+test("vendedor organiza Chat destacado e Clientes/Cobranças/Vendas em Operação sem ampliar acesso", () => {
+  const categorias=read("js/integro-menu-categorias.js"), navegacao=read("js/unified-navigation.js"), vendedor=read("js/vendedor-unificado.js");
+  assert.match(navegacao,/ORDEM_VENDEDOR = Object.freeze\(\["chatInterno","dashboard","operacao","movimentacoes","minhaConta","sair"\]\)/);
+  assert.match(navegacao,/=== "vendedor" && \["clientes","adicionarCliente","indicacoes","captacao"\]\.includes\(id\)\) return "operacao"/);
+  assert.match(vendedor,/function abrirOperacao\(itemMenu, aba = "cobrancas"\)/);
+  assert.match(vendedor,/abaAtual = abaDisponivelVendedor\(aba\)/);
+  const actions=[]; const grants=new Set(["clientes.ver","cobrancas.ver","vendas.ver"]);
+  const ctx=vm.createContext({document:{querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>null},
+    global:{IntegroAcesso:{pode:(_u,p)=>grants.has(p)},abrirOperacaoVendedor:(_m,tab)=>actions.push(tab)},
+    user:()=>({}),seller:()=>true,permitted:id=>id==="operacao"||id==="clientes"&&grants.has("clientes.ver"),
+    navigation:()=>({abrirPorId:id=>actions.push(id)})});
+  vm.runInContext(categorias.slice(categorias.indexOf("  function children(parent)"),categorias.indexOf("  function activate(")),ctx);
+  const itens=ctx.children("operacao");
+  assert.equal(itens.map(v=>v.label).join(","),"Clientes,Cobranças,Vendas");
+  itens.forEach(v=>v.run());
+  assert.deepEqual(actions,["clientes","cobrancas","vendas"]);
+  grants.delete("vendas.ver");
+  assert.equal(ctx.children("operacao").map(v=>v.label).join(","),"Clientes,Cobranças");
 });
 
 
@@ -273,7 +246,7 @@ test("mobile do vendedor não reserva faixa global e coloca título com menu aci
 });
 
 
-test("menu prioriza Dashboard no vendedor, e Chat no topo para Master Local", () => {
+test("menu prioriza Chat no topo, seguido de Dashboard e Operação nos dois perfis", () => {
   function itensParaPerfil(nome) {
     const host = {
       dataset: {}, className: "integro-sidebar-menu-unificado", innerHTML: "",
@@ -300,8 +273,7 @@ test("menu prioriza Dashboard no vendedor, e Chat no topo para Master Local", ()
   const vendedor = itensParaPerfil("vendedor");
   const local = itensParaPerfil("master_local");
   assert.ok(vendedor.indexOf("dashboard") < vendedor.indexOf("operacao"), "Dashboard aparece primeiro no vendedor");
-  assert.equal(vendedor[0], "dashboard");
-  assert.equal(vendedor[1], "operacao");
+  assert.deepEqual(vendedor,["chatInterno","dashboard","operacao","movimentacoes","minhaConta","sair"]);
   assert.deepEqual(local,["chatInterno","dashboard","operacao","clientes","movimentacoes","financeiro","auditoria","configuracoes","sair"]);
   const supervisor=itensParaPerfil("supervisor");
   assert.equal(supervisor[0],"operacao","ordem de perfis não envolvidos fica preservada");
@@ -319,7 +291,7 @@ test("Operação do vendedor seleciona apenas abas permitidas e preserva a confe
   function testarPermissoes(permissoes) {
     const eventos = [];
     const usuario = { authUid: "vendedor-teste" };
-    const elementos = {};
+    const elementos = {cobrancas:{classList:{contains:classe=>classe==="active"}}};
     for (const id of [
       "abaCobrancas", "abaVendasDia", "abaFechamentoCaixa",
       "tabCobrancasBtn", "tabVendasDiaBtn", "btnFecharCaixaCobrancas",

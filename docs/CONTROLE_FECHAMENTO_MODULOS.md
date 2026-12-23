@@ -1,5 +1,13 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 22/12/2026 — Lote visual mobile: carregamento, Dashboard, menus e Operação (em homologação)
+- Loading centralizado pela altura dinâmica da área visível, sem mínimo de 100vh. O estilo compartilhado foi atualizado nas seis telas que o carregam.
+- Dashboard vendedor: título no topo centralizado, atalho Operação oculto no mobile (menu preservado), dois cards por linha e último card de saídas na largura completa. Os cinco indicadores ficaram visíveis no primeiro viewport de 320×568, 390×844 e 408×700 simulados; desktop preservado.
+- Menu mobile: mesmo padrão visual do vendedor no Master Local, Chat em destaque no topo e no vendedor Operação agrupa Clientes/Cobranças/Vendas, com checagens de permissão por subárea.
+- Cobranças/Vendas/Fechamento: retirados textos informativos redundantes e card explicativo de conciliação automática no painel de fechamento, mantendo a conferência, os valores, as ações e os alertas de erro/bloqueio. Busca instantânea combinada com filtros, sem botão Buscar em Cobranças, cabeçalho sem deslocamento ao mudar de aba.
+- Evidência: 1.114 testes gerais, navegador Chromium com conteúdo do projeto isolado e dados fictícios; menu e rotas por perfil, combinação de texto/filtro, centralização e deslocamento vertical zero verificados. Sem dados reais, alteração de cálculos, Rules ou Functions. Aceite físico e publicação pendentes.
+
+
 ### 22/12/2026 — M12/M14: elegibilidade de abertura e vínculo do caixa do vendedor (em homologação)
 - Relato do proprietário: duas equipes ativas no dashboard, três caixas individuais no seletor de ingresso. Também relatou ingresso que não refletiu no vendedor. Não foi realizada leitura autenticada dos registros reais.
 - O servidor consultava só o cadastro Firestore para elegibilidade. Agora exige perfil ativo, não excluído e conta Auth existente/habilitada; acesso por data e em lote usam a mesma validação. Confirmação em lote identifica cada vendedor/equipe, e a gaveta de ingresso mostra a equipe e não oferece caixas excluídos/inativos.

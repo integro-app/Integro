@@ -251,8 +251,11 @@ html body .integro-boot-loader {
   align-items: center !important;
   justify-content: center !important;
   width: 100% !important;
+  /* 100vh pode ser maior que a área visível com a barra do Chrome aberta.
+     A altura dinâmica não pode ser limitada pela altura do layout antigo. */
+  height: 100vh !important;
   height: 100dvh !important;
-  min-height: 100vh !important;
+  min-height: 0 !important;
   margin: 0 !important;
   padding: 18px !important;
   background: #071323 !important;
