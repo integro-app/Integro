@@ -391,3 +391,51 @@ test("Abertura por duas equipes ignora perfis órfãos ou desabilitados e só cr
   assert.equal(vendidoNorte.saldoCaixaCentavos,10000);
   assert.equal((await doc("caixas",caixaId).get()).get("saldoAtualCentavos"),5000);
 });
+
+test("correção de ingresso direto religa o caixa sem dinheiro fictício e com estorno idempotente", async () => {
+  const [master, gerente, externo, generic, targetLogin, otherLogin] = await Promise.all([
+    ...["master.local.a","gerente.a","master.local.b"].map(p=>credencial(p+"@homologacao.integro.test").then(l=>session(l,true))),
+    vendedorLocal("correcao-origem", "equipe-a2"),vendedorLocal("correcao-destino","equipe-a2"),vendedorLocal("correcao-terceiro","equipe-a2")
+  ]);
+  const dia = isoDay;
+  const caixa = async (login, tag, initial) => {
+    const id= "qa-ingresso-"+tag,seller=login.localId;
+    await doc("caixas",id).set({id,clientePlataformaId:tenant,vendedorId:seller,vendedorAuthUid:seller,
+      equipeId:"equipe-a2",equipeNome:"NORTE",dataOperacional:dia,status:"ABERTO",ativo:true,
+      saldoInicialCentavos:initial,saldoAtualCentavos:initial,saldoAtual:initial/100,valorAtual:initial/100,caixaAtual:initial/100,totalIngressosCentavos:0});
+    return id;
+  };
+  const [orig,dest,terceiro]=await Promise.all([caixa(generic,"origem",4000),caixa(targetLogin,"destino",-2000),caixa(otherLogin,"terceiro",16000)]);
+  const cat="qa-correcao-ingresso";
+  await doc("categoriasMovimentacao",cat).set({clientePlataformaId:tenant,nome:"Ingresso QA",tipo:"INGRESSO",ativo:true});
+  const ingresso=await call("registrarVendaOperacional",{acaoMovimentacaoCaixa:"CRIAR",caixaId:orig,tipoLancamento:"INGRESSO",valorCentavos:30000,origemId:"qa-ingresso-origem",categoriaId:cat},master.token);
+  const payload={acaoMovimentacaoCaixa:"CORRIGIR_DESTINO_INGRESSO",lancamentoOriginalId:ingresso.lancamentoId,caixaDestinoId:dest,valorCentavos:30000,motivo:"Ingresso lançado no vendedor errado",saldoOrigemEsperadoCentavos:34000,saldoDestinoEsperadoCentavos:-2000};
+  await assert.rejects(call("registrarVendaOperacional",payload,gerente.token),status("PERMISSION_DENIED"));
+  await assert.rejects(call("registrarVendaOperacional",payload,externo.token),status("PERMISSION_DENIED"));
+  await assert.rejects(call("registrarVendaOperacional",{...payload,valorCentavos:29999},master.token),status("FAILED_PRECONDITION"));
+  await assert.rejects(call("registrarVendaOperacional",{...payload,saldoDestinoEsperadoCentavos:0},master.token),status("FAILED_PRECONDITION"));
+  await doc("caixas",dest).update({status:"FECHADO"});
+  await assert.rejects(call("registrarVendaOperacional",payload,master.token),status("FAILED_PRECONDITION"));
+  await doc("caixas",dest).update({status:"ABERTO"});
+  assert.equal((await doc("caixas",orig).get()).get("saldoAtualCentavos"),34000);
+  const results=await Promise.all([call("registrarVendaOperacional",payload,master.token),call("registrarVendaOperacional",payload,master.token)]);
+  assert.deepEqual(results.map(r=>r.modo).sort(),["CRIACAO","IDEMPOTENTE"]);
+  const [a,b,c]=await Promise.all([orig,dest,terceiro].map(id=>doc("caixas",id).get()));
+  assert.deepEqual([a.get("saldoAtualCentavos"),b.get("saldoAtualCentavos"),c.get("saldoAtualCentavos")],[4000,28000,16000]);
+  assert.equal(a.get("totalIngressosCentavos"),0);assert.equal(b.get("totalIngressosCentavos"),30000);
+  const o=await doc("lancamentos_financeiros",ingresso.lancamentoId).get();
+  assert.equal(o.get("statusLancamento"),"ESTORNADO");assert.equal(o.get("valorCentavos"),30000);
+  const rev=await doc("lancamentos_financeiros",o.get("estornoId")).get(),novo=await doc("lancamentos_financeiros",results[0].lancamentoId).get();
+  assert.equal(rev.get("reversaoDeId"),o.id);assert.equal(novo.get("caixaId"),dest);assert.equal(novo.get("valorCentavos"),30000);
+  assert.equal((await doc("regularizacoes_caixa",results[0].correcaoId).get()).get("valorCentavos"),30000);
+  assert.equal((await doc("logs",results[0].correcaoId).get()).get("tipoAcao"),"CORRECAO_DESTINO_INGRESSO");
+  assert.equal((await db.collection("lancamentos_financeiros").where("caixaId","==",orig).get()).size,2);
+  assert.equal((await db.collection("lancamentos_financeiros").where("caixaId","==",dest).get()).size,1);
+  const {calcularConferencia}=require("../functions/box-reconciliation");
+  for(const [snap,id] of [[a,orig],[b,dest]]){
+    const rows=(await db.collection("lancamentos_financeiros").where("caixaId","==",id).get()).docs.map(d=>({...d.data(),id:d.id}));
+    const report=calcularConferencia({box:{...snap.data(),id},ledger:rows,sales:[],payments:[],requests:[],visits:[],installments:[],fail:(code,msg)=>{throw Error(msg)}});
+    assert.deepEqual(report.inconsistencias,[]);assert.equal(report.caixaFinalEsperadoCentavos,snap.get("saldoAtualCentavos"));
+  }
+  await assert.rejects(call("registrarVendaOperacional",{...payload,caixaDestinoId:terceiro},master.token),status("ALREADY_EXISTS"));
+});

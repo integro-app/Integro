@@ -83,3 +83,15 @@ test('carga concorrente é reaproveitada e troca de tenant não aplica dados ant
   assert.match(moduleJs, /if\(tenantAtLoad!==tenant\(\)\) return false/);
   assert.match(moduleJs, /finally \{ state\.loading = null; \}/);
 });
+
+test("correção de destino de ingresso exige Master Local, destino distinto e confirmação",()=>{
+  assert.match(moduleJs,/function destinosCorrecao/);
+  assert.match(moduleJs,/access\(\).perfil!=="master_local"/);
+  assert.match(moduleJs,/b\.id!==box\.id/);
+  assert.match(moduleJs,/movuCorrectConfirm.*checked/);
+  assert.match(moduleJs,/saldoOrigemEsperadoCentavos/);
+  assert.match(moduleJs,/saldoDestinoEsperadoCentavos/);
+  assert.match(moduleJs,/await service\(\)\.corrigirDestinoIngresso/);
+  assert.match(financial,/acaoMovimentacaoCaixa:"CORRIGIR_DESTINO_INGRESSO"/);
+  assert.match(moduleJs,/boxSellerName\(b\)\)\} • \$\{esc\(teamName\(b\)\)/);
+});
