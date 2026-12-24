@@ -113,11 +113,11 @@
   const filtrosClientesJornada = [
     ['recebidos','Recebidos','green'],['nao-pagos','Não pagos','rose'],['pendentes','Pendentes','amber']
   ];
-  const ui = {context:'',team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',tab:'resumo',records:'todos',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,history:[],data:null,loading:false,error:'',revision:0,actionBusy:false,actionMessage:'',actionError:false};
+  const ui = {context:'',team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',tab:'resumo',records:'todos',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,recoveryMetricsExpanded:false,history:[],data:null,loading:false,error:'',revision:0,actionBusy:false,actionMessage:'',actionError:false};
   function syncContext() {
     const a = access(), key = [tenant(),a.authUid || user().authUid,a.perfil,(a.equipeIds || []).join(',')].join('|');
     if(key!==ui.context){clientesJornada=null;pararObservacaoCaixas();}
-    if (key !== ui.context) { estrutura={context:key,loaded:false,loading:false,error:'',caixasAttempted:false,caixasLoading:false,caixasChecked:false,caixasError:'',caixasIds:new Set(),equipes:[],usuarios:[]}; Object.assign(ui,{context:key,team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,history:[],data:null,error:'',loading:false,actionBusy:false,actionMessage:'',actionError:false});ui.revision++;overview.clear();verifiedBoxes.clear();caixasInexistentesServidor.clear();caixasFalhaConferencia.clear(); }
+    if (key !== ui.context) { estrutura={context:key,loaded:false,loading:false,error:'',caixasAttempted:false,caixasLoading:false,caixasChecked:false,caixasError:'',caixasIds:new Set(),equipes:[],usuarios:[]}; Object.assign(ui,{context:key,team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,recoveryMetricsExpanded:false,history:[],data:null,error:'',loading:false,actionBusy:false,actionMessage:'',actionError:false});ui.revision++;overview.clear();verifiedBoxes.clear();caixasInexistentesServidor.clear();caixasFalhaConferencia.clear(); }
   }
   // A lista de equipes vem do Firestore via caixas.js, não de um global
   // opcional que pode não existir na rota Master Local.
@@ -1594,6 +1594,33 @@
     viradaScoreJornada={host,timer};
   }
 
+  async function consultarRecuperacaoJornada(equipeId,data){
+    if(access().perfil!=='master_local')return {disponivel:false};
+    try{
+      const result=(await global.firebase.app().functions("southamerica-east1")
+        .httpsCallable("transferirResponsabilidadeV27")({__integroRota:"RECUPERACAO_CREDITO_V27",
+          acao:"JORNADA_EQUIPE",equipeId,dia:data})).data;
+      if(!Array.isArray(result?.itens)||result.itens.some(v=>!Number.isSafeInteger(v.valorEncaminhadoCentavos)||v.valorEncaminhadoCentavos<0))
+        throw Error('Dados não confirmados');
+      return {disponivel:true,itens:unique(result.itens)};
+    }catch{return {disponivel:true,erro:true};}
+  }
+
+  function painelRecuperacaoJornada(recuperacao){
+    if(access().perfil!=='master_local')return '';
+    if(!recuperacao)return '<p class="cx-loading" role="status">Consultando encaminhamentos…</p>';
+    if(recuperacao.erro)return '<p class="cx-team-empty">Encaminhamentos não confirmados. Atualize a jornada para tentar novamente.</p>';
+    const itens=recuperacao.itens||[];
+    const total=itens.reduce((sum,v)=>sum+v.valorEncaminhadoCentavos,0);
+    return `<div class="cx-journey-recovery-total"><span>Clientes encaminhados <strong>${itens.length}</strong></span>
+      <span>Valor encaminhado <strong>${cash(total)}</strong></span></div>
+      ${itens.length?`<div class="cx-journey-recovery-list">${itens.map(v=>`<article><div><strong>${esc(v.clienteNome||'Cliente')}</strong>
+        <small>${esc(v.vendedorNome||'Vendedor de origem')}</small></div><div><strong>${cash(v.valorEncaminhadoCentavos)}</strong>
+        <small>Saldo atual: ${cash(v.saldoAtualCentavos)}</small></div></article>`).join('')}</div>`:
+        '<p class="cx-team-empty">Nenhum encaminhamento confirmado nesta equipe e data.</p>'}
+      <small class="cx-journey-recovery-note">Data do encaminhamento · não constitui recebimento no caixa.</small>`;
+  }
+
   function estadoClientesJornada(items,data,hoje,host){
     if(items.length)agendarViradaDoScore(host);
     const chave=JSON.stringify([ui.context,ui.detail,ui.revision,data,hoje,items.map(({box})=>[id(box),box.atualizadoEm,box.status])]);
@@ -1602,9 +1629,11 @@
     const contexto=ui.context;
     const estado={chave,loading:items.length>0,erro:false,clientes:[],rotas:new Map(),carteira:[]};
     clientesJornada=estado;
-    if(!items.length)return estado;
-    void consultarClientesJornada(items,equipe,data,hoje).then(result=>Object.assign(estado,result))
-      .catch(()=>{estado.erro=true;})
+    if(!items.length){estado.recuperacao={disponivel:true,itens:[]};return estado;}
+    void Promise.all([
+      consultarClientesJornada(items,equipe,data,hoje).then(result=>Object.assign(estado,result)).catch(()=>{estado.erro=true;}),
+      consultarRecuperacaoJornada(equipe,data).then(result=>{estado.recuperacao=result;})
+    ])
       .finally(()=>{
         estado.loading=false;
         const atualizar=()=>{
@@ -1760,6 +1789,7 @@
     const semPendenciasHistoricas=items.some(({box,m})=>!openBox(box)&&
       !listaFechamento(m.fechamento,'pendenciasCobrancas')&&!listaFechamento(m.fechamento,'pendenciasVendasIds'));
     host.innerHTML=`<div data-caixas-supervisao class="cx-team-detail">
+      <header class="cx-head cx-approved-head cx-journey-mobile-header"><div class="cx-head-brand"><h2>Caixas</h2></div></header>
       <header class="cx-head cx-detail-header"><div>
         <button type="button" class="cx-detail-back ghost-btn" data-cx-back-all>
           <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Voltar às equipes
@@ -1780,6 +1810,9 @@
             <span class="material-symbols-rounded" aria-hidden="true">lock</span> Conferir e fechar jornada</button>`:''}
         </div>
       </div>
+      ${items.length?`<div class="cx-journey-sellers"><span>Caixas da data</span>${items.map(({box,verified})=>`<button type="button" class="ghost-btn" data-cx-journey-seller="${esc(id(box))}" ${verified?'':'disabled'}>
+        <span class="material-symbols-rounded" aria-hidden="true">person</span>${esc(box.vendedorNome||box.vendedorId||'Vendedor')}
+        <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></button>`).join('')}</div>`:''}
       <div class="cx-team-detail-metrics cx-team-primary-metrics">
         <article class="cx-journey-balance">
           <h3><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span>
@@ -1824,6 +1857,12 @@
             ${linkIndicadorJornada(destino,`Ver lançamentos de ${label.toLowerCase()}`)}</article>`).join('')}
         </div>
       </details>
+      ${access().perfil==='master_local'?`<details class="cx-team-extra-metrics cx-journey-recovery" data-cx-recovery-expanded="${ui.recoveryMetricsExpanded===true}" ${ui.recoveryMetricsExpanded||global.matchMedia?.('(min-width: 851px)')?.matches?'open':''}>
+        <summary><span class="material-symbols-rounded" aria-hidden="true">person_off</span> Encaminhados à recuperação
+          ${Array.isArray(estado?.recuperacao?.itens)?`<span class="cx-journey-recovery-count">${estado.recuperacao.itens.length}</span>`:''}
+          <span class="material-symbols-rounded cx-members-chevron" aria-hidden="true">expand_more</span></summary>
+        ${!items.length?'<p class="cx-team-empty">Sem caixa na data selecionada.</p>':falhasConferencia.length||estrutura.caixasError?
+          '<p class="cx-team-empty">Aguardando confirmação do caixa no servidor.</p>':painelRecuperacaoJornada(estado?.recuperacao)}</details>`:''}
       <div class="cx-journey-lower">
         <section class="cx-team-detail-section cx-journey-customers" data-cx-jornada-clientes tabindex="-1"><div class="cx-list-heading">
           <div><h3>Clientes da jornada</h3><p>Cobranças de ${dateBR(selectedDay)}</p></div>
@@ -1865,6 +1904,10 @@
     host.querySelector('[data-cx-team-records]')?.addEventListener('change',event=>{
       ui.teamRecords=event.target.value;render();
       host.querySelector('[data-cx-team-records]')?.focus?.();
+    });
+    host.querySelectorAll('[data-cx-journey-seller]').forEach(button=>button.onclick=()=>selectBox(button.dataset.cxJourneySeller));
+    host.querySelector('.cx-journey-recovery')?.addEventListener('toggle',event=>{
+      ui.recoveryMetricsExpanded=event.target.open;
     });
     host.querySelector('[data-cx-extra-metrics]')?.addEventListener('toggle',event=>{
       ui.financeMetricsExpanded=event.target.open;

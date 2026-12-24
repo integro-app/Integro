@@ -1151,7 +1151,7 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
     option:(a,b)=>"<option>"+b+"</option>",podeGerir:()=>true,
     actionFeedback:()=>{},render:()=>{},loadOverview:()=>{},selectBox:()=>{},
     estadoClientesJornada:()=>({clientes:[],rotas:new Map([[selected.id,{clients:10,visited:4}]])}),
-    painelClientesJornada:()=>"",linkIndicadorJornada:()=>"",naoPagamento:v=>v.tipo==="NAO_PAGAMENTO",
+    painelClientesJornada:()=>"",painelRecuperacaoJornada:()=>"",access:()=>({perfil:"master_local"}),linkIndicadorJornada:()=>"",naoPagamento:v=>v.tipo==="NAO_PAGAMENTO",
     vendaRef:v=>v.vendaId,
     abrirSelecionados:()=>{},carregarCaixasServidor:async()=>{},
     fecharSelecionados:async()=>{captured=[...ui.selectedBoxes];return {fechados:1,falhas:[]};},
@@ -1374,6 +1374,70 @@ test("Caixas mobile mantém busca, filtros e ações alinhados e ordenação den
   assert.ok(filters>=0&&order>filters&&order<actions);
   assert.match(overview,/ui\.order='name';/);
   assert.match(css,/grid-template-columns:minmax\(0,1fr\) 44px 44px!important/);
-  assert.match(css,/grid-template-areas:"equipes selecao" "avisos avisos"/);
+  assert.match(css,/grid-template-areas:"equipes selecao" "avisos contagem"/);
+  assert.match(css,/\.cx-list-toolbar>\.cx-list-selection\{\s*display:contents!important/);
+  assert.match(css,/#caixasSelectionCount:empty\{\s*display:block!important;grid-area:contagem/);
   assert.match(css,/\.cx-filter-options>summary>\.material-symbols-rounded\{\s*display:inline-flex!important/);
+});
+
+test("Resumo mobile mantém quatro indicadores e reserva a posição do contador de seleção",()=>{
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  assert.match(css,/grid-template-rows:38px minmax\(28px,auto\)/);
+  assert.match(css,/grid-template-areas:"equipes selecao" "avisos contagem"/);
+  assert.match(css,/#caixasSelectionCount:empty\{\s*display:block!important;grid-area:contagem/);
+  assert.match(css,/\.cx-approved-team\[data-cx-summary-expanded="false"\] :is\(\.cx-approved-movements \.cx-approved-metric:not\(\.cx-approved-inflow\),\.cx-balance-breakdown,\.cx-sales-breakdown/);
+  assert.match(css,/\.cx-approved-team \.cx-approved-wallet\{order:2\}/);
+  assert.match(css,/\.cx-approved-team \.cx-approved-inflow\{order:3\}/);
+  assert.match(css,/\.cx-approved-team \.cx-approved-sales-total\{order:4\}/);
+  assert.match(css,/\.cx-team-select::before\{[\s\S]*?width:23px;height:23px/);
+  assert.match(css,/\.cx-team-head-meta-item\.cx-team-date\{\s*grid-column:1\/4!important;grid-row:2!important/);
+  assert.match(css,/\.cx-team-title-row>:is\(\.cx-team-day-status,\.cx-team-status-note\)\{\s*grid-column:4!important;grid-row:2!important/);
+});
+
+test("Jornada exibe caixas individuais, datas, histórico e recuperação sem mexer nos totais",()=>{
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  assert.match(source,/cx-journey-mobile-header/);
+  assert.match(source,/data-cx-journey-seller="\$\{esc\(id\(box\)\)\}"/);
+  assert.match(source,/selectBox\(button\.dataset\.cxJourneySeller\)/);
+  assert.match(source,/acao:"JORNADA_EQUIPE",equipeId,dia:data/);
+  assert.match(source,/não constitui recebimento no caixa/);
+  assert.match(css,/cx-journey-mobile-header\{display:none!important\}/);
+  assert.match(css,/cx-journey-sellers>button\{min-height:44px/);
+});
+
+test("Recuperação por jornada verifica autorização, tenant, equipe e data no servidor",async()=>{
+  const {criarRecuperacaoCredito}=require("../functions/v27-credit-recovery");
+  const team="norte",date="2026-12-24",tenant="empresa-a";
+  const record={clientePlataformaId:tenant,equipeOrigemId:team,diaEncaminhamento:date,
+    clienteNome:"Cliente QA",vendedorNome:"Vendedor QA",vendedorOrigemAuthUid:"v-1",
+    saldoOriginalCentavos:56000,saldoDevedorCentavos:0,status:"ACORDO_QUITADO"};
+  const records=[record,{...record,equipeOrigemId:"sul"},{...record,clientePlataformaId:"outra"},
+    {...record,diaEncaminhamento:"2026-12-23"}];
+  const reads=[];
+  const profiles={"master":{authUid:"master",cargoChave:"MASTER_LOCAL",acessoLiberado:true,clientePlataformaId:tenant},
+    "seller":{authUid:"seller",cargoChave:"VENDEDOR",acessoLiberado:true,clientePlataformaId:tenant}};
+  const db={collection:name=>{
+    if(name==="usuarios")return {doc:uid=>({get:async()=>({data:()=>profiles[uid]})})};
+    assert.equal(name,"recuperacao_credito");
+    const query=(filters=[])=>({where:(field,op,value)=>query([...filters,[field,op,value]]),
+      limit:()=>({get:async()=>{
+        reads.push(filters);
+        const docs=records.filter(v=>filters.every(([k,op,value])=>op==="=="&&v[k]===value))
+          .map((v,i)=>({id:"c"+i,data:()=>v}));
+        return {size:docs.length,docs};
+      }})});
+    return query();
+  }};
+  const functions={https:{HttpsError:class extends Error{constructor(code,msg){super(msg);this.code=code;}}}};
+  const service=criarRecuperacaoCredito({db,functions,admin:{firestore:{}}});
+  const input={acao:"JORNADA_EQUIPE",equipeId:team,dia:date};
+  const result=await service.executar(input,{auth:{uid:"master"}});
+  assert.equal(result.itens.length,1);
+  assert.equal(result.itens[0].valorEncaminhadoCentavos,56000);
+  assert.equal(result.itens[0].saldoAtualCentavos,0);
+  assert.deepEqual(reads[0],[["clientePlataformaId","==",tenant],["equipeOrigemId","==",team],["diaEncaminhamento","==",date]]);
+  await assert.rejects(service.executar(input,{auth:{uid:"seller"}}),{code:"permission-denied"});
+  await assert.rejects(service.executar({...input,dia:"2026-02-30"},{auth:{uid:"master"}}),{code:"invalid-argument"});
+  assert.equal(reads.length,1);
 });
