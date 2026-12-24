@@ -3,8 +3,9 @@ const { hojeSP, normalizarStatus, texto } = require("./financial-core");
 const { exigirEmpresaOperacional } = require("./company-access");
 
 const METRICS = {
-  vendas:"VENDA", recebido:"PAGAMENTO", gastos:"GASTO", ingressos:"INGRESSO", recolhimentos:"RECOLHIMENTO"
+  vendas:"VENDA", recebido:"PAGAMENTO", gastos:"GASTO", ingressos:"INGRESSO", recolhimentos:"RECOLHIMENTO", retiradas:"RETIRADA"
 };
+const natureOf = type => ["PAGAMENTO","INGRESSO"].includes(type)?"CREDITO":"DEBITO";
 const names = [...Object.keys(METRICS),"inadimplencia","recuperacao"];
 const id = v => typeof v === "string" && v.length <= 128 && /^[A-Za-z0-9_-]+$/.test(v) ? v : "";
 const day = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v+"T00:00:00Z")) && new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
@@ -38,13 +39,13 @@ function aggregate({team,tenant,dates,boxes,ledger,cases,receipts,recoveryComple
   for (const l of ledger) {
     const b=matched.get(l.caixaId), target=summary[l.dataOperacional];
     if (!target || tenantOf(l)!==tenant || l.equipeId!==team || !active(l) || normalized(l.statusLancamento)!=="CONFIRMADO" || seen.has(l.id)) continue;
-    const type=normalized(l.tipoLancamento),canonical=({DESPESA:"GASTO",RECOLHIDO:"RECOLHIMENTO"})[type]||type;
+    const type=normalized(l.tipoLancamento),canonical=({DESPESA:"GASTO",RECOLHIDO:"RECOLHIMENTO",RETIRO:"RETIRADA"})[type]||type;
     const key=Object.keys(METRICS).find(k=>METRICS[k]===canonical);
     if(!key)continue;
     // Uma transferência/estorno de outro módulo não representa venda ou recebimento comum.
     if(l.origem==="RECUPERACAO_CREDITO")continue;
     seen.add(l.id);
-    if (!b || b.dataOperacional!==l.dataOperacional || (b.vendedorAuthUid && l.vendedorAuthUid && b.vendedorAuthUid!==l.vendedorAuthUid)) { target[key]=null;continue; }
+    if (normalized(l.natureza)!==natureOf(canonical) || !cents(l.valorCentavos) || l.valorCentavos===0 || !b || b.dataOperacional!==l.dataOperacional || (b.vendedorAuthUid && l.vendedorAuthUid && b.vendedorAuthUid!==l.vendedorAuthUid)) { target[key]=null;continue; }
     add(target,key,l.valorCentavos);target.registros++;
   }
   const caseIds = new Set(), caseById = new Map();
@@ -54,8 +55,9 @@ function aggregate({team,tenant,dates,boxes,ledger,cases,receipts,recoveryComple
     const row = summary[c.diaEncaminhamento];
     if(!row || caseIds.has(c.id))continue;
     caseIds.add(c.id);
-    // Somar somente o saldo original do encaminhamento, nunca o saldo atual.
-    add(row,"inadimplencia",c.saldoOriginalCentavos);row.inadimplentes++;
+    // Mesma fonte canônica da jornada: antes do primeiro acordo o saldo do
+    // encaminhamento está em saldoDevedorCentavos; após acordo, preservar original.
+    add(row,"inadimplencia",c.saldoOriginalCentavos??c.saldoDevedorCentavos);row.inadimplentes++;
   }
   const seenReceipt = new Set();
   for(const r of receipts) {
@@ -83,6 +85,13 @@ function criarGestaoEquipes({db,functions,diaAtual=hojeSP}) {
     const result=await query.limit(limit+1).get();
     if(result.docs.length>limit)fail("resource-exhausted",label+" excede o limite seguro de consulta.");
     return result.docs.map(doc=>({...doc.data(),id:doc.id}));
+  };
+  // Limite por conjunto, e não por equipe: reservar somente o orçamento
+  // restante de documentos, mais um sentinela, antes de cada consulta.
+  const readAcross=async(queries,limit,label)=>{
+    const rows=[];
+    for(const query of queries)rows.push(...await read(query,limit-rows.length,label));
+    return rows;
   };
   const qTenant=(name,tenant)=>db.collection(name).where("clientePlataformaId","==",tenant);
   return async function executar(data,ctx) {
@@ -117,10 +126,7 @@ function criarGestaoEquipes({db,functions,diaAtual=hojeSP}) {
     async function scopedDay(name,field,d,teamField="equipeId") {
       const base=qTenant(name,tenant).where(field,"==",d);
       if(!restrict)return read(base,MAX,name);
-      const grouped=await Promise.all(teams.map(t=>read(base.where(teamField,"==",t.id),MAX,name)));
-      const list=grouped.flat();
-      if(list.length>MAX)fail("resource-exhausted","Quantidade de registros excede o limite seguro.");
-      return list;
+      return readAcross(teams.map(t=>base.where(teamField,"==",t.id)),MAX,name);
     }
     const [boxDays,ledgerDays,caseDays]=await Promise.all([
       Promise.all(dates.map(d=>scopedDay("caixas","dataOperacional",d))),
@@ -134,8 +140,7 @@ function criarGestaoEquipes({db,functions,diaAtual=hojeSP}) {
     try {
       const base=qTenant("recuperacao_credito",tenant);
       if(restrict) {
-        const lists=await Promise.all(teams.map(t=>read(base.where("equipeOrigemId","==",t.id),CASES,"Casos de recuperação")));
-        allCases=lists.flat();
+        allCases=await readAcross(teams.map(t=>base.where("equipeOrigemId","==",t.id)),CASES,"Casos de recuperação");
       } else allCases=await read(base,CASES,"Casos de recuperação");
       allCases=allCases.filter(c=>tenantOf(c)===tenant&&allowedIds.has(c.equipeOrigemId)&&id(c.id));
       if(allCases.length>CASES)recoveryComplete=false;
@@ -147,10 +152,9 @@ function criarGestaoEquipes({db,functions,diaAtual=hojeSP}) {
       for(let offset=0;offset<allCases.length;offset+=12) {
         const batch=allCases.slice(offset,offset+12);
         try {
-          const rows=await Promise.all(batch.flatMap(c=>dates.map(d=>read(db.collection("recuperacao_credito").doc(c.id).collection("recebimentos")
-            .where("clientePlataformaId","==",tenant).where("dia","==",d),MAX,"Recebimentos de recuperação"))));
-          receipts.push(...rows.flat());
-          if(receipts.length>MAX){recoveryComplete=false;break;}
+          const rows=await readAcross(batch.flatMap(c=>dates.map(d=>db.collection("recuperacao_credito").doc(c.id).collection("recebimentos")
+            .where("clientePlataformaId","==",tenant).where("dia","==",d))),MAX-receipts.length,"Recebimentos de recuperação");
+          receipts.push(...rows);
         } catch(error) {
           if(error.code==="resource-exhausted"){recoveryComplete=false;break;}else throw error;
         }

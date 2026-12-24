@@ -42,7 +42,7 @@
 (function(global){
   "use strict";
   const U=()=>global.IntegroModuloUtils;
-  const metrics=[["vendas","Vendas"],["recebido","Recebido"],["recolhimentos","Recolhimentos"],["gastos","Gastos"],["ingressos","Ingressos"],["inadimplencia","Inadimplência encaminhada"],["recuperacao","Recuperação recebida"]];
+  const metrics=[["vendas","Vendas"],["recebido","Recebido"],["recolhimentos","Recolhimentos"],["retiradas","Retiradas"],["gastos","Gastos"],["ingressos","Ingressos"],["inadimplencia","Inadimplência encaminhada"],["recuperacao","Recuperação recebida"]];
   const state={request:0,result:null,scope:"",metric:"vendas",direction:"desc"};
   const el=id=>document.getElementById(id);
   const escape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -141,7 +141,7 @@
     });
     let rank=0,previousRanking=null,position=0;
     container.innerHTML=`<p><strong>${escape(displayDay(current))}</strong> × ${escape(displayDay(ref))}${partial?" · Dia atual, números parciais.":""}</p>
-    <p style="font-size:.85rem;color:var(--muted,#667085)">Valores confirmados do ledger (venda pelo principal, não juros). Ranking por volume, não por produtividade. Inadimplência é o valor encaminhado no dia, não o estoque de atrasos. Recuperação usa recebimentos não estornados atribuídos à equipe original.</p>
+    <p style="font-size:.85rem;color:var(--muted,#667085)">Lançamentos confirmados: vendas pelo principal, não juros e sem dedução de cancelamentos por estorno separado; recebido de clientes, recolhimento e retirada de caixa são distintos. Ranking por volume, não por produtividade. Inadimplência é o valor encaminhado no dia, não o estoque de atrasos. Recuperação usa recebimentos não estornados atribuídos à equipe original.</p>
     ${result.recuperacaoCompleta===false?'<p class="unified-status show info">Recuperações excedem o limite da consulta. Indicador indisponível para evitar valores parciais.</p>':''}
     ${rows.length?rows.map(team=>{
       const a=team.dias[current],b=team.dias[ref],metric=a?.[state.metric],known=Number.isSafeInteger(metric);

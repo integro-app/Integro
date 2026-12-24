@@ -5,16 +5,16 @@ const A="2026-12-24",B="2026-12-23",tenant="empresa";
 function row(id,attributes){return {id,clientePlataformaId:tenant,...attributes};}
 const box=row("cx",{equipeId:"norte",vendedorAuthUid:"v",dataOperacional:A,status:"ABERTO"});
 const old=row("cxold",{equipeId:"norte",vendedorAuthUid:"v",dataOperacional:B,status:"FECHADO",ativo:false});
-const ledger=(id,tipo,valor,extra={})=>row(id,{equipeId:"norte",caixaId:"cx",vendedorAuthUid:"v",dataOperacional:A,tipoLancamento:tipo,statusLancamento:"CONFIRMADO",valorCentavos:valor,...extra});
+const ledger=(id,tipo,valor,extra={})=>row(id,{equipeId:"norte",caixaId:"cx",vendedorAuthUid:"v",dataOperacional:A,tipoLancamento:tipo,natureza:["PAGAMENTO","INGRESSO"].includes(tipo)?"CREDITO":"DEBITO",statusLancamento:"CONFIRMADO",valorCentavos:valor,...extra});
 const c=row("caso",{equipeOrigemId:"norte",diaEncaminhamento:A,saldoOriginalCentavos:9000,saldoDevedorCentavos:5000});
 function args(more={}){return {team:"norte",tenant,dates:[A,B],boxes:[box,old],ledger:[],cases:[c],receipts:[],...more};}
 
 test("usa ledger confirmado exclusivamente e não duplica baixas/recebimentos recuperados",()=>{
   const v=ledger("l1","VENDA",12000),p=ledger("l2","PAGAMENTO",3000);
-  const r=aggregate(args({ledger:[v,v,p,ledger("l3","GASTO",300),ledger("l4","INGRESSO",2000),ledger("l5","RECOLHIMENTO",500),
+  const r=aggregate(args({ledger:[v,v,p,ledger("l3","GASTO",300),ledger("l4","INGRESSO",2000),ledger("l5","RECOLHIMENTO",500),ledger("l10","RETIRADA",1200),
     ledger("l6","GASTO",200,{statusLancamento:"PENDENTE"}),ledger("l7","VENDA",700,{clientePlataformaId:"outra"}),
     ledger("l8","PAGAMENTO",4000,{origem:"RECUPERACAO_CREDITO"}),ledger("l9","VENDA",1234,{equipeId:"sul"})]}))[A];
-  assert.deepEqual(r,{vendas:12000,recebido:3000,gastos:300,ingressos:2000,recolhimentos:500,inadimplencia:9000,recuperacao:0,caixas:1,inadimplentes:1,registros:5});
+  assert.deepEqual(r,{vendas:12000,recebido:3000,gastos:300,ingressos:2000,recolhimentos:500,retiradas:1200,inadimplencia:9000,recuperacao:0,caixas:1,inadimplentes:1,registros:6});
 });
 test("encaminhamento usa principal original e recuperação considera dia do recebimento sem estorno",()=>{
   const rec=row("r",{casoId:"caso",dia:B,valorCentavos:4000,estornado:false});
@@ -27,11 +27,12 @@ test("sem caixa ou dado inconsistente, indisponível em vez de zero enganoso",()
   assert.equal(r[A].inadimplencia,9000);
 });
 class HttpsError extends Error{constructor(code,msg){super(msg);this.code=code;}}
-function fake(profile){
+function fake(profile,extraData={}){
   const calls=[],data={usuarios:[profile],equipes:[row("norte",{nome:"Norte"}),row("sul",{nome:"Sul"}),row("externa",{clientePlataformaId:"outra"})],caixas:[box,old,row("sulcx",{equipeId:"sul",dataOperacional:A})],lancamentos_financeiros:[ledger("ok","VENDA",1000),ledger("out","VENDA",5000,{equipeId:"sul",caixaId:"sulcx"})],recuperacao_credito:[c],"recuperacao_credito/caso/recebimentos":[row("p",{casoId:"caso",dia:A,valorCentavos:3000,estornado:false})]};
+  Object.assign(data,extraData);
   const snap=x=>({id:x.id,exists:true,data:()=>({...x})});
   function coll(name,filters=[],limit=Infinity){return {where:(field,op,value)=>coll(name,[...filters,[field,op,value]],limit),limit:n=>coll(name,filters,n),get:async()=>{
-    calls.push({name,filters});return {docs:(data[name]||[]).filter(x=>filters.every(([k,op,v])=>op==="in"?v.includes(x[k]):x[k]===v)).slice(0,limit).map(snap)};
+    calls.push({name,filters,limit});return {docs:(data[name]||[]).filter(x=>filters.every(([k,op,v])=>op==="in"?v.includes(x[k]):x[k]===v)).slice(0,limit).map(snap)};
   },doc:key=>({get:async()=>{const found=(data[name]||[]).find(x=>x.id===key);return found?snap(found):{exists:false,data:()=>undefined};},collection:sub=>coll(name+"/"+key+"/"+sub)})};}
   return {db:{collection:coll},calls};
 }
@@ -69,4 +70,24 @@ test("entrada existente de Operação/gestão de equipes usa callable protegida,
   assert.equal(window.IntegroGestaoEquipes.delta(null,0),"Sem comparação");
   assert.match(window.IntegroGestaoEquipes.attention({caixas:1,vendas:1000},{caixas:1,vendas:5000},false)[0],/Menor volume/);
   assert.match(window.IntegroGestaoEquipes.attention({caixas:1,vendas:1000},{caixas:1,vendas:5000},true)[0],/andamento/);
+});
+
+test("novos encaminhamentos usam saldo devedor; após acordo, preservam valor original",()=>{
+  const initial=row("caso",{equipeOrigemId:"norte",diaEncaminhamento:A,saldoDevedorCentavos:9000,status:"A_NEGOCIAR"});
+  assert.equal(aggregate(args({cases:[initial]}))[A].inadimplencia,9000);
+  assert.equal(aggregate(args({cases:[{...initial,saldoOriginalCentavos:9000,saldoDevedorCentavos:2500}]}))[A].inadimplencia,9000);
+  assert.equal(aggregate(args({cases:[{...initial,saldoOriginalCentavos:NaN}]}))[A].inadimplencia,null);
+});
+test("não confunde retirada com recolhimento nem aceita natureza financeira divergente",()=>{
+  const s=aggregate(args({ledger:[ledger("r","RECOLHIMENTO",200),ledger("s","RETIRADA",400),ledger("p","PAGAMENTO",900,{natureza:"DEBITO"}),ledger("v","VENDA",0)]}))[A];
+  assert.equal(s.recolhimentos,200);assert.equal(s.retiradas,400);assert.equal(s.recebido,null);assert.equal(s.vendas,null);
+});
+test("limite global entre equipes aplica orçamento restante antes de consultar",async()=>{
+  const rows=Array.from({length:3500},(_,i)=>ledger("n"+i,"VENDA",1000));
+  rows.push(ledger("south","VENDA",100,{equipeId:"sul",caixaId:"sulcx"}));
+  const f=fake(profile("gerente",{equipesIds:["norte","sul"]}),{lancamentos_financeiros:rows});
+  const run=criarGestaoEquipes({db:f.db,functions:{https:{HttpsError}},diaAtual:()=>A});
+  await assert.rejects(run({acao:"CONSULTAR"},{auth:{uid:"uid"}}),{code:"resource-exhausted"});
+  const queries=f.calls.filter(q=>q.name==="lancamentos_financeiros"&&q.filters.some(([k,o,v])=>k==="dataOperacional"&&v===A));
+  assert.deepEqual(queries.map(q=>q.limit),[3501,1]);
 });
