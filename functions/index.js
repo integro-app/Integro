@@ -373,7 +373,11 @@ exports.decidirCadastroDuplicadoV27 = functions.region("southamerica-east1").htt
 
 const { criarConfiguracoesV27 } = require("./v27-config");
 const configuracoesV27 = criarConfiguracoesV27({ admin, functions, db: dbSessaoProtegida });
+const {createApprovalWorkflow} = require("./operational-approval-transactions");
+const operationalApprovalWorkflow = createApprovalWorkflow({admin,functions,db:dbSessaoProtegida});
 exports.salvarConfiguracoesEmpresaV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
+  if(dados?.__integroRota === "LER_RASCUNHO_APROVACOES_V27") return protegerSessao(operationalApprovalWorkflow.readDraft)(dados,contexto);
+  if(dados?.__integroRota === "SALVAR_RASCUNHO_APROVACOES_V27") return protegerSessao(operationalApprovalWorkflow.saveDraft)(dados,contexto);
   if (dados?.__integroRota === "DESTINOS_RECEBIMENTO_V27") {
     return protegerSessao(configuracoesV27.salvarDestinosRecebimento)(dados, contexto);
   }

@@ -138,6 +138,77 @@
     </div>`;
   }
 
+  // Editor de rascunhos, explicitamente separado da ativação das travas.
+  // Os limites só se tornam efetivos após validação das rotas financeiras.
+  function centsApproval(value) {
+    const raw=String(value||"").trim();
+    if (!/^\d+(?:[,.]\d{1,2})?$/.test(raw)) throw Error("Informe o limite em reais, com até dois decimais.");
+    const [whole,decimal=""]=raw.replace(",",".").split(".");
+    const cents=Number(whole)*100+Number(decimal.padEnd(2,"0"));
+    if(!Number.isSafeInteger(cents)||cents<0||cents>100000000000) throw Error("Limite inválido.");
+    return cents;
+  }
+  async function approvalDraft(host,scope) {
+    const box=host.querySelector?.("[data-approval-draft]");
+    if(!box||!canEdit()||!service()?.rascunhoAprovacoes)return;
+    let data, rows=[],saving=false;
+    const live=()=>box.isConnected&&scope===context()&&state.active==="regras";
+    const options=(items,selected)=>items.map(item=>`<option value="${esc(item.id)}" ${item.id===selected?"selected":""}>${esc(item.nome)}${item.ativo?"":" (inativo)"}</option>`).join("");
+    const typeOptions=[{id:"VENDA",nome:"Venda"},{id:"GASTO",nome:"Gasto"},{id:"QUITACAO",nome:"Quitação"}].map(x=>({...x,ativo:true}));
+    const scopeOptions=[{id:"EMPRESA",nome:"Empresa inteira"},{id:"EQUIPE",nome:"Equipe"},{id:"USUARIO",nome:"Membro específico"}].map(x=>({...x,ativo:true}));
+    function rowHtml(rule,index){
+      const list=rule.escopo==="EQUIPE"?data.equipes:rule.escopo==="USUARIO"?data.membros:[];
+      return `<div class="config-block" data-approval-index="${index}" style="margin:10px 0">
+        <div class="config-form-grid">
+          <label>Operação<select data-approval-field="tipo">${options(typeOptions,rule.tipo)}</select></label>
+          <label>Aplicar a<select data-approval-field="escopo">${options(scopeOptions,rule.escopo)}</select></label>
+          ${rule.escopo==="EMPRESA"?"":`<label>Equipe ou membro<select data-approval-field="alvoId"><option value="">Selecione</option>${options(list,rule.alvoId)}</select></label>`}
+          <label>Limite por operação (R$)<input data-approval-field="limite" inputmode="decimal" value="${esc(rule.limiteTexto)}" placeholder="0,00"></label>
+        </div><div class="config-inline-actions"><label><input data-approval-field="ativo" type="checkbox" ${rule.ativo?"checked":""}> Regra preparada</label>
+          <button type="button" class="ghost-btn" data-approval-remove="${index}">Remover regra</button></div>
+      </div>`;
+    }
+    function render(){
+      if(!live())return;
+      box.innerHTML=`<div class="config-block-head"><div><h3>Limites por operação</h3><p>Vendas, gastos e quitações. Vale a regra mais restritiva.</p></div><span class="unified-badge aviso">Rascunho</span></div>
+        <div class="config-note"><span class="material-symbols-rounded">shield</span><div><strong>As travas ainda não estão ativadas.</strong><p>Valor zero exige autorização para qualquer valor. Após ativação, a aprovação executará a proposta original automaticamente se continuar válida.</p></div></div>
+        <div data-approval-rows>${rows.map(rowHtml).join("")||"<p>Nenhuma regra preparada.</p>"}</div>
+        <p data-approval-status role="status"></p>
+        <div class="config-inline-actions"><button type="button" class="ghost-btn" data-approval-add ${rows.length>=100?"disabled":""}>Adicionar regra</button><button type="button" class="primary-btn" data-approval-save ${saving?"disabled":""}>Salvar rascunho</button></div>`;
+    }
+    box.oninput=event=>{
+      const field=event.target?.dataset?.approvalField,index=Number(event.target.closest?.("[data-approval-index]")?.dataset.approvalIndex);if(!field||!rows[index])return;
+      rows[index][field==="limite"?"limiteTexto":field]=field==="ativo"?event.target.checked:event.target.value;
+      if(field==="escopo"){rows[index].alvoId="";render();}
+    };
+    box.onclick=async event=>{
+      const button=event.target.closest?.("button");if(!button||saving||!live())return;
+      if(button.hasAttribute("data-approval-add")){
+        if(rows.length>=100)return;
+        rows.push({id:global.crypto.randomUUID(),tipo:"VENDA",escopo:"EMPRESA",alvoId:"",ativo:true,limiteTexto:""});render();return;
+      }
+      if(button.hasAttribute("data-approval-remove")){rows.splice(Number(button.dataset.approvalRemove),1);render();return;}
+      if(!button.hasAttribute("data-approval-save"))return;
+      let payload;
+      try{
+        payload={versao:1,regras:rows.map(({id,tipo,escopo,alvoId,ativo,limiteTexto})=>({id,tipo,escopo,alvoId:escopo==="EMPRESA"?"":alvoId,ativo,limiteOperacaoCentavos:centsApproval(limiteTexto)}))};
+        if(payload.regras.some(rule=>rule.escopo!=="EMPRESA"&&!rule.alvoId))throw Error("Selecione a equipe ou o membro da regra.");
+      }catch(error){box.querySelector("[data-approval-status]").textContent=error.message;return;}
+      saving=true;render();
+      try{
+        const result=await service().rascunhoAprovacoes(tenant(),payload,data.revisaoRascunho);if(!live())return;
+        data.revisaoRascunho=result.revisaoRascunho;
+        box.querySelector("[data-approval-status]").textContent="Rascunho salvo. Nenhuma trava ativada.";
+      }catch(error){if(live())box.querySelector("[data-approval-status]").textContent=error.message||"Não foi possível salvar.";}
+      finally{saving=false;if(live())box.querySelector("[data-approval-save]").disabled=false;}
+    };
+    try{
+      data=await service().rascunhoAprovacoes(tenant());if(!live())return;
+      rows=(data.rascunho?.regras||[]).map(r=>({...r,limiteTexto:(r.limiteOperacaoCentavos/100).toFixed(2).replace(".",",")}));
+      render();
+    }catch(error){if(live())box.textContent="Não foi possível consultar os limites de aprovação. "+String(error.message||"");}
+  }
+
   async function renderPage(page) {
     const selected = setVisiblePage(page);
     const scope = context();
@@ -154,6 +225,10 @@
       if (!config || scope !== context()) return false;
       if (selected !== state.active) return true;
       host.innerHTML = selected === "regras" ? regrasHtml(config) : empresaHtml(config);
+      if(selected === "regras" && canEdit()){
+        host.insertAdjacentHTML?.("beforeend",'<section class="config-block" data-approval-draft aria-label="Rascunho de limites">Consultando limites…</section>');
+        void approvalDraft(host,scope);
+      }
       state.formScope = scope;
       return true;
     } catch (error) {

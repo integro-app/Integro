@@ -379,7 +379,22 @@
     return salvo.destinosRecebimento;
   }
 
-  const api = { COLECAO, PADRAO, STATUS_CLIENTES_PADRAO, STATUS_LEADS_PADRAO, FORMAS_PAGAMENTO_PADRAO, normalizar, validar, normalizarStatus, normalizarFormasPagamento, carregar, salvar, salvarDestinosRecebimento };
+  async function rascunhoAprovacoes(clientePlataformaId, politica, revisaoEsperada) {
+    validarEmpresaDaSessao(clientePlataformaId);
+    const app = global.firebase?.app?.();
+    if (!app?.functions) throw new Error("Serviço de regras indisponível.");
+    const callable = app.functions("southamerica-east1").httpsCallable("salvarConfiguracoesEmpresaV27");
+    const resp = await callable({
+      __integroRota: politica === undefined ? "LER_RASCUNHO_APROVACOES_V27" : "SALVAR_RASCUNHO_APROVACOES_V27",
+      clientePlataformaId: String(clientePlataformaId),
+      ...(politica === undefined ? {} : {politica,revisaoEsperada})
+    });
+    validarEmpresaDaSessao(clientePlataformaId);
+    if (!resp?.data?.ok || resp.data.clientePlataformaId !== String(clientePlataformaId)) throw new Error("Resposta da política não confirmada.");
+    return resp.data;
+  }
+
+  const api = { COLECAO, PADRAO, STATUS_CLIENTES_PADRAO, STATUS_LEADS_PADRAO, FORMAS_PAGAMENTO_PADRAO, normalizar, validar, normalizarStatus, normalizarFormasPagamento, carregar, salvar, salvarDestinosRecebimento, rascunhoAprovacoes };
   global.IntegroConfiguracoesEmpresa = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
