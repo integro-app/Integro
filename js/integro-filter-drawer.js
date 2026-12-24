@@ -159,6 +159,20 @@
     label.append(icon,input);bar.append(label);
     if(!isDynamicQuery)bar.append(submit);
     config.trigger.before(bar);if(config.clear){bar.append(config.clear);config.clear.addEventListener('click',()=>{input.value='';schedule();});}bar.append(config.trigger);config.trigger.textContent='Filtros';
+    if(config.sources[0]?.id==='painelFiltrosVendas'){
+      bar.classList.add('ig-query-master-vendas');
+      const acoes=[
+        [submit,'Buscar vendas','<circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path>'],
+        [config.clear,'Limpar busca e filtros','<path d="M6 6l12 12M18 6L6 18"></path>'],
+        [config.trigger,'Filtros de vendas','<path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z"></path>']
+      ];
+      for(const [button,caption,shape] of acoes){
+        if(!button)continue;
+        button.classList.add('ig-query-compact-action');button.setAttribute('aria-label',caption);button.title=caption;
+        const label=document.createElement('span');label.className='ig-query-compact-caption';label.textContent=button.textContent;
+        const svg=icon.cloneNode(false);svg.innerHTML=shape;svg.setAttribute('aria-hidden','true');button.replaceChildren(svg,label);
+      }
+    }
     if(['filtrosCobrancasVendedor','filtrosVendasVendedor'].includes(config.sources[0].id)){
       const isSales=config.sources[0].id==='filtrosVendasVendedor';
       const botoes=isSales

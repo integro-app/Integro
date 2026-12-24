@@ -1867,3 +1867,67 @@
    min-height:36px!important;height:36px!important;
  }
 }
+
+/* 24/12: comandos compactos e ordenação dentro da consulta nativa. */
+#caixas [data-caixas-supervisao] .cx-list-toolbar{
+  grid-template-columns:auto minmax(0,auto) minmax(115px,1fr);
+  grid-template-areas:"equipes selecao avisos";
+}
+#caixas [data-caixas-supervisao] .cx-filter-options>summary[data-cx-filter-active="true"]{
+  border-color:#f4a54b!important;background:#fff4e5!important;color:#a34b00!important;
+}
+#caixas [data-caixas-supervisao] .cx-sort-filter{display:grid;gap:5px;min-width:0}
+#caixas [data-caixas-supervisao] .cx-sort-filter select{min-height:44px;width:100%;min-width:0}
+#caixas [data-caixas-supervisao] .cx-search-clear .material-symbols-rounded{font-size:18px}
+@media(min-width:761px) and (max-width:1200px){
+ #caixas [data-caixas-supervisao] .cx-list-toolbar:has([data-cx-action-feedback],.cx-sync-state:not(.is-ready)){
+   grid-template-areas:"equipes selecao ." "avisos avisos avisos";
+ }
+}
+@media(max-width:760px){
+ #caixas [data-caixas-supervisao] .cx-query-row{
+   grid-template-columns:minmax(0,1fr) 44px 44px!important;gap:6px!important;
+   align-items:center!important;margin:10px 0 6px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-query-row>.cx-commandbar{grid-column:1;grid-row:1}
+ #caixas [data-caixas-supervisao] .cx-query-row>.cx-filter-options{grid-column:2;grid-row:1}
+ #caixas [data-caixas-supervisao] .cx-query-row>.cx-footer{grid-column:3;grid-row:1}
+ #caixas [data-caixas-supervisao] .cx-query-row .cx-searchbar input{
+   min-height:44px!important;height:44px!important;font-size:16px!important;
+   padding:8px 10px 8px 36px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-searchbar:has(.cx-search-clear:not([hidden])) input{padding-right:34px!important}
+ #caixas [data-caixas-supervisao] .cx-search-clear{display:grid!important;place-items:center;width:30px;min-width:30px!important;min-height:32px!important;padding:0!important;right:4px!important}
+ #caixas [data-caixas-supervisao] .cx-search-clear[hidden]{display:none!important}
+ #caixas [data-caixas-supervisao] .cx-query-row :is(.cx-filter-options,.cx-actions-dropdown)>summary{
+   width:44px!important;height:44px!important;min-height:44px!important;
+   min-width:44px!important;max-width:44px!important;box-sizing:border-box!important;
+   padding:0!important;gap:0!important;position:relative!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-query-row :is(.cx-filter-caption,.cx-actions-caption,.cx-action-chevron){display:none!important}
+ #caixas [data-caixas-supervisao] .cx-query-row :is(.cx-filter-options,.cx-actions-dropdown)>summary>.material-symbols-rounded{font-size:23px!important}
+ #caixas [data-caixas-supervisao] .cx-actions-trigger .cx-action-count{
+   position:absolute;top:2px;right:2px;min-width:16px!important;height:16px!important;font-size:9px!important;padding:1px 3px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-query-row .cx-filter-options>.cx-filters{
+   left:auto!important;right:-50px!important;width:min(310px,calc(100vw - 28px))!important;
+   box-sizing:border-box!important;max-height:65dvh;overflow:auto;
+ }
+ #caixas [data-caixas-supervisao] .cx-list-toolbar,
+ #caixas [data-caixas-supervisao] .cx-list-toolbar:has([data-cx-action-feedback],.cx-sync-state:not(.is-ready)){
+   grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"equipes selecao" "avisos avisos";
+   gap:0 8px!important;margin-bottom:8px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-list-toolbar>.cx-list-selection{
+   justify-content:flex-end!important;padding:0!important;border:0!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-list-selection .cx-select-all{min-height:38px!important;font-size:12px!important}
+ #caixas [data-caixas-supervisao] .cx-list-notices{justify-items:start!important;padding:0 0 5px!important}
+ #caixas [data-caixas-supervisao] .cx-list-notices .cx-sync-state.is-ready{font-size:10px!important}
+}
+@media(max-width:760px){
+ #caixas [data-caixas-supervisao] .cx-query-row .cx-filter-options>summary>.material-symbols-rounded{
+   display:inline-flex!important;align-items:center;justify-content:center;
+   width:24px!important;max-width:none!important;margin:0!important;color:#173859!important;font-weight:400!important;
+ }
+}

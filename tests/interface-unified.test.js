@@ -422,3 +422,13 @@ test("Master Local preserva consulta nativa de Leads e Captação sem segunda ba
   const mobile=read("css/cliente-gestao-final.css");
   assert.match(mobile,/tbody>tr>td\{[\s\S]*?width:auto!important;min-width:0!important;max-width:none!important/);
 });
+
+test("Vendas gerenciais apresenta três ações compactas sem substituir a consulta explícita",()=>{
+  const drawer=read("js/integro-filter-drawer.js");
+  const mobile=read("css/cliente-gestao-final.css");
+  assert.match(drawer,/config\.sources\[0\]\?\.id==='painelFiltrosVendas'\)\{\s*bar\.classList\.add\('ig-query-master-vendas'\)/);
+  assert.match(drawer,/\[submit,'Buscar vendas'/);
+  assert.match(drawer,/\[config\.clear,'Limpar busca e filtros'/);
+  assert.match(drawer,/\[config\.trigger,'Filtros de vendas'/);
+  assert.match(mobile,/grid-template-columns:minmax\(0,1fr\) 44px 44px 44px!important/);
+});
