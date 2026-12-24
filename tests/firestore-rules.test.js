@@ -1159,7 +1159,7 @@ test('rules: criação de lead respeita matriz indicacoes.criar e mantém invari
   assert.match(rules, /data\.get\("statusCliente", ""\) == "LEAD"/);
   assert.match(rules, /data\.get\("possuiVendaAtiva", false\) == false/);
   assert.match(rules, /data\.get\("saldoDevedorCentavos", 0\) == 0/);
-  assert.match(rules, /allow create: if canCreateClienteLead\(request\.resource\.data\)/);
+  assert.match(rules, /allow create: if approvalSafeNewClient\(request\.resource\.data\) && \(canCreateClienteLead\(request\.resource\.data\)/);
 });
 
 test('rules: criação de indicação aceita operador autorizado e continua bloqueando vendedor', () => {
@@ -1392,4 +1392,19 @@ test("recuperação: fila só pelo servidor, sem reativar venda ou lançar pagam
   await assertFails(setDoc(doc(appDb(profiles.masterA),"recuperacao_credito","rc_b"),{clientePlataformaId:"tenant_a"}));
   await assertFails(updateDoc(doc(appDb(profiles.masterA),"vendas","venda_a_1"),{ativo:true,recuperacaoCreditoId:""}));
   await assertFails(setDoc(doc(appDb(profiles.vendedor1),"pagamentos","pg_venda_recuperacao"),pagamento()));
+});
+
+
+test("Política operacional ativa impede bypass de vendas, pagamentos, gastos e saldos por SDK",async()=>{
+ const v=appDb(profiles.vendedor1),m=appDb(profiles.masterA);
+ const ruleRef=doc(m,"politicas_aprovacao_operacional","tenant_a");
+ await assertFails(setDoc(ruleRef,{clientePlataformaId:"tenant_a",status:"ATIVA"}));
+ await testEnv.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"politicas_aprovacao_operacional","tenant_a"),{clientePlataformaId:"tenant_a",status:"ATIVA"}));
+ await assertFails(getDoc(ruleRef));
+ await assertFails(setDoc(doc(v,"vendas","venda_trava_teste"),venda({operacaoId:"trava-teste"})));
+ await assertFails(setDoc(doc(v,"pagamentos","pagamento_trava_teste"),pagamento({operacaoId:"trava-pg"})));
+ await assertFails(setDoc(doc(v,"lancamentos_financeiros","lf_gasto_trava"),ledger({tipoLancamento:"GASTO",natureza:"DEBITO",origem:"GASTO",operacaoId:"trava-g",origemId:"trava-g",criadoPorId:profiles.vendedor1.uid})));
+ await assertFails(updateDoc(doc(v,"caixas","caixa_a_1"),{saldoAtualCentavos:50}));
+ await assertFails(setDoc(doc(m,"aprovacoes_operacionais","solic-falsa"),{clientePlataformaId:"tenant_a",status:"APROVADA"}));
+ await assertSucceeds(updateDoc(doc(appDb(profiles.masterB),"caixas","caixa_b_1"),{saldoAtualCentavos:9000}));
 });

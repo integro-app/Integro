@@ -122,6 +122,7 @@
     try { renderizar?.("PROCESSING"); } catch (_) {}
     try {
       const resultado = await executar();
+      if(resultado?.pendente===true){removerOperacaoAssincrona(id);try{renderizar?.("PENDENTE_APROVACAO");}catch(_){}return resultado;}
       registrarOperacaoAssincrona(id, { tipo, status: "CONFIRMED", aliases });
       try { renderizar?.("CONFIRMED"); } catch (_) {}
       return resultado;
@@ -160,7 +161,7 @@
       async executar() {
         if (!noMesmoCaixa()) throw new Error("O caixa ativo mudou antes do envio da baixa.");
         const resultado = await executar();
-        if (noMesmoCaixa()) {
+        if (noMesmoCaixa() && resultado?.pendente!==true) {
           try { aplicar(resultado); }
           catch (erro) {
             console.error("[ÍNTEGRO] Baixa confirmada. Falha ao atualizar a tela.", erro);
@@ -2700,6 +2701,11 @@
           descricao: tipo === "GASTO" ? "Gasto lançado pelo vendedor" : "Retirada lançada pelo vendedor",
           metadados: { categoriaId, categoriaNome, categoriaTipo: base.categoriaTipo, origemTela: "movimentacoes_vendedor" }
         });
+        if(resultado?.pendente===true){
+          fecharGavetaMovimentacaoVendedor();
+          UIHelpers?.alerta?.("Gasto encaminhado para aprovação. Nenhum valor foi descontado do caixa.");
+          return;
+        }
         const lancamentoLocal = inserirMovimentoCacheLocal({
           id: resultado?.lancamentoId,
           ...(resultado?.lancamento || {}),
@@ -2808,7 +2814,7 @@
     const operacaoId = pagamentoIdDeterministico(registro, parcela, caixa, valor);
     const aliases = ["cobranca:" + texto(registro.vendaId), "venda:" + texto(registro.vendaId)];
     try {
-      await executarOperacaoAssincrona({
+      const resultadoPagamento=await executarOperacaoAssincrona({
         id: operacaoId,
         tipo: "PAGAMENTO",
         aliases,
@@ -2819,6 +2825,7 @@
         rollback: () => window.renderCobrancas?.()
       });
       fecharModal();
+      if(resultadoPagamento?.pendente===true){UIHelpers?.alerta?.("Quitação encaminhada para aprovação. Nenhum valor foi baixado.");return;}
       agendarRefreshOperacaoVendedor({ render: "cobrancas" });
       UIHelpers?.alerta?.("Pagamento registrado com sucesso.");
     } catch (erro) {

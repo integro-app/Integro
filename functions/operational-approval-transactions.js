@@ -10,6 +10,7 @@ const REQUEST_COLLECTION = "aprovacoes_operacionais";
 const text = value => String(value ?? "").trim();
 const upper = value => text(value).toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const validId = value => typeof value === "string" && value.length > 0 && value.length <= 180 && !value.includes("/");
+const validOperationId = value => typeof value === "string" && value.length>0 && value.length<=1400 && !value.includes("/");
 const sameTenant = (row, tenant) => row && text(row.clientePlataformaId) === tenant && (!row.tenantId || row.tenantId === tenant);
 const active = user => user?.acessoLiberado === true && user?.ativo !== false && user?.excluido !== true &&
   user?.trocaSenhaObrigatoria !== true && user?.empresaBloqueada !== true && !["BLOQUEADO","SUSPENSO","INATIVO"].includes(upper(user.status));
@@ -85,12 +86,44 @@ function createApprovalWorkflow({ db, admin, functions }) {
     });
   }
 
+  function withinTeam(actor, team) {
+    const allowed=teams(actor);
+    return role(actor)!=="SUPERVISOR" && (role(actor)!=="GERENTE" || !allowed.length) || allowed.includes(team);
+  }
+  async function listRequests(data,context){
+    const wanted=data?.status||"PENDENTE";
+    if(!["PENDENTE","APROVADA","RECUSADA","TODAS"].includes(wanted))fail("invalid-argument","Situação inválida.");
+    return db.runTransaction(async tx=>{
+      const uid=context.auth?.uid,actor=await getActor(tx,uid),tenant=text(actor.clientePlataformaId);
+      if(!canApprove(actor))fail("permission-denied","Sem permissão para consultar aprovações.");
+      let base=db.collection(REQUEST_COLLECTION).where("clientePlataformaId","==",tenant);
+      if(wanted!=="TODAS")base=base.where("status","==",wanted);
+      const allowed=[...new Set(teams(actor))], scoped=role(actor)==="SUPERVISOR"||(role(actor)==="GERENTE"&&allowed.length);
+      if(allowed.length>100)fail("resource-exhausted","Escopo excede o limite de equipes.");
+      const groups=scoped?allowed:[null], docs=[];
+      for(const team of groups){
+        const query=team?base.where("equipeId","==",team):base;
+        const snap=await tx.get(query.limit(201-docs.length));
+        docs.push(...snap.docs);
+        if(docs.length>200)fail("resource-exhausted","Muitas solicitações. Selecione uma situação.");
+      }
+      const items=docs.map(doc=>({id:doc.id,...doc.data()})).filter(r=>sameTenant(r,tenant)&&withinTeam(actor,r.equipeId)).map(r=>({
+        id:r.id,tipo:r.tipo,status:r.status,actorUid:r.actorUid,responsavelUid:r.responsavelUid,equipeId:r.equipeId,
+        caixaId:r.caixaId,valorCentavos:r.valorCentavos,motivos:r.motivos||[],
+        detalhes:Object.fromEntries(["clienteId","clienteNome","vendaId","parcelaId","categoriaId","observacao","taxaJuros","quantidadeParcelas","frequencia","primeiraCobranca","valorTotalCentavos","diaOperacional","modo"].filter(k=>Object.hasOwn(r.payload||{},k)).map(k=>[k,r.payload[k]])),
+        propria:r.actorUid===uid||r.responsavelUid===uid,
+        decisaoPorAuthUid:r.decisaoPorAuthUid||"",motivoRecusa:r.motivoRecusa||""
+      }));
+      return {ok:true,clientePlataformaId:tenant,itens:items};
+    });
+  }
+
   // Chamada DENTRO da transação de execução, após validar caixa, vínculo,
   // valor e idempotência. O payload aqui deve ser a proposta já normalizada
   // pelo servidor, jamais um objeto arbitrário entregue pelo navegador.
   async function stageIfRequired(tx, operation) {
     const {tenantId,actorUid,responsavelUid,equipeId,caixaId,operacaoId,tipo,valorCentavos,payload} = operation;
-    if (![tenantId,actorUid,responsavelUid,equipeId,caixaId,operacaoId].every(validId)) fail("invalid-argument","Contexto operacional inválido.");
+    if (![tenantId,actorUid].every(validId) || !validOperationId(operacaoId)) fail("invalid-argument","Contexto operacional inválido.");
     const requestId = "apop_"+digest([tenantId,actorUid,tipo,operacaoId]).slice(0,48);
     const immutable = {clientePlataformaId:tenantId,actorUid,responsavelUid,equipeId,caixaId,operacaoId,tipo,valorCentavos,payload:stable(payload)};
     const assinatura = digest(immutable), requestRef = ref(REQUEST_COLLECTION,requestId);
@@ -106,13 +139,34 @@ function createApprovalWorkflow({ db, admin, functions }) {
     if (!sameTenant(configured,tenantId)) fail("failed-precondition","Política sem vínculo consistente.");
     if (configured.status !== "ATIVA") return {pendente:false};
     if (!configured.politicaAtiva) fail("failed-precondition","Política de aprovação ativa indisponível.");
+    if (![responsavelUid,equipeId].every(validId) || !validOperationId(caixaId)) fail("failed-precondition","Equipe, vendedor ou caixa sem vínculo confirmado.");
     let result;
     try { result = policy.evaluatePolicy(configured.politicaAtiva,{tipo,valorCentavos,responsavelUid,equipeId}); }
     catch (error) { fail("failed-precondition","Política de aprovação indisponível: "+error.message); }
     if (!result.exigeAprovacao) return {pendente:false};
+    const recipients=await tx.get(db.collection("usuarios").where("clientePlataformaId","==",tenantId).limit(301));
+    if(recipients.size>300)fail("resource-exhausted","Quantidade de usuários excede o limite de notificação.");
+    const approvers=recipients.docs.map(doc=>({id:doc.id,...doc.data()})).filter(u=>u.authUid===u.id&&sameTenant(u,tenantId)&&canApprove(u)&&withinTeam(u,equipeId)&&![actorUid,responsavelUid].includes(u.id));
+    if(!approvers.length)fail("failed-precondition","Nenhum outro gestor autorizado para aprovar esta operação.");
     tx.create(requestRef,{...immutable,assinatura,status:"PENDENTE",motivos:result.motivos,versao:1,criadoEm:ts()});
+    for(const approver of approvers)tx.set(ref("notificacoes","apop_"+digest([requestId,approver.id]).slice(0,48)),{
+      clientePlataformaId:tenantId,destinatarioAuthUid:approver.id,tipo:"APROVACAO_OPERACIONAL_PENDENTE",titulo:"Operação aguardando aprovação",
+      mensagem:tipo+" aguarda decisão por limite de segurança.",origemModulo:"OPERACAO",entidadeId:requestId,entidadeTipo:"SOLICITACAO",
+      rota:{tela:"financeiroOperacional",aba:"aprovacoes"},lida:false,naLixeira:false,criadoEm:ts()
+    },{merge:true});
     tx.create(db.collection("logs").doc(),{clientePlataformaId:tenantId,tipoAcao:"OPERACAO_AGUARDANDO_APROVACAO",usuarioAuthUid:actorUid,solicitacaoId:requestId,tipoOperacao:tipo,valorCentavos,criadoEm:ts()});
     return {ok:true,pendente:true,modo:"APROVACAO_OPERACIONAL",solicitacaoId:requestId};
+  }
+
+  async function guard(tx, operation, internal) {
+    if(!internal)return stageIfRequired(tx,operation);
+    const request=internal.request;
+    const immutable={clientePlataformaId:operation.tenantId,actorUid:operation.actorUid,responsavelUid:operation.responsavelUid,
+      equipeId:operation.equipeId,caixaId:operation.caixaId,operacaoId:operation.operacaoId,tipo:operation.tipo,
+      valorCentavos:operation.valorCentavos,payload:stable(operation.payload)};
+    if(internal.tx!==tx || internal.approver?.tenant!==operation.tenantId || !request || digest(request)!==digest(immutable))
+      fail("failed-precondition","A operação aprovada não corresponde às condições atuais. Solicite nova análise.");
+    return {pendente:false};
   }
 
   // A aprovação executa exatamente o payload privado. O executor fornecido
@@ -130,7 +184,7 @@ function createApprovalWorkflow({ db, admin, functions }) {
       const requestRef=ref(REQUEST_COLLECTION,id),snap=await tx.get(requestRef),request=snap.exists?snap.data():null;
       if(!sameTenant(request,tenant))fail("not-found","Solicitação não encontrada nesta empresa.");
       if(request.actorUid===uid || request.responsavelUid===uid)fail("permission-denied","Autoaprovação ou autorrecusa não permitida.");
-      if(role(actor)==="SUPERVISOR" && !teams(actor).includes(request.equipeId))fail("permission-denied","Solicitação fora da equipe autorizada.");
+      if(!withinTeam(actor,request.equipeId))fail("permission-denied","Solicitação fora da equipe autorizada.");
       const status=decision==="APROVAR"?"APROVADA":"RECUSADA";
       if(request.status!=="PENDENTE"){
         if(request.status===status && request.decisaoPorAuthUid===uid)return {ok:true,status,idempotente:true,resultado:request.resultado||null};
@@ -145,11 +199,16 @@ function createApprovalWorkflow({ db, admin, functions }) {
         resultado=stable(resultado);
       }
       tx.update(requestRef,{status,decisaoPorAuthUid:uid,decisaoEm:ts(),motivoRecusa:decision==="REJEITAR"?reason:"",resultado});
+      for(const recipient of new Set([request.actorUid,request.responsavelUid]))tx.set(ref("notificacoes","apop_dec_"+digest([id,recipient]).slice(0,48)),{
+        clientePlataformaId:tenant,destinatarioAuthUid:recipient,tipo:"APROVACAO_OPERACIONAL_"+status,titulo:decision==="APROVAR"?"Operação aprovada e executada":"Operação recusada",
+        mensagem:decision==="APROVAR"?"A operação original foi confirmada pelo servidor.":reason,
+        origemModulo:"OPERACAO",entidadeId:id,entidadeTipo:"SOLICITACAO",lida:false,naLixeira:false,criadoEm:ts()
+      },{merge:true});
       tx.create(db.collection("logs").doc(),{clientePlataformaId:tenant,tipoAcao:decision==="APROVAR"?"OPERACAO_APROVADA_EXECUTADA":"OPERACAO_RECUSADA",usuarioAuthUid:uid,solicitacaoId:id,tipoOperacao:request.tipo,valorCentavos:request.valorCentavos,criadoEm:ts()});
       return {ok:true,status,resultado};
     });
   }
 
-  return {readDraft,saveDraft,stageIfRequired,decide};
+  return {readDraft,saveDraft,listRequests,stageIfRequired,guard,decide};
 }
 module.exports={createApprovalWorkflow,POLICY_COLLECTION,REQUEST_COLLECTION};

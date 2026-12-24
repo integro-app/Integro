@@ -1,5 +1,6 @@
 "use strict";
 const core=require("./financial-core");
+const {createApprovalWorkflow}=require("./operational-approval-transactions");
 const {exigirEmpresaOperacional}=require("./company-access");
 const txt=core.texto, up=core.normalizarStatus;
 const safeId=v=>txt(v).replace(/[^a-zA-Z0-9_-]+/g,"_").slice(0,500);
@@ -13,13 +14,15 @@ function saldo(c){
  for(const k of ["saldoAtual","valorAtual","caixaAtual","saldo"]){if(c[k]===undefined||c[k]===null||c[k]==="")continue;const n=Number(c[k]),v=Math.round(n*100);return Number.isSafeInteger(v)&&Math.abs(n-v/100)<1e-8?v:null;}
  return null;
 }
-async function movimentarCaixa({admin,functions,db},input,context){
+async function movimentarCaixa({admin,functions,db},input,context,internal=null){
  const fail=(c,m)=>{throw new functions.https.HttpsError(c,m);};
  const id=(v,n)=>{const s=txt(v);if(!s||s.includes("/")||s.length>500)fail("invalid-argument",n+" inválido.");return s;};
- const uid=id(context?.auth?.uid,"Usuário"),acao=input.acaoMovimentacaoCaixa;
+ const uid=id(internal?.request.actorUid||context?.auth?.uid,"Usuário"),acao=input.acaoMovimentacaoCaixa;
  if(!["CRIAR","APROVAR","CORRIGIR_DESTINO_INGRESSO"].includes(acao))fail("invalid-argument","Ação de caixa inválida.");
  const ts=()=>admin.firestore.FieldValue.serverTimestamp();
- return db.runTransaction(async tx=>{
+ const workflow=createApprovalWorkflow({admin,functions,db});
+ const run=internal?fn=>fn(internal.tx):fn=>db.runTransaction(fn);
+ return run(async tx=>{
   const us=await tx.get(db.collection("usuarios").doc(uid)),u=us.exists?us.data():null;
   const perfil=u&&role(u),tenant=txt(u?.clientePlataformaId);
   if(!u||u.authUid!==uid||u.acessoLiberado!==true||u.ativo===false||u.excluido===true||u.trocaSenhaObrigatoria===true||["MASTER_GLOBAL","USUARIO_INTEGRO"].includes(up(u.tipoUsuario))||["BLOQUEADO","INATIVO","SUSPENSO"].includes(up(u.status))||!perfil||!tenant)fail("permission-denied","Perfil sem acesso ao caixa.");
@@ -60,6 +63,7 @@ async function movimentarCaixa({admin,functions,db},input,context){
   const nature=kind==="INGRESSO"?"CREDITO":"DEBITO";
   const reqStatus=req?up(req.statusSolicitacao||req.status):"";
   if(old.exists){
+   if(internal)fail("failed-precondition","A operação original já foi registrada; confira o lançamento.");
    const l=old.data();
    if(!same(l)||l.caixaId!==caixaId||l.origemId!==origin||l.tipoLancamento!==kind||l.natureza!==nature||l.valorCentavos!==valor||l.categoriaId!==category||up(l.statusLancamento)!=="CONFIRMADO"||(req&&!["APROVADA","APROVADO"].includes(reqStatus)))fail("already-exists","Movimentação já existente com dados diferentes.");
    return {ok:true,modo:"IDEMPOTENTE",lancamentoId:ledgerId,saldoCaixaCentavos:saldo(box)};
@@ -70,6 +74,12 @@ async function movimentarCaixa({admin,functions,db},input,context){
   if(!Number.isSafeInteger(next)||!Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(total+valor))fail("failed-precondition","Saldo do caixa inválido.");
   if(nature==="DEBITO"&&next<0)fail("failed-precondition","Saldo insuficiente no caixa.");
   const nome=txt(u.nome||u.nomeCompleto||u.email),obs=txt(input.observacao||req?.observacao||req?.motivo).slice(0,1000);
+  if(kind==="GASTO"&&acao==="CRIAR"){
+   const proposta={rota:"GASTO",acaoMovimentacaoCaixa:"CRIAR",caixaId,origemId:origin,tipoLancamento:kind,valorCentavos:valor,categoriaId:category,observacao:obs,diaOperacional:txt(box.dataOperacional||box.dataCaixa)};
+   const gate=await workflow.guard(tx,{tenantId:tenant,actorUid:uid,responsavelUid:seller,equipeId:txt(box.equipeId),caixaId,operacaoId:origin,tipo:"GASTO",valorCentavos:valor,payload:proposta},internal);
+   if(gate.pendente)return gate;
+  }else if(internal)fail("failed-precondition","A aprovação não corresponde a um gasto.");
+
   const payload={lancamentoId:ledgerId,clientePlataformaId:tenant,caixaId,vendedorId:txt(box.vendedorId),vendedorAuthUid:seller,vendedorNome:txt(box.vendedorNome),equipeId:txt(box.equipeId),equipeNome:txt(box.equipeNome),categoriaId:category,categoriaNome:txt(cat.nome||cat.nomeCategoria||cat.descricao),categoriaTipo:kind,tipoLancamento:kind,natureza:nature,origem:kind,origemId:origin,operacaoId:origin,valorCentavos:valor,valor:valor/100,dataOperacional:txt(box.dataOperacional||box.dataCaixa),criadoPorId:uid,criadoPorNome:nome,criadoPorCargo:perfil,statusLancamento:"CONFIRMADO",descricao:kind+" confirmado",observacao:obs,metadados:req?{solicitacaoId:origin}: {},versao:1};
   tx.create(ledgerRef,{...payload,criadoEm:ts()});
   const patch={saldoAtualCentavos:next,saldoAtual:next/100,valorAtual:next/100,caixaAtual:next/100,caixaNegativo:next<0,[maps[kind]]:total+valor,atualizadoEm:ts()};

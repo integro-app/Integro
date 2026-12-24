@@ -5,10 +5,11 @@ const context=uid=>({auth:{uid}});
 function setup(){
  const map=new Map(), put=(c,id,data)=>map.set(c+"/"+id,structuredClone(data));
  let sequence=0;
- function collection(c){return {doc:(id="log"+(++sequence))=>({path:c+"/"+id}),where:(field,op,value)=>({limit:n=>({query:c,field,value,n})})};}
+ function query(c,filters){return {where:(field,op,value)=>query(c,[...filters,[field,value]]),limit:n=>({query:c,filters,n})};}
+ function collection(c){return {doc:(id="log"+(++sequence))=>({path:c+"/"+id}),...query(c,[])};}
  const db={collection,async runTransaction(fn){
    const writes=new Map();let wrote=false;
-   const tx={async get(ref){if(wrote)throw Error("read after write");if(ref.query){const docs=[...map.entries()].filter(([key,row])=>key.startsWith(ref.query+"/")&&row[ref.field]===ref.value).slice(0,ref.n).map(([key,row])=>({id:key.split("/").at(-1),data:()=>structuredClone(row)}));return {docs,size:docs.length};}const row=map.get(ref.path);return {exists:!!row,data:()=>structuredClone(row)};},
+   const tx={async get(ref){if(wrote)throw Error("read after write");if(ref.query){const docs=[...map.entries()].filter(([key,row])=>key.startsWith(ref.query+"/")&&ref.filters.every(([field,value])=>row[field]===value)).slice(0,ref.n).map(([key,row])=>({id:key.split("/").at(-1),data:()=>structuredClone(row)}));return {docs,size:docs.length};}const row=map.get(ref.path);return {exists:!!row,data:()=>structuredClone(row)};},
      set(ref,data,options){wrote=true;writes.set(ref.path,options?.merge?{...map.get(ref.path),...structuredClone(data)}:structuredClone(data));},
      create(ref,data){wrote=true;if(map.has(ref.path)||writes.has(ref.path))throw Error("already exists");writes.set(ref.path,structuredClone(data));},
      update(ref,data){wrote=true;if(!map.has(ref.path))throw Error("missing");writes.set(ref.path,{...map.get(ref.path),...structuredClone(data)});}
@@ -67,4 +68,13 @@ test("falha da execução preserva caixa e solicitação pendente; recusa não l
  assert.equal(x.balance(),50000);assert.equal(x.map.get(REQUEST_COLLECTION+"/"+solicitacaoId).status,"PENDENTE");
  await assert.rejects(x.api.decide({solicitacaoId,decisao:"REJEITAR",motivo:""},context("master-a")),{code:"invalid-argument"});
  assert.equal((await x.api.decide({solicitacaoId,decisao:"REJEITAR",motivo:"Conferir dados."},context("master-a"))).status,"RECUSADA");assert.equal(x.balance(),50000);
+});
+
+ test("lista privada filtra tenant/equipe, e proposta exata não pode mudar no executor",async()=>{
+ const x=setup();x.activate();const {solicitacaoId}=await x.stage();
+ const a=await x.api.listRequests({status:"PENDENTE"},context("supervisor-norte"));assert.equal(a.itens.length,1);assert.equal(a.itens[0].id,solicitacaoId);
+ assert.equal((await x.api.listRequests({status:"PENDENTE"},context("supervisor-sul"))).itens.length,0);
+ assert.equal((await x.api.listRequests({status:"PENDENTE"},context("master-b"))).itens.length,0);
+ await assert.rejects(x.api.decide({solicitacaoId,decisao:"APROVAR"},context("master-a"),async(tx,request,approver)=>x.api.guard(tx,{...x.op,valorCentavos:14000},{tx,request,approver})),{code:"failed-precondition"});
+ assert.equal(x.balance(),50000);
 });

@@ -453,6 +453,60 @@
     return value === "INGRESSO" ? "tipo-ingresso" : value === "GASTO" ? "tipo-gasto" : "tipo-retirada";
   }
 
+  async function operationalApprovalCall(payload) {
+    const app=global.firebase?.app?.(),call=app?.functions?.("southamerica-east1")?.httpsCallable?.("decidirSolicitacaoFinanceiraV27");
+    if(!call)throw Error("Serviço de aprovações indisponível.");
+    const result=await call(payload);
+    if(!result?.data?.ok)throw Error("O servidor não confirmou a solicitação.");
+    return result.data;
+  }
+  function canSeeOperationalApprovals() {
+    const role=U().access().perfil;
+    return role==="master_local" || (["gerente","supervisor"].includes(role) && (U().can("solicitacoes.aprovar")||canApproveRequests()));
+  }
+  async function renderOperationalApprovals(panel,filters) {
+    const scope=context(),tenant=U().tenant();
+    const live=()=>panel?.isConnected&&scope===context()&&state.activeTab==="aprovacoes";
+    if(!panel||!canSeeOperationalApprovals())return;
+    panel.textContent="Consultando travas operacionais…";
+    try{
+      const result=await operationalApprovalCall({__integroRota:"LISTAR_APROVACOES_OPERACIONAIS_V27",status:filters.status==="CANCELADA"?"TODAS":filters.status||"TODAS"});
+      if(!live()||result.clientePlataformaId!==tenant)return;
+      const findName=(list,id,fallback)=>{const row=list.find(x=>String(x.authUid||x.id)===String(id));return row?.nome||row?.nomeCompleto||fallback||id;};
+      const list=(result.itens||[]).filter(item=>{
+        if(filters.status&&item.status!==filters.status || filters.type&&item.tipo!==filters.type || filters.box&&item.caixaId!==filters.box ||
+          filters.team&&item.equipeId!==filters.team || filters.seller&&![item.actorUid,item.responsavelUid].includes(filters.seller))return false;
+        const q=String(filters.search||"").trim().toLowerCase();
+        return !q||[item.tipo,item.detalhes?.clienteNome,item.detalhes?.observacao,findName(state.users,item.actorUid),findName(state.teams,item.equipeId)].some(v=>String(v||"").toLowerCase().includes(q));
+      });
+      panel.innerHTML=`<div class="unified-panel-head"><div><h3>Travas por operação</h3><p>Aprovação automática, condicionada à revalidação no servidor.</p></div></div>${list.length?'<div class="unified-card-list">'+list.map(item=>{
+        const details=item.detalhes||{},manual=item.status==="PENDENTE"&&!item.propria;
+        const reasons=(item.motivos||[]).map(m=>U().esc(m.escopo)+" · limite "+U().moneyCents(m.limiteCentavos)).join(" • ");
+        return `<article class="unified-record-card"><div><h4>${U().esc(item.tipo==="QUITACAO"?"Quitação":item.tipo)}</h4><p>${U().esc(findName(state.users,item.actorUid))} · ${U().esc(findName(state.teams,item.equipeId))}</p>
+          <p>${U().esc(details.clienteNome||details.clienteId||details.observacao||"")}</p>
+          ${details.quantidadeParcelas?`<p>${U().esc(details.quantidadeParcelas)} parcelas · ${U().esc(details.taxaJuros)}% · total ${U().moneyCents(details.valorTotalCentavos||0)} · ${U().esc(details.frequencia)} · primeira cobrança ${U().esc(details.primeiraCobranca)}</p>`:""}
+          <p>${reasons}</p><span class="unified-badge ${statusClass(item.status)}">${U().esc(item.status)}</span><p>${U().esc(item.motivoRecusa||"")}</p></div>
+          <div class="unified-profile-actions"><strong>${U().moneyCents(item.valorCentavos)}</strong>${manual?`<button type="button" class="success-btn" data-operational-decision="APROVAR" data-request-id="${U().esc(item.id)}">Aprovar e executar</button><button type="button" class="danger-btn" data-operational-decision="REJEITAR" data-request-id="${U().esc(item.id)}">Recusar</button>`:""}</div></article>`;
+      }).join("")+"</div>":empty("Nenhuma solicitação por limite para os filtros.")}`;
+      panel.onclick=async event=>{
+        const button=event.target.closest?.("[data-operational-decision]");
+        if(!button||!live()||button.disabled)return;
+        const decisao=button.dataset.operationalDecision,solicitacaoId=button.dataset.requestId;
+        let motivo="";
+        if(decisao==="APROVAR"){if(!global.confirm?.("Executar a operação original? Se os dados tiverem mudado, o servidor bloqueará."))return;}
+        else{motivo=String(global.prompt?.("Informe o motivo da recusa:")||"").trim();if(motivo.length<3)return;}
+        button.disabled=true;
+        try{
+          const response=await operationalApprovalCall({__integroRota:"DECIDIR_APROVACAO_OPERACIONAL_V27",solicitacaoId,decisao,motivo});
+          if(!live())return;
+          U().notify(response.status==="APROVADA"?"Operação aprovada e confirmada no caixa.":"Solicitação recusada.","ok");
+          await load();
+        }catch(error){if(live())U().notify(error.message||"Não foi possível decidir a solicitação.","err");}
+        finally{if(button.isConnected)button.disabled=false;}
+      };
+    }catch(error){if(live())panel.textContent="Travas operacionais indisponíveis: "+String(error.message||"");}
+  }
+
   function renderApprovals() {
     const view = document.getElementById("finViewAprovacoes");
     if (!view) return;
@@ -462,7 +516,7 @@
     const controls = `<div class="unified-filterbar is-wide financeiro-aprovacoes-filtros">
       <input id="finAprBusca" type="search" placeholder="Buscar solicitante, categoria, caixa ou observação" value="${U().esc(filters.search)}" onkeydown="if(event.key==='Enter'){IntegroFinanceiroUnificado.readApprovalFilters()}">
       <select id="finAprStatus">${option("","Todos os status",filters.status)}${option("PENDENTE","Pendentes",filters.status)}${option("APROVADA","Aprovadas",filters.status)}${option("RECUSADA","Recusadas",filters.status)}${option("CANCELADA","Canceladas",filters.status)}</select>
-      <select id="finAprTipo">${option("","Todos os tipos",filters.type)}${option("INGRESSO","Ingressos",filters.type)}${option("GASTO","Gastos",filters.type)}${option("RETIRADA","Retiradas",filters.type)}</select>
+      <select id="finAprTipo">${option("","Todos os tipos",filters.type)}${option("INGRESSO","Ingressos",filters.type)}${option("GASTO","Gastos",filters.type)}${option("RETIRADA","Retiradas",filters.type)}${option("VENDA","Vendas",filters.type)}${option("QUITACAO","Quitações",filters.type)}</select>
       <select id="finAprCaixa">${option("","Todos os caixas",filters.box)}${state.boxes.map(box => option(box.id, box.vendedorNome || box.nomeVendedor || box.id, filters.box)).join("")}</select>
       <button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.readApprovalFilters()"><span class="material-symbols-rounded">search</span>Buscar</button>
     </div><div class="unified-filterbar is-wide" style="margin-top:10px">
@@ -486,6 +540,10 @@
       </article>`;
     }).join("")}</div>` : empty("Nenhuma solicitação financeira encontrada para os filtros.");
     view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Aprovações financeiras</h3><p>Ingressos solicitados e demais movimentações pendentes do tenant.</p></div><span class="unified-badge aviso">${list.filter(item => requestStatus(item) === "PENDENTE").length} pendente(s)</span></div>${controls}<div style="margin-top:14px">${cards}</div></div>`;
+    if(canSeeOperationalApprovals()){
+      view.insertAdjacentHTML?.("beforeend",'<section class="unified-panel" data-operational-approvals></section>');
+      void renderOperationalApprovals(view.querySelector?.("[data-operational-approvals]"),{...filters});
+    }
   }
 
   function readApprovalFilters() {
@@ -892,8 +950,8 @@
         U().notify("Lançamento corrigido com auditoria preservada.", "ok");
       } else {
         const originId = movementOperation(amountField, common);
-        await service().criarLancamentoFinanceiroTransacional({ ...common, origem: "LANCAMENTO_ADMINISTRATIVO", origemId: originId, operacaoId: originId });
-        U().notify("Lançamento criado e caixa atualizado.", "ok");
+        const result=await service().criarLancamentoFinanceiroTransacional({ ...common, origem: "LANCAMENTO_ADMINISTRATIVO", origemId: originId, operacaoId: originId });
+        U().notify(result?.pendente===true?"Gasto encaminhado para aprovação. Nenhum valor foi descontado do caixa.":"Lançamento criado e caixa atualizado.", "ok");
       }
       U().closeDrawer();
       await load();

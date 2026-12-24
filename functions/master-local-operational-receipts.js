@@ -1,5 +1,6 @@
 "use strict";
 const core = require("./financial-core");
+const {createApprovalWorkflow}=require("./operational-approval-transactions");
 const {empresaLiberada}=require("./company-access");
 const {vendaTransferida,parcelaTransferida}=require("./transferred-collection-scope");
 const origem="clientes_master_local";
@@ -21,9 +22,10 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
   const ref=(col,id)=>db.collection(col).doc(id);
   const ts=()=>admin.firestore.FieldValue.serverTimestamp();
   const tenantOf=d=>txt(d?.clientePlataformaId);
-  return async (dados,contexto)=>{
+  const approvalWorkflow=createApprovalWorkflow({db,functions,admin});
+  return async (dados,contexto,internal=null)=>{
     const input=dados?.entrada||dados||{};
-    const uid=contexto?.auth?.uid;
+    const uid=internal?.request.actorUid||contexto?.auth?.uid;
     if(!ds(uid))fail("unauthenticated","Sessão não autenticada.");
     const {acao,clienteId,vendaId,modo,parcelaId="",saldoEsperadoCentavos,caixaEsperadoId,operacaoId}=input;
     if(!["CONSULTAR","RECEBER"].includes(acao)||!ds(vendaId)||!ds(clienteId))fail("invalid-argument","Cliente ou venda inválidos.");
@@ -35,7 +37,8 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
        Object.hasOwn(input,"caixaId")||Object.hasOwn(input,"vendedorId")||Object.hasOwn(input,"vendedorAuthUid"))){
       fail("invalid-argument","Confira a forma e o valor do recebimento.");
     }
-    return db.runTransaction(async tx=>{
+    const run=internal?fn=>fn(internal.tx):fn=>db.runTransaction(fn);
+    return run(async tx=>{
       const operator=(await tx.get(ref("usuarios",uid))).data();
       const tenant=tenantOf(operator);
       if(!enabled(operator,uid,"MASTER_LOCAL")||!ds(tenant))fail("permission-denied","Disponível somente para o Master Local.");
@@ -47,6 +50,7 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
       if(receipt){
         const prev=await tx.get(receipt);
         if(prev.exists){
+          if(internal)fail("failed-precondition","Recebimento original já registrado.");
           const p=prev.data();
           if(p.clientePlataformaId!==tenant||p.usuarioAuthUid!==uid||p.assinatura!==assinatura||!p.resultado)fail("already-exists","Operação já registrada com outros dados.");
           return {...p.resultado,repetido:true};
@@ -107,6 +111,14 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
       if(!cents(amount,1)||amount>balance)fail("failed-precondition","O valor ultrapassa o saldo ou a parcela já foi paga.");
       const cash=box.data(),somado=cash.saldoAtualCentavos+amount;
       if(!Number.isSafeInteger(cash.saldoAtualCentavos)||!Number.isSafeInteger(somado)||!cents(paid+amount))fail("failed-precondition","Saldo do caixa ou da venda inconsistente.");
+      if(amount===balance){
+        const proposta={rota:"QUITACAO_MASTER",acao:"RECEBER",clienteId,vendaId,modo,parcelaId,
+          saldoEsperadoCentavos,caixaEsperadoId,valorCentavos:valorInformado,observacao:obs,operacaoId,diaOperacional:dia};
+        const gate=await approvalWorkflow.guard(tx,{tenantId:tenant,actorUid:uid,responsavelUid:vendedor,
+          equipeId:txt(cash.equipeId||sale.equipeId||seller.equipeId),caixaId:box.id,operacaoId,tipo:"QUITACAO",valorCentavos:amount,payload:proposta},internal);
+        if(gate.pendente)return gate;
+      }else if(internal)fail("failed-precondition","O recebimento não corresponde mais à quitação aprovada.");
+
       let remaining=amount;
       const allocation=[];
       for(const p of (modo==="PARCELA"?[selected]:parcelas)){

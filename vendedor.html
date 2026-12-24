@@ -4288,6 +4288,8 @@
               origem: "vendedor"
             });
 
+            if(resultadoVenda?.pendente===true){fecharDrawer();notificarIntegro("Venda encaminhada para aprovação. Nenhum valor foi lançado.");return;}
+
             if (cliente.clienteOperacionalId && window.ClientesService?.converterCliente) {
               await window.ClientesService.converterCliente(
                 cliente.clienteOperacionalId,
@@ -20162,6 +20164,7 @@ async function verificarCaixaAbertoDiaAnterior() {
       origem: "vendedor"
     });
 
+    if(resultado?.pendente===true)return resultado;
     // Não movimenta dinheiro. Apenas encerra o marcador de não pagamento
     // correspondente depois que a transação financeira foi confirmada.
     try {
@@ -20219,6 +20222,14 @@ async function verificarCaixaAbertoDiaAnterior() {
           inserirPagamentoCache(op, "SINCRONIZANDO");
 
           const resultado = await sincronizarPagamento(op);
+          if(resultado?.pendente===true){
+            atualizarOperacaoLocal({...op,statusSync:"AGUARDANDO_APROVACAO",status:"AGUARDANDO_APROVACAO",otimismoRevertido:true,
+              resultadoSync:resultado,atualizadoEmTexto:new Date().toISOString()});
+            if(op.otimismoRevertido!==true)reverterDeltaCaixaLocal(op);
+            removerPagamentoCache(op.vendaId,op.caixaId,op.parcelaId);
+            toast("Quitação encaminhada para aprovação. Nenhum valor foi baixado.","info");
+            continue;
+          }
 
           atualizarOperacaoLocal({
             ...op,

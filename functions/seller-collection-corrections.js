@@ -2,6 +2,8 @@
 const { exigirEmpresaOperacional } = require("./company-access");
 
 const core = require("./financial-core");
+const crypto=require("node:crypto");
+const {createApprovalWorkflow}=require("./operational-approval-transactions");
 const {vendaTransferida, parcelaTransferida} = require("./transferred-collection-scope");
 // Inicializado somente no backend; testes de cálculo não exigem SDK Admin.
 
@@ -71,6 +73,7 @@ function distribuirPagamentoParcelas({ parcelas = [], pagamentosAtuais = {}, val
 function criarCorrecoesBaixaVendedor({ db, functions }) {
   const { FieldValue } = require("firebase-admin/firestore");
   const ts = () => FieldValue.serverTimestamp();
+  const approvalWorkflow=createApprovalWorkflow({db,functions,admin:{firestore:{FieldValue}}});
   const fail = (code, message) => { throw new functions.https.HttpsError(code, message); };
   const txt = core.texto;
   const norm = core.normalizarStatus;
@@ -84,10 +87,11 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
     if (canonico) return ids.has(canonico);
     return [d.vendedorUid, d.usuarioId, d.uid, d.criadoPorId].map(txt).some(v => v && ids.has(v));
   }
-  async function ator(contexto) {
-    const uid = txt(contexto?.auth?.uid);
+  async function ator(contexto,internal) {
+    const uid = txt(internal?.request.actorUid||contexto?.auth?.uid);
     if (!uid) fail("unauthenticated", "Sessão não autenticada.");
-    const snap = await db.collection("usuarios").doc(uid).get();
+    const userRef=db.collection("usuarios").doc(uid);
+    const snap = internal?await internal.tx.get(userRef):await userRef.get();
     if (!snap.exists) fail("permission-denied", "Perfil operacional não encontrado.");
     const usuario = snap.data() || {};
     if (txt(usuario.authUid) !== uid || usuario.acessoLiberado !== true || ["BLOQUEADO", "INATIVO", "SUSPENSO"].includes(norm(usuario.status))) {
@@ -98,7 +102,7 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
     }
     const tenantId = txt(usuario.clientePlataformaId || usuario.tenantId || usuario.empresaId);
     if (!tenantId) fail("failed-precondition", "Usuário sem empresa vinculada.");
-    await exigirEmpresaOperacional({ db, functions, usuario, tenantId });
+    await exigirEmpresaOperacional({ db:internal?{collection:c=>({doc:k=>({get:()=>internal.tx.get(db.collection(c).doc(k))})})}:db, functions, usuario, tenantId });
     return { uid, usuario, tenantId };
   }
   function tenant(d, tenantId, nome) {
@@ -141,9 +145,9 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
     };
   }
 
-  async function corrigir(dados, contexto) {
+  async function corrigir(dados, contexto, internal=null) {
     const entrada = dados?.entrada || dados || {};
-    const { uid, usuario, tenantId } = await ator(contexto);
+    const { uid, usuario, tenantId } = await ator(contexto,internal);
     const acao = norm(entrada.acao);
     if (!["PAGAMENTO", "NAO_PAGAMENTO"].includes(acao)) fail("invalid-argument", "Ação de correção inválida.");
     const caixaId = txt(entrada.caixaId);
@@ -157,7 +161,8 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
 
     const caixaRef = db.collection("caixas").doc(caixaId);
     const vendaRef = db.collection("vendas").doc(vendaId);
-    return db.runTransaction(async transaction => {
+    const run=internal?fn=>fn(internal.tx):fn=>db.runTransaction(fn);
+    return run(async transaction => {
       const [caixaSnap, vendaSnap] = await Promise.all([transaction.get(caixaRef), transaction.get(vendaRef)]);
       if (!caixaSnap.exists || !vendaSnap.exists) fail("not-found", !caixaSnap.exists ? "Caixa não encontrado." : "Venda não encontrada.");
       const caixa = caixaSnap.data() || {};
@@ -255,6 +260,15 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
       const vendedorId = txt(usuario.id || usuario.usuarioId || uid);
       const vendedorNome = txt(usuario.nome || usuario.nomeCompleto || usuario.email);
       const motivo = txt(entrada.motivo || (acao === "PAGAMENTO" ? "Ajuste de pagamento antes do fechamento" : "Cliente não realizou o pagamento"));
+      if(acao==="PAGAMENTO"&&novoSaldoVendaCentavos===0&&delta>0){
+        const operacaoId="quitflex_"+crypto.createHash("sha256").update(JSON.stringify([tenantId,uid,caixaId,vendaId,dataOperacional,totalAnteriorCentavos,alvoCentavos,saldoVendaAtualCentavos])).digest("hex");
+        const proposta={rota:"QUITACAO_FLEXIVEL",acao,caixaId,vendaId,parcelaId:parcelaIdInformada,clienteId:localizado.id,
+          valorCentavos:alvoCentavos,motivo,origem:txt(entrada.origem||"vendedor"),totalAnteriorCentavos,saldoVendaEsperadoCentavos:saldoVendaAtualCentavos,diaOperacional:dataOperacional};
+        const gate=await approvalWorkflow.guard(transaction,{tenantId,actorUid:uid,responsavelUid:uid,
+          equipeId:txt(caixa.equipeId||usuario.equipeId),caixaId,operacaoId,tipo:"QUITACAO",valorCentavos:delta,payload:proposta},internal);
+        if(gate.pendente)return gate;
+      }else if(internal)fail("failed-precondition","A baixa não corresponde mais à quitação aprovada.");
+
 
       if (delta !== 0) {
         transaction.update(caixaRef, { ...(carteiraCaixaCentavos !== null ? { carteiraFinalCentavos: carteiraCaixaCentavos, carteiraFinal: core.reais(carteiraCaixaCentavos) } : {}), saldoAtualCentavos: novoSaldoCaixaCentavos, saldoAtual: core.reais(novoSaldoCaixaCentavos), valorAtual: core.reais(novoSaldoCaixaCentavos), caixaAtual: core.reais(novoSaldoCaixaCentavos), atualizadoEm: agora });

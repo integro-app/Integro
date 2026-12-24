@@ -350,6 +350,7 @@
             origem: "painel_unificado_vendedor"
           });
         if (resposta?.data?.ok !== true) throw new Error("Servidor não confirmou o pagamento.");
+        if(resposta.data.pendente===true)return resposta.data;
         return primeiroRecebimento
           ? normalizarBaixaSimples(resposta.data, item, parcela, valorCentavos)
           : resposta.data;
@@ -364,6 +365,7 @@
         ? await executarBaixa({ vendaId, caixa, tipo: "PAGAMENTO", fechar, executar, aplicar })
         : await executar();
       if (!resultado) return;
+      if(resultado.pendente===true){fechar();notificar("Quitação encaminhada para aprovação. Nenhum valor foi baixado.");return;}
       if (!executarBaixa) { fechar(); aplicar(resultado); }
       const qtd = (resultado.alocacoes || []).filter(alocacao => Number(alocacao.valorCentavos || 0) > 0).length;
       notificar(qtd > 1 ? `Pagamento registrado e distribuído automaticamente em ${qtd} parcelas.` : "Pagamento registrado com sucesso.");
