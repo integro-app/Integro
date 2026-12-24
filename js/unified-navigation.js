@@ -67,6 +67,7 @@
   }
 
   function moduloPai(id) {
+    if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "captador" && id === "captacao") return "captacao";
     if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "vendedor" && ["clientes","adicionarCliente","indicacoes","captacao"].includes(id)) return "operacao";
     if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "master_local") {
       if (id === "minhaConta") return "configuracoes";
@@ -278,6 +279,13 @@
     const ordem = perfilAtual === "master_local" ? ORDEM_MASTER_LOCAL.map(itemPorId) :
       perfilAtual === "vendedor" ? ORDEM_VENDEDOR.map(itemPorId) : CATALOGO;
     const itens = ordem.filter(item => item.id !== "notificacoes" && permitido(usuarioAtual, item));
+    // Captador possui acesso próprio a leads, mas não necessariamente a Operação/Clientes.
+    // Expor a rota já autorizada diretamente impede que o usuário perca o acesso ao sair dela.
+    const captacao = itemPorId("captacao");
+    if (perfilAtual === "captador" && permitido(usuarioAtual, captacao) && !itens.some(item => item.id === "captacao")) {
+      const conta = itens.findIndex(item => item.id === "minhaConta");
+      itens.splice(conta >= 0 ? conta : Math.max(0, itens.length - 1), 0, captacao);
+    }
     // O supervisor pode gerir os caixas da própria equipe sem acesso a Vendas.
     // Exponha a rota já permitida diretamente quando a categoria não existe.
     const caixas = itemPorId("caixas");

@@ -43,3 +43,9 @@ test('v27 usa limite visual compatível com storage de 10 MB', () => {
   assert.match(service, /10\s*\*\s*1024\s*\*\s*1024/);
   assert.match(storage, /10 \* 1024 \* 1024/);
 });
+
+test("camada premium não duplica KPIs e filtros oficiais dos lançamentos",()=>{
+ const premium=fs.readFileSync(path.join(root,"js/modules/controle-financeiro-premium.js"),"utf8");
+ assert.match(premium,/if\(host\.querySelector\("\.unified-kpi-grid"\)\)\{host\.querySelector\("\[data-cfe-premium-summary\]"\)\?\.remove\(\);return;/);
+ assert.match(premium,/if\(host\.querySelector\("#cfeTabelaContas"\)\)\{host\.querySelector\("\[data-cfe-premium-toolbar\]"\)\?\.remove\(\);host\.querySelector\("\[data-cfe-premium-filters\]"\)\?\.remove\(\);return;/);
+});

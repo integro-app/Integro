@@ -18,8 +18,8 @@
     ["chat","forum","Chat"],
     ["notificacoes","notifications","Notificações"],
     ["usuariosPermissoes","manage_accounts","Usuários e Permissões"],
-    ["seguranca","security","Segurança"],
-    ["integracoes","hub","Integrações"]
+    ["seguranca","security","Segurança"]
+    // Integrações permanecem reservadas até haver conector homologado e autorização.
   ];
 
   const BOXES = {
@@ -198,7 +198,7 @@
 
   async function openTab(tab="empresa"){
     const aliases={catalogos:"movimentacoes",regras:"operacional",estrutura:"usuariosPermissoes",permissoes:"usuariosPermissoes",relatorios:"dashboard"};
-    abaAtual=aliases[tab]||tab;if(!BOXES[abaAtual])abaAtual="empresa";
+    abaAtual=aliases[tab]||tab;if(!ABAS.some(([id])=>id===abaAtual))abaAtual="empresa";
     global.abrirModuloNavegacaoIntegro?.("configuracoes",null);installNav();showOnly(abaAtual);
     try{const c=await load();renderAll(c);showOnly(abaAtual);if(abaAtual==="movimentacoes")global.renderCategoriasMovimentacaoMasterLocal?.();if(abaAtual==="usuariosPermissoes")setTimeout(()=>global.IntegroUsuariosPermissoes?.abrir?.("usuarios"),0);}catch(err){console.error("[ÍNTEGRO Config V27.2]",err);const box=document.getElementById(BOXES[abaAtual]);if(box)box.innerHTML=`<div class="config-note"><span class="material-symbols-rounded">error</span><div><strong>Configurações indisponíveis</strong><p>${esc(err.message||"Tente novamente.")}</p></div></div>`;}
   }
@@ -206,7 +206,7 @@
   global.abrirPaginaConfiguracaoIntegro=openTab;
   global.abrirEstruturaConfiguracao=function(modulo){global.IntegroUsuariosPermissoes?.abrir?.(["usuarios","equipes","cargos"].includes(modulo)?modulo:"usuarios");};
   const abrirAnterior=global.abrirAbaConfiguracoes;
-  global.abrirAbaConfiguracoes=function(aba){const aliases={catalogos:"movimentacoes",regras:"operacional",estrutura:"usuariosPermissoes",permissoes:"usuariosPermissoes",relatorios:"dashboard"};const next=aliases[aba]||aba;if(BOXES[next]){abaAtual=next;installNav();showOnly(next);if(next==="movimentacoes")global.renderCategoriasMovimentacaoMasterLocal?.();return;}if(typeof abrirAnterior==="function")return abrirAnterior(aba);};
+  global.abrirAbaConfiguracoes=function(aba){const aliases={catalogos:"movimentacoes",regras:"operacional",estrutura:"usuariosPermissoes",permissoes:"usuariosPermissoes",relatorios:"dashboard"};const next=aba==="integracoes"?"empresa":(aliases[aba]||aba);if(ABAS.some(([id])=>id===next)){abaAtual=next;installNav();showOnly(next);if(next==="movimentacoes")global.renderCategoriasMovimentacaoMasterLocal?.();return;}if(typeof abrirAnterior==="function")return abrirAnterior(aba);};
   global.renderConfiguracoesMasterLocal=async function(){installNav();try{const c=await load();renderAll(c);showOnly(abaAtual);}catch(err){console.error(err);}};
 
   function init(){ensureBoxes();installNav();document.querySelector('#sidebar > .menu-item[data-modulo="configuracoes"]')?.addEventListener("click",()=>setTimeout(()=>global.renderConfiguracoesMasterLocal?.(),0),true);if(document.getElementById("configuracoes")?.classList.contains("active"))global.renderConfiguracoesMasterLocal?.();}

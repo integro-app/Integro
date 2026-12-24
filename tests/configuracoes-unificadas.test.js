@@ -231,3 +231,17 @@ test("o Dashboard aplica o período salvo da empresa sem substituir filtros manu
   vendedor=true;
   assert.equal(window.sync(),false);
 });
+
+test("piloto não oferece Integrações sem conector homologado e redireciona atalho antigo", () => {
+  const source = read("js/configuracoes-master-local.js");
+  const empresa = {style:{}}, integracoes={style:{}}, host={innerHTML:""};
+  const document = {readyState:"loading",addEventListener(){},querySelector:s=>s.includes("[data-config-navigation-host]")?host:null,
+    querySelectorAll:()=>[],getElementById:id=>({configEmpresaBox:empresa,configIntegracoesBox:integracoes})[id]||null};
+  const context=vm.createContext({window:{},document,setTimeout:fn=>fn()});
+  vm.runInContext(source,context);
+  context.window.abrirAbaConfiguracoes("integracoes");
+  assert.equal(empresa.hidden,false);
+  assert.equal(integracoes.hidden,true);
+  assert.doesNotMatch(host.innerHTML,/tabConfigIntegracoes|>Integrações</);
+  assert.match(host.innerHTML,/tabConfigEmpresa/);
+});
