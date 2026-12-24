@@ -1,5 +1,12 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 24/12/2026 — Refinamento mobile: Dashboard, filtros, Chat e Caixas (em homologação)
+- Dashboard do Master Local: barra azul/laranja ocupa a largura física (320, 390 e 412 px), título centralizado, sem marca duplicada; seis indicadores em uma coluna na versão móvel, Visão Consolidada ocultada no mobile (consulta desktop preservada).
+- Filtro de período: remove cabeçalho/rodapé interno redundante e rótulos técnicos; atalhos selecionados com estado acessível, datas personalizadas, foco inicial no botão fechar. Em Chromium 320/390/412/1440 px, aplicar e cancelar funcionaram com o HTML oficial e callback local; a gaveta não apresentou rolagem horizontal.
+- Chat: reproduzida barra de digitação 58 px abaixo do viewport pela transformação do contêiner pai. Correção isolada ao host ativo; compositor integralmente visível com 700 px e 380 px de altura em três larguras, navegação e envio de texto fictício verificados com serviço de teste (sem Firestore real). Lista por recência e bolhas compactas.
+- Caixas: cabeçalho ocupa toda a largura e informa somente o título; card de equipe passou de ~558 para ~431 px a 390 px (23% menor), sem ocultar os sete indicadores nem os metadados; cifras grandes não extravasam a 320 px. Desktop preservado.
+- Testes focados e verificação geral executados; testes visuais usaram HTML/CSS originais com dados sintéticos, sem autenticação ou alterações de produção. Aceite em celular físico e publicação pendentes. Dois testes avulsos de saldos legados falham na base também por fixture sem Firebase Auth; não foram alteradas as regras de negócio.
+
 ### 22/12/2026 — Lote visual mobile: carregamento, Dashboard, menus e Operação (em homologação)
 - Loading centralizado pela altura dinâmica da área visível, sem mínimo de 100vh. O estilo compartilhado foi atualizado nas seis telas que o carregam.
 - Dashboard vendedor: título no topo centralizado, atalho Operação oculto no mobile (menu preservado), dois cards por linha e último card de saídas na largura completa. Os cinco indicadores ficaram visíveis no primeiro viewport de 320×568, 390×844 e 408×700 simulados; desktop preservado.

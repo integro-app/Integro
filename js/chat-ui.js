@@ -229,7 +229,7 @@
 
   function renderBase(root) {
     if(!document.getElementById('integroChatMobileStyles')){
-      const link=document.createElement('link');link.id='integroChatMobileStyles';link.rel='stylesheet';link.href='css/integro-chat-mobile.css?v=20261104-chat-multiperfil-v1';document.head.appendChild(link);
+      const link=document.createElement('link');link.id='integroChatMobileStyles';link.rel='stylesheet';link.href='css/integro-chat-mobile.css?v=20261104-chat-multiperfil-v1&viewport=20261224';document.head.appendChild(link);
     }
     root.dataset.chatReady = "1";
     root.innerHTML = `
@@ -243,7 +243,7 @@
             </div>
           </div>
           <label class="integro-chat-search"><span class="material-symbols-rounded">search</span><input id="chatBusca" placeholder="Buscar contato ou grupo" oninput="IntegroChatUI.renderConversas()"></label>
-          <div id="chatStatus" class="integro-chat-status">Carregando contatos...</div><p class="integro-chat-start-hint">Selecione um contato ou grupo para abrir a conversa e acessar mensagem, envio e anexos.</p>
+          <div id="chatStatus" class="integro-chat-status">Carregando contatos...</div>
           <div id="chatConversas" class="integro-chat-conversas"></div>
         </aside>
         <section class="integro-chat-thread">
@@ -261,7 +261,7 @@
             <button id="chatEmoji" class="integro-chat-composer-action" type="button" title="Emoji" aria-label="Emoji" onclick="IntegroChatUI.toggleEmojis()"><span class="material-symbols-rounded">sentiment_satisfied</span></button>
             <button id="chatAnexar" class="integro-chat-composer-action" type="button" title="Enviar foto" aria-label="Enviar foto" onclick="document.getElementById('chatImagemInput').click()"><span class="material-symbols-rounded">attach_file</span></button>
             <input id="chatImagemInput" type="file" accept="image/*" hidden onchange="IntegroChatUI.selecionarImagem(this)">
-            <textarea id="chatTexto" maxlength="1200" rows="1" placeholder="Digite uma mensagem" autocomplete="off" onkeydown="IntegroChatUI.teclaCompositor(event)" oninput="IntegroChatUI.ajustarCompositor(this)"></textarea>
+            <textarea id="chatTexto" maxlength="1200" rows="1" aria-label="Digite uma mensagem" placeholder="Digite uma mensagem" autocomplete="off" onkeydown="IntegroChatUI.teclaCompositor(event)" oninput="IntegroChatUI.ajustarCompositor(this)"></textarea>
             <button id="chatEnviar" class="integro-chat-send" type="submit" title="Enviar" aria-label="Enviar"><span class="material-symbols-rounded">send</span></button>
           </form>
         </section>
@@ -341,6 +341,14 @@
       ...grupos.map(conversa => ({ tipo: "conversa", conversa, titulo: conversaTitulo(conversa) })),
       ...contatos.map(usuario => ({ tipo: "usuario", usuario, conversa: conversaDiretaDoUsuario(uidUsuario(usuario)), titulo: nomeUsuario(usuario) }))
     ].filter(item => item.titulo.toLowerCase().includes(busca) || String(item.conversa?.ultimaMensagem || "").toLowerCase().includes(busca));
+    // Conversas com histórico ficam primeiro, da mensagem mais recente para
+    // a mais antiga. Contatos ainda sem conversa conservam a ordem existente.
+    const tempo = item => {
+      const valor = item.conversa?.ultimaMensagemEm;
+      const ms = typeof valor?.toMillis === "function" ? valor.toMillis() : new Date(valor || 0).getTime();
+      return Number.isFinite(ms) ? ms : 0;
+    };
+    entradas.sort((a,b) => tempo(b)-tempo(a));
 
     const diagnostico = global.IntegroChatService?.obterDiagnosticoUsuarios?.() || {};
     if (el("chatStatus")) {

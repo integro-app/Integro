@@ -135,6 +135,9 @@ test("CSS móvel inclui paineis do Auditor e Captador na navegação ativa", () 
   assert.match(css, /#chatAuditorPanel\[style\*="display: block"\]/);
   assert.match(css, /#telaChatCaptador\[style\*="display: block"\]/);
   assert.match(css, /conversa-aberta \.integro-chat-form/);
+  assert.match(css, /:has\(\.integro-chat-unified\)\{\s*transform:none!important/);
+  assert.match(css, /\.integro-chat-mensagens\{\s*flex:1 1 0!important;min-height:0!important/);
+  assert.match(css, /width:100vw!important;max-width:none!important/);
 });
 
 function chatService(conversation) {

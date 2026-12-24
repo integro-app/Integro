@@ -1020,9 +1020,13 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
 test("Caixas mobile preserva identidade sem sobrepor menu, e reduz altura dos componentes",()=>{
   const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
   assert.match(css,/height:66px!important;min-height:66px!important;max-height:66px!important/);
-  assert.match(css,/margin-left:62px!important;gap:8px!important/);
+  assert.match(css,/margin-left:0!important;gap:0!important/);
+  assert.match(css,/width:100vw!important;max-width:none!important/);
+  assert.match(css,/\.cx-brand-wordmark\{\s*display:none!important/);
+  assert.match(css,/min-height:82px!important/);
+  assert.match(css,/min-height:52px!important/);
   assert.match(css,/width:43px!important;height:43px!important/);
-  assert.match(css,/\.cx-approved-head::after\{width:37px!important\}/);
+  assert.match(css,/\.cx-approved-head::after\{width:34px!important\}/);
   assert.match(css,/\.cx-approved-metric\{\s*box-sizing:border-box!important;min-height:62px!important/);
   assert.match(css,/\.cx-approved-current\{\s*min-height:70px!important/);
   assert.match(css,/\.cx-team-day-detail\{\s*min-height:43px!important/);
