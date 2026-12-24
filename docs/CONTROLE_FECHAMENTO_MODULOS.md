@@ -185,6 +185,11 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 - **Verificação.** Passaram 119 testes direcionados, a validação das nove páginas HTML e a validação da superfície de Hosting. O layout foi verificado no Chromium com login no emulador entre 320 e 1920 px.
 - **Estado.** A homologar visualmente com uma conta Master Local em celular e desktop. O módulo segue aberto.
 
+### 24/12/2026 — M07: Gestão de Equipes / desempenho (em homologação)
+- Tela em Operação → Gestão de Equipes com comparação entre dois dias, ranking selecionável de vendas, recebimentos, recolhimentos, retiradas, gastos, ingressos, novos encaminhamentos e recuperação recebida. Resumo compacto e detalhes expandíveis, com contexto de número de caixas, valor médio por caixa e pontos de atenção comparativos.
+- Consulta somente leitura, por empresa autenticada e equipes autorizadas. O ledger confirmado do tipo/natureza corretos é a fonte exclusiva dos indicadores de caixa; vendas registradas pelo principal (sem dedução de estornos separados), recebimentos de clientes distintos de recolhimentos e retiradas. Inadimplência considera o saldo original encaminhado naquele dia (saldo devedor antes do acordo) e recuperação os recebimentos não estornados atribuídos à equipe original. Não confunde encaminhamento com dinheiro recebido. Números ausentes e consulta de recuperação acima de 200 casos são indisponíveis, nunca zeros parciais.
+- Chromium com dados fictícios em 320/390/412/1440 px: entrada via evento de navegação, consulta, ranking maior/menor, alerta e layout sem overflow. Testes de agregação e escopo aprovados. Pendem CI integrado e teste físico em empresa de homologação, inclusive bases antigas. Sem publicação, mudança de saldos, alteração de regras ou acesso a dados reais.
+
 ### M07 — Acabamento visual da consulta de Equipes (24/11/2026)
 
 - **Escopo.** Equipes em Configurações → Usuários e permissões no Master Local. Indicadores compactos, busca e filtro reorganizados, tabela em áreas largas e cartões quando o espaço é reduzido.
