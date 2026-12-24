@@ -1,5 +1,9 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 24/12/2026 — Vendas e navegação mobile (em homologação)
+- Vendas: somente pesquisa, Filtros e Buscar na barra (nessa ordem); estado inicial sem cartão informativo. Limpar filtros continua na gaveta, resultados, mensagens de erro e pesquisa explícita preservados. Testes: 48 de Vendas/interface; Chromium em 320/390/412/1440 px confirmou pesquisa, filtro, limpeza e aplicação.
+- Menu: fechamento legado deixava estilos inline, overlay e bloqueio de rolagem ativos. Agora delega ao controlador mobile e a navegação confirmada fecha o drawer. Grupo ainda expande sem fechar. Chromium reproduziu a falha anterior e confirmou fechamento em 320/390/412/850 px; 51 testes de navegação aprovados. Sem alteração de permissões, dados ou desktop. Publicação pendente.
+
 ### 24/12/2026 — Caixas: status e nome da equipe (em homologação)
 - Cabeçalho mobile com status à esquerda, nome centralizado em colunas simétricas e ações à direita. Seleção e data na segunda linha, quatro indicadores preservados. Layout desktop e lógica financeira inalterados.
 - Renderizador original e CSS em Chromium com equipes fictícias: 320/390/412/1440 px, seleção sem deslocamento do título, estados aberto, fechado, conferência e sem caixa; 67 testes de Caixas aprovados. Publicação e validação física pendentes.

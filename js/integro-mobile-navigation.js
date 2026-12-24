@@ -597,6 +597,13 @@
     }
   }, true);
 
+  // A navegação confirmada também fecha o drawer, inclusive quando um
+  // submenu ou atalho legado abriu a tela sem passar pelo clique padrão.
+  document.addEventListener("integro-tela-alterada", (event) => {
+    if (body.dataset.integroPage !== "master-local" || !isMobile() || !shellReady || !event.detail?.tela) return;
+    if (menuIsOpen() || body.classList.contains("integro-mobile-locked")) closeSidebar({ restoreFocus: false });
+  });
+
   window.addEventListener("popstate", () => {
     if (!isMobile() || !shellReady) return;
 

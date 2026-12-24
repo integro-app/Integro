@@ -757,3 +757,12 @@ test("Leads tem uma única rota autorizada e auditoria chama a aba real, sem esp
  assert.match(code,/if\(!permitted\('captacao'\)\)return current/);
  assert.match(code,/if\(parent==='auditoria'\)\{[\s\S]{0,800}ui\.openTab\(id\)/);
 });
+
+
+test("Master Local delega fechamento legado ao controlador mobile e fecha após navegar",()=>{
+  const html=read("master-local.html"),mobile=read("js/integro-mobile-navigation.js");
+  const legacy=html.match(/<script id="integro-menu-padrao-corrigido-final-js">([\s\S]*?)<\/script>/)[1];
+  assert.match(legacy,/window\.toggleSidebar = function\(forceOpen\)\{\s*const mobile = window\.IntegroMobileNavigation/);
+  assert.match(legacy,/mobile\.closeSidebar\(\{restoreFocus:false\}\)/);
+  assert.match(mobile,/document\.addEventListener\("integro-tela-alterada", \(event\) => \{[\s\S]*?!isMobile\(\)[\s\S]*?closeSidebar\(\{ restoreFocus: false \}\)/);
+});
