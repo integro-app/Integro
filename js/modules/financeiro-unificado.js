@@ -936,11 +936,11 @@
 
   async function openBox(id) {
     const box = state.boxes.find(item => String(item.id) === String(id)); if (!box) return;
-    U().openDrawer("Diagnóstico do caixa", box.vendedorNome || box.id, `<div class="unified-empty"><div><span class="material-symbols-rounded">sync</span><strong>Reconciliando caixa e ledger...</strong></div></div>`);
+    U().openDrawer("Diagnóstico do caixa", box.vendedorNome || box.id, `<div class="unified-empty"><div><span class="material-symbols-rounded">sync</span><strong>Conferindo saldo e lançamentos...</strong></div></div>`);
     try {
       const result = await service().reconciliarLedgerCaixaSomenteLeitura(id, { db: U().db(), clientePlataformaId: U().tenant() });
       const divergences = result.divergencias || [];
-      const saldoLedgerCentavos = Number(result.saldoLedger?.saldoLedgerCentavos || 0);
+      const saldoLedgerCentavos = result.saldoLedger?.saldoLedgerCentavos;
       const saldoCaixaCentavos = result.saldoCaixaCentavos;
       const historico = result.fechamentoHistorico;
       const moeda = valor => Number.isSafeInteger(valor) ? U().moneyCents(valor) : "Não registrado";
@@ -949,12 +949,17 @@
       const fechamentoHtml = historico ? `<div class="unified-panel" style="margin-top:14px"><h3>Fechamento registrado</h3><p>Valor esperado: <strong>${moeda(historico.saldoEsperadoCentavos)}</strong></p><p>Valor informado: <strong>${moeda(historico.saldoInformadoCentavos)}</strong></p><p>Diferença (informado menos esperado): <strong>${moeda(diferenca)}</strong></p></div>` : "";
       const temDiferenca = diferenca !== null && diferenca !== 0;
       const diferencaAceita = temDiferenca && historico.situacaoDiferenca === "ACEITA_COMPROVADA";
-      const evidenciaIncompleta = (historico && diferenca === null) || saldoCaixaCentavos === null;
+      const evidenciaIncompleta = (historico && diferenca === null) ||
+        !Number.isSafeInteger(saldoCaixaCentavos) || !Number.isSafeInteger(saldoLedgerCentavos);
+      const diferencaExtrato = Number.isSafeInteger(saldoCaixaCentavos) && Number.isSafeInteger(saldoLedgerCentavos)
+        ? saldoCaixaCentavos - saldoLedgerCentavos : null;
       const parecer = divergences.length ? `${divergences.length} divergência(s) detectada(s).`
+        : evidenciaIncompleta || diferencaExtrato !== 0 ? "Os registros não comprovam a conciliação do caixa."
         : diferencaAceita ? "A diferença original foi aceita com registro no extrato. Não é movimentação de dinheiro."
         : temDiferenca || evidenciaIncompleta ? "Os registros não comprovam a conciliação do fechamento."
         : "Sem divergências detectadas nos registros consultados.";
-      const selo = diferencaAceita ? '<span class="unified-badge">Divergência aceita</span>'
+      const selo = evidenciaIncompleta || diferencaExtrato !== 0 ? '<span class="unified-badge">Revisar comprovantes</span>'
+        : diferencaAceita ? '<span class="unified-badge">Divergência aceita</span>'
         : temDiferenca || evidenciaIncompleta ? '<span class="unified-badge">Revisar comprovantes</span>'
         : '<span class="unified-badge ok">Conferido</span>';
       const rotulos = {
@@ -965,9 +970,45 @@
         FECHAMENTO_HISTORICO_AUSENTE: "Registro de fechamento não encontrado",
         FECHAMENTO_HISTORICO_INCOMPLETO: "Registro de fechamento incompleto",
         CAIXA_DIFERENTE_DO_LEDGER: "Saldo gravado diferente dos lançamentos",
-        FECHAMENTO_DIFERENTE_DO_LEDGER: "Fechamento diferente dos lançamentos"
+        FECHAMENTO_DIFERENTE_DO_LEDGER: "Fechamento diferente dos lançamentos",
+        LEDGER_DIFERENTE_DO_SNAPSHOT: "Saldo dos lançamentos diferente da conferência operacional",
+        LANCAMENTO_PENDENTE: "Lançamento pendente de confirmação",
+        LANCAMENTO_DUPLICADO: "Lançamento duplicado",
+        ORIGEM_COM_MULTIPLOS_LANCAMENTOS: "Mais de um lançamento para a mesma origem",
+        VENDA_SEM_LANCAMENTO: "Venda sem débito registrado",
+        VENDA_LANCAMENTO_DIVERGENTE: "Débito da venda divergente",
+        PAGAMENTO_SEM_CREDITO: "Pagamento sem crédito registrado",
+        PAGAMENTO_LANCAMENTO_DIVERGENTE: "Crédito do pagamento divergente",
+        ORIGEM_SEM_LANCAMENTO: "Solicitação sem lançamento correspondente",
+        INGRESSO_LANCAMENTO_DIVERGENTE: "Ingresso divergente da solicitação",
+        GASTO_LANCAMENTO_DIVERGENTE: "Gasto divergente da solicitação",
+        RETIRADA_LANCAMENTO_DIVERGENTE: "Retirada divergente da solicitação",
+        RECOLHIMENTO_LANCAMENTO_DIVERGENTE: "Recolhimento divergente da solicitação",
+        AJUSTE_LANCAMENTO_DIVERGENTE: "Ajuste divergente da solicitação",
+        ESTORNO_ORFAO: "Estorno sem lançamento original",
+        ESTORNO_INCONSISTENTE: "Estorno com vínculo ou valor inconsistente",
+        DIVERGENCIA_ACEITA_SEM_LANCAMENTO: "Aceite sem registro no extrato",
+        REGULARIZACAO_INCONSISTENTE: "Regularização sem origem comprovada"
       };
-      const body = `${U().detailsHtml({ caixaId: id, status: box.status, saldoLedgerCentavos, saldoCaixaCentavos, totalLancamentos: result.lancamentos?.length || 0 })}${fechamentoHtml}<div class="unified-panel" style="margin-top:14px"><div class="unified-panel-head"><div><h3>Resultado da reconciliação</h3><p>${parecer}</p></div></div>${divergences.length ? `<div class="unified-card-list">${divergences.map(item => `<div class="unified-record-card"><div><h4>${U().esc(rotulos[item.tipo] || item.tipo)}</h4><p>${U().esc(JSON.stringify(item))}</p></div></div>`).join("")}</div>` : selo}</div>${can("regularizar") && divergentBoxes().some(item => String(item.id) === String(id)) ? `<div class="drawer-actions"><button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.regularize('${U().esc(id)}')">Registrar regularização</button></div>` : ""}`;
+      const labels = {
+        caixaCentavos: "Saldo do caixa", ledgerCentavos: "Saldo dos lançamentos",
+        diferencaCentavos: "Diferença", fechamentoCentavos: "Fechamento", snapshotCentavos: "Conferência operacional"
+      };
+      const status = {ABERTO:"Aberto", REABERTO:"Reaberto", FECHADO:"Fechado", DIVERGENTE:"Divergente"};
+      const dados = U().detailsHtml({
+        "Situação": status[String(box.status || "").toUpperCase()] || box.status || "Não registrada",
+        "Saldo do caixa": moeda(saldoCaixaCentavos),
+        "Saldo dos lançamentos": moeda(saldoLedgerCentavos),
+        "Diferença (caixa menos lançamentos)": moeda(diferencaExtrato),
+        "Lançamentos consultados": Array.isArray(result.lancamentos) ? result.lancamentos.length : "Não registrado"
+      });
+      const detalhesDivergencia = item => {
+        const valores = Object.entries(labels).filter(([campo]) => Number.isSafeInteger(item[campo]))
+          .map(([campo, label]) => `<p>${U().esc(label)}: <strong>${U().esc(moeda(item[campo]))}</strong></p>`).join("");
+        return `<div class="unified-record-card"><div><h4>${U().esc(rotulos[item.tipo] || "Divergência a revisar")}</h4>${valores}<details><summary>Referência de auditoria</summary><p style="overflow-wrap:anywhere">${U().esc(JSON.stringify(item))}</p></details></div></div>`;
+      };
+      const referenciaCaixa = `<details class="unified-panel" style="margin-top:14px"><summary>Referência do caixa</summary><p style="overflow-wrap:anywhere">${U().esc(id)}</p></details>`;
+      const body = `${dados}${fechamentoHtml}<div class="unified-panel" style="margin-top:14px"><div class="unified-panel-head"><div><h3>Resultado da reconciliação</h3><p>${parecer}</p></div></div>${divergences.length ? `<div class="unified-card-list">${divergences.map(detalhesDivergencia).join("")}</div>` : selo}</div>${referenciaCaixa}${can("regularizar") && divergentBoxes().some(item => String(item.id) === String(id)) ? `<div class="drawer-actions"><button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.regularize('${U().esc(id)}')">Registrar regularização</button></div>` : ""}`;
       U().openDrawer("Diagnóstico do caixa", box.vendedorNome || box.id, body);
     } catch (error) { U().openDrawer("Diagnóstico do caixa", box.vendedorNome || box.id, `<div class="unified-status show err">${U().esc(error.message || "Erro de reconciliação")}</div>`); }
   }
