@@ -1442,3 +1442,16 @@ test("Recuperação por jornada verifica autorização, tenant, equipe e data no
   await assert.rejects(service.executar({...input,dia:"2026-02-30"},{auth:{uid:"master"}}),{code:"invalid-argument"});
   assert.equal(reads.length,1);
 });
+
+
+test("Foco ao expandir indicadores preserva a faixa de situação do caixa",()=>{
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  const focus=css.match(/\.cx-approved-team:focus-within\{([^}]+)\}/);
+  assert.ok(focus);
+  assert.match(focus[1],/border-top-color:/);
+  assert.match(focus[1],/border-right-color:/);
+  assert.match(focus[1],/border-bottom-color:/);
+  assert.doesNotMatch(focus[1],/border(?:-left)?-color\s*:/);
+  assert.match(css,/\.cx-approved-team\.is-open\{border-left-color:#09b66d\}/);
+  assert.match(css,/\.cx-approved-team\.is-warning\{border-left-color:#ff8a00\}/);
+});
