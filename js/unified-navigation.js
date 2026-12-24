@@ -314,8 +314,7 @@
       host.addEventListener("click", evento => {
         const botao = evento.target.closest("[data-menu-unificado]");
         if (!botao || !host.contains(botao)) return;
-        if (botao.classList.contains("integro-sidebar-group-trigger") &&
-            global.IntegroMenuCategorias?.alternar?.(botao)) {
+        if (global.IntegroMenuCategorias?.alternar?.(botao)) {
           evento.preventDefault();
           return;
         }

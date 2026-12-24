@@ -3,7 +3,7 @@
   "use strict";
   if(global.IntegroMenuCategorias)return;
   const groups=new Map();
-  let expanded='',pending=false;
+  let expanded='',pending=false,lastScreen='';
   const text=v=>String(v||'').trim();
   const navigation=()=>global.IntegroNavegacaoUnificada;
   const user=()=>navigation()?.usuario||global.State?.getUsuario?.()||{};
@@ -155,13 +155,21 @@
     document.querySelectorAll('.iv-submenu-trigger').forEach(b=>b.remove());
   }
   function schedule(){if(!pending){pending=true;requestAnimationFrame(sync);}}
-  function alternar(button){const g=groups.get(button.dataset.modulo);if(!g)return false;expanded=expanded===button.dataset.modulo?'':button.dataset.modulo;sync();return true;}
+  function alternar(button){if(!groups.has(button.dataset.modulo))sync();const g=groups.get(button.dataset.modulo);if(!g)return false;expanded=expanded===button.dataset.modulo?'':button.dataset.modulo;sync();return true;}
   function start(){
     if(!document.body?.dataset.integroPage)return;
+    lastScreen=document.querySelector('main .screen.active')?.id||'';
     sync();
     new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','aria-selected','aria-pressed']});
     document.addEventListener('integro-menu-unificado-renderizado',sync);
-    document.addEventListener('integro-tela-alterada',e=>{const parent=navigation()?.moduloPai?.(e.detail?.tela)||navigation()?.MODULO_PAI[e.detail?.tela]||e.detail?.tela;expanded=groups.has(parent)?parent:'';schedule();});
+    document.addEventListener('integro-tela-alterada',e=>{
+      const tela=document.querySelector('main .screen.active')?.id||e.detail?.tela||'';
+      // Uma atualização da tela atual não deve recolher o grupo que a pessoa
+      // acabou de abrir para escolher um submódulo.
+      if(tela===lastScreen){schedule();return;}
+      lastScreen=tela;
+      const parent=navigation()?.moduloPai?.(e.detail?.tela)||navigation()?.MODULO_PAI[e.detail?.tela]||e.detail?.tela;expanded=groups.has(parent)?parent:'';schedule();
+    });
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded){const g=groups.get(expanded);if(g?.panel.contains(e.target)){e.preventDefault();expanded='';sync();g.button.focus();}}});
   }
   global.IntegroMenuCategorias={sync,alternar};

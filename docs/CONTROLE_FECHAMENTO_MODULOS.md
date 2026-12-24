@@ -1,5 +1,8 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 24/12/2026 — Menu mobile: categorias permanecem abertas (em homologação)
+- Seleção do grupo apenas expande/recolhe os filhos. Eventos repetidos da tela já ativa não fecham nem recolhem o menu; o clique no destino ou mudança de tela fecha a gaveta. Evita timer legado concorrente e reconhecimento tardio do grupo. Chromium em 320/390/412 px: Operação, Clientes, Movimentações, Controle Financeiro, Auditoria e Configurações abriram os filhos e permaneceram acessíveis, ao escolher filho fecharam; Chat fechou diretamente; 53 testes focados aprovados. Permissões e desktop preservados. Publicação pendente.
+
 ### 24/12/2026 — Foto de perfil e seleção dos cartões de Caixas (em homologação)
 - Minha Conta, avatar do menu e Chat usam a mesma foto de perfil persistida. Após atualizar o perfil, o menu é sincronizado; contatos autorizados mostram a imagem na lista, cabeçalho e seleção de grupo. Só aceita objetos de avatar da identidade/empresa esperadas no Storage; iniciais se não há foto ou se falhar. Sem mudanças em permissões e regras. 61 testes focados, Chromium com perfis fictícios e imagens simuladas.
 - Caixas: checkbox à esquerda do status na mesma linha do nome centralizado, mantendo área clicável, detalhes e faixa lateral estável. Chromium em 320/390/412/1440 px confirmou seleção sem deslocamento, quatro indicadores preservados; 68 testes de Caixas. Publicação pendente.

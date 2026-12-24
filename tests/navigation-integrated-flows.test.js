@@ -79,18 +79,19 @@ function drawer(width, desktopDrawer = true) {
   const buttons = [0, 1].map(() => ({ focus() { focused++; document.activeElement = this; }, hidden: false, disabled: false, getClientRects: () => [1], getAttribute: () => null }));
   const sidebar = { id: "sidebar", classList: classList(), inert: false, setAttribute() {}, querySelector: () => buttons[0], querySelectorAll: () => buttons };
   const trigger = { focus() {}, setAttribute() {} };
-  const body = { classList: classList() }, overlay = { classList: classList() };
-  const document = { activeElement: buttons[1], querySelector: () => trigger, querySelectorAll: () => [trigger], addEventListener: (name, handler) => { handlers[name] = handler; } };
+  let activeScreen = "dashboard";
+  const body = { dataset: {integroPage:"master-local"}, classList: classList() }, overlay = { classList: classList() };
+  const document = { activeElement: buttons[1], querySelector: selector => selector === "main .screen.active" ? {id:activeScreen} : trigger, querySelectorAll: () => [trigger], addEventListener: (name, handler) => { handlers[name] = handler; } };
   const window = { requestAnimationFrame: callback => frames.push(callback), setTimeout: callback => tasks.push(callback) };
   const SELECTORS = { trigger: "trigger", overlay: "overlay", menuItem: "item" };
   const ctx = vm.createContext({ window, document, body, desktopDrawer, SELECTORS,
     isMobile: () => width <= 980, primarySidebar: () => sidebar, overlays: () => [overlay],
     menuIsOpen: () => body.classList.contains("menu-mobile-open"), forceMenuVisualState() {}, resetMenuScrollTracking() {},
     isOnlySubmenuToggle: () => false });
-  vm.runInContext("let sidebarCycle=0, shellReady=true, menuTriggerHiddenOnScroll=false;\n" +
+  vm.runInContext("let sidebarCycle=0, shellReady=true, menuTriggerHiddenOnScroll=false, screenWhenMenuOpened='';\n" +
     code.slice(code.indexOf("  function setMenuAria("), code.indexOf("  function isOnlySubmenuToggle(")), ctx);
   vm.runInContext(code.slice(code.indexOf('  document.addEventListener("keydown"'), code.indexOf('  window.addEventListener("popstate"')), ctx);
-  return { api: window.IntegroMobileNavigation, sidebar, buttons, document, handlers, ctx, SELECTORS,
+  return { api: window.IntegroMobileNavigation, sidebar, buttons, document, handlers, ctx, SELECTORS, changeScreen: value => activeScreen=value,
     get focused() { return focused; }, frames: () => { while (frames.length) frames.shift()(); }, tasks: () => { while (tasks.length) tasks.shift()(); } };
 }
 
@@ -231,4 +232,18 @@ test("carga empresarial limpa contas e filtros após revogação de acesso", asy
   assert.equal(app.state.accounts.length, 0);
   assert.equal(app.state.filters.search, "");
   assert.equal(app.host.innerHTML, "");
+});
+
+
+test("menu mobile fica aberto em evento redundante da mesma tela e fecha em navegação confirmada",()=>{
+  const app=drawer(390);app.api.openSidebar();
+  app.handlers["integro-tela-alterada"]({detail:{tela:"dashboard"}});assert.equal(app.api.isOpen(),true);
+  app.changeScreen("caixas");app.handlers["integro-tela-alterada"]({detail:{tela:"caixas"}});assert.equal(app.api.isOpen(),false);
+});
+
+test("menu não fecha quando o clique abre um grupo montado durante a propagação",()=>{
+  const app=drawer(390);app.api.openSidebar();
+  const event={target:{closest:selector=>selector===app.SELECTORS.menuItem?{textContent:"Operação"}:null},defaultPrevented:false};
+  app.handlers.click(event);event.defaultPrevented=true;app.tasks();assert.equal(app.api.isOpen(),true);
+  event.defaultPrevented=false;app.handlers.click(event);app.tasks();assert.equal(app.api.isOpen(),false);
 });
