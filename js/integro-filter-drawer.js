@@ -181,9 +181,9 @@
     config.trigger.before(bar);if(config.clear){bar.append(config.clear);config.clear.addEventListener('click',()=>{input.value='';schedule();});}bar.append(config.trigger);config.trigger.textContent='Filtros';
     if(config.sources[0]?.id==='painelFiltrosVendas'){
       bar.classList.add('ig-query-master-vendas');
+      bar.append(submit); // Pesquisa, Filtros, Buscar.
       const acoes=[
         [submit,'Buscar vendas','<circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path>'],
-        [config.clear,'Limpar busca e filtros','<path d="M6 6l12 12M18 6L6 18"></path>'],
         [config.trigger,'Filtros de vendas','<path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z"></path>']
       ];
       for(const [button,caption,shape] of acoes){
@@ -231,7 +231,7 @@
     const root=first.closest('.screen,[data-cfe-view],main')||first.parentElement;
     const config={sources,root,trigger:null,apply:null};
     if(first.matches('.ig-filter-standalone')){const toolbar=first.parentElement;const search=[...toolbar.querySelectorAll('button')].find(b=>/^buscar$/.test(normal(text(b)).replace(/^search /,'')));if(search){config.apply=search;search.dataset.igFilterSource='true';}}
-    if(first.id==='painelFiltrosVendas'){const toolbar=root.querySelector('.vendas-master-toolbar');config.apply=toolbar?.querySelector('.vendas-search-btn');config.clear=toolbar?.querySelector('.vendas-clear-btn');if(config.apply)config.apply.dataset.igFilterSource='true';}
+    if(first.id==='painelFiltrosVendas'){const toolbar=root.querySelector('.vendas-master-toolbar');config.apply=toolbar?.querySelector('.vendas-search-btn');if(config.apply)config.apply.dataset.igFilterSource='true';}
     if(first.matches('.vendedor-clientes-chips')){const native=root.querySelector('.vendedor-filtros-body');if(native&&!owners.has(native)){sources.push(native);config.apply=root.querySelector('.vendedor-filtros-actions .primary-btn');}}
     // Busca do mesmo conjunto de filtros (sem mover controles ou perder listeners).
     if(first.id==='filtrosCobrancasVendedor'){

@@ -249,6 +249,7 @@ html[data-perfil-integro="master_local"] #clientes #resumoClientes {
 
 /* Vendas gerenciais: a mesma faixa e densidade das demais telas mobile.
    A consulta permanece explícita, sem carregar vendas automaticamente. */
+html[data-perfil-integro="master_local"] #vendas #listaVendas.vendas-initial-state:empty{display:none!important}
 html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas .ig-query-compact-action{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
 }
@@ -275,7 +276,7 @@ html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas .ig-que
  html[data-perfil-integro="master_local"] #vendas .vendas-master-header p{display:none!important}
  html[data-perfil-integro="master_local"] #vendas .vendas-master-toolbar{display:block!important;margin:0 0 8px!important;padding:0!important;min-width:0!important}
  html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas{
-   display:grid!important;grid-template-columns:minmax(0,1fr) 44px 44px 44px!important;gap:6px!important;
+   display:grid!important;grid-template-columns:minmax(0,1fr) 44px 44px!important;gap:6px!important;
    width:100%!important;min-width:0!important;align-items:center!important;margin:0!important;
  }
  html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas>.ig-query-field{

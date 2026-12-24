@@ -125,3 +125,19 @@ test("ficha e filtros não inventam score nem reutilizam registros não autoriza
  assert.match(drawer,/await global\.carregarEquipesFiltroVendasMasterLocal/);
  assert.match(drawer,/clone\.querySelector\('\.vendas-filter-actions'\)\?\.remove/);
 });
+
+
+test("Vendas abre apenas com pesquisa, filtro e busca e preserva o reset na gaveta",async()=>{
+ const drawer=fs.readFileSync("js/integro-filter-drawer.js","utf8");
+ const css=fs.readFileSync("css/cliente-gestao-final.css","utf8");
+ assert.doesNotMatch(html,/class="ghost-btn vendas-clear-btn"/);
+ assert.match(html,/<div id="listaVendas" class="vendas-initial-state"><\/div>/);
+ assert.match(drawer,/bar\.append\(submit\); \/\/ Pesquisa, Filtros, Buscar/);
+ assert.match(drawer,/clear\.textContent='Limpar filtros'/);
+ assert.match(css,/grid-template-columns:minmax\(0,1fr\) 44px 44px!important/);
+ const x=app([sale("Venda de teste")]);
+ await x.window.buscarVendasMasterLocal();assert.match(x.list.innerHTML,/Venda de teste/);
+ x.window.limparFiltrosVendasMasterLocal();assert.equal(x.list.innerHTML,"");assert.equal(x.list.className,"vendas-initial-state");
+ x.horaInicio.value="17:00";x.horaFim.value="08:00";
+ await x.window.buscarVendasMasterLocal();assert.match(x.list.innerHTML,/hora inicial não pode/);assert.equal(x.list.className,"vendas-empty-state");
+});
