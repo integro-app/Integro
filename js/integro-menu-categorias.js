@@ -44,8 +44,8 @@
           run:()=>global.abrirOperacaoVendedor?.(null,'vendas')});
         return items;
       }
-      const items = ids.filter(([id])=>permitted(id)).map(([id,name,icon])=>({key:id,label:name,icon,active:id===(['vendas','cobrancas'].includes(active)?'operacao':active),run:()=>navigation().abrirPorId(id)}));
-      if(global.IntegroAcesso?.pode?.(user(),'financeiro.ver',{})) items.push({key:'extrato-operacional',label:'Extrato operacional',icon:'receipt_long',active:active==='financeiroOperacional',run:()=>navigation().abrirFinanceiroOperacional('lancamentos',null,'operacao')});
+      const items = ids.filter(([id])=>permitted(id)).map(([id,name,icon])=>({key:id,label:name,icon,active:id===(['vendas','cobrancas'].includes(active)?'operacao':active)||id==='aprovacoesFinanceiro'&&active==='financeiroOperacional'&&global.IntegroFinanceiroUnificado?.state?.activeTab==='aprovacoes',run:()=>navigation().abrirPorId(id)}));
+      if(perfil()!=='master_local'&&global.IntegroAcesso?.pode?.(user(),'financeiro.ver',{})) items.push({key:'extrato-operacional',label:'Extrato operacional',icon:'receipt_long',active:active==='financeiroOperacional',run:()=>navigation().abrirFinanceiroOperacional('lancamentos',null,'operacao')});
       return items;
     }
     if(parent==='clientes'){
@@ -92,10 +92,13 @@
       const ui=global.IntegroAuditoriaUnificada;
       if(!ui)return mirrored(parent);
       sources(parent).forEach(n=>n.classList.add('iv-in-sidebar'));
-      return [['logs','Logs e eventos','policy'],['usuarios','Usuários','groups'],['financeiro','Ledger financeiro','receipt_long'],
+      const items=[['logs','Logs e eventos','policy'],['usuarios','Usuários','groups'],['financeiro','Ledger financeiro','receipt_long'],
         ['caixas','Caixas','point_of_sale'],['vendas','Vendas','shopping_cart'],['indicacoes','Leads e indicações','campaign']]
         .map(([id,label,icon])=>({key:'auditoria:'+id,label,icon,active:ui.state?.tab===id,
           run:()=>{navigation().abrirPorId('auditoria');if(document.getElementById('auditoria')?.classList.contains('active'))ui.openTab(id);}}));
+      if(perfil()==='master_local')items.push({key:'auditoria:operacional',label:'Auditoria operacional',icon:'account_balance_wallet',active:document.getElementById('financeiroOperacional')?.classList.contains('active')===true&&global.IntegroFinanceiroUnificado?.state?.activeTab==='auditoria',run:()=>navigation().abrirFinanceiroOperacional('auditoria',null,'auditoria')});
+      if(document.getElementById('financeiroOperacional')?.classList.contains('active'))items.forEach(item=>{if(item.key!=='auditoria:operacional')item.active=false;});
+      return items;
     }
     if(parent==='financeiro'){
       document.querySelectorAll('[data-controle-financeiro-empresarial]>.unified-profile-tabs').forEach(b=>{if(!b.classList.contains('iv-in-sidebar'))b.classList.add('iv-in-sidebar');});
@@ -106,6 +109,11 @@
       if(seller())return [];
       // O menu operacional nunca navega para contas a pagar/receber.
       const tab=global.IntegroFinanceiroUnificado?.state?.activeTab||'lancamentos';
+      if(perfil()==='master_local')return [
+        ['lancamentos','Lançamentos do caixa','receipt_long',['lancamentos']],
+        ['caixas','Conferência de caixas','point_of_sale',['caixas','divergencias']],
+        ['relatorios','Relatórios operacionais','monitoring',['relatorios','resumo']]
+      ].map(([id,label,icon,tabs])=>({key:'caixa-operacional:'+id,label,icon,active:tabs.includes(tab),run:()=>navigation().abrirFinanceiroOperacional(id,null,'movimentacoes')}));
       return [['lancamentos','Lançamentos do caixa','receipt_long'],['aprovacoes','Aprovações de ingressos','task_alt'],['resumo','Resumo operacional','dashboard'],['caixas','Conferência de caixas','point_of_sale'],['divergencias','Divergências','warning'],['relatorios','Relatórios operacionais','monitoring'],['auditoria','Auditoria operacional','policy']].map(([id,label,icon])=>({key:'caixa-operacional:'+id,label,icon,active:tab===id,run:()=>navigation().abrirFinanceiroOperacional(id,null,'movimentacoes')}));
     }
     return mirrored(parent);
@@ -138,7 +146,7 @@
           const child=document.createElement('button');child.type='button';child.className='iv-nav-child';child.dataset.ivNavChild=item.key;
           const icon=document.createElement('span');icon.className='iv-nav-icon material-symbols-rounded';icon.textContent=item.icon||'chevron_right';icon.setAttribute('aria-hidden','true');
           const caption=document.createElement('span');caption.textContent=item.label;child.append(icon,caption);
-          child.onclick=()=>{if(!permitted(parent))return;const current=children(parent).find(v=>v.key===item.key);if(!current)return;current.run();activate(parent,item.key);};g.panel.append(child);
+          child.onclick=()=>{if(!permitted(parent))return;const current=children(parent).find(v=>v.key===item.key);if(!current)return;const result=current.run();if(result===false)return;activate(parent,item.key);if(perfil()==='master_local')global.IntegroMobileNavigation?.closeSidebar?.({restoreFocus:false});};g.panel.append(child);
         });
       }
       const activeKey=list.find(v=>v.active)?.key||g.selected;
