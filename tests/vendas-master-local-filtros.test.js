@@ -10,22 +10,23 @@ const el=(extra={})=>({value:"",innerHTML:"",className:"",style:{},classList:{ad
  setAttribute(){},removeAttribute(){},...extra});
 const sale=(id,more={})=>({id,clienteNome:id,clientePlataformaId:"empresa-a",equipeId:"norte",clienteId:"cliente-"+id,
  statusVenda:"ATIVA",ativo:true,saldoDevedorCentavos:12000,...more});
-function app(rows){
+function app(rows,related={}){
  const selectors=new Map(),events=new Map(),teams=[],calls=[],redirects=[];
- const list=el({querySelector:()=>null}),search=el(),status=el(),begin=el(),end=el(),vendedor=el(),tipo=el();
+ const list=el({querySelector:()=>null}),search=el(),status=el(),begin=el(),end=el(),vendedor=el(),tipo=el(),horaInicio=el(),horaFim=el(),documento=el(),telefone=el();
  for(const [key,value] of Object.entries({"#vendaBuscaTexto":search,"#vendaFiltroStatus":status,"#vendaFiltroTipo":tipo,
-  "#vendaFiltroDataInicio":begin,"#vendaFiltroDataFim":end,"#vendaFiltroVendedor":vendedor,"#listaVendas":list,
+  "#vendaFiltroHoraInicio":horaInicio,"#vendaFiltroHoraFim":horaFim,"#vendaFiltroDocumento":documento,"#vendaFiltroTelefone":telefone,"#vendaFiltroDataInicio":begin,"#vendaFiltroDataFim":end,"#vendaFiltroVendedor":vendedor,"#listaVendas":list,
   "#resumoFiltrosVendas":el(),".vendas-filter-btn":el()}))selectors.set(key,value);
  const card=el({querySelector:key=>selectors.get(key)});
  selectors.set("#vendas",el({querySelector:()=>card}));
  const document={querySelector:key=>selectors.get(key),querySelectorAll:key=>key.includes('vendaEquipeFiltro')?teams:[],
   addEventListener:(event,cb)=>events.set(event,cb)};
  const api=()=>({collection(name){
-  const trail={name};return {where(field,op,value){Object.assign(trail,{field,op,value});return this;},
+  const trail={name},filters=[];return {where(field,op,value){filters.push([field,op,value]);Object.assign(trail,{field,op,value});return this;},
    orderBy(sort){trail.sort=sort;return this;},startAfter(cursor){trail.cursor=cursor;return this;},
    limit(max){trail.max=max;return this;},async get(){
     calls.push(trail);
-    const slice=rows.slice(trail.cursor?rows.findIndex(v=>v.id===trail.cursor)+1:0).slice(0,trail.max);
+    const source=name==="vendas"?rows:(related[name]||[]).filter(v=>filters.every(([field,op,value])=>op==="in"?value.includes(field==="__name__"?v.id:v[field]):v[field]===value));
+    const slice=source.slice(trail.cursor?source.findIndex(v=>v.id===trail.cursor)+1:0).slice(0,trail.max??10000);
     return {docs:slice.map(({id,...v})=>({id,data:()=>v}))};
    }};
  }});
@@ -35,7 +36,7 @@ function app(rows){
   IntegroRecuperacaoCredito:{abrirDaVenda:args=>redirects.push(args)}};
  vm.runInNewContext(script,{window,document,Intl,Date,setTimeout(){},notificarIntegro(){}});
  function click(dataset,hasAttribute=()=>false){return events.get("click")({target:{closest:()=>({dataset,hasAttribute})}});}
- return {window,list,search,status,begin,end,teams,calls,redirects,click};
+ return {window,list,search,status,begin,end,teams,calls,redirects,click,horaInicio,horaFim,documento,telefone};
 }
 test("Vendas do Master Local combina equipe, faixa de dias de São Paulo e status",async()=>{
  const x=app([
@@ -66,10 +67,10 @@ test("sem datas ou outros critérios consulta o histórico e pagina além de 80 
  assert.match(x.list.innerHTML,/Buscar em mais vendas/);
  assert.doesNotMatch(x.list.innerHTML,/Venda 80/);
  x.click({},name=>name==="data-vendas-mais");
- for(let i=0;i<8;i++)await Promise.resolve();
+ for(let i=0;i<40;i++)await Promise.resolve();
  assert.match(x.list.innerHTML,/Venda 80/);
  assert.match(x.list.innerHTML,/Venda 0/);
- assert.equal(x.calls[1].cursor,"Venda 79");
+ assert.equal(x.calls.filter(c=>c.name==='vendas')[1].cursor,"Venda 79");
 });
 test("ação de venda ativa prepara o encaminhamento da venda exata, sem dar baixa",async()=>{
  const x=app([sale("venda-norte"),sale("venda-inativa",{ativo:false})]);
@@ -90,4 +91,37 @@ test("Vendas conserva rótulos para a leitura dos cartões móveis",async()=>{
   assert.ok(x.list.innerHTML.includes('data-label="'+label+'"'));
  }
  assert.match(html,/<style id="integro-master-local-mobile-1219">\s*@media\(max-width:700px\)/);
+});
+
+test("busca avançada combina telefone da ficha, CPF, hora de São Paulo, equipe e contrato fechado",async()=>{
+ const x=app([sale("Norte encontrado",{clienteId:"qa-a",statusVenda:"EM_RECUPERACAO",ativo:false,recuperacaoCreditoId:"rc",dataVenda:"2026-12-24",criadoEmTexto:"2026-12-24T13:30:00Z",valorTotalVendaCentavos:56000}),
+ sale("Norte outro horário",{clienteId:"qa-a",dataVenda:"2026-12-24",criadoEmTexto:"2026-12-24T17:00:00Z"}),
+ sale("Norte outra empresa",{clienteId:"qa-b",dataVenda:"2026-12-24",criadoEmTexto:"2026-12-24T13:30:00Z",ativo:false,statusVenda:"EM_RECUPERACAO"})],{
+ clientes_operacionais:[{id:"qa-a",clientePlataformaId:"empresa-a",cpf:"123.456.789-00",telefonePrincipal:"(11) 99999-0000"},
+ {id:"qa-b",clientePlataformaId:"empresa-b",cpf:"123.456.789-00",telefonePrincipal:"(11) 99999-0000"}]});
+ x.status.value="INATIVA";x.documento.value="12345678900";x.telefone.value="11999990000";x.horaInicio.value="10:00";x.horaFim.value="11:00";
+ await x.window.buscarVendasMasterLocal();
+ assert.match(x.list.innerHTML,/Norte encontrado/);
+ assert.match(x.list.innerHTML,/560,00/);
+ assert.match(x.list.innerHTML,/data-venda-tone="red"/);
+ assert.match(x.list.innerHTML,/10:30/);
+ assert.doesNotMatch(x.list.innerHTML,/outro horário|outra empresa/);
+ assert.ok(x.calls.some(c=>c.name==="clientes_operacionais"));
+});
+
+test("busca seletiva encontra venda além da primeira página sem exigir novo clique",async()=>{
+ const x=app([...Array.from({length:80},(_,i)=>sale("Venda "+i)),sale("EXCLUSIVA")]);
+ x.search.value="EXCLUSIVA";
+ await x.window.buscarVendasMasterLocal();
+ assert.match(x.list.innerHTML,/EXCLUSIVA/);
+ assert.equal(x.calls.filter(c=>c.name==="vendas").length,2);
+});
+test("ficha e filtros não inventam score nem reutilizam registros não autorizados",()=>{
+ assert.match(script,/scoreNaVenda.*scoreNoContrato.*scoreClienteNaVenda.*scoreVenda/);
+ assert.match(script,/score=.*Não registrado/);
+ assert.match(script,/where\('clientePlataformaId','==',scope\.tenant\)\.where\('vendaId','==',venda\._id\)/);
+ assert.match(script,/scopeVendas\(\)\?\.key!==scope\.key\|\|!dialog\.isConnected/);
+ const drawer=fs.readFileSync("js/integro-filter-drawer.js","utf8");
+ assert.match(drawer,/await global\.carregarEquipesFiltroVendasMasterLocal/);
+ assert.match(drawer,/clone\.querySelector\('\.vendas-filter-actions'\)\?\.remove/);
 });

@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 24/12/2026 — M09: consulta avançada de vendas (em homologação)
+- Master Local: busca explícita com critérios combinados (equipe, vendedor, situação, tipo, data/hora São Paulo, CPF/CNPJ e telefone), consulta das fichas por ID exato e tenant autenticado, paginação de até cinco lotes por busca seletiva, sem consulta cruzada.
+- Gaveta de filtros com equipes carregadas do servidor, sem controles duplicados, layout compacto e ações fixas. Card com faixa de situação e valores centavos canônicos. Ficha de venda abre condições, datas, score registrado, parcelas e pagamentos confirmados pelo servidor; campos históricos ausentes são sinalizados.
+- Testes locais: busca e segurança de escopo, regressões da interface, Chromium em 320/390/1440, integridade HTML. Publicação e aceite em aparelhos físicos pendentes; sem alteração de dados ou regras.
+
 ### 24/12/2026 — Caixas e Vendas: barras compactas no mobile (em homologação)
 - Caixas: pesquisa, filtros e ações em uma linha, dois botões de 44 px com rótulos acessíveis, folga abaixo do cabeçalho. Equipes e Selecionar todos na mesma linha; sincronização e avisos preservados. Ordenação passou para o filtro nativo e é restaurada ao limpar os filtros.
 - Vendas: cabeçalho de ponta a ponta, pesquisa com três ações compactas (Buscar, Limpar, Filtros), estado inicial sem texto redundante. A pesquisa explícita e a execução dos filtros permanecem iguais; sem carregamento automático.
