@@ -671,3 +671,30 @@ test("Configurações: sessão válida salva somente na empresa atual e preserva
   assert.equal(app.rows.get("configuracoes_empresas/tenant-b").dashboard.periodoPadrao,"MES_ATUAL");
   assert.deepEqual(app.writes,["configuracoes_empresas/"+app.tenant,"configuracoes_empresas/"+app.tenant]);
 });
+
+test("voltar da conversa deixa o rascunho no contato correto e ignora mensagens antigas", async()=>{
+  const app=chatUi({panelId:"chatInterno",uid:"user-a",tenant:"tenant-a",conversations:[
+    {id:"conv-a",tipo:"GRUPO",grupoNome:"A"},{id:"conv-b",tipo:"GRUPO",grupoNome:"B"}
+  ]});
+  const shell={style:{setProperty(){}},classList:{add(){},remove(){}},querySelector:()=>null,querySelectorAll:()=>[]};
+  const input={value:"",style:{},focus(){},blur(){},scrollHeight:44};
+  app.ids.chatTexto=input;
+  app.ids.chatMensagens={innerHTML:"",scrollTop:0,scrollHeight:0};
+  app.root.querySelector=sel=>sel===".integro-chat"?shell:null;
+  await app.win.IntegroChatUI.atualizar();
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  const old=app.messageListeners.at(-1);
+  input.value="Rascunho A";
+  app.win.IntegroChatUI.voltarConversas();
+  assert.equal(input.value,"");
+  await app.win.IntegroChatUI.selecionar("conv-b");
+  assert.equal(input.value,"");
+  const before=app.ids.chatMensagens.innerHTML;
+  old.callback([{id:"old",texto:"Mensagem atrasada"}]);
+  assert.equal(app.ids.chatMensagens.innerHTML,before);
+  app.win.IntegroChatUI.voltarConversas();
+  await app.win.IntegroChatUI.selecionar("conv-a");
+  assert.equal(input.value,"Rascunho A");
+  assert.match(app.root.innerHTML,/class="integro-chat-page-head"><h2>Chat<\/h2>/);
+  assert.match(app.root.innerHTML,/aria-label="Voltar às conversas"/);
+});
