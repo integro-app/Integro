@@ -246,3 +246,64 @@ html[data-perfil-integro="master_local"] #clientes #resumoClientes {
    border:1px solid #dce5ef!important;border-radius:12px!important;padding:10px 12px!important;font-size:16px!important;
  }
 }
+
+/* Vendas gerenciais: a mesma faixa e densidade das demais telas mobile.
+   A consulta permanece explícita, sem carregar vendas automaticamente. */
+html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas .ig-query-compact-action{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas .ig-query-compact-action svg{flex-shrink:0}
+@media(max-width:760px){
+ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"]:has(#vendas.screen.active) .layout>main.main{padding-top:env(safe-area-inset-top)!important}
+ html[data-perfil-integro="master_local"] #vendas.screen.active>.section-card{
+   padding:0!important;border:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;overflow:visible!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .vendas-master-header{
+   display:grid!important;grid-template-columns:minmax(0,1fr)!important;margin:0 0 10px!important;gap:0!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .vendas-master-header>div:first-child{
+   position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;
+   justify-self:center!important;box-sizing:border-box!important;width:100vw!important;max-width:none!important;min-height:66px!important;
+   padding:0 64px!important;background:linear-gradient(115deg,#071a33,#112c4c)!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .vendas-master-header>div:first-child::after{
+   content:"";position:absolute;inset:0 0 0 auto;width:34px;background:#ff8a00;clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none;
+ }
+ html[data-perfil-integro="master_local"] #vendas .vendas-master-header h2{
+   color:#fff!important;font-size:clamp(18px,5.4vw,22px)!important;text-align:center!important;margin:0!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .vendas-master-header p{display:none!important}
+ html[data-perfil-integro="master_local"] #vendas .vendas-master-toolbar{display:block!important;margin:0 0 8px!important;padding:0!important;min-width:0!important}
+ html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas{
+   display:grid!important;grid-template-columns:minmax(0,1fr) 44px 44px 44px!important;gap:6px!important;
+   width:100%!important;min-width:0!important;align-items:center!important;margin:0!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas>.ig-query-field{
+   grid-column:auto!important;display:flex!important;flex-wrap:nowrap!important;min-height:44px!important;padding:0 9px!important;gap:6px!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas>.ig-query-field input{flex:1 1 0!important;width:0!important;font-size:16px!important}
+ html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas .ig-query-compact-action{
+   box-sizing:border-box!important;width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;
+   min-height:44px!important;padding:0!important;grid-column:auto!important;gap:0!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas .ig-query-compact-caption{display:none!important}
+ html[data-perfil-integro="master_local"] #vendas .vendas-empty-state{
+   min-height:142px!important;padding:16px!important;border-radius:12px!important;margin:6px 0!important;box-shadow:none!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .vendas-empty-state .material-symbols-rounded{font-size:28px!important;margin-bottom:5px!important}
+ html[data-perfil-integro="master_local"] #vendas .vendas-empty-state strong{font-size:14px!important;margin:0 0 4px!important}
+ html[data-perfil-integro="master_local"] #vendas .vendas-empty-state p{font-size:12px!important;font-weight:600!important;margin:0!important;line-height:1.4}
+ html[data-perfil-integro="master_local"] #vendas #listaVendas .vendas-table tbody tr{gap:4px 10px!important;padding:10px!important;border-radius:12px!important}
+ html[data-perfil-integro="master_local"] #vendas #listaVendas .vendas-table tbody td{font-size:12px!important;padding:4px 0!important;overflow-wrap:anywhere}
+ html[data-perfil-integro="master_local"] #vendas #listaVendas .vendas-table td::before{font-size:10px!important;margin-bottom:3px!important}
+ html[data-perfil-integro="master_local"] #vendas #listaVendas .vendas-table td[data-label="Cliente"]::before{display:none!important}
+ html[data-perfil-integro="master_local"] #vendas #listaVendas .vendas-table td[data-label="Cliente"] strong{font-size:15px!important}
+}
+@media(max-width:760px){
+ html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas>.ig-query-field{
+   box-sizing:border-box!important;height:44px!important;max-height:44px!important;
+ }
+ html[data-perfil-integro="master_local"] #vendas .ig-query-master-vendas>.ig-query-field input{
+   box-sizing:border-box!important;height:42px!important;min-height:42px!important;padding:6px 0!important;
+ }
+}

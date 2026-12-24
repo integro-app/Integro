@@ -997,7 +997,7 @@
     host.innerHTML = `<div data-caixas-supervisao><header class="cx-head cx-approved-head"><div class="cx-head-brand">
   <span class="cx-brand-wordmark" aria-label="ÍNTEGRO">ÍNTE<b>GRO</b></span>
   <span class="cx-brand-divider" aria-hidden="true"></span><h2>Caixas</h2>
-</div></header><div class="cx-query-row"><div class="cx-commandbar"><div class="cx-searchbar"><label><span class="cx-search-icon" aria-hidden="true">⌕</span><input type="search" autocomplete="off" data-cx-search value="${esc(ui.search)}" placeholder="Buscar equipe ou vendedor" aria-label="Buscar equipe, vendedor ou e-mail"></label><button class="cx-search-clear" type="button" data-cx-search-clear ${ui.search?'':'hidden'} aria-label="Limpar pesquisa">Limpar</button></div></div><details class="cx-filter-options" data-cx-filters ${ui.filtersOpen?'open':''}><summary><span class="material-symbols-rounded" aria-hidden="true">filter_alt</span>Filtros${ui.team||ui.status||ui.equipesFiltro!=='ativas'?' · ativos':''}<span class="cx-filter-state">${esc(all.find(r=>text(r.id)===ui.team)?.nome||'Todas as equipes')} · ${esc(rotulosSituacaoCaixa[ui.status]||'Todos os estados')}</span></summary><div class="cx-filters">
+</div></header><div class="cx-query-row"><div class="cx-commandbar"><div class="cx-searchbar"><label><span class="cx-search-icon" aria-hidden="true">⌕</span><input type="search" autocomplete="off" data-cx-search value="${esc(ui.search)}" placeholder="Equipe ou vendedor" aria-label="Buscar equipe, vendedor ou e-mail"></label><button class="cx-search-clear" type="button" data-cx-search-clear ${ui.search?'':'hidden'} aria-label="Limpar pesquisa"><span class="material-symbols-rounded" aria-hidden="true">close</span></button></div></div><details class="cx-filter-options" data-cx-filters ${ui.filtersOpen?'open':''}><summary aria-label="Filtros e ordenação" title="Filtros e ordenação" data-cx-filter-active="${Boolean(ui.team||ui.status||ui.equipesFiltro!=='ativas'||ui.order!=='name')}"><span class="material-symbols-rounded" aria-hidden="true">tune</span><span class="cx-filter-caption">Filtros${ui.team||ui.status||ui.equipesFiltro!=='ativas'||ui.order!=='name'?' · ativos':''}</span><span class="cx-filter-state">${esc(all.find(r=>text(r.id)===ui.team)?.nome||'Todas as equipes')} · ${esc(rotulosSituacaoCaixa[ui.status]||'Todos os estados')}</span></summary><div class="cx-filters">
   <fieldset class="cx-team-situation">
     <legend>Situação das equipes</legend>
     <div class="cx-team-situation-options">
@@ -1006,10 +1006,10 @@
           aria-pressed="${ui.equipesFiltro===value}">${label}<span>${estrutura.loaded?quantidade:'—'}</span></button>`).join('')}
     </div>
   </fieldset>
-  <label>Equipe<select data-cx-team>${option('','Todas as equipes permitidas',ui.team)}${all.map(r=>option(r.id,r.nome,ui.team)).join('')}</select></label><label>Estado do caixa<select data-cx-status>${[['','Todos'],...Object.entries(rotulosSituacaoCaixa)].map(([v,l])=>option(v,l,ui.status)).join('')}</select></label><button class="ghost-btn" data-cx-clear>Limpar filtros</button></div></details><footer class="cx-footer">
+  <label>Equipe<select data-cx-team>${option('','Todas as equipes permitidas',ui.team)}${all.map(r=>option(r.id,r.nome,ui.team)).join('')}</select></label><label>Estado do caixa<select data-cx-status>${[['','Todos'],...Object.entries(rotulosSituacaoCaixa)].map(([v,l])=>option(v,l,ui.status)).join('')}</select></label><label class="cx-sort-filter">Ordenar equipes<select data-cx-order aria-label="Ordenar equipes">${[['name','Nome A–Z'],['name-desc','Nome Z–A'],['open','Em operação primeiro']].map(([v,label])=>option(v,label,ui.order)).join('')}</select></label><button class="ghost-btn" data-cx-clear>Limpar filtros</button></div></details><footer class="cx-footer">
   <details class="cx-actions-dropdown" data-cx-actions>
-    <summary class="cx-actions-trigger"><span class="material-symbols-rounded" aria-hidden="true">more_horiz</span>
-      Ações${totalMarcado?` <small class="cx-action-count">${totalMarcado}</small>`:''}
+    <summary class="cx-actions-trigger" aria-label="Ações de caixas${totalMarcado?", "+totalMarcado+" selecionados":""}" title="Ações de caixas"><span class="material-symbols-rounded" aria-hidden="true">more_horiz</span>
+      <span class="cx-actions-caption">Ações</span>${totalMarcado?` <small class="cx-action-count">${totalMarcado}</small>`:''}
       <span class="material-symbols-rounded cx-action-chevron" aria-hidden="true">expand_more</span></summary>
     <div class="cx-actions-panel" role="group" aria-label="Ações de caixas">
       <button id="btnAbrirCaixasSelecionadas" type="button" class="cx-action-positive" ${acoes.podeAbrir?'':'disabled'}>
@@ -1044,15 +1044,7 @@
       <div class="cx-list-notices" data-cx-list-notices>
         <p class="cx-sync-state ${syncState}" role="status"${syncState==='is-ready'?' title="Equipes e caixas conferidos no servidor"':''}>${syncText}</p>
       </div>
-      <label class="cx-order-control">
-        <span class="material-symbols-rounded" aria-hidden="true">swap_vert</span>
-        <span>Ordenar</span>
-        <select data-cx-order aria-label="Ordenar equipes">
-          ${[['name','Nome A–Z'],['name-desc','Nome Z–A'],['open','Em operação primeiro']]
-            .map(([v,label])=>option(v,label,ui.order)).join('')}
-        </select>
-        <span class="material-symbols-rounded cx-sort-chevron" aria-hidden="true">expand_more</span>
-      </label>
+
     </div>
     <div class="cx-box-grid" aria-label="Equipes e caixas por dia">
       ${entries.length?renderCardsCaixa(entries,overviewConferido):`<section class="cx-mobile-empty" role="status">
@@ -1067,7 +1059,7 @@
       </section>`}</div><div class="cx-table-scroll cx-overview-scroll"><table class="integro-caixas-overview"><thead><tr><th></th><th>Equipe e vendedores</th><th>Estado</th><th>Caixa / data</th><th>Caixa inicial</th><th>Caixa atual</th><th>Carteira final</th><th>Progresso</th><th>Última atualização</th></tr></thead><tbody>${entries.map(({row,latest,history,models,avisos,status})=>`<tr data-cx-row="${esc(row.id)}" tabindex="0" aria-label="Consultar caixas da equipe ${esc(row.nome)}"><td><input type="checkbox" data-caixas-equipe="${esc(row.id)}" aria-label="Selecionar ${esc(row.nome)}" ${selected.has(text(row.id))?'checked':''} ${!row.ativa||!estrutura.caixasChecked?'disabled':''}></td><td><button class="cx-team-link" data-cx-open="${esc(row.id)}">${esc(row.nome)}</button><small class="cx-team-count">${row.vendedores.length?row.vendedores.length+' vendedor(es) vinculado(s)':'Sem vendedor vinculado — confira o cadastro da equipe'}</small><div class="cx-sellers">${row.vendedores.slice(0,4).map(v=>{const idsVendedor=new Set([id(v),v.authUid,v.uid].filter(Boolean).map(text));const pertence=b=>[...identities(b)].some(ref=>idsVendedor.has(ref));const aberto=estrutura.caixasChecked&&history.some(b=>openBox(b)&&pertence(b));const existente=estrutura.caixasChecked&&history.some(pertence);return `<span class="cx-seller-chip ${aberto?'is-open':existente?'is-closed':'is-pending'}"><b>${esc(v.nome||v.nomeCompleto||v.email||'Vendedor')}</b><small>${!estrutura.caixasChecked?'Conferindo…':aberto?'Aberto':existente?'Sem caixa aberto':'Sem caixa registrado'}</small></span>`;}).join('')}${row.vendedores.length>4?`<span class="cx-seller-more">+${row.vendedores.length-4} vendedor(es)</span>`:''}</div></td><td>${status?badge(status):latest?'Situação a confirmar':'—'}${models.length>1?`<small>${models.filter(m=>openBox(m.box)).length} aberto(s) · ${models.filter(m=>caixaFechado(m.box)).length} fechado(s) nesta equipe (não por vendedor)</small>`:''}${avisos.length?`<small role="status" style="display:block;color:#b45309">${esc(avisos.join(' · '))}</small>`:''}</td><td data-label="Caixa / data">${latest?`<strong>${dateBR(boxDay(latest))}</strong><small>${esc(latest.numeroCaixa || latest.codigo || 'Caixa do dia')}${models.length>1?` · ${models.length} vendedores`:''}</small>`:'—'}</td>${['initial','current','wallet'].map(k=>`<td data-label="${({initial:'Caixa inicial',current:'Caixa atual',wallet:'Carteira final'})[k]}">${!models.length?'—':models.some(m=>!overviewConferido(m))?'Conferindo…':cash(models.some(m=>m[k]==null)?null:models.reduce((n,m)=>n+num(m[k]),0))}</td>`).join('')}<td data-label="Progresso">${models.every(m=>m.progress!=null)?`<div class="cx-progress"><progress max="100" value="${Math.round(models.reduce((n,m)=>n+num(m.progress),0)/(models.length||1))}" aria-label="Progresso das cobranças"></progress><span>${Math.round(models.reduce((n,m)=>n+num(m.progress),0)/(models.length||1))}%</span></div>`:models.length?`<span class="cx-progress-empty">${models.some(m=>overview.get(id(m.box))?.error)?'Consulta indisponível':models.some(m=>!overview.has(id(m.box)))?'Consultando…':'Não registrado'}</span>`:'—'}</td><td data-label="Última atualização">${latest?dateTime(latest.atualizadoEm||latest.fechadoEm||latest.abertoEm):'—'}</td></tr>`).join('')||`<tr><td colspan="9">${estrutura.loading?'Carregando equipes da empresa…':estrutura.error?'Falha ao carregar equipes: '+esc(estrutura.error):!estrutura.loaded?'Aguardando consulta das equipes…':all.length?'Nenhuma equipe encontrada para os filtros selecionados.':'Nenhuma equipe ativa disponível para este acesso. Confira as equipes cadastradas e suas permissões.'}</td></tr>`}</tbody></table></div></div>`;
     host.querySelector('[data-cx-filters]').ontoggle=e=>{if(e.currentTarget.isConnected)ui.filtersOpen=e.currentTarget.open;};
     host.querySelector('[data-cx-clear]').onclick=()=>{
-      ui.equipesFiltro='ativas';ui.team='';ui.status='';ui.search='';
+      ui.equipesFiltro='ativas';ui.team='';ui.status='';ui.search='';ui.order='name';
       ui.filtersOpen=true;ui.selected.clear();ui.selectedBoxes.clear();render();
       host.querySelector('[data-cx-clear]')?.focus();
     };
@@ -1082,7 +1074,7 @@
       host.querySelector(`[data-cx-team-situation="${ui.equipesFiltro}"]`)?.focus();
     });
     host.querySelector('[data-cx-order]')?.addEventListener('change',event=>{
-      ui.order=event.target.value;render();
+      ui.order=event.target.value;ui.filtersOpen=true;render();host.querySelector('[data-cx-order]')?.focus({preventScroll:true});
     });
     host.querySelector('[data-cx-search-clear]').onclick=()=>{ui.search='';render();host.querySelector('[data-cx-search]')?.focus();};
     host.querySelector('[data-cx-team]').onchange=e=>{ui.team=e.target.value;render();};host.querySelector('[data-cx-status]').onchange=e=>{ui.status=e.target.value;render();};

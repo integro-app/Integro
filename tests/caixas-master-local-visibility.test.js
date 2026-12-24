@@ -1365,3 +1365,15 @@ test("Selo de status aparece imediatamente após o nome da equipe no desktop e m
   assert.match(html,/css\/caixas-layout-aprovado\.css\?v=20261127-caixas-status-nome-v5/);
   assert.match(html,/js\/modules\/caixas-supervisao\.js\?v=20261127-caixas-status-nome-v5/);
 });
+
+test("Caixas mobile mantém busca, filtros e ações alinhados e ordenação dentro dos filtros",()=>{
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  const overview=source.slice(source.indexOf('host.innerHTML = `<div data-caixas-supervisao><header class="cx-head cx-approved-head"'));
+  const filters=overview.indexOf('class="cx-filter-options"'),order=overview.indexOf('data-cx-order'),actions=overview.indexOf('class="cx-actions-dropdown"');
+  assert.ok(filters>=0&&order>filters&&order<actions);
+  assert.match(overview,/ui\.order='name';/);
+  assert.match(css,/grid-template-columns:minmax\(0,1fr\) 44px 44px!important/);
+  assert.match(css,/grid-template-areas:"equipes selecao" "avisos avisos"/);
+  assert.match(css,/\.cx-filter-options>summary>\.material-symbols-rounded\{\s*display:inline-flex!important/);
+});

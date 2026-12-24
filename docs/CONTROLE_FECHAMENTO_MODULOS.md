@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 24/12/2026 — Caixas e Vendas: barras compactas no mobile (em homologação)
+- Caixas: pesquisa, filtros e ações em uma linha, dois botões de 44 px com rótulos acessíveis, folga abaixo do cabeçalho. Equipes e Selecionar todos na mesma linha; sincronização e avisos preservados. Ordenação passou para o filtro nativo e é restaurada ao limpar os filtros.
+- Vendas: cabeçalho de ponta a ponta, pesquisa com três ações compactas (Buscar, Limpar, Filtros), estado inicial sem texto redundante. A pesquisa explícita e a execução dos filtros permanecem iguais; sem carregamento automático.
+- Chromium com HTML/CSS e módulos reais da interface, callbacks locais e fixtures, em 320/390/412/1440 px: alinhamento, abertura de filtros e ações, alteração da ordenação, pesquisa, limpeza e gaveta de vendas verificadas. Sem alterações nos indicadores, regras financeiras ou registros reais. Aceite físico após publicação pendente.
+
 ### 24/12/2026 — Segunda revisão mobile por feedback no aparelho (em homologação)
 - Chat: cabeçalho Chat independente; retorno explícito abaixo da barra de menu, sem sobreposição. Voltar encerra a assinatura, invalida eventos atrasados e preserva rascunho de texto por conversa. Em 320/390/412 px foram abertas duas conversas fictícias, enviadas mensagens separadas, testado o retorno, rascunho e compositor a 380 px de altura.
 - Caixas: vista resumida mobile padrão por equipe; caixa e carteira, situação e data visíveis. Botão expande os sete indicadores e metadados de cada equipe sem abrir as demais. Renderizador original testado com 20 equipes fictícias: ~189 px por card resumido em 390 px (56% menor que a revisão anterior de ~431 px); cifras longas sem corte. Desktop apresenta os sete indicadores.
