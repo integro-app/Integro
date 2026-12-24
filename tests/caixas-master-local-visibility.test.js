@@ -1389,10 +1389,11 @@ test("Resumo mobile mantém quatro indicadores e reserva a posição do contador
   assert.match(css,/\.cx-approved-team \.cx-approved-wallet\{order:2\}/);
   assert.match(css,/\.cx-approved-team \.cx-approved-inflow\{order:3\}/);
   assert.match(css,/\.cx-approved-team \.cx-approved-sales-total\{order:4\}/);
-  assert.match(css,/grid-template-columns:clamp\(66px,21vw,86px\) minmax\(0,1fr\) clamp\(66px,21vw,86px\)!important/);
+  assert.match(css,/grid-template-columns:28px clamp\(54px,17vw,78px\) minmax\(0,1fr\) clamp\(54px,17vw,78px\) 28px!important/);
   assert.match(css,/\.cx-team-select::before\{[\s\S]*?width:23px;height:23px/);
-  assert.match(css,/\.cx-team-head-meta-item\.cx-team-date\{\s*grid-column:2!important;grid-row:2!important/);
-  assert.match(css,/\.cx-team-title-row>:is\(\.cx-team-day-status,\.cx-team-status-note\)\{\s*grid-column:1!important;grid-row:1!important/);
+  assert.match(css,/\.cx-team-head-meta-item\.cx-team-date\{\s*grid-column:1\/4!important;grid-row:2!important/);
+  assert.match(css,/\.cx-team-day-top>\.cx-team-select\{\s*grid-column:1!important;grid-row:1!important/);
+  assert.match(css,/\.cx-team-title-row>:is\(\.cx-team-day-status,\.cx-team-status-note\)\{\s*grid-column:2!important;grid-row:1!important/);
 });
 
 test("Jornada exibe caixas individuais, datas, histórico e recuperação sem mexer nos totais",()=>{

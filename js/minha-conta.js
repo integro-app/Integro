@@ -27,14 +27,14 @@
     const tenantLabel = dados.clientePlataformaNome || dados.empresaNome || dados.clientePlataformaId || "Empresa não identificada";
     const status = statusUsuario(dados);
     const nome = dados.nome || dados.nomeCompleto || "Usuário ÍNTEGRO";
-    const foto = dados.fotoUrl || dados.avatarUrl || dados.fotoPerfil || "";
+    const letras = nome.split(/\s+/).filter(Boolean).slice(0,2).map(item=>item[0]).join("").toUpperCase() || "IN";
     const device = global.IntegroV27Session?.device?.() || { tipo: "Dispositivo atual" };
     const inactivity = global.IntegroV27Session?.inactivityMinutes?.() || 30;
 
     root.innerHTML = `
       <div class="account-profile-grid">
         <section class="account-profile-card account-profile-main">
-          <div class="account-profile-avatar" style="overflow:hidden">${foto ? `<img src="${esc(foto)}" alt="Foto de perfil" style="width:100%;height:100%;object-fit:cover">` : esc(nome.split(/\s+/).filter(Boolean).slice(0,2).map(item=>item[0]).join("").toUpperCase() || "IN")}</div>
+          <div class="account-profile-avatar" style="overflow:hidden" aria-label="Foto de perfil">${esc(letras)}</div>
           <div><small>USUÁRIO LOGADO</small><h3>${esc(nome)}</h3><p>${esc(email)}</p><div class="account-profile-badges"><span>${esc(rotuloPerfil(perfil))}</span><span class="${status.includes("ATIVO") ? "is-ok" : "is-warning"}">${esc(status)}</span></div></div>
         </section>
         <section class="account-profile-card"><small>EMPRESA</small><strong>${esc(tenantLabel)}</strong><p>Tenant: ${esc(tenant() || "-")}</p></section>
@@ -89,6 +89,7 @@
         </div>
         <div class="config-inline-actions"><button class="ghost-btn" type="button" onclick="IntegroMinhaConta.atualizar()"><span class="material-symbols-rounded">refresh</span>Atualizar dados</button></div>
       </section>`;
+    global.IntegroProfileAvatar?.apply(root.querySelector?.(".account-profile-avatar"), dados, letras);
     estado.montado = true;
     return true;
   }
@@ -100,7 +101,11 @@
       const authUser = global.firebase?.auth?.()?.currentUser;
       if (authUser && global.FirestoreService?.buscarUsuarioPorAuthUid) {
         const atualizado = await global.FirestoreService.buscarUsuarioPorAuthUid(authUser);
-        if (atualizado) { global.State?.setUsuario?.(atualizado); global.usuarioLogado = atualizado; global.currentUserData = atualizado; }
+        if (global.firebase?.auth?.()?.currentUser?.uid !== authUser.uid) return;
+        if (atualizado) {
+          global.State?.setUsuario?.(atualizado); global.usuarioLogado = atualizado; global.currentUserData = atualizado;
+          document.dispatchEvent(new CustomEvent("integro-perfil-atualizado"));
+        }
       }
       render(); notify("Dados da conta atualizados.", "ok");
     } catch (erro) { console.error("[ÍNTEGRO Minha Conta]", erro); notify(erro.message || "Não foi possível atualizar a conta.", "erro"); }
