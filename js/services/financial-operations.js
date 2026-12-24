@@ -800,6 +800,15 @@
     return resumo;
   }
 
+  async function corrigirDestinoIngresso(entrada = {}) {
+    return chamarBackendFinanceiro("registrarVendaOperacional", {
+      acaoMovimentacaoCaixa:"CORRIGIR_DESTINO_INGRESSO", lancamentoOriginalId:entrada.lancamentoOriginalId,
+      caixaDestinoId:entrada.caixaDestinoId, valorCentavos:entrada.valorCentavos, motivo:entrada.motivo,
+      saldoOrigemEsperadoCentavos:entrada.saldoOrigemEsperadoCentavos,
+      saldoDestinoEsperadoCentavos:entrada.saldoDestinoEsperadoCentavos
+    });
+  }
+
   async function registrarEstornoFinanceiro(entrada = {}) {
     const db = getDb();
     const usuario = entrada.usuario || {};
@@ -2644,6 +2653,63 @@
       a.seconds === b?.seconds && a.nanoseconds === b?.nanoseconds;
   }
 
+  // Uma correção de destino não é um novo aporte: o crédito depende da trilha
+  // vinculada ao estorno e ao ingresso original em outro caixa da mesma empresa.
+  function candidatoIngressoCorrigido(l) {
+    const m = l.metadados || {};
+    const correcao = texto(m.correcaoDestinoId);
+    const hash = /^correcao_destino_ingresso_([0-9a-f]{32})$/.exec(correcao)?.[1];
+    const idSeguro = id => typeof id === "string" && id.length > 0 && id.length <= 1500 && !id.includes("/") && id !== "." && id !== "..";
+    return !!hash && candidatoMovimentacaoDireta(l) &&
+      l.tipoLancamento === "INGRESSO" && l.criadoPorCargo === "MASTER_LOCAL" &&
+      l.origemId === correcao && l.operacaoId === correcao &&
+      l.lancamentoId === "lf_ingresso_corrigido_" + hash &&
+      texto(l.id || l.lancamentoId) === l.lancamentoId &&
+      idSeguro(m.lancamentoOriginalId) && idSeguro(m.caixaOrigem) &&
+      m.caixaOrigem !== l.caixaId && m.lancamentoOriginalId !== l.lancamentoId;
+  }
+
+  async function trilhaIngressoCorrigidoConfere(db, tenantId, caixaId, l) {
+    const m = l.metadados, id = m.correcaoDestinoId;
+    const estornoId = "lf_estorno_" + id.slice("correcao_destino_ingresso_".length);
+    const [evento, original, estorno] = await Promise.all([
+      db.collection("logs").doc(id).get(),
+      db.collection("lancamentos_financeiros").doc(m.lancamentoOriginalId).get(),
+      db.collection("lancamentos_financeiros").doc(estornoId).get()
+    ]);
+    if (![evento, original, estorno].every(s => s.exists)) return false;
+    const e = evento.data(), o = original.data(), r = estorno.data();
+    const v = l.valorCentavos, data = l.dataOperacional, autor = l.criadoPorId;
+    const mesmoInstante = t => Number.isInteger(l.criadoEm?.seconds) &&
+      Number.isInteger(l.criadoEm?.nanoseconds) &&
+      t?.seconds === l.criadoEm.seconds && t?.nanoseconds === l.criadoEm.nanoseconds;
+    const mesmoEvento = x => x.clientePlataformaId === tenantId && x.excluido !== true &&
+      x.valorCentavos === v && x.dataOperacional === data;
+    return l.clientePlataformaId === tenantId && l.caixaId === caixaId &&
+      [e, o, r].every(mesmoEvento) &&
+      e.tipoAcao === "CORRECAO_DESTINO_INGRESSO" && e.correcaoId === id &&
+      e.originalId === m.lancamentoOriginalId && e.estornoId === estornoId &&
+      e.lancamentoCorrigidoId === l.lancamentoId && e.caixaOrigem === m.caixaOrigem &&
+      e.caixaDestino === caixaId && e.usuarioAuthUid === autor && !!texto(e.motivo) &&
+      [e.origemAntesCentavos, e.origemDepoisCentavos, e.destinoAntesCentavos, e.destinoDepoisCentavos].every(Number.isSafeInteger) &&
+      e.origemAntesCentavos - e.origemDepoisCentavos === v &&
+      e.destinoDepoisCentavos - e.destinoAntesCentavos === v &&
+      mesmoInstante(e.criadoEm) &&
+      o.caixaId === m.caixaOrigem && o.tipoLancamento === "INGRESSO" &&
+      o.natureza === "CREDITO" && o.origem === "INGRESSO" &&
+      o.statusLancamento === "ESTORNADO" && o.criadoPorCargo === "MASTER_LOCAL" &&
+      o.estornoId === estornoId && o.correcaoDestinoId === id &&
+      o.lancamentoCorrigidoId === l.lancamentoId && o.estornadoPorId === autor &&
+      mesmoInstante(o.estornadoEm) &&
+      r.lancamentoId === estornoId && r.caixaId === m.caixaOrigem &&
+      r.tipoLancamento === "ESTORNO" && r.natureza === "DEBITO" &&
+      r.origem === "ESTORNO" && r.statusLancamento === "CONFIRMADO" &&
+      r.origemId === m.lancamentoOriginalId && r.reversaoDeId === m.lancamentoOriginalId &&
+      r.operacaoId === id && r.metadados?.correcaoDestinoId === id &&
+      r.metadados?.lancamentoOriginalId === m.lancamentoOriginalId &&
+      r.criadoPorId === autor && r.criadoPorCargo === "MASTER_LOCAL" && mesmoInstante(r.criadoEm);
+  }
+
   async function reconciliarLedgerCaixaSomenteLeitura(caixaId, opcoes = {}) {
     const db = opcoes.db || getDb();
     const caixaSnap = await db.collection("caixas").doc(texto(caixaId)).get();
@@ -2712,8 +2778,18 @@
       }
     });
     const solicitacoesIds = new Set(solicitacoes.map(s => texto(s.id)));
+    const candidatosCorrigidos = new Set(lancamentos.filter(l => ativos(l) && candidatoIngressoCorrigido(l)));
+    const correcoesComprovadas = new Set(), correcoesIndisponiveis = new Set();
+    // Leituras pontuais e limitadas, sem ampliação de permissões.
+    for (const l of candidatosCorrigidos) {
+      try {
+        if (await trilhaIngressoCorrigidoConfere(db, tenantId, texto(caixaId), l)) correcoesComprovadas.add(l);
+      } catch (_) {
+        correcoesIndisponiveis.add(l);
+      }
+    }
     const candidatosDiretos = new Set(lancamentos.filter(l => ativos(l) &&
-      candidatoMovimentacaoDireta(l) && !solicitacoesIds.has(texto(l.origemId))));
+      !l.metadados?.correcaoDestinoId && candidatoMovimentacaoDireta(l) && !solicitacoesIds.has(texto(l.origemId))));
     let trilhaDireta = new Map();
     let trilhaIndisponivel = false;
     if (candidatosDiretos.size) {
@@ -2735,8 +2811,8 @@
           const lancamentoId = texto(l.id || l.lancamentoId);
           const candidatoDireto = candidatosDiretos.has(l);
           // Fluxo direto comprovado por sua trilha: não se espera uma solicitação.
-          if (!(candidatoDireto && trilhaDiretaConfere(l, trilhaDireta.get(lancamentoId)))) {
-            const motivo = candidatoDireto && trilhaIndisponivel
+          if (!correcoesComprovadas.has(l) && !(candidatoDireto && trilhaDiretaConfere(l, trilhaDireta.get(lancamentoId)))) {
+            const motivo = (candidatoDireto && trilhaIndisponivel) || correcoesIndisponiveis.has(l)
               ? "ORIGEM_DIRETA_NAO_VERIFICADA" : "LANCAMENTO_SEM_ORIGEM";
             adicionar(motivo, { lancamentoId, tipoLancamento: l.tipoLancamento, origemId });
           }
@@ -3379,6 +3455,7 @@
     editarLancamentoFinanceiroAdministrativoTransacional,
     registrarRegularizacaoFinanceiraCaixa,
     registrarEstornoFinanceiro,
+    corrigirDestinoIngresso,
     listarLancamentosCaixa,
     calcularSaldoLedgerCaixa,
     reconciliarLedgerCaixaSomenteLeitura,
