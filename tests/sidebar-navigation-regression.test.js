@@ -724,3 +724,36 @@ test("Master Local não recolhe a barra moderna por fora ao carregar ou redimens
   assert.deepEqual(modes, [true]);
   assert.equal(sidebar.classList.contains("collapsed"), false);
 });
+
+test("captador com leads próprios pode retornar à Captação sem liberar Operação ou venda",()=>{
+ const user={authUid:"captador-a",clientePlataformaId:"a",tipoUsuario:"usuario_cliente",cargoChave:"captador"};
+ let route="",allowLead=true;
+ const host={dataset:{},innerHTML:"",querySelectorAll:()=>[],addEventListener(){},contains:()=>true};
+ const sidebar={children:[host],appendChild(){}};
+ const document={getElementById:id=>({sidebar,integroSidebarMenu:host})[id]||null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}};
+ const window={State:{getUsuario:()=>user,getTenantId:()=>"a"},
+   IntegroAcesso:{acessoUsuario:()=>({perfil:"captador"}),pode:(_,p)=>["dashboard.ver","minha_conta.ver","chat_interno.ver"].includes(p)||(allowLead&&p==="indicacoes.ver_proprio")},
+   abrirModuloNavegacaoIntegro:id=>{route=id;return true;},setTimeout(){}};
+ vm.runInNewContext(read("js/unified-navigation.js"),{window,document,setTimeout(){},CustomEvent:class{}});
+ const nav=window.IntegroNavegacaoUnificada;nav.renderizar(user);
+ assert.match(host.innerHTML,/data-modulo="captacao"/);
+ assert.doesNotMatch(host.innerHTML,/data-modulo="operacao"|data-modulo="financeiro"/);
+ assert.equal(nav.abrirPorId("captacao"),true);assert.equal(route,"captacao");
+ assert.equal(nav.moduloPai("captacao"),"captacao");
+ allowLead=false;nav.renderizar(user);
+ assert.doesNotMatch(host.innerHTML,/data-modulo="captacao"/);
+ assert.equal(nav.abrirPorId("captacao"),false);
+});
+
+test("Cargos usa a área integrada de Usuários e Permissões, não a tela legada vazia",()=>{
+ const code=read("js/integro-menu-categorias.js");
+ assert.match(code,/key:'configuracoes:cargos'[\s\S]{0,400}global\.IntegroUsuariosPermissoes\.abrir\('cargos'\)/);
+ assert.match(code,/estrutura && !estrutura\.hidden && global\.IntegroUsuariosPermissoes\?\.abaAtual==='cargos'/);
+});
+
+test("Leads tem uma única rota autorizada e auditoria chama a aba real, sem espelho de botão obsoleto",()=>{
+ const code=read("js/integro-menu-categorias.js");
+ assert.match(code,/mirrored\(parent\)\.filter\(item=>!\['leads','leads e captação','captação','indicações'\]/);
+ assert.match(code,/if\(!permitted\('captacao'\)\)return current/);
+ assert.match(code,/if\(parent==='auditoria'\)\{[\s\S]{0,800}ui\.openTab\(id\)/);
+});

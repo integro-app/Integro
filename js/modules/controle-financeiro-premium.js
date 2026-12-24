@@ -38,6 +38,8 @@
   function card(label,value,hint,kind="") { return `<article class="cfe-premium-card ${kind?`is-${kind}`:""}"><small>${esc(label)}</small><strong>${money(value)}</strong><span>${esc(hint)}</span></article>`; }
   function injectDashboard() {
     const host=document.getElementById("cfeDashboard"); if(!host)return;
+    // A versão oficial já tem KPIs conciliados; não sobrepor um segundo conjunto.
+    if(host.querySelector(".unified-kpi-grid")){host.querySelector("[data-cfe-premium-summary]")?.remove();return;}
     const s=summary();
     const block=`<div class="cfe-premium-summary" data-cfe-premium-summary>${card("Em aberto",s.payable,`${s.openCount} compromisso(s) em aberto`,"info")}${card("Vencido",s.overdue,`${s.overdueCount} conta(s) exigem atenção`,"danger")}${card("Vence hoje",s.today,`${s.todayCount} vencimento(s) hoje`,"warn")}${card("Próximos 7 dias",s.seven,`${s.sevenCount} compromisso(s)`,"info")}${card("Pago hoje",s.paid,"Movimentação empresarial registrada","ok")}</div>`;
     const old=host.querySelector("[data-cfe-premium-summary]"); if(old)old.outerHTML=block; else host.insertAdjacentHTML("afterbegin",block);
@@ -51,7 +53,11 @@
     ["cfePremiumStatus","cfePremiumStart","cfePremiumEnd"].forEach(id=>host.querySelector(`#${id}`)?.addEventListener("change",applyPremiumFilters));
     host.querySelectorAll("[data-range]").forEach(btn=>btn.addEventListener("click",()=>applyRange(btn.dataset.range)));
   }
-  function injectAccountsToolbar() { const host=document.getElementById("cfeContas"); if(!host || host.querySelector("[data-cfe-premium-toolbar]"))return; const panel=host.querySelector(".unified-panel"); if(!panel)return; panel.insertAdjacentHTML("afterbegin",toolbarHtml()); bindToolbar(host); }
+  function injectAccountsToolbar() { const host=document.getElementById("cfeContas"); if(!host)return;
+    // A consulta oficial combina busca, status, tipo, empresa, categoria, fornecedor e datas.
+    // A barra legada filtrava somente o DOM e podia divergir dos relatórios/exportações.
+    if(host.querySelector("#cfeTabelaContas")){host.querySelector("[data-cfe-premium-toolbar]")?.remove();host.querySelector("[data-cfe-premium-filters]")?.remove();return;}
+    if(host.querySelector("[data-cfe-premium-toolbar]"))return;const panel=host.querySelector(".unified-panel");if(!panel)return;panel.insertAdjacentHTML("afterbegin",toolbarHtml());bindToolbar(host); }
   function applyRange(range) { const t=today(),start=document.getElementById("cfePremiumStart"),end=document.getElementById("cfePremiumEnd"); if(!start||!end)return; if(range==="today"){start.value=t;end.value=t;} else if(range==="tomorrow"){const d=addDays(t,1);start.value=d;end.value=d;} else if(range==="7"){start.value=t;end.value=addDays(t,7);} else {const d=new Date(`${t}T12:00:00-03:00`);if(range==="nextmonth")d.setMonth(d.getMonth()+1);const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0");start.value=`${y}-${m}-01`;end.value=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date(y,d.getMonth()+1,0,12));} applyPremiumFilters(); }
   function applyPremiumFilters() { const host=document.getElementById("cfeContas"); if(!host)return; const term=String(document.getElementById("cfePremiumSearch")?.value||"").trim().toLowerCase(), status=document.getElementById("cfePremiumStatus")?.value||"", start=document.getElementById("cfePremiumStart")?.value||"", end=document.getElementById("cfePremiumEnd")?.value||""; host.querySelectorAll("tbody tr[data-cfe-account-id]").forEach(row=>{const account=state.accounts.find(a=>String(a.id)===String(row.dataset.cfeAccountId));let show=!term||String(row.textContent||"").toLowerCase().includes(term);if(account&&status&&statusOf(account)!==status)show=false;if(account&&start&&account.vencimento<start)show=false;if(account&&end&&account.vencimento>end)show=false;row.hidden=!show;}); }
   function enhanceDropzones() { document.querySelectorAll('input[type="file"]').forEach(input=>{if(input.dataset.cfePremiumBound)return;input.dataset.cfePremiumBound="1";const parent=input.parentElement;if(!parent)return;parent.classList.add("cfe-doc-dropzone");}); }

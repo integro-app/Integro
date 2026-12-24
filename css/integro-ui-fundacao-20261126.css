@@ -1,3 +1,30 @@
+/* Fonte oficial hospedada no próprio ÍNTEGRO: Apache-2.0.
+   Evita nomes de ligaduras ocupando espaço quando Google Fonts não responde. */
+@font-face {
+  font-family: "Material Symbols Rounded";
+  src: url("../assets/fonts/material-symbols-rounded.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+:where(.material-symbols-rounded,.material-symbols-outlined,.material-symbols-sharp) {
+  font-family: "Material Symbols Rounded";
+  font-weight: 400;
+  font-style: normal;
+  font-size: 24px;
+  font-feature-settings: "liga";
+  font-variant-ligatures: common-ligatures;
+  -webkit-font-smoothing: antialiased;
+  white-space: nowrap;
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1;
+  direction: ltr;
+  display: inline-block;
+  width: 1em;
+  overflow: hidden;
+  flex-shrink: 0;
+}
 /* ÍNTEGRO — padronização transversal | 26/11/2026
    Oito painéis: preserva sidebar, sininho, login, caixa e cards operacionais.
    Formulários, campos, ações e tabelas recebem tokens e medidas comuns. */
@@ -134,4 +161,26 @@ html body[data-integro-page] main :is(.form-grid,.field-grid)>*{min-width:0}
 }
 @media(prefers-reduced-motion:reduce){
   html body[data-integro-page] main :is(.form-input,.form-select,.form-textarea){transition:none}
+}
+
+
+/* Configuração estrutural: o conteúdo da tabela não determina a largura da tela. */
+html body[data-integro-page] .usuarios-permissoes-shell {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  width: 100%;
+  min-width: 0;
+}
+html body[data-integro-page] .usuarios-permissoes-shell > *,
+html body[data-integro-page] .usuarios-permissoes-head > div,
+html body[data-integro-page] .usuarios-permissoes-conteudo > .section-card {
+  min-width: 0;
+  max-width: 100%;
+}
+html body[data-integro-page] .usuarios-permissoes-head {
+  overflow-wrap: anywhere;
+}
+html body[data-integro-page] .usuarios-permissoes-tabs {
+  min-width: 0;
+  overflow-x: auto;
 }

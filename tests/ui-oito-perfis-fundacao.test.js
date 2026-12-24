@@ -45,3 +45,27 @@ test("Mobile mantém tipografia legível, formulários em uma coluna e movimento
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.doesNotMatch(css,/!important/);
 });
+
+test("ícones continuam disponíveis sem Google Fonts e não expandem ligaduras no layout",()=>{
+ const file=path.join(root,"assets/fonts/material-symbols-rounded.woff2");
+ const font=fs.readFileSync(file);
+ assert.equal(font.subarray(0,4).toString(),"wOF2");
+ assert.ok(font.length>50000&&font.length<500000,"fonte estática otimizada");
+ assert.match(css,/@font-face\s*\{[\s\S]*?\.\.\/assets\/fonts\/material-symbols-rounded\.woff2/);
+ assert.match(css,/font-display:\s*block/);
+ assert.match(css,/:where\(\.material-symbols-rounded,\.material-symbols-outlined,\.material-symbols-sharp\)\s*\{[\s\S]*?width:\s*1em;[\s\S]*?overflow:\s*hidden/);
+ assert.match(fs.readFileSync(path.join(root,"assets/fonts/LICENSE-material-symbols.txt"),"utf8"),/Apache License/);
+});
+
+test("área Usuários e Permissões não expande o painel por causa da tabela ou das abas",()=>{
+ assert.match(css,/\.usuarios-permissoes-shell\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,1fr\)/);
+ assert.match(css,/\.usuarios-permissoes-shell > \*[\s\S]*?min-width:\s*0;[\s\S]*?max-width:\s*100%/);
+ assert.match(css,/\.usuarios-permissoes-tabs\s*\{[\s\S]*?overflow-x:\s*auto/);
+});
+
+test("cadastros e relatórios financeiros encolhem abaixo de 350px sem cortar os painéis",()=>{
+ const code=fs.readFileSync(path.join(root,"js/modules/controle-financeiro-empresarial.js"),"utf8");
+ assert.match(code,/minmax\(min\(100%,320px\),1fr\)/);
+ assert.match(code,/minmax\(min\(100%,350px\),1fr\)/);
+ assert.doesNotMatch(code,/minmax\((?:320|350)px,1fr\)/);
+});

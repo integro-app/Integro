@@ -50,7 +50,7 @@ window.db = db;
 (function carregarBootstrapV27() {
   if (document.querySelector('script[data-integro-v27-bootstrap="1"]')) return;
   const script = document.createElement("script");
-  script.src = "js/v27-bootstrap.js?v=20261105-sessao-30min-v2&chat=20261216-read-confirmation&seller=20261126-baixas-mobile&caixa=20261112-rota-real-v1&emp=20261214-confirmacao-aprov-v3&fluxos=20261216-1&navegacao=20261216-1&session30=20261216&fechamento-compacto=20261222";
+  script.src = "js/v27-bootstrap.js?v=20261105-sessao-30min-v2&chat=20261216-read-confirmation&seller=20261126-baixas-mobile&caixa=20261112-rota-real-v1&emp=20261214-confirmacao-aprov-v3&fluxos=20261216-1&navegacao=20261216-1&session30=20261216&fechamento-compacto=20261222&layout-20261224";
   script.async = false;
   script.dataset.integroV27Bootstrap = "1";
   document.head.appendChild(script);

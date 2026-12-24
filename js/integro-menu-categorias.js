@@ -59,7 +59,7 @@
           active:active==='recuperacaoCredito',run:()=>global.IntegroRecuperacaoCredito?.abrirModulo()});
         return items;
       }
-      const current=mirrored(parent).filter(item=>!['Leads e captação','Captação'].includes(item.label));
+      const current=mirrored(parent).filter(item=>!['leads','leads e captação','captação','indicações'].includes(item.label.trim().toLowerCase()));
       if(seller())current.sort((a,b)=>(a.label==='Minha carteira'?0:1)-(b.label==='Minha carteira'?0:1));
       if(!permitted('captacao'))return current;
       const active=document.querySelector('main .screen.active')?.id||'';
@@ -70,9 +70,14 @@
       const items=mirrored(parent);
       if(global.temAcessoModuloIntegro?.('cargos')===true &&
         typeof global.navegarEstruturaConfiguracoesIntegro==='function'){
+        const estrutura=document.getElementById('configUsuariosPermissoesBox');
+        const cargosAtivo=document.getElementById('configuracoes')?.classList.contains('active')===true &&
+          estrutura && !estrutura.hidden && global.IntegroUsuariosPermissoes?.abaAtual==='cargos';
+        if(cargosAtivo)items.forEach(item=>{if(item.label.toLowerCase()==='usuários e permissões')item.active=false;});
         items.push({key:'configuracoes:cargos',label:'Cargos e permissões',icon:'admin_panel_settings',
-          active:document.getElementById('cargos')?.classList.contains('active')===true,
-          run:()=>global.navegarEstruturaConfiguracoesIntegro('cargos')});
+          active:cargosAtivo||document.getElementById('cargos')?.classList.contains('active')===true,
+          run:()=>typeof global.IntegroUsuariosPermissoes?.abrir==='function'
+            ? global.IntegroUsuariosPermissoes.abrir('cargos') : global.navegarEstruturaConfiguracoesIntegro('cargos')});
       }
       if(perfil()==='master_local'&&permitted('minhaConta')){
         const index=items.findIndex(item=>item.label.toLowerCase()==='minha conta');
@@ -82,6 +87,15 @@
           run:()=>navigation().abrirPorId('minhaConta')});
       }
       return items;
+    }
+    if(parent==='auditoria'){
+      const ui=global.IntegroAuditoriaUnificada;
+      if(!ui)return mirrored(parent);
+      sources(parent).forEach(n=>n.classList.add('iv-in-sidebar'));
+      return [['logs','Logs e eventos','policy'],['usuarios','Usuários','groups'],['financeiro','Ledger financeiro','receipt_long'],
+        ['caixas','Caixas','point_of_sale'],['vendas','Vendas','shopping_cart'],['indicacoes','Leads e indicações','campaign']]
+        .map(([id,label,icon])=>({key:'auditoria:'+id,label,icon,active:ui.state?.tab===id,
+          run:()=>{navigation().abrirPorId('auditoria');if(document.getElementById('auditoria')?.classList.contains('active'))ui.openTab(id);}}));
     }
     if(parent==='financeiro'){
       document.querySelectorAll('[data-controle-financeiro-empresarial]>.unified-profile-tabs').forEach(b=>{if(!b.classList.contains('iv-in-sidebar'))b.classList.add('iv-in-sidebar');});
