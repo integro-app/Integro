@@ -229,3 +229,36 @@ test("Teclado: compensa apenas um campo móvel encoberto e limpa o estado ao fec
   events.resize(); callbacks.shift()();
   assert.equal(scrolled, 170, "desktop não deve ser reposicionado");
 });
+
+test("Cadastro operacional mobile usa área visível única sem afetar o desktop", () => {
+  const html = ler("master-local.html");
+  assert.match(html, /@media\(max-width:980px\)\{\s*body\[data-integro-page="master-local"\]\.integro-mobile-app-mode #adicionarCliente\.active\{max-height:none;overflow:visible!important/);
+  assert.match(html, /html\[data-integro-keyboard-open\][\s\S]{0,400}:is\(\.layout,main\.main\)\{top:var\(--integro-keyboard-top,0px\)!important;bottom:auto!important\}/);
+  assert.match(html, /if\(document\.body\.classList\.contains\("integro-mobile-app-mode"\)\)\{\s*const principal=tela\.closest\("main\.main"\)/);
+});
+
+test("Pan do teclado atualiza a janela apenas no cadastro operacional ativo", () => {
+  const events = {};
+  const vars = new Map();
+  let keyboardOpen = false, cadastro = true;
+  const root = {
+    clientWidth: 390,
+    hasAttribute: () => keyboardOpen,
+    style: { setProperty:(k,v)=>vars.set(k,v) },
+  };
+  const field = { closest: selector => cadastro && selector === "#adicionarCliente.active" };
+  const viewport = { offsetTop: 120, addEventListener: (name, fn)=>{events[name]=fn;} };
+  const window = { visualViewport: viewport, matchMedia:()=>({matches:true}),
+    addEventListener(){}, requestAnimationFrame:()=>1 };
+  vm.runInNewContext(ler("js/integro-field-viewport.js"),{
+    window, document:{documentElement:root,activeElement:field,addEventListener(){}}
+  });
+  events.scroll();
+  assert.equal(vars.size,0);
+  keyboardOpen = true;
+  events.scroll();
+  assert.equal(vars.get("--integro-keyboard-top"),"120px");
+  cadastro=false; viewport.offsetTop=200;
+  events.scroll();
+  assert.equal(vars.get("--integro-keyboard-top"),"120px");
+});
