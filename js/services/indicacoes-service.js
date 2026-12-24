@@ -511,6 +511,10 @@
     }
 
     const cliente = montarClienteLead({ ...entrada, clientePlataformaId: tenant }, usuario);
+    // Nenhum lead novo deve nascer sem identificação, mesmo em formulários legados.
+    if (!cliente.nome || (!cliente.telefoneNormalizado && !cliente.documentoNormalizado)) {
+      throw new Error("Informe nome e telefone ou documento para cadastrar a indicação.");
+    }
     const ref = db.collection("clientes_operacionais").doc();
     await ref.set({
       ...cliente,
@@ -524,6 +528,15 @@
   }
 
   async function criarIndicacao(entrada = {}) {
+    // Compatibilidade com formulários antigos que enviavam {dados, usuario, db}.
+    // Somente campos de negócio são extraídos; sessão, db e permissões continuam no envelope oficial.
+    if (entrada.dados && typeof entrada.dados === "object" && !Array.isArray(entrada.dados)) {
+      const campos = ["nome","nomeCliente","telefonePrincipal","telefone","documento","origemIndicacao","origem",
+        "vendedorDestinoId","vendedorDestinoNome","vendedorAuthUid","equipeDestinoId","equipeDestinoNome",
+        "enderecoResumo","observacao","clientePlataformaId","tipoCliente","paisTelefone","whatsappAtivo","whatsappUrl"];
+      const legados = Object.fromEntries(campos.filter(campo => Object.hasOwn(entrada.dados,campo)).map(campo => [campo,entrada.dados[campo]]));
+      entrada = { ...legados, ...entrada };
+    }
     const db = entrada.db || getDb();
     const usuario = entrada.usuario || {};
     const tenant = entrada.clientePlataformaId || tenantUsuario(usuario);
