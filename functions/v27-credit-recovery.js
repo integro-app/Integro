@@ -249,6 +249,23 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         .map(c=>({id:c.id,nome:texto(c.nome||c.nomeCompleto||c.apelido),saldoDevedorCentavos:c.saldoDevedorCentavos})),
         cursor:result.docs.length>60 ? first.at(-1).id : "" };
     }
+    // Consulta analítica somente leitura. A data é a do encaminhamento, não
+    // a do caixa da venda original; nunca atribuir a transferência a um pagamento.
+    if (data?.acao === "JORNADA_EQUIPE") {
+      const actor=authorized((await profile.get()).data()||{},uid);
+      const equipe=id(data.equipeId), dia=data.dia;
+      if(!equipe||!dayIsValid(dia))fail("invalid-argument","Informe equipe e data válidas.");
+      const result=await db.collection(COL).where("clientePlataformaId","==",actor.tenant)
+        .where("equipeOrigemId","==",equipe).where("diaEncaminhamento","==",dia).limit(1001).get();
+      if(result.size>1000)fail("failed-precondition","A jornada excede o limite de consulta.");
+      return {itens:result.docs.map(doc=>{
+        const item=doc.data();
+        return {id:doc.id,clienteNome:texto(item.clienteNome),vendedorNome:texto(item.vendedorNome),
+          vendedorOrigemAuthUid:item.vendedorOrigemAuthUid||"",vendaId:item.vendaId,
+          valorEncaminhadoCentavos:amount(item.saldoOriginalCentavos??item.saldoDevedorCentavos,"Valor encaminhado"),
+          saldoAtualCentavos:amount(item.saldoDevedorCentavos,"Saldo atual"),status:item.status};
+      })};
+    }
     if (data?.acao === "RESUMO" || data?.acao === "LISTAR") {
       const actor = authorized((await profile.get()).data()||{},uid);
       const cases = db.collection(COL).where("clientePlataformaId","==",actor.tenant);

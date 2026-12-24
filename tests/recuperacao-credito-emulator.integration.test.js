@@ -64,6 +64,14 @@ test("move R$120 uma vez, mantém caixa R$400 e preserva venda efetiva",async()=
  assert.equal(queue.itens.length,1);
  assert.equal(queue.itens[0].saldoDevedorCentavos,12000);
  assert.equal(queue.itens[0].parcelasVencidas,1);
+ const jornada={acao:"JORNADA_EQUIPE",equipeId:"equipe-qa",dia:"2026-12-17"};
+ const encaminhados=await recovery.executar(jornada,a);
+ assert.equal(encaminhados.itens.length,1);
+ assert.equal(encaminhados.itens[0].valorEncaminhadoCentavos,12000);
+ assert.equal((await recovery.executar(jornada,b)).itens.length,0);
+ assert.equal((await recovery.executar({...jornada,dia:"2026-12-16"},a)).itens.length,0);
+ assert.equal((await recovery.executar({...jornada,equipeId:"outra-equipe"},a)).itens.length,0);
+ await assert.rejects(recovery.executar(jornada,seller),denied("permission-denied"));
  assert.equal((await recovery.executar({acao:"LISTAR"},b)).itens.length,0);
  await assert.rejects(recovery.executar({acao:"LISTAR"},seller),denied("permission-denied"));
  await assert.rejects(recovery.executar(data(f.client),b),denied("not-found"));
