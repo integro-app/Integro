@@ -1,5 +1,9 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 24/12/2026 — Caixas: status e nome da equipe (em homologação)
+- Cabeçalho mobile com status à esquerda, nome centralizado em colunas simétricas e ações à direita. Seleção e data na segunda linha, quatro indicadores preservados. Layout desktop e lógica financeira inalterados.
+- Renderizador original e CSS em Chromium com equipes fictícias: 320/390/412/1440 px, seleção sem deslocamento do título, estados aberto, fechado, conferência e sem caixa; 67 testes de Caixas aprovados. Publicação e validação física pendentes.
+
 ### 24/12/2026 — M09: consulta avançada de vendas (em homologação)
 - Master Local: busca explícita com critérios combinados (equipe, vendedor, situação, tipo, data/hora São Paulo, CPF/CNPJ e telefone), consulta das fichas por ID exato e tenant autenticado, paginação de até cinco lotes por busca seletiva, sem consulta cruzada.
 - Gaveta de filtros com equipes carregadas do servidor, sem controles duplicados, layout compacto e ações fixas. Card com faixa de situação e valores centavos canônicos. Ficha de venda abre condições, datas, score registrado, parcelas e pagamentos confirmados pelo servidor; campos históricos ausentes são sinalizados.
