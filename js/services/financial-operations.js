@@ -1250,6 +1250,10 @@
   }
 
   async function cancelarLancamentoFinanceiroCaixaAbertoTransacional(entrada = {}) {
+    if(backendFinanceiroDisponivel())return chamarBackendFinanceiro("registrarVendaOperacional",{
+      acaoMovimentacaoCaixa:"CANCELAR",lancamentoId:entrada.lancamentoId,caixaId:entrada.caixaId,motivo:entrada.motivo
+    });
+    exigirBackendFinanceiro();
     const db = getDb();
     const usuario = entrada.usuario || {};
     const lancamentoId = texto(entrada.lancamentoId);
@@ -1324,6 +1328,12 @@
   }
 
   async function editarLancamentoFinanceiroAdministrativoTransacional(entrada = {}) {
+    if(backendFinanceiroDisponivel())return chamarBackendFinanceiro("registrarVendaOperacional",{
+      acaoMovimentacaoCaixa:"EDITAR",lancamentoId:entrada.lancamentoId||entrada.lancamentoOriginalId,caixaId:entrada.caixaId,
+      operacaoId:entrada.operacaoId||("edicao_"+entrada.lancamentoId),tipoLancamento:entrada.tipoLancamento,
+      valorCentavos:entrada.valorCentavos,categoriaId:entrada.categoriaId,observacao:entrada.observacao,motivo:entrada.motivoEdicao||entrada.motivo
+    });
+    exigirBackendFinanceiro();
     const db = getDb();
     const usuario = entrada.usuario || {};
     const lancamentoOriginalId = texto(entrada.lancamentoId || entrada.lancamentoOriginalId);
@@ -3178,6 +3188,11 @@
   }
 
   async function registrarTratamentoDivergenciaCaixa(entrada = {}) {
+    if(backendFinanceiroDisponivel())return chamarBackendFinanceiro("tratarDivergenciaCaixaOperacional",{
+       caixaId:entrada.caixaId,decisao:entrada.decisao,justificativa:entrada.justificativa||entrada.motivo,
+       operacaoId:entrada.operacaoId||("tratamento_"+entrada.caixaId+"_"+entrada.decisao),valorCentavos:entrada.valorCentavos,natureza:entrada.natureza
+    });
+    exigirBackendFinanceiro();
     const db = getDb();
     const usuario = entrada.usuario || {};
     const caixaId = texto(entrada.caixaId);

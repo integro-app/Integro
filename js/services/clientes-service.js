@@ -213,17 +213,33 @@
     return [...encontrados.values()];
   }
 
-  async function buscarDuplicidades(db, tenant, dados, ignorarId = "") {
+  function aguardarConsultaCadastro(promise, prazoMs = 12000) {
+    let timer;
+    const limite = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const erro = new Error("Não foi possível consultar os cadastros no servidor. Nenhum cliente foi enviado; confira a conexão e tente novamente.");
+        erro.code = "CLIENTE_CONSULTA_INDISPONIVEL";
+        reject(erro);
+      }, prazoMs);
+    });
+    return Promise.race([promise, limite]).finally(() => clearTimeout(timer));
+  }
+
+  async function buscarDuplicidades(db, tenant, dados, ignorarId = "", consultaServidor = false) {
     const normalizados = montarDadosNormalizados(dados);
     const base = () => db.collection(COLECAO_CLIENTES).where("clientePlataformaId", "==", tenant);
     const consultas = [];
+    const consultar = query => consultaServidor ? query.get({ source: "server" }) : query.get();
     if (normalizados.documentoNormalizado) {
-      consultas.push(base().where("documentoNormalizado", "==", normalizados.documentoNormalizado).limit(5).get());
+      consultas.push(consultar(base().where("documentoNormalizado", "==", normalizados.documentoNormalizado).limit(5)));
     }
     normalizados.telefonesNormalizados.forEach(numero => {
-      consultas.push(base().where("telefonesNormalizados", "array-contains", numero).limit(5).get());
+      consultas.push(consultar(base().where("telefonesNormalizados", "array-contains", numero).limit(5)));
     });
-    return (await executarConsultasUnicas(consultas)).filter(item => item.id !== ignorarId && item.excluido !== true);
+    const resultados = consultaServidor
+      ? await aguardarConsultaCadastro(Promise.all(consultas).then(executarConsultasUnicas))
+      : await executarConsultasUnicas(consultas);
+    return resultados.filter(item => item.id !== ignorarId && item.excluido !== true);
   }
 
   function politicaDuplicidadeCadastro() {
@@ -377,7 +393,7 @@
       operacionalAtual = await obterCliente(db, clienteOperacionalIdExistente);
       if (!clienteNoEscopo(usuario, operacionalAtual, "editar")) throw new Error("Cliente da indicacao fora do escopo do vendedor.");
     }
-    const duplicidades = await buscarDuplicidades(db, tenant, dados, clienteOperacionalIdExistente);
+    const duplicidades = await buscarDuplicidades(db, tenant, dados, clienteOperacionalIdExistente, entrada.consultaServidor === true);
     await validarDuplicidades(duplicidades, dados, false, usuario);
 
     const operacionalRef = db.collection(COLECAO_CLIENTES).doc(clienteOperacionalIdExistente || undefined);
@@ -435,6 +451,7 @@
       clienteId: operacionalRef.id,
       dados: { clienteId: operacionalRef.id, clienteLegadoId: legadoRef.id, origem: dados.origem }
     }));
+    entrada.aoConfirmarCadastro?.();
     await batch.commit();
     return { clienteOperacionalId: operacionalRef.id, clienteLegadoId: legadoRef.id, cliente: operacional, legado };
   }

@@ -408,3 +408,54 @@ test("transferencia nao gera historico orfao quando gravacao atomica falha", asy
   assert.equal(contexto.db.dados.get("clientes_operacionais/cli_1").vendedorId, "vend_antigo");
   assert.equal(Array.from(contexto.db.dados.keys()).filter(x => x.startsWith("direcionamentos_clientes/")).length, 0);
 });
+
+test("cadastro Master consulta servidor antes de enviar e expira consulta sem gravar", async () => {
+  const c=carregar();
+  let chamadas=0, resolvers=[];
+  const original=c.db.collection;
+  c.db.collection=function(nome){
+    const query=original(nome);
+    if(nome==="clientes_operacionais") query.get=opts=>{
+      assert.equal(opts.source,"server");
+      chamadas++;
+      return new Promise(resolve=>resolvers.push(resolve));
+    };
+    return query;
+  };
+  c.setTimeout=fn=>setTimeout(fn,10);
+  c.clearTimeout=clearTimeout;
+  let confirmar=0;
+  await assert.rejects(c.ClientesService.criarClienteComLegado({db:c.db,usuario:usuario(),
+    consultaServidor:true,aoConfirmarCadastro:()=>confirmar++,dados:{nome:"Teste",documento:"12345678901",telefonePrincipal:"11999990000"}
+  }),e=>e.code==="CLIENTE_CONSULTA_INDISPONIVEL");
+  assert.equal(chamadas,2);
+  assert.equal(confirmar,0);
+  assert.equal(c.db.dados.size,0);
+  resolvers.forEach(resolve=>resolve({docs:[]}));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(c.db.dados.size,0,"resposta atrasada não inicia gravação");
+});
+
+test("cadastro Master informa começo da confirmação e apenas retorna após commit", async () => {
+  const c=carregar();
+  c.setTimeout=setTimeout;
+  c.clearTimeout=clearTimeout;
+  const original=c.db.batch;
+  let finish,confirmar=0,retornou=false;
+  c.db.batch=function(){
+    const batch=original();
+    const commit=batch.commit;
+    batch.commit=()=>new Promise(resolve=>{finish=async()=>{await commit();resolve();};});
+    return batch;
+  };
+  const pending=c.ClientesService.criarClienteComLegado({db:c.db,usuario:usuario(),consultaServidor:true,aoConfirmarCadastro:()=>confirmar++,dados:{nome:"Teste",documento:"12345678901",telefonePrincipal:"11999990000"}}).then(result=>{retornou=true;return result;});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(confirmar,1);
+  assert.equal(retornou,false);
+  assert.equal(c.db.dados.size,0);
+  await finish();
+  const result=await pending;
+  assert.equal(retornou,true);
+  assert.equal(c.db.dados.size,3);
+  assert.ok(result.clienteOperacionalId);
+});

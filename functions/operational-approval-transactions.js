@@ -57,7 +57,7 @@ function createApprovalWorkflow({ db, admin, functions }) {
       const options=(query,isUser)=>query.docs.map(doc=>({id:doc.id,row:doc.data()}))
         .filter(item=>sameTenant(item.row,tenant) && (!isUser || item.row.authUid===item.id))
         .map(({id,row})=>({id,nome:text(row.nome||row.nomeCompleto||row.descricao||id).slice(0,120),ativo:isUser?active(row):row.ativo!==false&&upper(row.status)!=="INATIVO"}));
-      return { ok:true, clientePlataformaId:tenant, revisaoRascunho:row.revisaoRascunho || 0, rascunho:policy.normalizePolicy(row.rascunho), ativa:row.status === "ATIVA", equipes:options(equipes,false), membros:options(usuarios,true) };
+      return { ok:true, clientePlataformaId:tenant, revisaoRascunho:row.revisaoRascunho || 0, rascunho:policy.normalizePolicy(row.rascunho), ativa:row.status === "ATIVA", revisaoAtiva:row.revisaoAtiva||0, revisaoSituacao:row.revisaoSituacao||0, equipes:options(equipes,false), membros:options(usuarios,true) };
     });
   }
 
@@ -82,7 +82,48 @@ function createApprovalWorkflow({ db, admin, functions }) {
       // Rascunho não ativa uma política nem muda a política ativa anterior.
       tx.set(configRef,{clientePlataformaId:tenant,rascunho:normalized,revisaoRascunho,rascunhoAtualizadoPor:uid,rascunhoAtualizadoEm:ts()}, {merge:true});
       tx.create(db.collection("logs").doc(),{clientePlataformaId:tenant,tipoAcao:"RASCUNHO_POLITICA_APROVACAO_SALVO",usuarioAuthUid:uid,revisaoRascunho,quantidadeRegras:normalized.regras.length,criadoEm:ts()});
-      return {ok:true,clientePlataformaId:tenant,revisaoRascunho,rascunho:normalized,ativa:row.status === "ATIVA"};
+      return {ok:true,clientePlataformaId:tenant,revisaoRascunho,rascunho:normalized,ativa:row.status === "ATIVA",revisaoAtiva:row.revisaoAtiva||0,revisaoSituacao:row.revisaoSituacao||0};
+    });
+  }
+
+  async function changeStatus(data,context){
+    return db.runTransaction(async tx=>{
+      const uid=context.auth?.uid,actor=await getActor(tx,uid),tenant=text(actor.clientePlataformaId);
+      if(role(actor)!=="MASTER_LOCAL"||data?.clientePlataformaId!==tenant)fail("permission-denied","Somente o Master Local pode mudar as travas operacionais.");
+      const action=upper(data?.acao),reason=text(data?.motivo);
+      if(!["ATIVAR","DESATIVAR"].includes(action)||reason.length<3||reason.length>500||!Number.isSafeInteger(data.revisaoEsperada)||!Number.isSafeInteger(data.revisaoSituacaoEsperada))fail("invalid-argument","Informe a ação, as revisões atuais e o motivo.");
+      const configRef=ref(POLICY_COLLECTION,tenant),snap=await tx.get(configRef),row=snap.exists?snap.data():null;
+      if(!sameTenant(row,tenant))fail("failed-precondition","Salve uma política antes de alterar sua situação.");
+      if(row.revisaoRascunho!==data.revisaoEsperada||(row.revisaoSituacao||0)!==data.revisaoSituacaoEsperada)fail("aborted","A situação das regras mudou. Atualize antes de continuar.");
+      const nextRevision=(row.revisaoSituacao||0)+1,patch={status:action==="ATIVAR"?"ATIVA":"INATIVA",revisaoSituacao:nextRevision,situacaoAtualizadaPor:uid,situacaoAtualizadaEm:ts(),motivoSituacao:reason};
+      if(action==="ATIVAR"){
+        let normalized;
+        try{normalized=policy.normalizePolicy(row.rascunho);}catch(error){fail("failed-precondition",error.message);}
+        const rules=normalized.regras.filter(r=>r.ativo);
+        if(!rules.length)fail("failed-precondition","Prepare ao menos uma regra ativa.");
+        const people=await tx.get(db.collection("usuarios").where("clientePlataformaId","==",tenant).limit(501));
+        if(people.size>500)fail("resource-exhausted","Não foi possível verificar todos os aprovadores.");
+        const approvers=people.docs.map(d=>({id:d.id,u:d.data()})).filter(({id,u})=>u.authUid===id&&sameTenant(u,tenant)&&canApprove(u));
+        // A operação iniciada pelo Master Local precisa de um segundo
+        // aprovador; as regras não devem criar uma fila sem responsável.
+        if(approvers.length<2)fail("failed-precondition","Cadastre outro aprovador ativo antes de ativar as travas.");
+        for(const rule of rules){
+          if(rule.escopo==="EMPRESA"){
+            if(!approvers.some(({id,u})=>id!==uid&&(role(u)==="MASTER_LOCAL"||role(u)==="GERENTE"&&!teams(u).length)))fail("failed-precondition","Regra geral requer outro aprovador com acesso a toda a empresa.");
+            continue;
+          }
+          const target=await tx.get(ref(rule.escopo==="EQUIPE"?"equipes":"usuarios",rule.alvoId)),r=target.exists?target.data():null;
+          if(!sameTenant(r,tenant)||r.ativo===false||upper(r.status)==="INATIVO"||(rule.escopo==="USUARIO"&&(!active(r)||r.authUid!==rule.alvoId)))fail("failed-precondition","Há uma regra com equipe ou membro inválido/inativo.");
+          const affected=rule.escopo==="EQUIPE"?[rule.alvoId]:teams(r);
+          if(!affected.length||!affected.every(t=>approvers.some(({id,u})=>id!==uid&&id!==rule.alvoId&&withinTeam(u,t))))fail("failed-precondition","Não há outro aprovador autorizado para uma das regras.");
+        }
+        const legacy=await Promise.all(["status","statusSolicitacao"].map(k=>tx.get(db.collection("solicitacoes").where("clientePlataformaId","==",tenant).where(k,"==","PENDENTE").limit(501))));
+        if(legacy.some(s=>s.size>500||s.docs.some(d=>["GASTO","GASTOS","DESPESA","DESPESAS"].includes(upper(d.data().tipoSolicitacao||d.data().tipo)))))fail("failed-precondition","Resolva as solicitações legadas de gastos pendentes antes de ativar.");
+        patch.politicaAtiva=normalized;patch.revisaoAtiva=row.revisaoRascunho;
+      }
+      tx.update(configRef,patch);
+      tx.create(db.collection("logs").doc(),{clientePlataformaId:tenant,usuarioAuthUid:uid,tipoAcao:action==="ATIVAR"?"POLITICA_APROVACAO_ATIVADA":"POLITICA_APROVACAO_DESATIVADA",motivo:reason,revisaoRascunho:row.revisaoRascunho,revisaoSituacao:nextRevision,criadoEm:ts()});
+      return {ok:true,clientePlataformaId:tenant,ativa:action==="ATIVAR",revisaoRascunho:row.revisaoRascunho,revisaoAtiva:patch.revisaoAtiva||row.revisaoAtiva||0,revisaoSituacao:nextRevision};
     });
   }
 
@@ -209,6 +250,6 @@ function createApprovalWorkflow({ db, admin, functions }) {
     });
   }
 
-  return {readDraft,saveDraft,listRequests,stageIfRequired,guard,decide};
+  return {readDraft,saveDraft,changeStatus,listRequests,stageIfRequired,guard,decide};
 }
 module.exports={createApprovalWorkflow,POLICY_COLLECTION,REQUEST_COLLECTION};

@@ -260,7 +260,9 @@ test("entradas normais das transferências exigem a proteção de sessão", asyn
     exports, admin: {}, db: {}, dbSessaoProtegida: protectedDb, recuperacaoCreditoV27: { executar: async () => calls.push("recuperacao") },
     require: name => name === "./transferred-collection-scope"
       ? { criarConsultaTransferida: () => async () => calls.push("carteira") }
-      : { criarTransferenciasV27: ({db}) => { assert.equal(db,protectedDb); return handlers; } },
+      : name === "./team-performance"
+        ? { criarGestaoEquipes: ({db}) => { assert.equal(db,protectedDb); return async () => calls.push("gestao"); } }
+        : { criarTransferenciasV27: ({db}) => { assert.equal(db,protectedDb); return handlers; } },
     functions: { region: () => ({ https: { onCall: callback => callback } }) },
     protegerSessao: handler => async (data, ctx) => {
       if (!ctx.session) throw new Error("Sessão revogada");
@@ -276,6 +278,9 @@ test("entradas normais das transferências exigem a proteção de sessão", asyn
   await assert.rejects(exports.transferirResponsabilidadeV27({__integroRota:"RECUPERACAO_CREDITO_V27"}, {}), /Sessão revogada/);
   await exports.transferirResponsabilidadeV27({__integroRota:"RECUPERACAO_CREDITO_V27"}, {session:true});
   assert.deepEqual(calls, ["transferir", "decidir", "recuperacao"]);
+  await assert.rejects(exports.transferirResponsabilidadeV27({__integroRota:"GESTAO_EQUIPE_V27",acao:"CONSULTAR"},{}), /Sessão revogada/);
+  await exports.transferirResponsabilidadeV27({__integroRota:"GESTAO_EQUIPE_V27",acao:"CONSULTAR"},{session:true});
+  assert.deepEqual(calls, ["transferir", "decidir", "recuperacao","gestao"]);
 });
 
 test("reenvio da solicitação com operacaoId estável não duplica fila nem avisos", async () => {

@@ -2729,7 +2729,7 @@ body.integro-data-refreshing .section-card{
   <script id="integroDesktopNavigationScript" defer src="js/integro-desktop-navigation.js?v=20261221-menu-estavel-1"></script>
   <link rel="stylesheet" href="css/integro-ui-fundacao-20261126.css?v=20261126-oito-perfis-v1&icons=20261224">
   <link rel="stylesheet" href="css/integro-form-focus.css?v=20261221-1">
-  <script defer src="js/integro-field-viewport.js?v=20261221-1"></script>
+  <script defer src="js/integro-field-viewport.js?v=20261224-cadastro-1"></script>
   <link rel="stylesheet" href="css/cliente-gaveta-recebimento.css?v=20261221-1">
 </head>
 
@@ -3462,7 +3462,7 @@ body.integro-data-refreshing .section-card{
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
 
-  <script src="js/firebase-config.js?v=20261104-caixa-retry-pagamento-v2&chat=20261104-permissoes-v1&seller=20261126-baixas-mobile&caixa=20261112-rota-real-v1&emp=20261213-comparativo1&aprov=20261214-confirmacao3&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222&layout-20261224"></script>
+  <script src="js/firebase-config.js?v=20261104-caixa-retry-pagamento-v2&chat=20261104-permissoes-v1&seller=20261126-baixas-mobile&caixa=20261112-rota-real-v1&emp=20261213-comparativo1&aprov=20261214-confirmacao3&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222&layout-20261224&aprovacoes=20261224-v2"></script>
   <script src="js/config.js"></script>
   <script src="js/utils/operational.js?v=20260803-console1"></script>
   <script src="js/services/access-control.js?v=20261122-caixas-admin-mobile-hierarchy-v3&acessos=20261216-1"></script>
@@ -3471,14 +3471,14 @@ body.integro-data-refreshing .section-card{
   <script src="js/runtime-profile-guard.js?v=20260803-console1"></script>
   <script src="js/services/firestore.js?v=20260805-producao-otimizada1&fluxos=20261216-1"></script>
   <script src="js/vendor/exceljs.min.js?v=20260729-1"></script>
-  <script src="js/services/clientes-service.js?v=20260812-clientes-v24-3"></script>
+  <script src="js/services/clientes-service.js?v=20260812-clientes-v24-3&cadastro=20261224-1"></script>
   <script src="js/services/clientes-importacao-service.js?v=20260729-1"></script>
   <script src="js/clientes-importacao-ui.js?v=20260729-1"></script>
   <script src="js/services/indicacoes-service.js?v=20260813-leads-v25-1&build=20261101-ui-october-safe2&payload=20261224"></script>
   <script src="js/services/chat-service.js?v=20261105-chat-history-v2"></script>
-  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261221&aprovacoes=rascunho1"></script>
-  <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216&aprovacoes=rascunho1"></script>
-  <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1&query=20261213-paginacao-v1&reconciliacao=20261214-historico2&caixa=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&caixa-equipe=20261222&correcao-ingresso=20261223&trilha-correcao=20261223"></script>
+  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261221&aprovacoes=operacional2"></script>
+  <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216&aprovacoes=operacional2"></script>
+  <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1&query=20261213-paginacao-v1&reconciliacao=20261214-historico2&caixa=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&caixa-equipe=20261222&correcao-ingresso=20261223&trilha-correcao=20261223&aprovacoes=20261224-v2"></script>
   <script src="js/services/movement-view-service.js?v=20260805-dashboard-caixa-v8"></script>
   <script src="js/utils/validators.js"></script>
   <script src="js/utils/ui-helpers.js"></script>
@@ -12302,13 +12302,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     return telefones.slice(0,5);
   }
 
-  async function enviarAnexosClienteCadastro(clienteId){
-    const arquivos = Array.from(document.getElementById("opClienteArquivos")?.files || []);
+  async function enviarAnexosClienteCadastro(clienteId, arquivos = Array.from(document.getElementById("opClienteArquivos")?.files || []), tenant = tenantId()){
     if(!arquivos.length) return [];
     if(!firebase.storage) throw new Error("Firebase Storage indisponível.");
     const acimaLimite = arquivos.find(a=>a.size > 10*1024*1024);
     if(acimaLimite) throw new Error(`O arquivo ${acimaLimite.name} ultrapassa 10 MB.`);
-    const tenant = tenantId();
     const anexos=[];
     for(const arquivo of arquivos){
       const nomeSeguro=arquivo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
@@ -12320,13 +12318,12 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     return anexos;
   }
 
-  async function enviarFotoClienteCadastro(clienteId){
-    const arquivo=document.getElementById("opClienteFoto")?.files?.[0];
+  async function enviarFotoClienteCadastro(clienteId, arquivo = document.getElementById("opClienteFoto")?.files?.[0], tenant = tenantId()){
     if(!arquivo) return null;
     if(!firebase.storage) throw new Error("Firebase Storage indisponível.");
     if(!arquivo.type.startsWith("image/") || arquivo.size>10*1024*1024) throw new Error("A foto deve ser uma imagem com até 10 MB.");
     const extensao=(arquivo.name.split(".").pop() || "jpg").replace(/[^a-zA-Z0-9]/g,"");
-    const caminho=`tenants/${tenantId()}/clientes/${clienteId}/perfil_${Date.now()}.${extensao}`;
+    const caminho=`tenants/${tenant}/clientes/${clienteId}/perfil_${Date.now()}.${extensao}`;
     const ref=firebase.storage().ref().child(caminho);
     await ref.put(arquivo,{contentType:arquivo.type});
     return {nome:arquivo.name,caminho,url:await ref.getDownloadURL(),tipo:arquivo.type,tamanho:arquivo.size};
@@ -12413,7 +12410,13 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       window.atualizarWhatsAppClienteCadastro();
     }
     const tela=document.getElementById("adicionarCliente");
-    if(tela) tela.scrollTop=0;
+    if(tela){
+      tela.scrollTop=0;
+      if(document.body.classList.contains("integro-mobile-app-mode")){
+        const principal=tela.closest("main.main");
+        if(principal) principal.scrollTop=0;
+      }
+    }
   };
 
   window.limparFormularioNovoCliente = function(){
@@ -12432,24 +12435,51 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     window.renderTelaAdicionarCliente();
   };
 
+  // Uma operação sem confirmação não pode ser reenviada, inclusive se
+  // o usuário navegar e voltar ao formulário enquanto o servidor responde.
+  const cadastrosClienteEmAndamento = new Set();
   window.salvarCadastroClienteOperacional = async function(event){
     event?.preventDefault?.();
     aplicarCaixaAltaFormularioCliente(event?.currentTarget);
     const botao = document.getElementById("btnSalvarClienteOp");
     if(botao?.disabled) return;
+    let chaveCadastro="", cadastroAssumido=false, cadastroConfirmado=false, avisoEspera=0, faseCadastro="consulta";
     try{
-      if(botao){ botao.disabled=true; botao.textContent="Salvando..."; }
       const tipoDocumento=String(document.getElementById("opClienteTipo")?.value || "PF").toUpperCase();
       const documentoJuridico=tipoDocumento === "PJ" || tipoDocumento.includes("JURID");
       const documentoDigitos=String(document.getElementById("opClienteDocumento")?.value || "").replace(/\D/g,"");
       const tamanhoDocumento=documentoJuridico ? 14 : 11;
       if(documentoDigitos.length !== tamanhoDocumento) throw new Error(`Informe um ${documentoJuridico?"CNPJ":"CPF"} com ${tamanhoDocumento} números.`);
+      const tenantCadastro=tenantId(), usuarioCadastro=usuarioAtual();
+      const fotoCadastro=document.getElementById("opClienteFoto")?.files?.[0] || null;
+      const documentosCadastro=Array.from(document.getElementById("opClienteArquivos")?.files || []);
+      chaveCadastro=JSON.stringify([tenantCadastro,documentoDigitos]);
+      if(cadastrosClienteEmAndamento.has(chaveCadastro)){
+        notificarIntegro("Este cadastro ainda aguarda confirmação. Não envie novamente.");
+        return;
+      }
+      cadastrosClienteEmAndamento.add(chaveCadastro);
+      cadastroAssumido=true;
+      if(botao){botao.disabled=true;botao.textContent="Consultando cadastro...";}
+      const acompanharEspera=()=>{
+        clearTimeout(avisoEspera);
+        avisoEspera=setTimeout(()=>{
+          if(tenantCadastro!==tenantId()) return;
+          if(botao?.isConnected) botao.textContent=faseCadastro==="confirmacao"?"Aguardando confirmação...":faseCadastro==="anexos"?"Dados salvos. Enviando anexos...":"Consultando servidor...";
+          notificarIntegro(faseCadastro==="confirmacao"?"A confirmação está demorando. Não envie o cadastro novamente.":faseCadastro==="anexos"?"Cliente salvo. Aguarde os anexos.":"A consulta ao servidor está demorando. Aguarde.");
+        },10000);
+      };
+      acompanharEspera();
       const telefones = coletarTelefonesClienteCadastro();
       const logradouro = document.getElementById("opClienteLogradouro")?.value || "";
       const numero = document.getElementById("opClienteNumero")?.value || "";
       const complemento = document.getElementById("opClienteComplemento")?.value || "";
       const enderecoCompleto = [logradouro,numero,complemento,document.getElementById("opClienteBairro")?.value,document.getElementById("opClienteCidade")?.value,document.getElementById("opClienteEstado")?.value].filter(Boolean).join(", ");
-      const resultado = await window.ClientesService.criarClienteComLegado({db:db(), usuario:usuarioAtual(), dados:{
+      const resultado = await window.ClientesService.criarClienteComLegado({db:db(), usuario:usuarioCadastro, consultaServidor:true, aoConfirmarCadastro:()=>{
+        faseCadastro="confirmacao";
+        acompanharEspera();
+        if(botao?.isConnected) botao.textContent="Confirmando cadastro...";
+      }, dados:{
         tipoCliente:document.getElementById("opClienteTipo")?.value || "PF",
         nome:document.getElementById("opClienteNome")?.value,
         apelido:document.getElementById("opClienteApelido")?.value || "",
@@ -12473,32 +12503,49 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         endereco:enderecoCompleto,
         observacoes:document.getElementById("opClienteObservacoes")?.value
       }});
+      cadastroConfirmado=true;
+      faseCadastro="anexos";
+      acompanharEspera();
+      if(botao?.isConnected) botao.textContent="Dados salvos. Enviando anexos...";
       let avisoAnexos="";
       try{
-        const fotoPerfil=await enviarFotoClienteCadastro(resultado.clienteOperacionalId);
-        const anexos=await enviarAnexosClienteCadastro(resultado.clienteOperacionalId);
+        if(tenantCadastro!==tenantId()) throw new Error("Empresa alterada durante o cadastro.");
+        const fotoPerfil=await enviarFotoClienteCadastro(resultado.clienteOperacionalId,fotoCadastro,tenantCadastro);
+        const anexos=await enviarAnexosClienteCadastro(resultado.clienteOperacionalId,documentosCadastro,tenantCadastro);
         const arquivosAtualizados={};
         if(fotoPerfil){arquivosAtualizados.fotoPerfil=fotoPerfil;arquivosAtualizados.fotoPerfilUrl=fotoPerfil.url;}
         if(anexos.length) arquivosAtualizados.anexos=anexos;
-        if(Object.keys(arquivosAtualizados).length) await ClientesService.atualizarClienteComLegado(resultado.clienteOperacionalId,resultado.clienteLegadoId,arquivosAtualizados,usuarioAtual(),{db:db()});
+        if(Object.keys(arquivosAtualizados).length){
+          if(tenantCadastro!==tenantId()) throw new Error("Empresa alterada durante o cadastro.");
+          await ClientesService.atualizarClienteComLegado(resultado.clienteOperacionalId,resultado.clienteLegadoId,arquivosAtualizados,usuarioCadastro,{db:db()});
+        }
       }catch(erroAnexo){
         console.error("Cliente criado, mas houve falha ao anexar documentos:",erroAnexo);
         avisoAnexos=" Os dados foram salvos, mas um ou mais anexos não foram enviados.";
       }
+      if(tenantCadastro!==tenantId()) return;
       notificarIntegro(`Cliente cadastrado com sucesso.${avisoAnexos}`);
       window.clientesEmpresaMasterCache=[];
       const cadastroEmPagina = document.getElementById("adicionarCliente")?.classList.contains("active");
-      if(cadastroEmPagina){
+      if(cadastroEmPagina && botao?.isConnected){
         window.limparFormularioNovoCliente();
         if(typeof window.trocarTela === "function") window.trocarTela("clientes");
         window.limparFiltrosClientesMaster?.();
-      }else{
+      }else if(botao?.isConnected && !botao.closest("#adicionarCliente")){
         fecharDrawerClienteMaster();
       }
     }catch(erro){
       console.error("Erro ao cadastrar cliente operacional:",erro);
-      notificarIntegro(erro.message || "Não foi possível cadastrar o cliente.");
-      if(botao){ botao.disabled=false; botao.textContent="Salvar cliente"; }
+      if(cadastroConfirmado){
+        notificarIntegro("Cliente salvo. Não envie novamente; atualize a consulta de clientes.");
+        if(botao) botao.textContent="Cliente salvo";
+      }else{
+        notificarIntegro(erro.message || "Não foi possível cadastrar o cliente.");
+        if(botao){ botao.disabled=false; botao.textContent="Salvar cliente"; }
+      }
+    }finally{
+      clearTimeout(avisoEspera);
+      if(cadastroAssumido) cadastrosClienteEmAndamento.delete(chaveCadastro);
     }
   };
 
@@ -12693,6 +12740,13 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     .cliente-op-form textarea{resize:vertical;}
     .cliente-op-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
     .cliente-op-form-actions{position:sticky;bottom:0;background:#fff;padding:12px 0 calc(12px + env(safe-area-inset-bottom));justify-content:flex-end;border-top:1px solid var(--line);}
+    /* O cadastro mobile usa apenas a rolagem da área principal, que já acompanha o visualViewport. */
+    @media(max-width:980px){
+      body[data-integro-page="master-local"].integro-mobile-app-mode #adicionarCliente.active{max-height:none;overflow:visible!important;overscroll-behavior-y:auto;scrollbar-gutter:auto;padding-right:0}
+      body[data-integro-page="master-local"].integro-mobile-app-mode:has(#adicionarCliente.active) main.main{scroll-behavior:auto}
+      html[data-integro-keyboard-open] body[data-integro-page="master-local"].integro-mobile-app-mode:has(#adicionarCliente.active),
+      html[data-integro-keyboard-open] body[data-integro-page="master-local"].integro-mobile-app-mode:has(#adicionarCliente.active) :is(.layout,main.main){top:var(--integro-keyboard-top,0px)!important;bottom:auto!important}
+    }
     .cliente-op-form-pagina .cliente-op-form-actions{position:static;padding:16px 0 0;background:transparent}.cliente-op-form-pagina .cliente-op-form-actions button{min-width:160px}
     .relatorios-clientes-master{margin-top:18px}.relatorios-clientes-master summary{cursor:pointer;font-weight:900;padding:16px;border:1px solid var(--line);border-radius:14px;background:#f8fafc}.relatorios-clientes-grid{display:grid;gap:18px;margin-top:16px}.relatorios-clientes-grid h3{margin-bottom:10px}.clientes-relatorio-table{min-width:760px}
     @media(max-width:1200px){.clientes-master-toolbar{grid-template-columns:1fr 1fr}.clientes-master-resumo{grid-template-columns:repeat(2,1fr)}.cliente-telefone-principal{grid-template-columns:160px 1fr}.cliente-whatsapp-check,.cliente-whatsapp-link{width:100%}}
@@ -25941,7 +25995,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/movimentacoes-unificadas.js?v=20261105-sync-v3&separacao=20261213-caixa-v1&correcao-ingresso=20261223&aprovacoes=20261224"></script>
   <script src="js/modules/auditoria-unificada.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1&abas=20261224"></script>
   <script src="js/modules/captador-unificado.js?v=20260803-migracao2&payload=20261224"></script>
-  <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2"></script>
+  <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2&desempenho=20261224"></script>
   <script src="js/minha-conta.js?v=20261105-perfil-seguro-v1&session30=20261216&avatar=20261224"></script>
   <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124&separacao=20261213-caixa-v1&cargos=20261214-menu1&cxsupervisor=20261216-1&integracao=20261216-1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&captacao=20261224&grupos=2"></script>
   <script src="js/usuarios-permissoes-config.js?v=20261104-permissoes-escopo-v1"></script>

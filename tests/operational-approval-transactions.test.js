@@ -78,3 +78,22 @@ test("falha da execução preserva caixa e solicitação pendente; recusa não l
  await assert.rejects(x.api.decide({solicitacaoId,decisao:"APROVAR"},context("master-a"),async(tx,request,approver)=>x.api.guard(tx,{...x.op,valorCentavos:14000},{tx,request,approver})),{code:"failed-precondition"});
  assert.equal(x.balance(),50000);
 });
+
+test("ativação explícita exige revisão, dupla autorização e resolução de gastos anteriores",async()=>{
+ const x=setup(),tenant="empresa-a",ctx=context("master-a");
+ await x.api.saveDraft({clientePlataformaId:tenant,politica:x.config,revisaoEsperada:0},ctx);
+ const command={clientePlataformaId:tenant,acao:"ATIVAR",motivo:"Ativar no piloto",revisaoEsperada:1,revisaoSituacaoEsperada:0};
+ await assert.rejects(x.api.changeStatus(command,context("master-b")),{code:"permission-denied"});
+ await assert.rejects(x.api.changeStatus(command,ctx),{code:"failed-precondition"});
+ x.user("gerente-geral",tenant,"gerente",{permissoes:{solicitacoes:{aprovar:true}}});
+ x.put("solicitacoes","legacy",{clientePlataformaId:tenant,tipo:"GASTO",status:"PENDENTE"});
+ await assert.rejects(x.api.changeStatus(command,ctx),{code:"failed-precondition"});
+ x.put("solicitacoes","legacy",{clientePlataformaId:tenant,tipo:"GASTO",status:"RECUSADA"});
+ assert.equal((await x.api.changeStatus(command,ctx)).ativa,true);
+ assert.equal((await x.api.readDraft({clientePlataformaId:tenant},ctx)).revisaoAtiva,1);
+ await assert.rejects(x.api.changeStatus(command,ctx),{code:"aborted"});
+ const waiting=await x.stage();assert.equal(waiting.pendente,true);
+ assert.equal((await x.api.changeStatus({...command,acao:"DESATIVAR",revisaoSituacaoEsperada:1},ctx)).ativa,false);
+ assert.equal((await x.stage()).solicitacaoId,waiting.solicitacaoId);
+ assert.equal((await x.stage({...x.op,operacaoId:"novo"})).pendente,false);
+});

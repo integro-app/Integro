@@ -100,7 +100,7 @@
     try {
       await loadIfMissing(() => Boolean(global.IntegroVendedorCobrancaCorrecoes), "js/services/vendedor-cobranca-correcoes.js", "seller-collection-corrections", "20261126-baixas-mobile");
       global.IntegroVendedorCobrancaCorrecoes?.install?.();
-      await loadIfMissing(() => Boolean(global.IntegroVendedorPagamentoFlexivel), "js/services/vendedor-pagamento-flexivel.js", "seller-flexible-payment", "20261126-baixas-mobile");
+      await loadIfMissing(() => Boolean(global.IntegroVendedorPagamentoFlexivel), "js/services/vendedor-pagamento-flexivel.js", "seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile");
       global.IntegroVendedorPagamentoFlexivel?.install?.();
       return true;
     } catch (error) {

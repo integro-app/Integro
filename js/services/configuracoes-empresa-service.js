@@ -394,7 +394,19 @@
     return resp.data;
   }
 
-  const api = { COLECAO, PADRAO, STATUS_CLIENTES_PADRAO, STATUS_LEADS_PADRAO, FORMAS_PAGAMENTO_PADRAO, normalizar, validar, normalizarStatus, normalizarFormasPagamento, carregar, salvar, salvarDestinosRecebimento, rascunhoAprovacoes };
+  async function alterarSituacaoAprovacoes(clientePlataformaId,acao,motivo,revisaoEsperada,revisaoSituacaoEsperada) {
+    validarEmpresaDaSessao(clientePlataformaId);
+    const app=global.firebase?.app?.();
+    if(!app?.functions)throw Error("Serviço de regras indisponível.");
+    const response=await app.functions("southamerica-east1").httpsCallable("salvarConfiguracoesEmpresaV27")({
+      __integroRota:"ALTERAR_SITUACAO_APROVACOES_V27",clientePlataformaId:String(clientePlataformaId),acao,motivo,revisaoEsperada,revisaoSituacaoEsperada
+    });
+    validarEmpresaDaSessao(clientePlataformaId);
+    if(!response?.data?.ok||response.data.clientePlataformaId!==String(clientePlataformaId))throw Error("Situação não confirmada.");
+    return response.data;
+  }
+
+  const api = { COLECAO, PADRAO, STATUS_CLIENTES_PADRAO, STATUS_LEADS_PADRAO, FORMAS_PAGAMENTO_PADRAO, normalizar, validar, normalizarStatus, normalizarFormasPagamento, carregar, salvar, salvarDestinosRecebimento, rascunhoAprovacoes, alterarSituacaoAprovacoes };
   global.IntegroConfiguracoesEmpresa = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

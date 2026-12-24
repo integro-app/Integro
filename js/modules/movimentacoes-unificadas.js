@@ -426,7 +426,7 @@
     const value=parseMoney(document.getElementById("movuEditValue")?.value),reason=txt(document.getElementById("movuEditReason")?.value);
     if(value<=0||!reason)return notify("Informe um valor válido e o motivo da edição.","err");
     state.locks.add(lock);
-    try{await service().editarLancamentoFinanceiroAdministrativoTransacional({lancamentoId:id,caixaId:boxId(item),clientePlataformaId:tenant(),tipoLancamento:type(item),valorCentavos:value,observacao:txt(document.getElementById("movuEditObs")?.value),motivoEdicao:reason,usuario:user(),permissaoAdministrativa:true,operacaoId:`edicao_${id}_${Date.now()}`});closeDrawer();await load(true);notify("Movimentação atualizada e histórico preservado.","ok");}
+    try{const result=await service().editarLancamentoFinanceiroAdministrativoTransacional({lancamentoId:id,caixaId:boxId(item),clientePlataformaId:tenant(),tipoLancamento:type(item),valorCentavos:value,observacao:txt(document.getElementById("movuEditObs")?.value),motivoEdicao:reason,usuario:user(),permissaoAdministrativa:true,operacaoId:`edicao_${id}`});closeDrawer();await load(true);notify(result?.pendente?"Correção enviada para aprovação. Nenhum valor foi alterado.":"Movimentação atualizada e histórico preservado.","ok");}
     catch(error){notify(error.message||"Não foi possível editar a movimentação.","err");}finally{state.locks.delete(lock);}
   }
   function openDelete(id){

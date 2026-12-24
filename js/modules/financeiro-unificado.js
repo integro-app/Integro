@@ -16,6 +16,7 @@
     teams: [],
     categories: [],
     requests: [],
+    legacySales: [],
     approvalFilters: { status: "PENDENTE", type: "", seller: "", team: "", box: "", search: "" },
     summary: null,
     reportContext: "",
@@ -83,7 +84,7 @@
   function requestStatus(item = {}) {
     const status = U().upper(item.statusSolicitacao || item.status || "PENDENTE");
     if (status === "APROVADO") return "APROVADA";
-    if (status === "RECUSADO") return "RECUSADA";
+    if (["RECUSADO","REJEITADA","REJEITADO"].includes(status)) return "RECUSADA";
     if (status === "CANCELADO") return "CANCELADA";
     return status;
   }
@@ -98,6 +99,10 @@
 
   function isFinancialRequest(item = {}) {
     return Boolean(item.caixaId || item.idCaixa || item.caixaAtualId) && !item.solicitacaoRecursoId && !U().upper(item.origemModulo || "").includes("FINANCEIRO_EMPRESARIAL") && Boolean(requestType(item));
+  }
+
+  function isLegacySalesRequest(item={}) {
+    return U().upper(item.tipo||item.tipoSolicitacao)==="VENDA_COM_SALDO_ATIVO"&&item.excluido!==true;
   }
 
   function requestValueCents(item = {}) {
@@ -247,7 +252,7 @@
     const scope = context();
     if (state.reportContext !== scope) {
       state.entries = []; state.filtered = []; state.boxes = []; state.closings = [];
-      state.users = []; state.teams = []; state.categories = []; state.requests = [];
+      state.users = []; state.teams = []; state.categories = []; state.requests = []; state.legacySales = [];
       state.summary = null; state.reportPeriod = null;
       document.querySelectorAll("[data-fin-view]").forEach(view => { view.innerHTML = ""; });
     }
@@ -277,6 +282,7 @@
       state.teams = teams || [];
       state.categories = categories || [];
       state.requests = (requests || []).filter(isFinancialRequest);
+      state.legacySales = (requests || []).filter(isLegacySalesRequest);
       state.reportContext = scope;
       state.reportPeriod = period;
       state.reportReady = true;
@@ -293,6 +299,13 @@
       console.error("ERRO_FINANCEIRO_UNIFICADO", error);
       setStatus(error.message || "Não foi possível carregar o financeiro.", "err");
       renderError(error.message || "Erro ao carregar dados financeiros.");
+      // A fila privada tem autorização própria no backend. Falha de consulta
+      // ao ledger não pode impedir um gestor autorizado de tratar essa fila.
+      if(state.activeTab==="aprovacoes"&&canSeeOperationalApprovals()){
+        const view=document.getElementById("finViewAprovacoes");
+        view?.insertAdjacentHTML?.("beforeend",'<section class="unified-panel" data-operational-approvals></section>');
+        void renderOperationalApprovals(view?.querySelector?.("[data-operational-approvals]"),{...state.approvalFilters});
+      }
       return false;
     }
   }
@@ -365,6 +378,7 @@
     });
     state.boxes = mergeRealtimeRows(state.boxes, global.caixasCache, tenant);
     state.requests = mergeRealtimeRows(state.requests, global.solicitacoesCache, tenant).filter(isFinancialRequest);
+    state.legacySales = mergeRealtimeRows(state.legacySales,global.solicitacoesCache,tenant).filter(isLegacySalesRequest);
     state.users = mergeRealtimeRows(state.users, global.usuariosCache, tenant);
     state.teams = mergeRealtimeRows(state.teams, global.equipesCache, tenant);
     state.summary = realtimeSummary(state.entries);
@@ -507,6 +521,20 @@
     }catch(error){if(live())panel.textContent="Travas operacionais indisponíveis: "+String(error.message||"");}
   }
 
+  function renderLegacySalesApprovals(view,filters){
+    if(!canSeeOperationalApprovals()||!global.IntegroV27SalesApproval?.open)return;
+    const list=state.legacySales.filter(item=>(!filters.type||filters.type==="VENDA")&&
+      (!filters.status||requestStatus(item)===filters.status)&&(!filters.box||requestBoxId(item)===filters.box)&&
+      (!filters.team||String(item.equipeId||"")===filters.team)&&(!filters.seller||[item.vendedorAuthUid,item.vendedorId,item.solicitanteAuthUid].map(String).includes(filters.seller))&&
+      (!filters.search||U().key(JSON.stringify(item)).includes(U().key(filters.search))));
+    if(!list.length)return;
+    view.insertAdjacentHTML?.("beforeend",`<section class="unified-panel" data-legacy-sales-approvals><div class="unified-panel-head"><div><h3>Exceções de venda com saldo ativo</h3><p>Autorização da exceção comercial, separada do limite por operação.</p></div></div><div class="unified-card-list">${list.map(item=>`<article class="unified-record-card"><div><h4>${U().esc(item.clienteNome||"Cliente")}</h4><p>${U().esc(userNameByRequest(item))} · ${U().esc(item.equipeNome||item.equipeId||"")}</p><span class="unified-badge ${statusClass(requestStatus(item))}">${U().esc(requestStatus(item))}</span></div><div class="unified-profile-actions"><strong>${U().moneyCents(requestValueCents(item))}</strong><button class="ghost-btn" type="button" data-legacy-sale-id="${U().esc(item.id||item.docId)}">Analisar</button></div></article>`).join("")}</div></section>`);
+    view.querySelector?.("[data-legacy-sales-approvals]")?.addEventListener("click",event=>{
+      const b=event.target.closest?.("[data-legacy-sale-id]");
+      if(b&&canSeeOperationalApprovals())void global.IntegroV27SalesApproval.open(b.dataset.legacySaleId);
+    });
+  }
+
   function renderApprovals() {
     const view = document.getElementById("finViewAprovacoes");
     if (!view) return;
@@ -543,6 +571,7 @@
     if(canSeeOperationalApprovals()){
       view.insertAdjacentHTML?.("beforeend",'<section class="unified-panel" data-operational-approvals></section>');
       void renderOperationalApprovals(view.querySelector?.("[data-operational-approvals]"),{...filters});
+      renderLegacySalesApprovals(view,filters);
     }
   }
 
@@ -946,8 +975,8 @@
         metadados: { categoriaId: categoryId, categoriaNome: categoryName(category), categoriaTipo: categoryType(category) || type, origemTela: "financeiro_unificado" }
       };
       if (editingId) {
-        await service().editarLancamentoFinanceiroAdministrativoTransacional({ ...common, lancamentoId: editingId, motivoEdicao: editReason, operacaoId: `edicao_${editingId}_${Date.now()}` });
-        U().notify("Lançamento corrigido com auditoria preservada.", "ok");
+        const result=await service().editarLancamentoFinanceiroAdministrativoTransacional({ ...common, lancamentoId: editingId, motivoEdicao: editReason, operacaoId: `edicao_${editingId}` });
+        U().notify(result?.pendente?"Correção enviada para aprovação. Nenhum valor foi alterado.":"Lançamento corrigido com auditoria preservada.", "ok");
       } else {
         const originId = movementOperation(amountField, common);
         const result=await service().criarLancamentoFinanceiroTransacional({ ...common, origem: "LANCAMENTO_ADMINISTRATIVO", origemId: originId, operacaoId: originId });

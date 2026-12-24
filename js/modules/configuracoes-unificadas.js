@@ -151,7 +151,7 @@
   async function approvalDraft(host,scope) {
     const box=host.querySelector?.("[data-approval-draft]");
     if(!box||!canEdit()||!service()?.rascunhoAprovacoes)return;
-    let data, rows=[],saving=false;
+    let data, rows=[],saving=false,dirty=false;
     const live=()=>box.isConnected&&scope===context()&&state.active==="regras";
     const options=(items,selected)=>items.map(item=>`<option value="${esc(item.id)}" ${item.id===selected?"selected":""}>${esc(item.nome)}${item.ativo?"":" (inativo)"}</option>`).join("");
     const typeOptions=[{id:"VENDA",nome:"Venda"},{id:"GASTO",nome:"Gasto"},{id:"QUITACAO",nome:"Quitação"}].map(x=>({...x,ativo:true}));
@@ -170,14 +170,15 @@
     }
     function render(){
       if(!live())return;
-      box.innerHTML=`<div class="config-block-head"><div><h3>Limites por operação</h3><p>Vendas, gastos e quitações. Vale a regra mais restritiva.</p></div><span class="unified-badge aviso">Rascunho</span></div>
-        <div class="config-note"><span class="material-symbols-rounded">shield</span><div><strong>As travas ainda não estão ativadas.</strong><p>Valor zero exige autorização para qualquer valor. Após ativação, a aprovação executará a proposta original automaticamente se continuar válida.</p></div></div>
+      box.innerHTML=`<div class="config-block-head"><div><h3>Limites por operação</h3><p>Vendas, gastos e quitações. Vale a regra mais restritiva.</p></div><span class="unified-badge ${data.ativa?"ok":"aviso"}">${data.ativa?"Ativas":"Inativas"}</span></div>
+        <div class="config-note"><span class="material-symbols-rounded">shield</span><div><strong>${data.ativa?"Travas ativas na revisão "+esc(data.revisaoAtiva):"As travas ainda não estão ativadas."}</strong><p>Valor zero exige aprovação para qualquer valor. Salvar o rascunho não muda a política ativa. Ao aprovar, o servidor executa a proposta original se continuar válida.</p></div></div>
         <div data-approval-rows>${rows.map(rowHtml).join("")||"<p>Nenhuma regra preparada.</p>"}</div>
         <p data-approval-status role="status"></p>
-        <div class="config-inline-actions"><button type="button" class="ghost-btn" data-approval-add ${rows.length>=100?"disabled":""}>Adicionar regra</button><button type="button" class="primary-btn" data-approval-save ${saving?"disabled":""}>Salvar rascunho</button></div>`;
+        <div class="config-inline-actions"><button type="button" class="ghost-btn" data-approval-add ${rows.length>=100?"disabled":""}>Adicionar regra</button><button type="button" class="primary-btn" data-approval-save ${saving?"disabled":""}>Salvar rascunho</button>${service()?.alterarSituacaoAprovacoes?`<button type="button" class="primary-btn" data-approval-toggle="ATIVAR" ${saving||dirty||!data.revisaoRascunho||data.ativa&&data.revisaoAtiva===data.revisaoRascunho?"disabled":""}>Ativar regras salvas</button>${data.ativa?`<button type="button" class="ghost-btn" data-approval-toggle="DESATIVAR" ${saving?"disabled":""}>Desativar travas</button>`:""}`:""}</div>`;
     }
     box.oninput=event=>{
       const field=event.target?.dataset?.approvalField,index=Number(event.target.closest?.("[data-approval-index]")?.dataset.approvalIndex);if(!field||!rows[index])return;
+      dirty=true;const activate=box.querySelector?.("[data-approval-toggle=ATIVAR]");if(activate)activate.disabled=true;
       rows[index][field==="limite"?"limiteTexto":field]=field==="ativo"?event.target.checked:event.target.value;
       if(field==="escopo"){rows[index].alvoId="";render();}
     };
@@ -185,9 +186,22 @@
       const button=event.target.closest?.("button");if(!button||saving||!live())return;
       if(button.hasAttribute("data-approval-add")){
         if(rows.length>=100)return;
-        rows.push({id:global.crypto.randomUUID(),tipo:"VENDA",escopo:"EMPRESA",alvoId:"",ativo:true,limiteTexto:""});render();return;
+        dirty=true;rows.push({id:global.crypto.randomUUID(),tipo:"VENDA",escopo:"EMPRESA",alvoId:"",ativo:true,limiteTexto:""});render();return;
       }
-      if(button.hasAttribute("data-approval-remove")){rows.splice(Number(button.dataset.approvalRemove),1);render();return;}
+      if(button.hasAttribute("data-approval-remove")){dirty=true;rows.splice(Number(button.dataset.approvalRemove),1);render();return;}
+      if(button.dataset.approvalToggle){
+        const action=button.dataset.approvalToggle;
+        if(action==="ATIVAR"&&(dirty||!data.revisaoRascunho))return;
+        const reason=String(global.prompt?.(action==="ATIVAR"?"Ativar as regras salvas para esta empresa? Informe o motivo.":"Desativar as travas para novas operações? Pedidos pendentes continuam exigindo decisão. Informe o motivo.")||"").trim();
+        if(reason.length<3)return;
+        saving=true;render();
+        try{
+          const result=await service().alterarSituacaoAprovacoes(tenant(),action,reason,data.revisaoRascunho,data.revisaoSituacao||0);
+          if(!live())return;Object.assign(data,result);saving=false;render();
+          box.querySelector("[data-approval-status]").textContent=data.ativa?"Regras ativadas.":"Travas desativadas para novas operações.";
+        }catch(error){if(live()){saving=false;render();box.querySelector("[data-approval-status]").textContent=error.message||"Não foi possível mudar a situação.";}}
+        finally{saving=false;}return;
+      }
       if(!button.hasAttribute("data-approval-save"))return;
       let payload;
       try{
@@ -197,8 +211,8 @@
       saving=true;render();
       try{
         const result=await service().rascunhoAprovacoes(tenant(),payload,data.revisaoRascunho);if(!live())return;
-        data.revisaoRascunho=result.revisaoRascunho;
-        box.querySelector("[data-approval-status]").textContent="Rascunho salvo. Nenhuma trava ativada.";
+        Object.assign(data,result);dirty=false;saving=false;render();
+        box.querySelector("[data-approval-status]").textContent="Rascunho salvo. A situação das travas não mudou.";
       }catch(error){if(live())box.querySelector("[data-approval-status]").textContent=error.message||"Não foi possível salvar.";}
       finally{saving=false;if(live())box.querySelector("[data-approval-save]").disabled=false;}
     };

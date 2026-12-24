@@ -100,8 +100,22 @@ test("Master abre; vendedor vende, recebe, confere e fecha; gerente vê e outra 
   const clienteId = "qa-ciclo-operacional";
   await criarCliente(seller.uid, "equipe-a2", clienteId, "12345678909");
   const vendaInput = venda(caixaId, clienteId);
+  const permissaoAnterior=(await doc("usuarios",gerente.uid).get()).get("permissoes")||{};
+  await doc("usuarios",gerente.uid).update({permissoes:{...permissaoAnterior,solicitacoes:{aprovar:true}}});
+  const policyDoc=doc("politicas_aprovacao_operacional",tenant);
+  const rules={versao:1,regras:[{id:"ciclo-venda",tipo:"VENDA",escopo:"EQUIPE",alvoId:"equipe-a2",ativo:true,limiteOperacaoCentavos:5000}]};
+  const draft=await call("salvarConfiguracoesEmpresaV27",{__integroRota:"SALVAR_RASCUNHO_APROVACOES_V27",clientePlataformaId:tenant,politica:rules,revisaoEsperada:0},master.token);
+  assert.equal(draft.ativa,false);
+  const active=await call("salvarConfiguracoesEmpresaV27",{__integroRota:"ALTERAR_SITUACAO_APROVACOES_V27",clientePlataformaId:tenant,acao:"ATIVAR",motivo:"Homologação do fluxo fictício",revisaoEsperada:1,revisaoSituacaoEsperada:0},master.token);
+  assert.equal(active.ativa,true);
   await assert.rejects(call("registrarVendaOperacional", vendaInput, login.idToken), status("PERMISSION_DENIED"));
-  const registrada = await call("registrarVendaOperacional", vendaInput, seller.token);
+  const waiting=await call("registrarVendaOperacional", vendaInput, seller.token);
+  assert.equal(waiting.pendente,true);assert.equal((await doc("caixas",caixaId).get()).get("saldoAtualCentavos"),50000);
+  const decision={__integroRota:"DECIDIR_APROVACAO_OPERACIONAL_V27",solicitacaoId:waiting.solicitacaoId,decisao:"APROVAR"};
+  await assert.rejects(call("decidirSolicitacaoFinanceiraV27",decision,externo.token),status("NOT_FOUND"));
+  const approved=await call("decidirSolicitacaoFinanceiraV27",decision,master.token);
+  assert.equal(approved.status,"APROVADA");
+  const registrada=approved.resultado;
   assert.equal(registrada.modo, "CRIACAO");
   assert.equal((await call("registrarVendaOperacional", vendaInput, seller.token)).modo, "IDEMPOTENTE");
   const saleRef = doc("vendas", registrada.vendaId), boxRef = doc("caixas", caixaId);
@@ -144,6 +158,10 @@ test("Master abre; vendedor vende, recebe, confere e fecha; gerente vê e outra 
   assert.equal((await db.collection("pagamentos").where("caixaId", "==", caixaId).get()).size, 1);
   assert.equal((await db.collection("historico_fechamentos_caixa").where("caixaId", "==", caixaId).get()).size, 1);
   await assert.rejects(start(await credencial("ciclo.regular@homologacao.integro.test")), status("FAILED_PRECONDITION"));
+  const inactive=await call("salvarConfiguracoesEmpresaV27",{__integroRota:"ALTERAR_SITUACAO_APROVACOES_V27",clientePlataformaId:tenant,acao:"DESATIVAR",motivo:"Encerrada homologação fictícia",revisaoEsperada:1,revisaoSituacaoEsperada:1},master.token);
+  assert.equal(inactive.ativa,false);
+  await policyDoc.delete();
+  await doc("usuarios",gerente.uid).update({permissoes:permissaoAnterior});
 });
 
 test("Supervisor da equipe encerra cobrança pendente sem dinheiro nem visita falsa", async () => {

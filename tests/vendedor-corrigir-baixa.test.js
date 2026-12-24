@@ -264,7 +264,7 @@ test("resumo sai dos cards e cada filtro recebe seu contador", () => {
   }
   const bootstrap = fs.readFileSync(path.join(__dirname, "../js/v27-bootstrap.js"), "utf8");
   assert.match(bootstrap, /seller-collection-corrections", "20261126-baixas-mobile"/);
-  assert.match(bootstrap, /seller-flexible-payment", "20261126-baixas-mobile"/);
+  assert.match(bootstrap, /seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile"/);
 });
 
 

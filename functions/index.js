@@ -189,7 +189,7 @@ exports.decidirSolicitacaoFinanceiraV27 = functions.region("southamerica-east1")
   if(dados?.__integroRota==="DECIDIR_APROVACAO_OPERACIONAL_V27")return operationalApprovalWorkflow.decide(dados,contexto,(tx,request,approver)=>{
     const internal={tx,request,approver};
     if(request.tipo==="VENDA"&&request.payload.rota==="VENDA")return operacoesFinanceiras.registrarVenda(request.payload,contexto,internal);
-    if(request.tipo==="GASTO"&&request.payload.rota==="GASTO")return require("./cash-movements").movimentarCaixa({admin,functions,db:dbSessaoProtegida},request.payload,contexto,internal);
+    if(request.tipo==="GASTO"&&["GASTO","GASTO_EDICAO"].includes(request.payload.rota))return require("./cash-movements").movimentarCaixa({admin,functions,db:dbSessaoProtegida},request.payload,contexto,internal);
     if(request.tipo==="QUITACAO"&&request.payload.rota==="QUITACAO_MASTER")return receberMasterLocal(request.payload,contexto,internal);
     if(request.tipo==="QUITACAO"&&request.payload.rota==="QUITACAO_VENDEDOR")return operacoesFinanceiras.registrarPagamento(request.payload,contexto,internal);
     if(request.tipo==="QUITACAO"&&request.payload.rota==="QUITACAO_FLEXIVEL")return correcoesBaixaVendedor.corrigir(request.payload,contexto,internal);
@@ -221,8 +221,13 @@ exports.processarLembretesRecuperacaoCreditoV27 = functions.region("southamerica
 const { criarTransferenciasV27 } = require("./v27-transferencias");
 const transferenciasV27 = criarTransferenciasV27({ admin, functions, db: dbSessaoProtegida });
 const consultarCobrancasTransferidas = require("./transferred-collection-scope").criarConsultaTransferida({ db, functions });
+const consultarGestaoEquipes = require("./team-performance").criarGestaoEquipes({ db: dbSessaoProtegida, functions });
 exports.transferirResponsabilidadeV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
   // Reutiliza a callable existente; as rotas mantêm verificação de sessão.
+  if (dados?.__integroRota === "GESTAO_EQUIPE_V27") {
+    const { __integroRota, ...consulta } = dados;
+    return protegerSessao(consultarGestaoEquipes)(consulta, contexto);
+  }
   if (dados?.__integroRota === "RECUPERACAO_CREDITO_V27") {
     const { __integroRota, ...operacao } = dados;
     return protegerSessao(recuperacaoCreditoV27.executar)(operacao, contexto);
@@ -390,6 +395,7 @@ const operationalApprovalWorkflow = createApprovalWorkflow({admin,functions,db:d
 exports.salvarConfiguracoesEmpresaV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
   if(dados?.__integroRota === "LER_RASCUNHO_APROVACOES_V27") return protegerSessao(operationalApprovalWorkflow.readDraft)(dados,contexto);
   if(dados?.__integroRota === "SALVAR_RASCUNHO_APROVACOES_V27") return protegerSessao(operationalApprovalWorkflow.saveDraft)(dados,contexto);
+  if(dados?.__integroRota === "ALTERAR_SITUACAO_APROVACOES_V27") return protegerSessao(operationalApprovalWorkflow.changeStatus)(dados,contexto);
   if (dados?.__integroRota === "DESTINOS_RECEBIMENTO_V27") {
     return protegerSessao(configuracoesV27.salvarDestinosRecebimento)(dados, contexto);
   }
