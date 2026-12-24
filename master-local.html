@@ -2659,8 +2659,38 @@ body.integro-data-refreshing .section-card{
 <script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2&separacao=20261213-caixa-v1&cargos=20261214-menu1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&estrutura=20261224"></script>
 <link rel="stylesheet" href="css/integro-palette.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/integro-logo.css?v=20261101-ui-october-safe2">
-<link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2&mobile=20261224">
-<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=3"></script>
+<style id="integro-venda-avancada">
+#vendas .vendas-table tr[data-venda-tone]{--sale-tone:#94a3b8}
+#vendas .vendas-table tr[data-venda-tone="green"]{--sale-tone:#22a06b}
+#vendas .vendas-table tr[data-venda-tone="blue"]{--sale-tone:#368adf}
+#vendas .vendas-table tr[data-venda-tone="yellow"]{--sale-tone:#e8ae21}
+#vendas .vendas-table tr[data-venda-tone="orange"]{--sale-tone:#f48b24}
+#vendas .vendas-table tr[data-venda-tone="red"]{--sale-tone:#d34450}
+#vendas .vendas-table tr[data-venda-tone]>td:first-child{border-left:4px solid var(--sale-tone)}
+.ig-sale-detail{border:0;border-radius:16px;padding:0;width:min(760px,95vw);max-height:90dvh;color:#142b49;overflow:hidden;background:#fff;box-shadow:0 10px 40px #132b4840}
+.ig-sale-detail::backdrop{background:#0d253c99}
+.ig-sale-detail>header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#102944;color:#fff;gap:12px}
+.ig-sale-detail h2{margin:0;font-size:20px;color:#fff;overflow-wrap:anywhere}
+.ig-sale-detail header small{color:#bcd4ee}
+.ig-sale-detail header button{width:44px;min-height:44px;font-size:24px}
+.ig-sale-detail-body{padding:12px 18px;overflow-y:auto;max-height:calc(90dvh - 92px)}
+.ig-sale-facts{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ig-sale-facts>div,.ig-sale-records article{background:#f5f8fc;border:1px solid #dce7f3;border-radius:9px;padding:8px;overflow-wrap:anywhere}
+.ig-sale-facts dt,.ig-sale-records small{font-size:11px;color:#526b87}
+.ig-sale-facts dd{font-size:14px;font-weight:800;margin:3px 0 0;color:#142b49}
+.ig-sale-records{display:grid;gap:6px}
+.ig-sale-records article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:13px}
+.ig-sale-detail h3{margin:16px 0 8px;font-size:15px}
+@media(max-width:700px){
+ html body #vendas #listaVendas .vendas-table tbody tr[data-venda-tone]{border-left:4px solid var(--sale-tone)!important;padding:10px;gap:4px 8px}
+ html body #vendas #listaVendas .vendas-table tbody tr[data-venda-tone]>td:first-child{border-left:0!important}
+ .ig-sale-detail{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
+ .ig-sale-detail-body{padding:10px;max-height:calc(100dvh - 80px)}
+ .ig-sale-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+<link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2&mobile=20261224&vendas=4">
+<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=4"></script>
 <link rel="stylesheet" href="css/integro-chat-mobile.css?v=20261101-ui-october-safe2&fix=20261104-chat-func-v1&viewport=20261224&retorno=2">
 
 
@@ -3107,7 +3137,7 @@ body.integro-data-refreshing .section-card{
             <input
               id="vendaBuscaTexto"
               type="search"
-              placeholder="Buscar venda" aria-label="Buscar por cliente, documento, vendedor ou código da venda"
+              placeholder="Buscar venda" aria-label="Buscar por cliente, CPF/CNPJ, telefone, vendedor ou código"
               onkeydown="if(event.key==='Enter') buscarVendasMasterLocal()"
             >
 
@@ -3139,7 +3169,7 @@ body.integro-data-refreshing .section-card{
                 <select id="vendaFiltroStatus" aria-label="Status">
                   <option value="">Todos</option>
                   <option value="ATIVA">Vendas ativas</option>
-                  <option value="INATIVA">Vendas inativas</option>
+                  <option value="INATIVA">Vendas inativas</option><option value="EM_RECUPERACAO">Encaminhadas à recuperação</option>
                   <option value="EM DIA">Em dia</option>
                   <option value="ADIANTADO">Adiantado</option>
                   <option value="EM ATRASO">Em atraso</option>
@@ -3151,7 +3181,7 @@ body.integro-data-refreshing .section-card{
               </div>
 
               <div class="filter-block">
-                <label>Tipo</label>
+                <label for="vendaFiltroTipo">Tipo</label>
                 <select id="vendaFiltroTipo">
                   <option value="">Todos</option>
                   <option value="NOVA">Nova</option>
@@ -3170,8 +3200,12 @@ body.integro-data-refreshing .section-card{
                 <input id="vendaFiltroDataFim" type="date" aria-label="Data final (opcional)">
               </div>
 
+<div class="filter-block"><label for="vendaFiltroHoraInicio">Hora inicial</label><input id="vendaFiltroHoraInicio" type="time"></div>
+          <div class="filter-block"><label for="vendaFiltroHoraFim">Hora final</label><input id="vendaFiltroHoraFim" type="time"></div>
+          <div class="filter-block"><label for="vendaFiltroDocumento">CPF/CNPJ</label><input id="vendaFiltroDocumento" type="text" inputmode="numeric" placeholder="Documento do cliente"></div>
+          <div class="filter-block"><label for="vendaFiltroTelefone">Telefone</label><input id="vendaFiltroTelefone" type="tel" placeholder="DDD e número"></div>
               <div class="filter-block full">
-                <label>Vendedor</label>
+                <label for="vendaFiltroVendedor">Vendedor</label>
                 <input id="vendaFiltroVendedor" type="search" placeholder="Nome do vendedor">
               </div>
             </div>
@@ -15123,17 +15157,55 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   function dataBR(venda){
     return (venda._data||'').split('-').reverse().join('/')||'-';
   }
+  const horaSP=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const digitos=v=>String(v??'').replace(/\D/g,'');
+  function horaVenda(v){
+    const bruto=campo(v,['criadoEm','criadoEmTexto','createdAt','dataHoraVenda','dataVenda']);
+    if(!bruto)return '';
+    if(typeof bruto==='string'){
+      const local=bruto.match(/^(?:\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})[ T](\d{2}:\d{2})(?::\d{2})?$/);
+      if(local)return local[1];
+      if(!/[T ]\d{2}:\d{2}/.test(bruto))return '';
+    }
+    const date=bruto?.toDate?bruto.toDate():new Date(bruto);
+    return Number.isFinite(date.getTime())?horaSP.format(date):'';
+  }
+  function valorVenda(v,campos){
+    for(const key of campos){
+      if(Number.isSafeInteger(v?.[key+'Centavos']))return v[key+'Centavos']/100;
+      if(v?.[key]!=null&&v[key]!==''&&Number.isFinite(Number(v[key])))return Number(v[key]);
+    }
+    return null;
+  }
+  const dinheiro=v=>v==null?'Não registrado':moeda(v);
+  function telefonesVenda(v){
+    return [...new Set([v.telefoneCliente,v.clienteTelefone,v.telefone,v.telefonePrincipal,v.celular,v.whatsapp,
+      ...(Array.isArray(v.telefones)?v.telefones.map(p=>typeof p==='object'?p?.numero||p?.telefone:p):[])].filter(x=>typeof x==='string'||typeof x==='number').map(String))];
+  }
+  const emRecuperacao=v=>!!v.recuperacaoCreditoId||normalStatus(v.statusVenda||v.status||v.situacao)==='em recuperacao';
+  function corVenda(v){
+    if(emRecuperacao(v)||normalStatus(v._status)==='inadimplente')return 'red';
+    if(situacaoVenda(v)==='INATIVA')return 'neutral';
+    const dias=Number(v.diasAtrasoAtual??v.diasAtraso);
+    if(Number.isFinite(dias)&&dias>=15)return 'red';
+    if(Number.isFinite(dias)&&dias>=10||normalStatus(v._status)==='atraso grave')return 'orange';
+    if(Number.isFinite(dias)&&dias>=5||normalStatus(v._status)==='em atraso')return 'yellow';
+    if(normalStatus(v._status)==='adiantado')return 'blue';
+    return situacaoVenda(v)==='ATIVA'?'green':'neutral';
+  }
   const STATUS_TERMINAIS=new Set(['inativa','inativo','quitada','quitado','cancelada','cancelado','estornada','estornado','em recuperacao']);
   const STATUS_ATIVOS=new Set(['ativa','ativo','em dia','adiantado','em atraso','atraso grave','inadimplente']);
   const normalStatus=value=>norm(value).replace(/_/g,' ');
   function situacaoVenda(venda){
     const status=normalStatus(venda.statusVenda||venda.status||venda.situacao);
-    if(venda.ativo===false||STATUS_TERMINAIS.has(status))return 'INATIVA';
+    if(venda.ativo===false||emRecuperacao(venda)||STATUS_TERMINAIS.has(status)||venda._saldo===0)return 'INATIVA';
+    if(venda._saldo!=null&&venda._saldo>=0.01)return 'ATIVA';
     return venda.ativo===true||STATUS_ATIVOS.has(status)?'ATIVA':'';
   }
   function matchesStatus(venda,filtro){
     if(!filtro)return true;
     if(filtro==='ATIVA'||filtro==='INATIVA')return situacaoVenda(venda)===filtro;
+    if(filtro==='EM_RECUPERACAO')return emRecuperacao(venda);
     const singular=value=>normalStatus(value).replace(/^(quitad|cancelad|estornad)[ao]$/,'$1o');
     return singular(venda._status)===singular(filtro);
   }
@@ -15160,14 +15232,17 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     }) || null;
   }
 
-  function vendaView(v){
-    const cli = findRelated(clientes(), [v.clienteId,v.clienteOperacionalId,v.cliente_id], [v.clienteNome,v.nomeCliente,v.cliente]);
-    const vend = findRelated(usuarios(), [v.vendedorAuthUid,v.vendedorUid,v.vendedorId,v.usuarioId,v.userId], [v.vendedorNome,v.nomeVendedor,v.vendedor]);
+  const pertence=(v,tid)=>!!tid&&v?.clientePlataformaId===tid;
+  function vendaView(v,related=[]){
+    const tid=v.clientePlataformaId;
+    const ids=[v.clienteId,v.clienteOperacionalId,v.cliente_id].filter(Boolean).map(String);
+    const cli = [...related,...clientes()].find(c=>pertence(c,tid)&&[c.id,c.docId,c.clienteOperacionalId,c.clienteLegadoId].filter(Boolean).some(k=>ids.includes(String(k))));
+    const vend = findRelated(usuarios().filter(c=>pertence(c,tid)), [v.vendedorAuthUid,v.vendedorUid,v.vendedorId,v.usuarioId,v.userId], [v.vendedorNome,v.nomeVendedor,v.vendedor]);
 
     // A equipe pode estar gravada diretamente na venda OU herdada do vendedor vinculado.
     // Sem isso, o filtro por equipe pode zerar resultados mesmo existindo venda no período.
     const eq = findRelated(
-      equipes(),
+      equipes().filter(c=>pertence(c,tid)),
       [v.equipeId,v.unidadeId,v.equipe_id,v.timeId, vend?.equipeId, vend?.unidadeId, vend?.equipePrincipalId],
       [v.equipeNome,v.unidade,v.equipe,v.nomeEquipe,v.timeNome, vend?.equipeNome, vend?.unidade, vend?.equipe]
     );
@@ -15179,15 +15254,17 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       ...v,
       _id: String(campo(v,['id','docId','codigo','numeroContrato'],'')),
       _clienteNome: campo(v,['clienteNome','nomeCliente','cliente']) || campo(cli || {}, ['nome','nomeCompleto','razaoSocial'], '-'),
-      _documento: campo(v,['documentoCliente','clienteDocumento','cpf','cpfCliente','documento']) || campo(cli || {}, ['cpf','documento','cnpj'], '-'),
+      _documento: campo(v,['documentoCliente','clienteDocumento','cpf','cpfCliente','documento','cpfCnpj','cnpj']) || campo(cli || {}, ['cpf','documento','cnpj','cpfCnpj','documentoPrincipal'], '-'),
+      _telefone: [...new Set([...telefonesVenda(v),...telefonesVenda(cli||{})])],
+      _hora: horaVenda(v),
       _vendedorNome: campo(v,['vendedorNome','nomeVendedor','vendedor']) || campo(vend || {}, ['nome','nomeCompleto','email'], '-'),
       _equipeId: String(equipeId || ''),
       _equipeNome: equipeNome,
       _status: String(campo(v,['statusVenda','status','situacao'], '-')).toUpperCase(),
       _tipo: String(campo(v,['tipoVenda','tipo'], '-')).toUpperCase(),
-      _valorEmprestado: Number(campo(v,['valorEmprestado','valor','principal','valorLiberado'], 0) || 0),
-      _valorTotal: Number(campo(v,['valorTotal','total','valorContrato','totalReceber'], 0) || 0),
-      _saldo: Number.isSafeInteger(v.saldoDevedorCentavos)?v.saldoDevedorCentavos/100:Number(campo(v,['saldo','saldoDevedor','valorAberto','saldoAtual'], 0) || 0),
+      _valorEmprestado: valorVenda(v,['valorEmprestado','valor','principal','valorLiberado']),
+      _valorTotal: valorVenda(v,['valorTotalVenda','valorTotal','total','valorContrato','totalReceber']),
+      _saldo: valorVenda(v,['saldoDevedor','saldo','valorAberto','saldoAtual']),
       _data: dataVenda(v)
     };
   }
@@ -15211,7 +15288,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         </div>
       </div>
       <div class="vendas-master-toolbar">
-        <input id="vendaBuscaTexto" type="search" placeholder="Buscar venda" aria-label="Buscar por cliente, documento, vendedor ou código da venda" onkeydown="if(event.key==='Enter') buscarVendasMasterLocal()">
+        <input id="vendaBuscaTexto" type="search" placeholder="Buscar venda" aria-label="Buscar por cliente, CPF/CNPJ, telefone, vendedor ou código" onkeydown="if(event.key==='Enter') buscarVendasMasterLocal()">
         <button class="ghost-btn vendas-filter-btn" type="button" onclick="toggleFiltrosVendasMasterLocal()"><span class="material-symbols-rounded btn-icon">tune</span>Filtros</button>
         <button class="ghost-btn vendas-clear-btn" type="button" onclick="limparFiltrosVendasMasterLocal()">Limpar</button>
         <button class="primary-btn vendas-search-btn" type="button" onclick="buscarVendasMasterLocal()">Buscar</button>
@@ -15224,12 +15301,16 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
             <div id="vendaFiltroEquipes" class="check-grid"><div class="filter-empty">As equipes serão carregadas automaticamente.</div></div>
           </div>
           <div class="filter-block"><label for="vendaFiltroStatus">Status</label><select id="vendaFiltroStatus" aria-label="Status">
-            <option value="">Todos</option><option value="ATIVA">Vendas ativas</option><option value="INATIVA">Vendas inativas</option><option value="EM DIA">Em dia</option><option value="ADIANTADO">Adiantado</option><option value="EM ATRASO">Em atraso</option><option value="ATRASO GRAVE">Atraso grave</option><option value="QUITADO">Quitado</option><option value="CANCELADO">Cancelado</option><option value="PENDENTE">Pendente</option>
+            <option value="">Todos</option><option value="ATIVA">Vendas ativas</option><option value="INATIVA">Vendas inativas</option><option value="EM_RECUPERACAO">Encaminhadas à recuperação</option><option value="EM DIA">Em dia</option><option value="ADIANTADO">Adiantado</option><option value="EM ATRASO">Em atraso</option><option value="ATRASO GRAVE">Atraso grave</option><option value="QUITADO">Quitado</option><option value="CANCELADO">Cancelado</option><option value="PENDENTE">Pendente</option>
           </select></div>
-          <div class="filter-block"><label>Tipo</label><select id="vendaFiltroTipo"><option value="">Todos</option><option value="NOVA">Nova</option><option value="RENOVAÇÃO">Renovação</option><option value="RENOVACAO">Renovação</option></select></div>
+          <div class="filter-block"><label for="vendaFiltroTipo">Tipo</label><select id="vendaFiltroTipo"><option value="">Todos</option><option value="NOVA">Nova</option><option value="RENOVAÇÃO">Renovação</option><option value="RENOVACAO">Renovação</option></select></div>
           <div class="filter-block"><label for="vendaFiltroDataInicio">Data inicial (opcional)</label><input id="vendaFiltroDataInicio" type="date" aria-label="Data inicial (opcional)"></div>
           <div class="filter-block"><label for="vendaFiltroDataFim">Data final (opcional)</label><input id="vendaFiltroDataFim" type="date" aria-label="Data final (opcional)"></div>
-          <div class="filter-block full"><label>Vendedor</label><input id="vendaFiltroVendedor" type="search" placeholder="Nome do vendedor"></div>
+<div class="filter-block"><label for="vendaFiltroHoraInicio">Hora inicial</label><input id="vendaFiltroHoraInicio" type="time"></div>
+          <div class="filter-block"><label for="vendaFiltroHoraFim">Hora final</label><input id="vendaFiltroHoraFim" type="time"></div>
+          <div class="filter-block"><label for="vendaFiltroDocumento">CPF/CNPJ</label><input id="vendaFiltroDocumento" type="text" inputmode="numeric" placeholder="Documento do cliente"></div>
+          <div class="filter-block"><label for="vendaFiltroTelefone">Telefone</label><input id="vendaFiltroTelefone" type="tel" placeholder="DDD e número"></div>
+          <div class="filter-block full"><label for="vendaFiltroVendedor">Vendedor</label><input id="vendaFiltroVendedor" type="search" placeholder="Nome do vendedor"></div>
         </div>
         <div class="vendas-filter-actions"><button class="ghost-btn" type="button" onclick="limparFiltrosVendasMasterLocal(false)">Limpar filtros</button><button class="primary-btn" type="button" onclick="salvarFiltrosVendasMasterLocal()">Salvar filtros</button></div>
       </div>
@@ -15237,10 +15318,12 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     `;
   }
 
+  let equipesConsulta={key:'',lista:null,promise:null};
   window.montarEquipesFiltroVendasMasterLocal = function(){
     const box = qs('#vendaFiltroEquipes');
     if(!box) return;
-    const lista = equipes();
+    const scope=scopeVendas(),tid=scope?.tenant||window.State?.getTenantId?.();
+    const lista = equipesConsulta.key===scope?.key&&equipesConsulta.lista?equipesConsulta.lista:equipes().filter(e=>pertence(e,tid));
     if(!lista.length){
       box.innerHTML = '<div class="filter-empty">Nenhuma equipe carregada ainda.</div>';
       return;
@@ -15257,10 +15340,31 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     }).join('');
   };
 
+  window.carregarEquipesFiltroVendasMasterLocal=async function(){
+    const scope=scopeVendas();if(!scope)return;
+    if(equipesConsulta.key===scope.key&&equipesConsulta.lista)return;
+    if(equipesConsulta.key===scope.key&&equipesConsulta.promise)return equipesConsulta.promise;
+    const request={key:scope.key,lista:null,promise:null};equipesConsulta=request;
+    request.promise=(async()=>{
+      try{
+        const snapshot=await window.firebase.firestore().collection('equipes').where('clientePlataformaId','==',scope.tenant).limit(1001).get({source:'server'});
+        if(snapshot.docs.length>1000)throw Error('Limite de equipes excedido');
+        if(scopeVendas()?.key!==scope.key||equipesConsulta!==request)return;
+        request.lista=snapshot.docs.map(d=>({...d.data(),id:d.id})).filter(v=>pertence(v,scope.tenant));
+        window.montarEquipesFiltroVendasMasterLocal();
+      }catch{
+        if(scopeVendas()?.key===scope.key&&equipesConsulta===request){
+          const box=qs('#vendaFiltroEquipes');if(box&&!box.querySelector('input'))box.innerHTML='<div class="filter-empty">Não foi possível confirmar as equipes. Reabra os filtros para tentar novamente.</div>';
+        }
+      }finally{request.promise=null;}
+    })();
+    return request.promise;
+  };
   window.renderVendas = function(){
     ensureVendasTela();
     window.montarEquipesFiltroVendasMasterLocal();
     atualizarResumoFiltrosVendas();
+    void window.carregarEquipesFiltroVendasMasterLocal();
   };
 
   window.toggleFiltrosVendasMasterLocal = function(){
@@ -15283,6 +15387,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       tipo: qs('#vendaFiltroTipo')?.value || '',
       dataInicio: qs('#vendaFiltroDataInicio')?.value || '',
       dataFim: qs('#vendaFiltroDataFim')?.value || '',
+      horaInicio: qs('#vendaFiltroHoraInicio')?.value || '',
+      horaFim: qs('#vendaFiltroHoraFim')?.value || '',
+      documento: qs('#vendaFiltroDocumento')?.value || '',
+      telefone: qs('#vendaFiltroTelefone')?.value || '',
       equipes: equipesSel
     };
   }
@@ -15295,6 +15403,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(filtros.tipo) partes.push(`tipo: ${filtros.tipo}`);
     if(filtros.dataInicio || filtros.dataFim) partes.push('período definido');
     if(filtros.vendedor.trim()) partes.push('vendedor');
+    if(filtros.horaInicio||filtros.horaFim)partes.push('horário');
+    if(filtros.documento)partes.push('documento');
+    if(filtros.telefone)partes.push('telefone');
 
     const resumo = qs('#resumoFiltrosVendas');
     const btn = qs('.vendas-filter-btn');
@@ -15318,7 +15429,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   };
 
   window.limparFiltrosVendasMasterLocal = function(resetResultado = true){
-    ['vendaBuscaTexto','vendaFiltroVendedor','vendaFiltroDataInicio','vendaFiltroDataFim'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
+    ['vendaBuscaTexto','vendaFiltroVendedor','vendaFiltroDataInicio','vendaFiltroDataFim','vendaFiltroHoraInicio','vendaFiltroHoraFim','vendaFiltroDocumento','vendaFiltroTelefone'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
     ['vendaFiltroStatus','vendaFiltroTipo'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
     qsa('input[name="vendaEquipeFiltro"]').forEach(chk => chk.checked = false);
     atualizarResumoFiltrosVendas();
@@ -15340,10 +15451,29 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const access=window.IntegroAcesso?.acessoUsuario?.(user||{});
     return auth&&access?.perfil==='master_local'&&access.tenantId?{tenant:access.tenantId,key:auth.uid+':'+access.tenantId}:null;
   }
-  function filtrarVendas(rows,f){
+  async function consultarClientesDasVendas(rows,scope){
+    const refs=[...new Set(rows.flatMap(v=>[v.clienteOperacionalId,v.clienteId,v.cliente_id]).filter(v=>typeof v==='string'&&v&&!v.includes('/')))];
+    if(!refs.length)return [];
+    const db=window.firebase.firestore(),doc=window.firebase.firestore.FieldPath.documentId(),found=new Map();
+    for(const collection of ['clientes_operacionais','clientes']){
+      const missing=refs.filter(v=>!found.has(v));
+      for(let i=0;i<missing.length;i+=30){
+        const snap=await db.collection(collection).where('clientePlataformaId','==',scope.tenant).where(doc,'in',missing.slice(i,i+30)).get({source:'server'});
+        if(scopeVendas()?.key!==scope.key)return [];
+        for(const entry of snap.docs){const v={...entry.data(),id:entry.id};if(pertence(v,scope.tenant)&&missing.includes(v.id))found.set(v.id,v);}
+      }
+    }
+    return [...found.values()];
+  }
+  function filtrarVendas(rows,f,related=[]){
     const termo=norm(f.termo),vend=norm(f.vendedor),tipo=norm(f.tipo);
-    return rows.filter(r=>!r.excluido).map(vendaView).filter(v=>{
-      if(termo&&!norm([v._id,v.codigo,v.numeroContrato,v._clienteNome,v._documento,v._vendedorNome,v._equipeNome,v._status,v._tipo].join(' ')).includes(termo))return false;
+    return rows.filter(r=>!r.excluido).map(v=>vendaView(v,related)).filter(v=>{
+      const numeric=/^[+()\d.\s/-]+$/.test(termo)&&digitos(termo);
+      if(termo&&!norm([v._id,v.codigo,v.numeroContrato,v._clienteNome,v._documento,...v._telefone,v._vendedorNome,v._equipeNome,v._status,v._tipo].join(' ')).includes(termo)&&
+        !(numeric&&[v._documento,...v._telefone].some(value=>digitos(value).includes(numeric))))return false;
+      if(f.documento&&(!digitos(f.documento)||!digitos(v._documento).includes(digitos(f.documento))))return false;
+      if(f.telefone&&(!digitos(f.telefone)||!v._telefone.some(value=>digitos(value).includes(digitos(f.telefone)))))return false;
+      if((f.horaInicio||f.horaFim)&&(!v._hora||f.horaInicio&&v._hora<f.horaInicio||f.horaFim&&v._hora>f.horaFim))return false;
       if(vend&&!norm(v._vendedorNome).includes(vend))return false;
       if(!matchesStatus(v,f.status)||tipo&&norm(v._tipo)!==tipo)return false;
       if(f.equipes.length&&!f.equipes.some(eq=>v._equipeId?eq.id===v._equipeId:norm(eq.nome)===norm(v._equipeNome)))return false;
@@ -15352,10 +15482,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   }
   function linhaVenda(v,gerencial){
     const situacao=situacaoVenda(v);
-    const status=situacao==='INATIVA'&&STATUS_ATIVOS.has(normalStatus(v._status))?'INATIVA':v._status;
+    const status=emRecuperacao(v)?'Inadimplente · recuperação':situacao==='INATIVA'&&STATUS_ATIVOS.has(normalStatus(v._status))?'Inativa':v._status;
     const cls=norm(status).replace(/\s+/g,'-');
     const transferir=gerencial&&situacao==='ATIVA'&&Number.isSafeInteger(v.saldoDevedorCentavos)&&v.saldoDevedorCentavos>0&&(v.clienteOperacionalId||v.clienteId);
-    return `<tr role="row"><td role="cell" data-label="Cliente"><strong>${esc(v._clienteNome)}</strong></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${moeda(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${moeda(v._valorTotal)}</td><td role="cell" data-label="Saldo">${moeda(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}</td><td role="cell" data-label="Ações"><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver</button>${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
+    return `<tr role="row" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><strong>${esc(v._clienteNome)}</strong></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver</button>${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
   }
   function renderConsulta(current,box){
     const list=[...current.items.values()];
@@ -15371,13 +15501,22 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const more=qs('[data-vendas-mais]',box);if(more)more.disabled=true;
     try{
       const compat=window.firebase.firestore;
-      let q=window.firebase.firestore().collection('vendas').where('clientePlataformaId','==',current.scope.tenant).orderBy(compat.FieldPath.documentId());
-      if(current.next)q=q.startAfter(current.next);
-      const {docs}=await q.limit(size+1).get();
-      if(current!==consulta||scopeVendas()?.key!==current.scope.key)return;
-      const chunk=docs.slice(0,size);
-      current.next=docs.length>size?chunk.at(-1).id:'';
-      filtrarVendas(chunk.map(d=>({...d.data(),id:d.id})).filter(v=>v.clientePlataformaId===current.scope.tenant),current.filtros).forEach(v=>current.items.set(v._id,v));
+      const f=current.filtros,refinar=Boolean(f.termo||f.vendedor||f.status||f.tipo||f.dataInicio||f.dataFim||f.horaInicio||f.horaFim||f.documento||f.telefone||f.equipes.length);
+      // Busca seletiva não termina silenciosamente na primeira página. Até cinco
+      // lotes por clique; o cursor permanece explícito se ainda houver histórico.
+      const antes=current.items.size;
+      for(let lote=0;lote<(refinar?5:1);lote++){
+        let q=window.firebase.firestore().collection('vendas').where('clientePlataformaId','==',current.scope.tenant).orderBy(compat.FieldPath.documentId());
+        if(current.next)q=q.startAfter(current.next);
+        const {docs}=await q.limit(size+1).get({source:'server'});
+        if(current!==consulta||scopeVendas()?.key!==current.scope.key)return;
+        const chunk=docs.slice(0,size),rows=chunk.map(d=>({...d.data(),id:d.id})).filter(v=>pertence(v,current.scope.tenant));
+        const related=await consultarClientesDasVendas(rows,current.scope);
+        if(current!==consulta||scopeVendas()?.key!==current.scope.key)return;
+        current.next=docs.length>size?chunk.at(-1).id:'';
+        filtrarVendas(rows,f,related).forEach(v=>current.items.set(v._id,v));
+        if(!current.next||current.items.size-antes>=size)break;
+      }
       renderConsulta(current,box);
     }catch(e){
       if(current===consulta&&scopeVendas()?.key===current.scope.key){
@@ -15397,16 +15536,13 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(f.dataInicio&&f.dataFim&&f.dataInicio>f.dataFim){
       consulta=null;box.className='vendas-empty-state';box.innerHTML='<strong>A data inicial não pode ser posterior à data final.</strong>';return;
     }
+    if(f.horaInicio&&f.horaFim&&f.horaInicio>f.horaFim){consulta=null;box.innerHTML='<strong>A hora inicial não pode ser posterior à final.</strong>';return;}
     const current={scope:gerencial,filtros:f,items:new Map(),next:'',loading:false};
     consulta=current;
     if(gerencial){
       box.className='vendas-empty-state';box.innerHTML='<p>Consultando vendas…</p>';return carregarPagina(current);
     }
-    const tid=window.State?.getTenantId?.();
-    const temFiltro=Boolean(f.termo||f.vendedor||f.status||f.tipo||f.dataInicio||f.dataFim||f.equipes.length);
-    if(!temFiltro){window.limparFiltrosVendasMasterLocal();return;}
-    filtrarVendas(tid?vendas().filter(v=>v.clientePlataformaId===tid):[],f).forEach(v=>current.items.set(v._id,v));
-    renderConsulta(current,box);
+    consulta=null;box.className='vendas-empty-state';box.innerHTML='<strong>Entre com um perfil autorizado para consultar as vendas.</strong>';
   };
   document.addEventListener('click',event=>{
     const btn=event.target.closest?.('#vendas [data-vendas-ver],#vendas [data-vendas-mais],#vendas [data-vendas-inadimplente]');
@@ -15421,12 +15557,47 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   });
 
   document.addEventListener('usuario-validado',()=>{
-    if(consulta?.scope&&consulta.scope.key!==scopeVendas()?.key)window.limparFiltrosVendasMasterLocal();
+    if(consulta?.scope&&consulta.scope.key!==scopeVendas()?.key){detalheVendaToken++;document.getElementById('igVendaDetalhe')?.remove();window.limparFiltrosVendasMasterLocal();}
   });
-  window.abrirDetalheVendaMasterLocal = function(id){
-    const venda = consulta?.items.get(String(id));
-    if(!venda){ notificarIntegro('Venda não encontrada.'); return; }
-    notificarIntegro(`Venda de ${venda._clienteNome}\nVendedor: ${venda._vendedorNome}\nStatus: ${venda._status}\nSaldo: ${moeda(venda._saldo)}\n\nDetalhe completo com parcelas, pagamentos, histórico e logs será aberto em gaveta na próxima etapa.`);
+  function dadosVenda(v){
+    const recorded=campo(v,['scoreNaVenda','scoreNoContrato','scoreClienteNaVenda','scoreVenda'],null);
+    const score=recorded!==null&&recorded!==''&&Number.isFinite(Number(recorded))?Number(recorded)+'/100':'Não registrado';
+    const quit=campo(v,['dataQuitacao','quitadoEm','quitacaoEm']);
+    const dataQuit=quit?dataVenda({dataVenda:quit}).split('-').reverse().join('/'):'Não registrada';
+    return [['Vendedor',v._vendedorNome],['Equipe',v._equipeNome],['Status',emRecuperacao(v)?'Inadimplente · recuperação':v._status],
+      ['Tipo',v._tipo],['Documento',v._documento],['Telefone',v._telefone.join(' · ')||'Não registrado'],
+      ['Valor emprestado',dinheiro(v._valorEmprestado)],['Valor contratado',dinheiro(v._valorTotal)],['Saldo devedor',dinheiro(v._saldo)],
+      ['Total pago',dinheiro(valorVenda(v,['totalPago','valorPago']))],['Juros',v.taxaJuros==null?'Não registrado':v.taxaJuros+'%'],
+      ['Parcelas',v.quantidadeParcelas??'Não registrado'],['Valor da parcela',dinheiro(valorVenda(v,['valorParcela']))],['Frequência',v.frequencia||'Não registrada'],
+      ['Data da venda',dataBR(v)+(v._hora?' · '+v._hora:'')],['Primeira cobrança',v.dataPrimeiraCobranca?dataBR({_data:dataVenda({dataVenda:v.dataPrimeiraCobranca})}):'Não registrada'],
+      ['Data de quitação',dataQuit||'Não registrada'],['Score na venda',score]];
+  }
+  function htmlDadosVenda(v){return '<dl class="ig-sale-facts">'+dadosVenda(v).map(([k,value])=>`<div><dt>${esc(k)}</dt><dd>${esc(value)}</dd></div>`).join('')+'</dl>';}
+  let detalheVendaToken=0;
+  window.abrirDetalheVendaMasterLocal = async function(id){
+    const venda=consulta?.items.get(String(id)),scope=scopeVendas();
+    if(!venda||!scope||consulta.scope?.key!==scope.key||!pertence(venda,scope.tenant))return;
+    const token=++detalheVendaToken;
+    document.getElementById('igVendaDetalhe')?.remove();
+    const dialog=document.createElement('dialog');dialog.id='igVendaDetalhe';dialog.className='ig-sale-detail';
+    dialog.setAttribute('aria-labelledby','igVendaDetalheTitulo');
+    dialog.innerHTML=`<header><div><small>Detalhes da venda</small><h2 id="igVendaDetalheTitulo">${esc(venda._clienteNome)}</h2></div><form method="dialog"><button class="ghost-btn" aria-label="Fechar detalhes">×</button></form></header>
+      <div class="ig-sale-detail-body">${htmlDadosVenda(venda)}<section data-sale-registros aria-live="polite">Consultando parcelas e pagamentos…</section></div>`;
+    document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+    const target=dialog.querySelector('[data-sale-registros]');
+    try{
+      const db=window.firebase.firestore();
+      const query=async name=>{
+        const snap=await db.collection(name).where('clientePlataformaId','==',scope.tenant).where('vendaId','==',venda._id).limit(1001).get({source:'server'});
+        if(snap.docs.length>1000)throw Error('Limite excedido');
+        return snap.docs.map(d=>d.data()).filter(v=>pertence(v,scope.tenant)&&v.vendaId===venda._id);
+      };
+      const [parcelas,pagamentos]=await Promise.all([query('parcelas'),query('pagamentos')]);
+      if(token!==detalheVendaToken||scopeVendas()?.key!==scope.key||!dialog.isConnected)return;
+      const lista=(heading,rows,describe)=>`<h3>${heading} (${rows.length})</h3>${rows.length?`<div class="ig-sale-records">${rows.map(describe).join('')}</div>`:'<p>Nenhum registro confirmado.</p>'}`;
+      target.innerHTML=lista('Parcelas',parcelas,v=>`<article><strong>Parcela ${esc(v.numeroParcela??v.numero??'—')}</strong><span>${esc(v.dataVencimento||v.vencimento||'—')}</span><span>${esc(v.statusParcela||v.status||'—')}</span><strong>${dinheiro(valorVenda(v,['valorParcela','valor']))}</strong><small>Pago: ${dinheiro(valorVenda(v,['valorPago','totalPago']))}</small></article>`)+
+        lista('Pagamentos',pagamentos,v=>`<article><strong>${dinheiro(valorVenda(v,['valorPago','valorRecebido','valor']))}</strong><span>${esc(dataVenda({dataVenda:v.dataPagamento||v.dataOperacional||v.criadoEm})||'—')}</span><span>${esc(v.statusPagamento||v.status||'Registrado')}</span><small>${esc(v.formaPagamento||v.metodoPagamento||'')}</small></article>`);
+    }catch{if(token===detalheVendaToken&&scopeVendas()?.key===scope.key&&dialog.isConnected)target.textContent='Não foi possível confirmar os registros. Feche e abra a venda novamente.';}
   };
 
   // Patch trocarTela: preserva original e garante que Vendas sempre renderize o padrão aprovado.

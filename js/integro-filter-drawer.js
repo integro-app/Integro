@@ -5,7 +5,7 @@
   const SELECTORS=["#dashboardPeriodoPopover","#movuFilters",".vendedor-filtros-panel",".vendas-filtros-panel","#caixasFiltrosBox",".cx-filter-options",".cx-detail-filters",".cfe-compact-filters",".cfe-report-filters",".cfe-premium-filter-panel",".unified-filterbar",".insight-filters",".filters",".filter-grid",".toolbar-filtros",".filter-panel",".filters-panel",".filtros-panel",".filtros-ocultos-box",".vendedor-clientes-chips",".cfe-work-queue"];
   const controls="input:not([type=hidden]):not([type=file]),select,textarea";
   const configs=new Set(),owners=new WeakMap();
-  let current=null,scheduled=false,sequence=0,applying=false;
+  let current=null,scheduled=false,sequence=0,applying=false,opening=0;
   const text=el=>String(el?.textContent||"").replace(/\s+/g," ").trim();
   const normal=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const visible=el=>!!el&&el.isConnected&&!el.closest('[hidden]')&&getComputedStyle(el).display!=="none"&&getComputedStyle(el).visibility!=="hidden";
@@ -45,12 +45,19 @@
     if(dates.length<2||!range)return false;
     dates[0].value=range.start;dates[1].value=range.end;refreshPeriodSelection(layer);return true;
   }
-  function open(config,trigger=config.trigger){
+  async function open(config,trigger=config.trigger){
     if(!config.sources.every(source=>source.isConnected))return;close(false);
+    const openingId=++opening;
+    const masterSales=config.sources[0]?.id==='painelFiltrosVendas';
+    if(masterSales){
+      await global.carregarEquipesFiltroVendasMasterLocal?.();
+      if(openingId!==opening||!config.sources.every(source=>source.isConnected)||!config.root.classList.contains('active'))return;
+    }
     const layer=document.createElement("div");layer.id="integroFilterDrawer";layer.className="ig-filter-layer";
     layer.innerHTML='<div class="ig-filter-backdrop" data-ig-filter-cancel></div><aside class="ig-filter-side" role="dialog" aria-modal="true" aria-labelledby="igFilterTitle"><header class="ig-filter-head"><div><small>REFINAR CONSULTA</small><h2 id="igFilterTitle"></h2></div><button type="button" class="ghost-btn ig-filter-close" data-ig-filter-cancel aria-label="Fechar filtros">×</button></header><div class="ig-filter-body"></div><p class="ig-filter-error" role="alert" hidden></p><footer class="ig-filter-footer"><button class="ghost-btn" type="button" data-ig-filter-cancel>Cancelar</button><button class="primary-btn" type="button" data-ig-filter-apply>Aplicar filtros</button></footer></aside>';
     const dashboard=config.sources.some(source=>source.id==="dashboardPeriodoPopover");
     if(dashboard)layer.classList.add("ig-filter-dashboard");
+    if(masterSales)layer.classList.add("ig-filter-master-vendas");
     layer.querySelector("h2").textContent=dashboard?"Período do dashboard":"Filtros · "+title(config);
     const body=layer.querySelector(".ig-filter-body"),pairs=[];
     for(const source of config.sources){
@@ -78,6 +85,10 @@
           if(original){current.actions.set(source,original);clone.querySelectorAll("button,[role=button]").forEach(b=>b.classList.toggle("active",b===button));}
         };
       });
+      if(masterSales){
+        clone.querySelector('.vendas-filter-actions')?.remove();
+        if(source.id!=='painelFiltrosVendas')clone.hidden=true;
+      }
       if(dashboard&&source.id==="dashboardPeriodoPopover"){
         clone.removeAttribute("role");clone.removeAttribute("aria-label");
         clone.querySelector(".dashboard-period-popover-head")?.remove();
@@ -91,13 +102,22 @@
       clone.querySelectorAll("summary").forEach(el=>el.remove());body.append(clone);
     }
     current={config,trigger,layer,pairs,actions:new Map(),overflow:document.body.style.overflow};document.body.style.overflow="hidden";document.body.append(layer);
+    if(masterSales){
+      // A pesquisa fica na barra; o rascunho ainda transporta o termo sem exibir outro campo.
+      const footer=layer.querySelector('.ig-filter-footer'),clear=document.createElement('button');
+      clear.type='button';clear.className='ghost-btn';clear.textContent='Limpar filtros';
+      clear.onclick=()=>{for(const {draft,original} of pairs){if(original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value='';}};
+      footer.querySelector('[data-ig-filter-cancel]').replaceWith(clear);
+      footer.querySelector('[data-ig-filter-apply]').textContent='Buscar';
+    }
     trigger?.setAttribute("aria-expanded","true");layer.querySelectorAll("[data-ig-filter-cancel]").forEach(button=>button.onclick=()=>close());layer.querySelector("[data-ig-filter-apply]").onclick=apply;
     layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,[tabindex]')].filter(el=>!el.disabled&&visible(el));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
     if(dashboard){
       refreshPeriodSelection(layer);
       ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
       layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
-    }else (layer.querySelector(controls)||layer.querySelector("[data-ig-filter-cancel]"))?.focus();
+    }else if(masterSales)layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
+    else (layer.querySelector(controls)||layer.querySelector("[data-ig-filter-cancel]"))?.focus();
   }
   async function apply(){
     if(!current||applying)return;const session=current,config=session.config;
@@ -274,7 +294,7 @@
     const config=[...configs].find(item=>item.trigger===button);if(!config)return;
     event.preventDefault();event.stopImmediatePropagation();open(config,button);
   },true);
-  document.addEventListener('integro-tela-alterada',()=>{close(false);schedule();});
+  document.addEventListener('integro-tela-alterada',()=>{opening++;close(false);schedule();});
   function start(){if(document.body?.dataset.integroPage==='login')return;scan();new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});}
   global.IntegroFilterDrawer={scan,close,apply,get isOpen(){return !!current;}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();

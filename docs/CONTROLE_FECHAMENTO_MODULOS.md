@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 24/12/2026 — M09: consulta avançada de vendas (em homologação)
+- Master Local: busca explícita com critérios combinados (equipe, vendedor, situação, tipo, data/hora São Paulo, CPF/CNPJ e telefone), consulta das fichas por ID exato e tenant autenticado, paginação de até cinco lotes por busca seletiva, sem consulta cruzada.
+- Gaveta de filtros com equipes carregadas do servidor, sem controles duplicados, layout compacto e ações fixas. Card com faixa de situação e valores centavos canônicos. Ficha de venda abre condições, datas, score registrado, parcelas e pagamentos confirmados pelo servidor; campos históricos ausentes são sinalizados.
+- Testes locais: busca e segurança de escopo, regressões da interface, Chromium em 320/390/1440, integridade HTML. Publicação e aceite em aparelhos físicos pendentes; sem alteração de dados ou regras.
+
 ### 24/12/2026 — Caixas: seleção estável e quatro indicadores no resumo (em homologação)
 - Contador de seleção tem lugar reservado ao lado da sincronização, separado de Equipes e Selecionar todos; a grade mobile tem colunas e altura estáveis. A lista e os rótulos ficaram na mesma posição ao alternar 0, 1, 2 e 20 equipes fictícias em 320, 390 e 412 px.
 - Resumo em grade 2×2: Caixa atual, Carteira atual, Recebido e Vendas. A expansão mantém os quatro e revela saldos iniciais, novas/renovações, ingressos, gastos, retiros e metadados; sete indicadores permanecem íntegros. Larguras verificadas, incluindo valores longos. Quadrado da seleção reduzido de 29 para 23 px visuais sem reduzir o rótulo clicável; status alinhado com a data, sem mudar os dados. Desktop preservado.

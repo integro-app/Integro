@@ -85,3 +85,23 @@ html body .ig-filter-dashboard .dashboard-period-field input {
   html body .ig-filter-dashboard .ig-filter-footer {padding-inline: 16px;gap: 10px}
   html body .ig-filter-dashboard .ig-filter-footer button {font-size: 14px;white-space: normal}
 }
+
+/* Vendas gerenciais: formulário compacto sem busca ou ações duplicadas. */
+html body .ig-filter-master-vendas .ig-filter-head{padding:14px 16px;background:#102944;color:#fff}
+html body .ig-filter-master-vendas .ig-filter-head h2{color:#fff;margin:2px 0;font-size:20px}
+html body .ig-filter-master-vendas .ig-filter-head small{color:#c5d7eb}
+html body .ig-filter-master-vendas .ig-filter-body{padding:14px;gap:8px;overflow-x:hidden}
+html body .ig-filter-master-vendas .ig-filter-section[hidden]{display:none!important}
+html body .ig-filter-master-vendas .vendas-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+html body .ig-filter-master-vendas .filter-block{min-width:0;gap:4px}
+html body .ig-filter-master-vendas .filter-block>label{font-size:11px;letter-spacing:0;text-transform:none}
+html body .ig-filter-master-vendas .filter-block :is(input:not([type=checkbox]),select){min-height:44px;font-size:16px;padding:5px 8px;font-weight:600}
+html body .ig-filter-master-vendas .check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+html body .ig-filter-master-vendas .check-grid label{display:flex;align-items:center;gap:6px;min-height:42px;padding:6px;border:1px solid #dce7f3;border-radius:8px;overflow-wrap:anywhere}
+html body .ig-filter-master-vendas .check-grid label:has(input:checked){border-color:#ff940d;background:#fff3df}
+html body .ig-filter-master-vendas .ig-filter-footer{padding:10px 14px calc(10px + env(safe-area-inset-bottom));gap:8px}
+@media(max-width:360px){
+ html body .ig-filter-master-vendas .filter-block:has(input[type=date]){grid-column:1/-1}
+}
+html body .ig-filter-master-vendas .check-grid label>input[type=checkbox]{appearance:auto!important;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;max-height:18px!important;flex:0 0 18px!important;padding:0!important;margin:0!important}
+html body .ig-filter-master-vendas .check-grid label>span{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:13px}
