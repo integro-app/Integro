@@ -79,7 +79,7 @@ test("reconciliacao operacional usa leitura oficial e informa resultado", () => 
   assert.match(financeiroUnificado, /Sem divergências detectadas/);
   assert.match(financeiroUnificado, /saldoLedgerCentavos/);
   assert.match(financeiroUnificado, /saldoCaixaCentavos/);
-  assert.match(financeiroUnificado, /totalLancamentos/);
+  assert.match(financeiroUnificado, /Lançamentos consultados/);
 });
 
 test("diagnostico legado permanece somente leitura no servico operacional", () => {
@@ -342,7 +342,7 @@ test("detalhe da conciliação histórica mostra o caixa gravado separado do sal
   const window = {
     IntegroModuloUtils: {
       db: () => ({}), tenant: () => "tenant_1", detailsHtml: valor => { dados = valor; return ""; },
-      esc: String, access: () => ({ perfil: "master_local" }), openDrawer() {}
+      esc: String, moneyCents: valor => (valor/100).toLocaleString("pt-BR", {style:"currency",currency:"BRL"}), access: () => ({ perfil: "master_local" }), openDrawer() {}
     },
     IntegroFinanceiroOperacional: {
       reconciliarLedgerCaixaSomenteLeitura: async () => ({
@@ -355,8 +355,9 @@ test("detalhe da conciliação histórica mostra o caixa gravado separado do sal
   const ui = window.IntegroFinanceiroUnificado;
   ui.state.boxes = [{ id: "qa-caixa-antigo", status: "FECHADO", saldoAtual: 132.99 }];
   await ui.openBox("qa-caixa-antigo");
-  assert.equal(dados.saldoCaixaCentavos, 13299);
-  assert.equal(dados.saldoLedgerCentavos, 13300);
+  assert.match(dados["Saldo do caixa"], /R\$\s*132,99/);
+  assert.match(dados["Saldo dos lançamentos"], /R\$\s*133,00/);
+  assert.match(dados["Diferença (caixa menos lançamentos)"], /-R\$\s*0,01/);
 });
 
 test("diagnóstico distingue valor informado de zero e de fechamento que não existe", async () => {
@@ -386,7 +387,7 @@ test("diagnóstico distingue valor informado de zero e de fechamento que não ex
   assert.match(html, /Revisar comprovantes/);
   assert.doesNotMatch(html, /class="unified-badge ok">Conferido/);
   result = {
-    saldoCaixaCentavos: 13300,
+    saldoCaixaCentavos: 13300, saldoLedger: {saldoLedgerCentavos: 13300},
     fechamentoHistorico: { saldoEsperadoCentavos: 13300, saldoInformadoCentavos: 13299, situacaoDiferenca:"ACEITA_COMPROVADA" },
     divergencias: []
   };
@@ -449,4 +450,38 @@ test("rota Lançamentos do caixa do Master Local corrige destino pela nova funç
   fields.finCorrectConfirm.checked=true;await ui.correctDestination("ingresso");assert.equal(calls.length,1);
   assert.equal(calls[0].caixaDestinoId,"destino");assert.equal(calls[0].saldoOrigemEsperadoCentavos,34000);assert.equal(calls[0].saldoDestinoEsperadoCentavos,-2000);assert.equal(calls[0].valorCentavos,30000);
   role="gerente";ui.openEntry("ingresso");assert.doesNotMatch(drawer,/Corrigir caixa de destino/);await ui.correctDestination("ingresso");assert.equal(calls.length,1);
+});
+
+test("diagnóstico comercial apresenta reais e mantém dados técnicos recolhidos; ausência não vira zero", async()=>{
+  const vm=require("node:vm");
+  let html="",dados,result;
+  const window={IntegroModuloUtils:{db:()=>({}),tenant:()=>"tenant_1",access:()=>({perfil:"master_local"}),esc:String,upper:v=>String(v||"").toUpperCase(),
+    detailsHtml:v=>{dados=v;return "<div>Resumo financeiro</div>";},
+    moneyCents:v=>(v/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),
+    openDrawer:(_t,_s,b)=>{html=b;}},
+    IntegroFinanceiroOperacional:{reconciliarLedgerCaixaSomenteLeitura:async()=>result}};
+  vm.runInNewContext(financeiroUnificado,{window,document:{addEventListener(){}}});
+  const ui=window.IntegroFinanceiroUnificado;
+  ui.state.boxes=[{id:"caixa-qa",status:"ABERTO"}];
+  result={saldoCaixaCentavos:260000,saldoLedger:{saldoLedgerCentavos:260000},lancamentos:[{}],divergencias:[]};
+  await ui.openBox("caixa-qa");
+  assert.match(dados["Saldo do caixa"],/R\$\s*2\.600,00/);
+  assert.match(dados["Saldo dos lançamentos"],/R\$\s*2\.600,00/);
+  assert.match(dados["Diferença (caixa menos lançamentos)"],/R\$\s*0,00/);
+  assert.equal(dados["Situação"],"Aberto");
+  assert.equal(dados["Lançamentos consultados"],1);
+  assert.match(html,/unified-badge ok">Conferido/);
+  assert.match(html,/<details[^>]*><summary>Referência do caixa/);
+  result={saldoCaixaCentavos:0,lancamentos:[],divergencias:[]};
+  await ui.openBox("caixa-qa");
+  assert.match(dados["Saldo do caixa"],/R\$\s*0,00/);
+  assert.equal(dados["Saldo dos lançamentos"],"Não registrado");
+  assert.match(html,/Revisar comprovantes/);
+  assert.doesNotMatch(html,/unified-badge ok">Conferido/);
+  result={saldoCaixaCentavos:99,saldoLedger:{saldoLedgerCentavos:100},divergencias:[{tipo:"CAIXA_DIFERENTE_DO_LEDGER",caixaCentavos:99,ledgerCentavos:100}]};
+  await ui.openBox("caixa-qa");
+  assert.match(html,/Saldo gravado diferente dos lançamentos/);
+  assert.match(html,/Saldo do caixa: <strong>R\$\s*0,99/);
+  assert.match(html,/<details><summary>Referência de auditoria/);
+  assert.doesNotMatch(html,/unified-badge ok">Conferido/);
 });
