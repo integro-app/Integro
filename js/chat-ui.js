@@ -141,6 +141,60 @@
     const partes = String(nome || "U").trim().split(/\s+/).filter(Boolean);
     return ((partes[0]?.[0] || "U") + (partes.length > 1 ? partes.at(-1)[0] : "")).toUpperCase().slice(0, 2);
   }
+  // A imagem de Minha Conta aponta para o objeto de perfil já autorizado.
+  // Nunca carregar uma URL de outro tenant/usuário nem um link externo.
+  function fotoPerfilUrl(usuario) {
+    const raw = usuario?.fotoUrl || usuario?.fotoURL || usuario?.photoURL || usuario?.avatarUrl || usuario?.fotoPerfil;
+    const tenant = String(usuario?.clientePlataformaId || usuario?.tenantId || "");
+    const uid = uidUsuario(usuario);
+    if (typeof raw !== "string" || !tenant || !uid) return "";
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" || url.hostname !== "firebasestorage.googleapis.com" || url.port || url.username || url.password) return "";
+      const parts = url.pathname.split("/");
+      if (parts.length !== 6 || parts[1] !== "v0" || parts[2] !== "b" || parts[4] !== "o") return "";
+      const bucket = global.firebase?.app?.()?.options?.storageBucket;
+      if (bucket && decodeURIComponent(parts[3]) !== bucket) return "";
+      const object = decodeURIComponent(parts[5]), prefix = `tenants/${tenant}/perfis/${uid}/`;
+      if (!object.startsWith(prefix) || !/^avatar_\d+\.(png|jpg|webp)$/i.test(object.slice(prefix.length))) return "";
+      return url.href;
+    } catch (_) { return ""; }
+  }
+  function aplicarAvatar(target, usuario, fallback) {
+    if (!target) return;
+    const foto = fotoPerfilUrl(usuario), letras = fallback || iniciais(nomeUsuario(usuario));
+    if (foto && target.querySelector?.("img[data-integro-profile-photo]")?.src === foto) return;
+    target.textContent = letras;
+    target.classList?.remove("has-photo");
+    if (target.style) target.style.backgroundImage = "";
+    if (!foto || !target.appendChild) return;
+    const img = document.createElement("img");
+    img.dataset.integroProfilePhoto = "true";
+    img.alt = "";
+    img.style.cssText = "display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => {
+      if (img.parentNode !== target) return;
+      target.textContent = letras;
+      target.classList?.remove("has-photo");
+    }, { once: true });
+    target.textContent = "";
+    target.appendChild(img);
+    target.classList?.add("has-photo");
+    img.src = foto;
+  }
+  global.IntegroProfileAvatar = Object.freeze({ url: fotoPerfilUrl, apply: aplicarAvatar });
+  function avatarDoContato(conversa) {
+    if (!conversa || ["EQUIPE","GRUPO"].includes(String(conversa.tipo || "").toUpperCase()) ||
+        String(conversa.subtipo || "").toUpperCase() === "GRUPO") return null;
+    return usuarioPorId(outroParticipanteId(conversa));
+  }
+  function preencherAvataresContatos(root) {
+    root.querySelectorAll?.("[data-chat-avatar-uid]").forEach(target => {
+      const usuario = usuarioPorId(target.dataset.chatAvatarUid);
+      if (usuario) aplicarAvatar(target, usuario, iniciais(nomeUsuario(usuario)));
+    });
+  }
   function usuarioPorId(id) { return estado.usuarios.find(u => uidUsuario(u) === id) || null; }
   function outroParticipanteId(conversa) {
     const atual = global.IntegroChatService?.usuarioId?.() || "";
@@ -233,7 +287,7 @@
     if (el('chatEmojiMenu')) el('chatEmojiMenu').hidden = true;
     if (el('chatMensagens')) el('chatMensagens').innerHTML = '<div class="empty">Escolha um contato ou grupo para iniciar.</div>';
     if (el("chatTitulo")) el("chatTitulo").textContent = "Selecione uma conversa";
-    if (el("chatAvatar")) el("chatAvatar").textContent = "IN";
+    aplicarAvatar(el("chatAvatar"), null, "IN");
     if (el("chatSubtitulo")) el("chatSubtitulo").textContent = "As mensagens aparecem em tempo real";
     if (shell) renderConversas();
     if (restaurarFoco) {
@@ -387,11 +441,12 @@
         : `data-chat-contato-id="${esc(idUsuario)}"`;
       const previa = conversa?.ultimaMensagem || (usuario ? "Iniciar conversa" : "Grupo sem mensagens");
       return `<button class="integro-chat-conversa ${conversa?.id === estado.conversaAtual ? "active" : ""} ${naoLidas ? "unread" : ""}" type="button" ${acao}>
-        <span class="integro-chat-avatar-wrap"><span class="integro-chat-avatar">${esc(iniciais(titulo))}</span><i class="integro-presenca-dot ${String(status || "OFFLINE").toLowerCase()}"></i></span>
+        <span class="integro-chat-avatar-wrap"><span class="integro-chat-avatar" data-chat-avatar-uid="${esc(idUsuario)}">${esc(iniciais(titulo))}</span><i class="integro-presenca-dot ${String(status || "OFFLINE").toLowerCase()}"></i></span>
         <span class="integro-chat-conversa-corpo"><span class="integro-chat-conversa-topo"><strong>${esc(titulo)}</strong><small>${esc(formatarHorario(conversa?.ultimaMensagemEm))}</small></span><span class="integro-chat-preview">${esc(previa)}</span></span>
         ${naoLidas ? `<b class="integro-chat-unread-badge">${naoLidas > 99 ? "99+" : naoLidas}</b>` : ""}
       </button>`;
     }).join("") : '<div class="empty">Nenhum contato autorizado disponível.</div>';
+    preencherAvataresContatos(box);
     // Delegação preserva ações após cada atualização em tempo real e
     // evita montar código JavaScript a partir de IDs de documentos.
     box.onclick = evento => {
@@ -423,7 +478,7 @@
     const titulo = conversaTitulo(conversa);
     const presenca = statusConversa(conversa);
     if (el("chatTitulo")) el("chatTitulo").textContent = titulo;
-    if (el("chatAvatar")) el("chatAvatar").textContent = iniciais(titulo);
+    aplicarAvatar(el("chatAvatar"), avatarDoContato(conversa), iniciais(titulo));
     if (el("chatSubtitulo")) el("chatSubtitulo").innerHTML = `<span class="integro-presenca-dot ${String(presenca.status || "OFFLINE").toLowerCase()}"></span>${esc(presenca.rotulo)}`;
   }
 
@@ -453,6 +508,7 @@
         }, erro => console.warn("Presença do chat indisponível:", erro.message));
       }
       renderUsuarios();
+      if (estado.conversaAtual) atualizarCabecalho(estado.conversas.find(c => c.id === estado.conversaAtual));
       if(estado.conversaAtual && !estado.unsubMensagens) await selecionar(estado.conversaAtual);
     } catch (erro) {
       if (el("chatStatus")) el("chatStatus").textContent = erro.message || "Falha ao iniciar chat.";
@@ -547,7 +603,8 @@
     if (!modal) return;
     estado.modalGrupoAberto = true;
     modal.hidden = false;
-    modal.innerHTML = `<div class="integro-chat-group-backdrop" onclick="IntegroChatUI.fecharModalGrupo()"></div><section class="integro-chat-group-card" role="dialog" aria-modal="true" aria-label="Criar grupo"><header><div><h3>Novo grupo</h3><p>Escolha os participantes e o tipo de histórico.</p></div><button type="button" class="icon-btn" onclick="IntegroChatUI.fecharModalGrupo()"><span class="material-symbols-rounded">close</span></button></header><label class="integro-chat-group-name"><span>Nome do grupo</span><input id="chatGrupoNome" maxlength="80" placeholder="Ex.: Financeiro e operação"></label><fieldset class="integro-chat-history"><legend>Histórico das mensagens</legend><label><input type="radio" name="chatGrupoHistorico" value="COMUM" checked><span><strong>Comum</strong><small>As mensagens permanecem disponíveis.</small></span></label><label><input type="radio" name="chatGrupoHistorico" value="TEMPORARIO"><span><strong>Temporário</strong><small>As mensagens expiram após 24 horas.</small></span></label></fieldset><div class="integro-chat-group-participants"><strong>Participantes</strong>${contatosOrdenados().map(usuario => `<label><input type="checkbox" value="${esc(uidUsuario(usuario))}"><span class="integro-chat-avatar mini">${esc(iniciais(nomeUsuario(usuario)))}</span><span><b>${esc(nomeUsuario(usuario))}</b><small>${esc(usuario.cargoNome || usuario.cargo || usuario.tipoUsuario || "Usuário")}</small></span></label>`).join("") || '<div class="empty">Nenhum contato autorizado disponível.</div>'}</div><footer><button class="ghost-btn" type="button" onclick="IntegroChatUI.fecharModalGrupo()">Cancelar</button><button id="chatGrupoCriar" class="primary-btn" type="button" onclick="IntegroChatUI.criarGrupo()"><span class="material-symbols-rounded">group_add</span>Criar grupo</button></footer></section>`;
+    modal.innerHTML = `<div class="integro-chat-group-backdrop" onclick="IntegroChatUI.fecharModalGrupo()"></div><section class="integro-chat-group-card" role="dialog" aria-modal="true" aria-label="Criar grupo"><header><div><h3>Novo grupo</h3><p>Escolha os participantes e o tipo de histórico.</p></div><button type="button" class="icon-btn" onclick="IntegroChatUI.fecharModalGrupo()"><span class="material-symbols-rounded">close</span></button></header><label class="integro-chat-group-name"><span>Nome do grupo</span><input id="chatGrupoNome" maxlength="80" placeholder="Ex.: Financeiro e operação"></label><fieldset class="integro-chat-history"><legend>Histórico das mensagens</legend><label><input type="radio" name="chatGrupoHistorico" value="COMUM" checked><span><strong>Comum</strong><small>As mensagens permanecem disponíveis.</small></span></label><label><input type="radio" name="chatGrupoHistorico" value="TEMPORARIO"><span><strong>Temporário</strong><small>As mensagens expiram após 24 horas.</small></span></label></fieldset><div class="integro-chat-group-participants"><strong>Participantes</strong>${contatosOrdenados().map(usuario => `<label><input type="checkbox" value="${esc(uidUsuario(usuario))}"><span class="integro-chat-avatar mini" data-chat-avatar-uid="${esc(uidUsuario(usuario))}">${esc(iniciais(nomeUsuario(usuario)))}</span><span><b>${esc(nomeUsuario(usuario))}</b><small>${esc(usuario.cargoNome || usuario.cargo || usuario.tipoUsuario || "Usuário")}</small></span></label>`).join("") || '<div class="empty">Nenhum contato autorizado disponível.</div>'}</div><footer><button class="ghost-btn" type="button" onclick="IntegroChatUI.fecharModalGrupo()">Cancelar</button><button id="chatGrupoCriar" class="primary-btn" type="button" onclick="IntegroChatUI.criarGrupo()"><span class="material-symbols-rounded">group_add</span>Criar grupo</button></footer></section>`;
+    preencherAvataresContatos(modal);
   }
   function fecharModalGrupo() {
     const modal = el("chatGrupoModal");
