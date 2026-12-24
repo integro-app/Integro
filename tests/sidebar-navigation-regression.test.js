@@ -55,7 +55,7 @@ test("grupo abre submenu e item comum navega; renderizações não duplicam list
     document,
     State: { getUsuario: () => user },
     IntegroAcesso: { acessoUsuario: () => ({perfil: "master_local"}), pode: () => true },
-    IntegroMenuCategorias: { alternar: () => { alternancias++; return true; } },
+    IntegroMenuCategorias: { alternar: botao => { if(!botao.classList.contains("integro-sidebar-group-trigger")) return false; alternancias++; return true; } },
     abrirModuloNavegacaoIntegro: () => { navegacoes++; return true; },
     setTimeout() {}
   };

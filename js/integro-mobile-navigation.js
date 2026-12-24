@@ -25,6 +25,7 @@
   let menuScrollDirection = 0;
   let lastVisualViewportHeight = 0;
   let sidebarCycle = 0;
+  let screenWhenMenuOpened = "";
 
   const SELECTORS = {
     trigger: "[data-integro-menu-trigger], .mobile-menu-btn, .hamburger, #btnMenu",
@@ -299,11 +300,14 @@
     }
   }
 
+  function currentScreen() { return document.querySelector("main .screen.active")?.id || ""; }
+
   function openSidebar() {
     if ((!desktopDrawer && !isMobile()) || !shellReady) return;
     const sidebar = primarySidebar();
     if (!sidebar) return;
     const cycle = ++sidebarCycle;
+    screenWhenMenuOpened = currentScreen();
 
     sidebar.classList.remove("collapsed");
     sidebar.classList.add("show");
@@ -360,7 +364,7 @@
   function isOnlySubmenuToggle(item) {
     if (!item) return false;
     if (item.classList.contains("integro-sidebar-group-trigger")) return true;
-    if (item.classList.contains("has-submenu") && !item.dataset.modulo) return true;
+    if (item.classList.contains("has-submenu") && !item.hasAttribute("data-iv-nav-child") && (item.getAttribute("aria-controls") || !item.dataset.modulo)) return true;
     const ariaHasPopup = item.getAttribute("aria-haspopup");
     const onclick = String(item.getAttribute("onclick") || "");
     return Boolean(ariaHasPopup && !/(trocarTela|abrirModulo|navegar|logout|sair)/i.test(onclick));
@@ -592,7 +596,9 @@
     if (menuItem && !isOnlySubmenuToggle(menuItem) && !/sair|logout/i.test(menuItem.textContent || "")) {
       const cycle = sidebarCycle;
       window.setTimeout(() => {
-        if (cycle === sidebarCycle) closeSidebar({ restoreFocus: false });
+        // A categoria pode ter sido montada pelo próprio clique. Nunca
+        // tratar o botão do grupo como destino durante essa atualização.
+        if (cycle === sidebarCycle && !isOnlySubmenuToggle(menuItem) && !event.defaultPrevented) closeSidebar({ restoreFocus: false });
       }, 80);
     }
   }, true);
@@ -601,7 +607,12 @@
   // submenu ou atalho legado abriu a tela sem passar pelo clique padrão.
   document.addEventListener("integro-tela-alterada", (event) => {
     if (body.dataset.integroPage !== "master-local" || !isMobile() || !shellReady || !event.detail?.tela) return;
-    if (menuIsOpen() || body.classList.contains("integro-mobile-locked")) closeSidebar({ restoreFocus: false });
+    // Reemissões da mesma tela (renderização/permissões) não são navegação.
+    // Filhos da categoria fecham pelo clique e a mudança real de tela
+    // também fecha o menu; abrir/recolher um grupo sozinho não fecha.
+    const activeScreen = currentScreen();
+    if (activeScreen && activeScreen !== screenWhenMenuOpened &&
+        (menuIsOpen() || body.classList.contains("integro-mobile-locked"))) closeSidebar({ restoreFocus: false });
   });
 
   window.addEventListener("popstate", () => {

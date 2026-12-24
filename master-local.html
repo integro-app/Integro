@@ -2655,7 +2655,7 @@ body.integro-data-refreshing .section-card{
 <link rel="stylesheet" href="css/caixa-date-ui.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/caixas-supervisao.css?v=20261122-caixas-admin-mobile-hierarchy-v3">
 <link rel="stylesheet" href="css/integro-visual.css?v=20261112-m22-correcoes-v1&submenu=20261213-desktop-v1&menu-padrao=20261222">
-<script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2&separacao=20261213-caixa-v1&cargos=20261214-menu1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&estrutura=20261224"></script>
+<script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2&separacao=20261213-caixa-v1&cargos=20261214-menu1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&estrutura=20261224&grupos=2"></script>
 <link rel="stylesheet" href="css/integro-palette.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/integro-logo.css?v=20261101-ui-october-safe2">
 <style id="integro-venda-avancada">
@@ -24433,10 +24433,11 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     ESTADO.montado = true;
 
     menu.addEventListener("click", evento => {
+      if(window.matchMedia('(max-width: 980px)').matches && window.IntegroMobileNavigation?.isReady?.()) return;
       const item = evento.target.closest(".menu-item");
-      if(!item || item.dataset.modulo === "sair") return;
+      if(!item || item.dataset.modulo === "sair" || item.classList.contains("integro-sidebar-group-trigger")) return;
       window.setTimeout(() => {
-        if(typeof window.toggleSidebar === "function") window.toggleSidebar(false);
+        if(!evento.defaultPrevented && !item.classList.contains("integro-sidebar-group-trigger") && typeof window.toggleSidebar === "function") window.toggleSidebar(false);
       },90);
     },true);
   }
@@ -25942,10 +25943,10 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/captador-unificado.js?v=20260803-migracao2&payload=20261224"></script>
   <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2"></script>
   <script src="js/minha-conta.js?v=20261105-perfil-seguro-v1&session30=20261216&avatar=20261224"></script>
-  <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124&separacao=20261213-caixa-v1&cargos=20261214-menu1&cxsupervisor=20261216-1&integracao=20261216-1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&captacao=20261224"></script>
+  <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124&separacao=20261213-caixa-v1&cargos=20261214-menu1&cxsupervisor=20261216-1&integracao=20261216-1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&captacao=20261224&grupos=2"></script>
   <script src="js/usuarios-permissoes-config.js?v=20261104-permissoes-escopo-v1"></script>
   <script src="js/integro-connectivity-guard.js?v=20261101-ui-october-safe2"></script>
-  <script src="js/integro-mobile-navigation.js?v=20260818-v272-perf1&build=20261101-ui-october-safe2&scroll=20261107-directional1&desktop=20261123-padrao2&notificacoes=20261126-topo&seller=20261126-rolagem&rail=20261221-estavel1&integracao=20261216-1&titulos=20261222&fechar=20261224"></script>
+  <script src="js/integro-mobile-navigation.js?v=20260818-v272-perf1&build=20261101-ui-october-safe2&scroll=20261107-directional1&desktop=20261123-padrao2&notificacoes=20261126-topo&seller=20261126-rolagem&rail=20261221-estavel1&integracao=20261216-1&titulos=20261222&fechar=20261224&grupos=2"></script>
   <script src="js/vendedor-operacao.js?v=20261107-vendedor-icone-send2&fix=20261126-baixas-mobile&transferencia=20261222"></script>
   <script src="js/services/seller-box-dashboard.js?v=20261101-ui-october-safe2"></script>
   <script src="js/vendedor-unificado.js?v=20261120-m06-global-header-fix5&fix=20261126-baixas-mobile&parcelas=20261213-pos-venda&ux=20261213-operacao1&buscaclientes=20261214&posvenda=20261221&baixa-transferida=20261221&caixa-sessao=20261222&dashboard-compacto=20261222&menu-vendedor=20261222"></script>
