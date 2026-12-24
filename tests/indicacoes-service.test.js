@@ -532,3 +532,21 @@ test("v24.6 reparo de notificacao resolve vendedor canonico e nao notifica usuar
   assert.ok(notificacao);
   assert.equal(notificacao.destinatarioAuthUid, "auth_gustavo");
 });
+
+test("payload legado do Captador preserva nome telefone origem e vínculo da indicação",async()=>{
+ const db=criarDbIndicacoes();
+ const resultado=await svc.criarIndicacao({db,usuario:master(),dados:{clientePlataformaId:"tenant_1",nome:"Lead fictício",telefonePrincipal:"11990009999",origemIndicacao:"CAMPANHA"}});
+ const cliente=db.dados.get("clientes_operacionais/"+resultado.clienteOperacionalId);
+ const indicacao=db.dados.get("indicacoes/"+resultado.id);
+ assert.equal(cliente.nome,"Lead fictício");
+ assert.equal(cliente.telefonePrincipal,"11990009999");
+ assert.equal(indicacao.nomeClienteSnapshot,"Lead fictício");
+ assert.equal(indicacao.telefonePrincipal,"11990009999");
+ assert.equal(indicacao.origemIndicacao,"CAMPANHA");
+ assert.equal(indicacao.indicadoPorId,"master_1");
+});
+test("lead vazio é recusado antes de gravar cliente ou indicação",async()=>{
+ const db=criarDbIndicacoes();
+ await assert.rejects(svc.criarIndicacao({db,usuario:master(),dados:{nome:"",telefonePrincipal:""}}),/Informe nome e telefone ou documento/);
+ assert.equal(db.dados.size,0);
+});
