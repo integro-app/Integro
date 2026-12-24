@@ -56,3 +56,68 @@
  html body[data-integro-page] .integro-chat-unified.conversa-aberta :is(#chatAnexar,#chatEnviar){display:inline-flex!important;visibility:visible!important;opacity:1!important;align-items:center!important;justify-content:center!important;flex-shrink:0!important}
  html body[data-integro-page] .integro-chat-unified.conversa-aberta .integro-chat-mensagens{flex:1 1 auto!important;min-height:0!important}
 }
+
+/* A superfície do painel usava transform:translate(0), criando um bloco
+   de contenção para position:fixed. O chat ficava 58px abaixo do viewport,
+   deixando o compositor fora da área visível. Somente o host ativo do chat
+   perde essa transformação; as outras telas mantêm suas transições. */
+@media(max-width:760px){
+ html body[data-integro-page] :is(#chatInterno.active,#chat.active,#chatInterno[style*="display: block"],#chat[style*="display: block"],#chatAuditorPanel[style*="display: block"],#telaChatCaptador[style*="display: block"]) :is(.section-card,.panel,.card,#integroChatRoot):has(.integro-chat-unified){
+   transform:none!important;filter:none!important;perspective:none!important;contain:none!important;will-change:auto!important;
+ }
+ html body[data-integro-page] :is(#chatInterno.active,#chat.active,#chatInterno[style*="display: block"],#chat[style*="display: block"],#chatAuditorPanel[style*="display: block"],#telaChatCaptador[style*="display: block"]) .integro-chat-unified{
+   box-sizing:border-box!important;width:100vw!important;max-width:none!important;
+ }
+ html body[data-integro-page] .integro-chat-unified.conversa-aberta{
+   z-index:12000!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-head{
+   background:linear-gradient(115deg,#071a33,#112c4c)!important;
+   color:#fff!important;min-height:66px!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-head h2{
+   color:#fff!important;font-size:19px!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-head-actions button{
+   background:#ffffff16!important;color:#fff!important;border:1px solid #ffffff38!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-conversas{gap:0}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-conversa{
+   min-height:68px;padding:10px 8px!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-conversa-topo{justify-content:space-between;min-width:0}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-conversa-topo strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-preview{
+   display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-head{
+   background:linear-gradient(115deg,#071a33,#112c4c)!important;color:#fff!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-head :is(h3,p,.integro-chat-back){color:#fff!important}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-mensagens{
+   flex:1 1 0!important;min-height:0!important;gap:6px!important;padding:12px 10px!important;
+   background-color:#edf2f6!important;background-image:radial-gradient(#16385b0c 1px,transparent 1px)!important;background-size:18px 18px!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-msg{
+   align-self:flex-start;width:fit-content;max-width:86%!important;min-width:0;
+   padding:8px 11px!important;box-shadow:0 1px 3px #10233d12!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-msg.mine{align-self:flex-end;background:#fff0dc!important;border-color:#f5d3ab!important}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-msg-meta{gap:5px;margin-bottom:3px}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-msg-meta :is(strong,small){font-size:11px}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-msg p{font-size:14px;line-height:1.42;margin:0}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-msg time{font-size:10px;margin-top:3px;font-weight:500}
+ html body[data-integro-page] .integro-chat-unified.conversa-aberta .integro-chat-form{
+   box-sizing:border-box!important;flex:0 0 auto!important;
+   width:100%!important;max-width:100%!important;align-items:flex-end!important;
+   padding:8px 8px calc(8px + env(safe-area-inset-bottom))!important;gap:4px!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-form textarea{
+   border:1px solid #dbe4ef!important;background:#f4f6f9!important;
+   border-radius:22px!important;min-height:44px!important;padding:11px 12px!important;line-height:20px!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-form :is(.integro-chat-composer-action,.integro-chat-send){flex:0 0 40px!important;width:40px!important;height:44px!important}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-send{
+   background:#ff8a00!important;color:#fff!important;border-radius:50%!important;height:44px!important;flex-basis:44px!important;width:44px!important;
+ }
+}

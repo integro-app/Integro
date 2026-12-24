@@ -20,9 +20,8 @@
     previous.trigger?.setAttribute("aria-expanded","false");if(restoreFocus&&previous.trigger?.isConnected)previous.trigger.focus();
   }
   function title(config){const scope=config.sources[0].closest('.screen,[data-cfe-view],.panel,.section-card');return text(scope?.querySelector("h2,h3"))||"Consulta";}
-  function preset(button,layer){
+  function periodRange(button){
     const kind=normal(button.dataset.periodShortcut||button.dataset.periodoAtalho||button.dataset.range||text(button));
-    const dates=[...layer.querySelectorAll('input[type=date]')];if(dates.length<2)return false;
     const iso=date=>date.toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});const now=new Date();let start=iso(now),end=start;
     if(/ontem|yesterday/.test(kind)){now.setDate(now.getDate()-1);start=end=iso(now);}
     else if(/amanha|tomorrow/.test(kind)){now.setDate(now.getDate()+1);start=end=iso(now);}
@@ -30,13 +29,29 @@
     else if(/nextmonth|proximo mes/.test(kind)){const next=new Date(now.getFullYear(),now.getMonth()+1,1,12);start=iso(next);end=iso(new Date(now.getFullYear(),now.getMonth()+2,0,12));}
     else if(/mes|month/.test(kind)){const parts=start.split("-");start=parts[0]+"-"+parts[1]+"-01";}
     else if(!/hoje|today/.test(kind))return false;
-    dates[0].value=start;dates[1].value=end;return true;
+    return {start,end};
+  }
+  function refreshPeriodSelection(layer){
+    const dates=[...layer.querySelectorAll('input[type=date]')];let found=false;
+    if(dates.length<2)return;
+    layer.querySelectorAll('.dashboard-period-shortcut').forEach(button=>{
+      const range=periodRange(button);
+      const selected=!found&&!!range&&range.start===dates[0].value&&range.end===dates[1].value;
+      button.setAttribute('aria-pressed',String(selected));if(selected)found=true;
+    });
+  }
+  function preset(button,layer){
+    const dates=[...layer.querySelectorAll('input[type=date]')],range=periodRange(button);
+    if(dates.length<2||!range)return false;
+    dates[0].value=range.start;dates[1].value=range.end;refreshPeriodSelection(layer);return true;
   }
   function open(config,trigger=config.trigger){
     if(!config.sources.every(source=>source.isConnected))return;close(false);
     const layer=document.createElement("div");layer.id="integroFilterDrawer";layer.className="ig-filter-layer";
     layer.innerHTML='<div class="ig-filter-backdrop" data-ig-filter-cancel></div><aside class="ig-filter-side" role="dialog" aria-modal="true" aria-labelledby="igFilterTitle"><header class="ig-filter-head"><div><small>REFINAR CONSULTA</small><h2 id="igFilterTitle"></h2></div><button type="button" class="ghost-btn ig-filter-close" data-ig-filter-cancel aria-label="Fechar filtros">×</button></header><div class="ig-filter-body"></div><p class="ig-filter-error" role="alert" hidden></p><footer class="ig-filter-footer"><button class="ghost-btn" type="button" data-ig-filter-cancel>Cancelar</button><button class="primary-btn" type="button" data-ig-filter-apply>Aplicar filtros</button></footer></aside>';
-    layer.querySelector("h2").textContent="Filtros · "+title(config);
+    const dashboard=config.sources.some(source=>source.id==="dashboardPeriodoPopover");
+    if(dashboard)layer.classList.add("ig-filter-dashboard");
+    layer.querySelector("h2").textContent=dashboard?"Período do dashboard":"Filtros · "+title(config);
     const body=layer.querySelector(".ig-filter-body"),pairs=[];
     for(const source of config.sources){
       if(config.sources.some(s=>s.matches('.cfe-compact-filters'))&&(source.matches('.cfe-premium-filter-panel')||source.querySelector('#cfePremiumSearch')))continue;
@@ -50,7 +65,7 @@
         if(el.hasAttribute("name"))el.setAttribute("name","ig-draft-"+el.getAttribute("name"));
       });
       originalFields.forEach((original,index)=>{const draft=copyFields[index];if(!draft)return;write(draft,read(original));if(config.search?.original===original)draft.value=config.search.input.value;pairs.push({original,draft,key:fieldKey(original),initial:read(original)});
-        if(!draft.closest("label")){const label=document.createElement("label");label.className="ig-filter-field";const caption=original.getAttribute("aria-label")||original.placeholder||text(original.options?.[0])||original.id||"Critério";label.append(document.createTextNode(caption));draft.replaceWith(label);label.append(draft);}
+        if(!draft.closest("label")&&!(draft.id&&clone.querySelector('label[for="'+CSS.escape(draft.id)+'"]'))){const label=document.createElement("label");label.className="ig-filter-field";const caption=original.getAttribute("aria-label")||original.placeholder||text(original.options?.[0])||original.id||"Critério";label.append(document.createTextNode(caption));draft.replaceWith(label);label.append(draft);}
       });
       const originalButtons=[...source.querySelectorAll("button,[role=button]")],copyButtons=[...clone.querySelectorAll("button,[role=button]")];
       copyButtons.forEach((button,index)=>{
@@ -63,12 +78,26 @@
           if(original){current.actions.set(source,original);clone.querySelectorAll("button,[role=button]").forEach(b=>b.classList.toggle("active",b===button));}
         };
       });
+      if(dashboard&&source.id==="dashboardPeriodoPopover"){
+        clone.removeAttribute("role");clone.removeAttribute("aria-label");
+        clone.querySelector(".dashboard-period-popover-head")?.remove();
+        clone.querySelector(".dashboard-period-actions")?.remove();
+        const shortcuts=clone.querySelector(".dashboard-period-shortcuts");
+        if(shortcuts){shortcuts.setAttribute("role","group");shortcuts.setAttribute("aria-label","Períodos rápidos");}
+        const caption=document.createElement("h3");caption.className="ig-dashboard-period-heading";caption.textContent="Escolha o período";clone.prepend(caption);
+        const fields=clone.querySelector(".dashboard-period-fields");
+        if(fields){const heading=document.createElement("h3");heading.className="ig-dashboard-period-heading";heading.textContent="Intervalo personalizado";fields.before(heading);}
+      }
       clone.querySelectorAll("summary").forEach(el=>el.remove());body.append(clone);
     }
     current={config,trigger,layer,pairs,actions:new Map(),overflow:document.body.style.overflow};document.body.style.overflow="hidden";document.body.append(layer);
     trigger?.setAttribute("aria-expanded","true");layer.querySelectorAll("[data-ig-filter-cancel]").forEach(button=>button.onclick=()=>close());layer.querySelector("[data-ig-filter-apply]").onclick=apply;
     layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,[tabindex]')].filter(el=>!el.disabled&&visible(el));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
-    (layer.querySelector(controls)||layer.querySelector("[data-ig-filter-cancel]"))?.focus();
+    if(dashboard){
+      refreshPeriodSelection(layer);
+      ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
+      layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
+    }else (layer.querySelector(controls)||layer.querySelector("[data-ig-filter-cancel]"))?.focus();
   }
   async function apply(){
     if(!current||applying)return;const session=current,config=session.config;

@@ -140,3 +140,13 @@ test("Dashboard mantém o último saldo na mesma sessão enquanto atualiza e lim
   card.hidden=true;context.update();
   assert.equal(saldo.textContent,"—","card não autorizado não retém o valor");
 });
+
+// A versão mobile não pode reintroduzir as duas colunas nem o logotipo no cabeçalho.
+test("dashboard do master local: cabeçalho de ponta a ponta e cards em uma coluna",()=>{
+  const src=require("node:fs").readFileSync(require("node:path").join(__dirname,"../css/dashboard-master-local.css"),"utf8");
+  const mobile=src.slice(src.indexOf("@media (max-width: 760px)"));
+  assert.match(mobile,/\.dashboard-page-title \{[\s\S]*?justify-self: center;[\s\S]*?width: 100vw !important/);
+  assert.match(mobile,/\.dashboard-heading-wordmark \{\s*display: none !important/);
+  assert.match(mobile,/#m02AbrirVisaoConsolidada \{\s*display: none !important/);
+  assert.match(mobile,/\.dashboard-kpis-primary \{\s*grid-template-columns: minmax\(0, 1fr\) !important/);
+});

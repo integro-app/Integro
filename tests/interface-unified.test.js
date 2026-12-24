@@ -400,3 +400,15 @@ test("indicadores não regravam as mesmas classes e acompanham alterações de v
   assert.ok(classes.has("integro-tone-negative"), "mudança de conteúdo atualiza o tom");
   assert.ok(!classes.has("integro-tone-positive"));
 });
+
+test("gaveta de período usa rótulos reais, destaca atalho e não duplica cabeçalho",()=>{
+  const drawer=read("js/integro-filter-drawer.js");
+  const drawerCSS=read("css/integro-filter-drawer.css");
+  assert.match(drawer,/draft\.closest\("label"\).*clone\.querySelector\('label\[for="/);
+  assert.match(drawer,/clone\.querySelector\("\.dashboard-period-popover-head"\)\?\.remove\(\)/);
+  assert.match(drawer,/clone\.querySelector\("\.dashboard-period-actions"\)\?\.remove\(\)/);
+  assert.match(drawer,/button\.setAttribute\('aria-pressed',String\(selected\)\)/);
+  assert.match(drawer,/layer\.querySelector\("\.ig-filter-close"\)\?\.focus\(\{preventScroll:true\}\)/);
+  assert.match(drawerCSS,/\.ig-filter-dashboard \.ig-filter-body \{\s*overflow-x: hidden/);
+  assert.match(drawerCSS,/\.dashboard-period-shortcut\[aria-pressed="true"\]/);
+});

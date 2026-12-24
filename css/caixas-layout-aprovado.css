@@ -366,9 +366,9 @@
    padding:0 0 22px!important;margin-left:0!important;width:100%!important
  }
  html body:has(#caixas.screen.active) .mobile-menu-btn{
-   position:fixed!important;top:14px!important;left:12px!important;
+   position:fixed!important;top:11px!important;left:12px!important;
    background:#ffffff25!important;color:#fff!important;border:1px solid #ffffff20!important;
-   box-shadow:none!important;z-index:10001!important;width:52px!important;height:52px!important
+   box-shadow:none!important;z-index:10001!important;width:44px!important;height:44px!important
  }
  #caixas.screen.active{padding:0!important;margin:0!important}
  #caixas.screen.active>.section-card.caixas-master-firebase{
@@ -377,24 +377,25 @@
    overflow:visible!important
  }
  #caixas [data-caixas-supervisao] .cx-approved-head{
-   position:relative;display:flex!important;min-height:92px!important;align-items:center!important;
-   padding:10px 16px 10px 74px!important;margin:0 -14px 15px!important;
+   position:relative;display:flex!important;min-height:66px!important;align-items:center!important;justify-content:center!important;
+   box-sizing:border-box;width:100vw!important;max-width:none!important;
+   padding:0 max(64px,calc(56px + env(safe-area-inset-left)),calc(56px + env(safe-area-inset-right)))!important;margin:0 calc((100% - 100vw)/2) 15px!important;
    background:linear-gradient(115deg,#071a33,#112c4c)!important;overflow:hidden;
  }
  #caixas [data-caixas-supervisao] .cx-approved-head::after{
-   content:"";position:absolute;right:0;top:0;bottom:0;width:56px;
+   content:"";position:absolute;right:0;top:0;bottom:0;width:34px;
    background:linear-gradient(140deg,#ff9816,#fb7404);
    clip-path:polygon(100% 0,100% 100%,0 100%)
  }
  #caixas [data-caixas-supervisao] .cx-approved-head .cx-head-brand{
-   position:relative;z-index:1;gap:11px;display:flex!important;flex-wrap:nowrap
+   position:relative;z-index:1;gap:0;display:flex!important;flex-wrap:nowrap;justify-content:center;min-width:0
  }
  #caixas [data-caixas-supervisao] .cx-brand-wordmark{
-   display:block!important;font-size:clamp(18px,4.6vw,24px)
+   display:none!important
  }
- #caixas [data-caixas-supervisao] .cx-brand-divider{display:block;height:29px}
+ #caixas [data-caixas-supervisao] .cx-brand-divider{display:none!important}
  #caixas [data-caixas-supervisao] .cx-approved-head h2{
-   font-size:clamp(21px,5.5vw,27px)!important;color:#fff!important;white-space:nowrap
+   font-size:clamp(18px,5.4vw,22px)!important;color:#fff!important;white-space:normal;text-align:center
  }
  #caixas [data-caixas-supervisao] .cx-query-row{
    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;margin-bottom:13px!important
@@ -473,7 +474,7 @@
 }
 @media(max-width:360px){
  #caixas [data-caixas-supervisao] .cx-approved-head{
-   padding-left:70px!important;padding-right:10px!important
+   padding-inline:64px!important
  }
  #caixas [data-caixas-supervisao] .cx-brand-wordmark{font-size:18px!important}
  #caixas [data-caixas-supervisao] .cx-approved-head h2{font-size:20px!important}
@@ -521,14 +522,14 @@
   #caixas [data-caixas-supervisao] .cx-approved-head{
     box-sizing:border-box!important;
     height:66px!important;min-height:66px!important;max-height:66px!important;
-    padding:8px 12px!important;margin:0 -14px 12px!important;
+    padding:0 max(64px,calc(56px + env(safe-area-inset-left)),calc(56px + env(safe-area-inset-right)))!important;margin:0 calc((100% - 100vw)/2) 12px!important;
     align-items:center!important
   }
-  #caixas [data-caixas-supervisao] .cx-approved-head::after{width:37px!important}
+  #caixas [data-caixas-supervisao] .cx-approved-head::after{width:34px!important}
   #caixas [data-caixas-supervisao] .cx-approved-head .cx-head-brand{
-    box-sizing:border-box;min-width:0;max-width:calc(100% - 61px);
-    margin-left:62px!important;gap:8px!important;
-    align-items:center!important;justify-content:flex-start!important
+    box-sizing:border-box;min-width:0;max-width:100%;
+    margin-left:0!important;gap:0!important;
+    align-items:center!important;justify-content:center!important
   }
   #caixas [data-caixas-supervisao] .cx-brand-wordmark{
     font-size:17px!important;font-weight:900!important;letter-spacing:-.06em!important;
@@ -650,7 +651,7 @@
   #caixas [data-caixas-supervisao] .cx-brand-wordmark{font-size:15px!important}
   #caixas [data-caixas-supervisao] .cx-approved-head h2{font-size:19px!important}
   #caixas [data-caixas-supervisao] .cx-approved-head .cx-head-brand{
-    margin-left:58px!important;gap:6px!important
+    margin-left:0!important;gap:0!important
   }
   #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-avatar{display:none!important}
   #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-status{max-width:82px!important;font-size:8px!important}
@@ -1717,4 +1718,72 @@
   #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-title-row>.cx-team-status-note{
     padding:4px 5px!important;font-size:8px!important
   }
+}
+
+/* Caixas mobile: densidade própria para leitura rápida por equipe.
+   Mantém os sete indicadores, comparativos iniciais, estado e acesso à jornada.
+   O espaçamento de desktop permanece intocado. */
+@media(max-width:760px){
+ #caixas [data-caixas-supervisao] .cx-approved-team{
+   padding:9px 10px!important;border-radius:14px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top{
+   gap:3px 6px!important;margin-bottom:7px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-head-meta{
+   display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+   gap:3px 8px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-head-meta-item{
+   white-space:normal!important;min-width:0;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-head-meta-item>span:last-child{
+   gap:2px 4px;flex-wrap:wrap;overflow-wrap:anywhere;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-head-meta-item.cx-team-sync{grid-column:1/-1}
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top>.cx-team-detail-action{
+   min-height:40px!important;padding:6px 9px!important;margin:0!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team :is(.cx-approved-metrics,.cx-approved-balances,.cx-approved-movements){
+   gap:6px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-balance{
+   grid-template-columns:20px minmax(0,1fr)!important;
+   grid-template-rows:20px auto auto!important;
+   align-content:start!important;min-height:82px!important;padding:8px!important;
+   gap:3px 5px!important;border-radius:10px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-balance .cx-approved-icon{
+   width:20px!important;height:20px!important;flex-basis:20px!important;font-size:15px!important;border-radius:6px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-balance .cx-approved-value>small{
+   font-size:11px!important;white-space:normal!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-balance .cx-approved-value>strong{
+   font-size:clamp(16px,4.2vw,20px)!important;white-space:normal!important;overflow-wrap:anywhere;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-balance :is(.cx-balance-breakdown,.cx-sales-breakdown){
+   padding-top:4px!important;margin:0!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-sales-total .cx-sales-breakdown>div{
+   display:flex!important;flex-wrap:wrap;align-items:baseline;gap:3px 5px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-movements .cx-approved-metric{
+   grid-template-columns:20px minmax(0,1fr)!important;
+   grid-template-rows:20px auto!important;
+   align-content:center!important;min-height:52px!important;
+   padding:6px 8px!important;gap:2px 5px!important;border-radius:10px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-movements .cx-approved-icon{
+   width:20px!important;height:20px!important;font-size:15px!important;border-radius:6px!important;
+ }
+ #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-movements .cx-approved-value strong{
+   font-size:clamp(12px,3.6vw,15px)!important;white-space:normal!important;overflow-wrap:anywhere;
+ }
+}
+@media(max-width:760px){
+ #caixas [data-caixas-supervisao] .cx-approved-head{
+   position:relative!important;left:50%!important;transform:translateX(-50%)!important;
+   margin:0 0 12px!important;
+ }
 }

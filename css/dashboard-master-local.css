@@ -219,10 +219,15 @@ html[data-perfil-integro="master_local"] #dashboard .dashboard-empty-state {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 9px;
+    justify-content: center;
+    justify-self: center;
+    box-sizing: border-box;
+    width: 100vw !important;
+    max-width: none !important;
+    gap: 0;
     min-height: 66px;
-    margin-inline: calc(-1 * var(--it-mobile-gutter));
-    padding: 0 34px 0 max(72px, calc(62px + env(safe-area-inset-left)));
+    margin-inline: 0;
+    padding: 0 max(64px, calc(56px + env(safe-area-inset-left)), calc(56px + env(safe-area-inset-right)));
     background: linear-gradient(115deg, var(--it-navy-900), var(--it-navy-800));
   }
 
@@ -236,21 +241,12 @@ html[data-perfil-integro="master_local"] #dashboard .dashboard-empty-state {
   }
 
   html[data-perfil-integro="master_local"] #dashboard .dashboard-heading-wordmark {
-    display: block;
-    flex: 0 0 auto;
-    padding-inline-end: 9px;
-    border-inline-end: 1px solid #ffffff70;
-    color: var(--it-white);
-    font: 900 17px/1.28 var(--it-font);
-    letter-spacing: -.055em;
-  }
-
-  html[data-perfil-integro="master_local"] #dashboard .dashboard-heading-wordmark b {
-    color: var(--it-orange-400);
+    display: none !important;
   }
 
   html[data-perfil-integro="master_local"] #dashboard .dashboard-page-title h2 {
     color: var(--it-white) !important;
+    text-align: center !important;
     font-size: clamp(18px, 5.4vw, 22px) !important;
   }
 
@@ -260,8 +256,7 @@ html[data-perfil-integro="master_local"] #dashboard .dashboard-empty-state {
   }
 
   html[data-perfil-integro="master_local"] #dashboard #m02AbrirVisaoConsolidada {
-    padding-inline: 9px;
-    font-size: 11px;
+    display: none !important;
   }
 
   html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard.screen.active #dashboardPeriodoToolbar:not([hidden]) {
@@ -271,15 +266,17 @@ html[data-perfil-integro="master_local"] #dashboard .dashboard-empty-state {
 
   html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard.screen.active #dashboardPeriodoToolbar:not([hidden]) .dashboard-period-trigger {
     display: grid !important;
+    width: 100% !important;
   }
 
   html[data-perfil-integro="master_local"] #dashboard .dashboard-kpis-primary {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   html[data-perfil-integro="master_local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card] {
-    min-height: 111px !important;
-    padding: 12px 10px 33px !important;
+    min-height: 0 !important;
+    grid-column: 1 / -1 !important;
+    padding: 14px 16px 30px !important;
     border-radius: var(--it-radius-md) !important;
   }
 
@@ -296,8 +293,8 @@ html[data-perfil-integro="master_local"] #dashboard .dashboard-empty-state {
   }
 
   html[data-perfil-integro="master_local"] #dashboard .dashboard-kpis-primary .kpi-label {
-    min-height: 24px;
-    padding-inline-end: 28px;
+    min-height: 16px;
+    padding-inline-end: 32px;
     font-size: 11px !important;
   }
 
