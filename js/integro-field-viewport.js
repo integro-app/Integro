@@ -100,6 +100,14 @@
   document.addEventListener("focusin", afterFocus);
   document.addEventListener("focusout", afterFocus);
   viewport.addEventListener("resize", schedule, { passive: true });
+  // A abertura do teclado também pode deslocar a área visível (sem alterar
+  // sua altura). Sincronizar apenas o cadastro operacional com esse pan.
+  viewport.addEventListener("scroll", () => {
+    if (root.hasAttribute("data-integro-keyboard-open")
+      && document.activeElement?.closest?.("#adicionarCliente.active")) {
+      root.style.setProperty("--integro-keyboard-top", viewport.offsetTop + "px");
+    }
+  }, { passive: true });
   window.addEventListener("resize", schedule, { passive: true });
   window.addEventListener("pageshow", schedule);
   schedule();
