@@ -6,6 +6,9 @@ on:
       - "scripts/infra-backup-rehearsal.cjs"
       - "scripts/verify-hosting-release.mjs"
       - "tests/infra-release.test.mjs"
+      - "scripts/firestore-backup-preflight.mjs"
+      - "tests/firestore-backup-preflight.test.mjs"
+      - "docs/INFRA_OPERACIONAL_PILOTO.md"
       - "js/app.js"
       - ".github/workflows/firebase-hosting-merge.yml"
       - ".github/workflows/firebase-manual-deploy.yml"
@@ -32,5 +35,5 @@ jobs:
           java-version: "21"
       - run: npm ci
       - run: npm --prefix functions ci
-      - run: node --test tests/infra-release.test.mjs
+      - run: node --test tests/infra-release.test.mjs tests/firestore-backup-preflight.test.mjs
       - run: node scripts/infra-backup-rehearsal.cjs
