@@ -732,7 +732,7 @@ test("Cartões de caixas no mobile permitem seleção individual e abrem o docum
     cash:v=>String(v),num:v=>Number(v)||0,
     upper:v=>String(v??"").toUpperCase(),podeGerir:()=>false,
     dateTime:()=>"—",estrutura:{caixasChecked:true,caixasIds:new Set()},
-    ui:{selected:new Set(),selectedBoxes:new Set(["cx-001"]),expandedTeams:new Set()}
+    ui:{selected:new Set(),selectedBoxes:new Set(["cx-001"]),expandedTeams:new Set(),summaryExpandedTeams:new Set()}
   });
   const cards=functions([{
     row:{id:"equipe-1",nome:"Equipe Norte",ativa:true,vendedores:[{id:"v-1",nome:"Vendedor Um"}]},
@@ -936,7 +936,7 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
     num:v=>Number(v)||0,cash:v=>"T"+v,podeGerir:()=>false,
     dateTime:v=>v ? "24/11/2026, 09:30" : "—",
     estrutura:{caixasChecked:true,caixasIds:new Set(["box-1","box-2","antigo"]),caixasSincronizadosEm:1},
-    ui:{selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set()}
+    ui:{selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set()}
   };
   const renderCards=vm.runInNewContext(source.slice(start,end)+";renderCardsCaixa",context);
   const box={id:"box-1",equipeId:"team-1",status:"ABERTO",dataOperacional:"2026-10-31",vendedorNome:"Vendedor Norte"};
@@ -1049,7 +1049,7 @@ test("Caixa aberto de data anterior usa o mesmo rótulo no desktop e no mobile",
     upper:v=>String(v??"").toUpperCase(),
     num:v=>Number(v)||0,cash:v=>String(v),podeGerir:()=>false,
     dateTime:()=>"—",estrutura:{caixasChecked:true,caixasIds:new Set()},
-    ui:{selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set()}
+    ui:{selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set()}
   };
   const render=vm.runInNewContext(source.slice(begin,end)+";renderCardsCaixa",context);
   const box={id:"cx1",status:"ABERTO",dataOperacional:"2026-10-31",vendedorNome:"Norte"};
@@ -1059,6 +1059,12 @@ test("Caixa aberto de data anterior usa o mesmo rótulo no desktop e no mobile",
   }],()=>true);
   assert.match(htmlCard,/aria-label="Aberto"/);
   assert.doesNotMatch(htmlCard,/PENDENTE DE FECHAMENTO|cx-status-mobile/);
+  assert.match(htmlCard,/data-cx-summary-expanded="false"/);
+  assert.match(htmlCard,/data-cx-summary-toggle="equipe-norte" aria-expanded="false"/);
+  context.ui.summaryExpandedTeams.add("equipe-norte");
+  const expanded=render([{row:{id:"equipe-norte",nome:"Norte",ativa:true,vendedores:[]},latest:box,history:[box],models:[{box,current:100,loans:0,expenses:0}],avisos:[],status:"ABERTO"}],()=>true);
+  assert.match(expanded,/data-cx-summary-expanded="true"/);
+  assert.match(expanded,/Recolher indicadores/);
 });
 
 

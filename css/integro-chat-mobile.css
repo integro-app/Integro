@@ -121,3 +121,61 @@
    background:#ff8a00!important;color:#fff!important;border-radius:50%!important;height:44px!important;flex-basis:44px!important;width:44px!important;
  }
 }
+
+/* Barra global do Chat e identificação da conversa em linhas distintas.
+   A navegação global tem sua própria faixa; o retorno nunca fica sob o menu. */
+.integro-chat-page-head,.integro-chat-list-caption{display:none}
+@media(max-width:760px){
+ html body[data-integro-page] .integro-chat-unified{
+   flex-direction:column!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-page-head{
+   position:relative;display:flex!important;align-items:center;justify-content:center;
+   flex:0 0 66px;min-height:66px;box-sizing:border-box;width:100%;padding:0 64px;
+   background:linear-gradient(115deg,#071a33,#112c4c);color:#fff;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-page-head::after{
+   content:"";position:absolute;inset:0 0 0 auto;width:34px;pointer-events:none;
+   background:#ff8a00;clip-path:polygon(100% 0,100% 100%,0 100%);
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-page-head h2{
+   font-size:clamp(18px,5.4vw,22px)!important;margin:0!important;color:#fff!important;text-align:center!important;
+ }
+ html body[data-integro-page] .integro-chat-unified :is(.integro-chat-list,.integro-chat-thread){
+   height:auto!important;flex:1 1 0!important;min-height:0!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-head{
+   padding:6px 12px!important;min-height:52px!important;background:#fff!important;color:#11233d!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-head h2{display:none!important}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-list-caption{
+   display:block;font-weight:850;font-size:15px;color:#11233d;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-head-actions button{
+   background:#f2f6fa!important;color:#11233d!important;border:1px solid #e2e8f0!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-head{
+   box-sizing:border-box;min-height:58px!important;padding:7px 12px!important;
+   background:#fff!important;color:#11233d!important;gap:8px!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-identidade{flex:1 1 0;min-width:0}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-head h3{color:#11233d!important}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-head p{color:#61748a!important}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-back{
+   display:inline-flex!important;flex:0 0 auto!important;align-items:center;justify-content:center;
+   min-height:44px!important;width:auto!important;height:44px!important;gap:4px;
+   padding:0 9px!important;border:1px solid #dce5ef!important;border-radius:12px!important;
+   background:#f5f8fc!important;color:#173b62!important;font-size:12px!important;font-weight:800;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-back svg{flex-shrink:0}
+}
+@media(max-width:760px){
+ html body[data-integro-page] .integro-chat-unified.conversa-aberta .integro-chat-thread{
+   height:auto!important;max-height:none!important;flex:1 1 0!important;
+ }
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-head .integro-chat-back{color:#173b62!important}
+}
+@media(max-width:760px){
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-head .integro-chat-thread-identidade h3{color:#11233d!important}
+ html body[data-integro-page] .integro-chat-unified .integro-chat-thread-head .integro-chat-thread-identidade p{color:#61748a!important}
+}

@@ -113,11 +113,11 @@
   const filtrosClientesJornada = [
     ['recebidos','Recebidos','green'],['nao-pagos','Não pagos','rose'],['pendentes','Pendentes','amber']
   ];
-  const ui = {context:'',team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',tab:'resumo',records:'todos',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),financeMetricsExpanded:false,history:[],data:null,loading:false,error:'',revision:0,actionBusy:false,actionMessage:'',actionError:false};
+  const ui = {context:'',team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',tab:'resumo',records:'todos',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,history:[],data:null,loading:false,error:'',revision:0,actionBusy:false,actionMessage:'',actionError:false};
   function syncContext() {
     const a = access(), key = [tenant(),a.authUid || user().authUid,a.perfil,(a.equipeIds || []).join(',')].join('|');
     if(key!==ui.context){clientesJornada=null;pararObservacaoCaixas();}
-    if (key !== ui.context) { estrutura={context:key,loaded:false,loading:false,error:'',caixasAttempted:false,caixasLoading:false,caixasChecked:false,caixasError:'',caixasIds:new Set(),equipes:[],usuarios:[]}; Object.assign(ui,{context:key,team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),financeMetricsExpanded:false,history:[],data:null,error:'',loading:false,actionBusy:false,actionMessage:'',actionError:false});ui.revision++;overview.clear();verifiedBoxes.clear();caixasInexistentesServidor.clear();caixasFalhaConferencia.clear(); }
+    if (key !== ui.context) { estrutura={context:key,loaded:false,loading:false,error:'',caixasAttempted:false,caixasLoading:false,caixasChecked:false,caixasError:'',caixasIds:new Set(),equipes:[],usuarios:[]}; Object.assign(ui,{context:key,team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,history:[],data:null,error:'',loading:false,actionBusy:false,actionMessage:'',actionError:false});ui.revision++;overview.clear();verifiedBoxes.clear();caixasInexistentesServidor.clear();caixasFalhaConferencia.clear(); }
   }
   // A lista de equipes vem do Firestore via caixas.js, não de um global
   // opcional que pode não existir na rota Master Local.
@@ -782,8 +782,9 @@
             }).join('')}
           </div>
         </details>`:'';
+      const resumoExpandido=ui.summaryExpandedTeams.has(text(row.id));
       return `<article class="cx-team-day-card cx-approved-team ${classeStatus}"
-        data-cx-card-team="${esc(row.id)}">
+        data-cx-card-team="${esc(row.id)}" data-cx-summary-expanded="${resumoExpandido}">
         <div class="cx-team-day-top">
           <label class="cx-team-select" title="Selecionar equipe">
             <input type="checkbox" data-caixas-equipe="${esc(row.id)}"
@@ -887,6 +888,9 @@
             </div>
           </div>
         </div>
+        <button type="button" class="cx-team-summary-toggle" data-cx-summary-toggle="${esc(row.id)}" aria-expanded="${resumoExpandido}">
+          <span>${resumoExpandido?'Recolher indicadores':'Ver indicadores'}</span><span class="material-symbols-rounded" aria-hidden="true">${resumoExpandido?'expand_less':'expand_more'}</span>
+        </button>
         ${membros}
         ${avisos.length?`<p class="cx-team-alert" role="status">${esc(avisos.join(' · '))}</p>`:''}
       </article>`;
@@ -1101,6 +1105,20 @@
     host.querySelectorAll('[data-cx-open]').forEach(b=>b.onclick=()=>open(b.dataset.cxOpen));
     host.querySelectorAll('[data-cx-open-box]').forEach(button=>{
       button.onclick=()=>open(button.dataset.cxTeam,button.dataset.cxOpenBox);
+    });
+    host.querySelectorAll('[data-cx-summary-toggle]').forEach(button=>{
+      button.onclick=()=>{
+        const teamId=text(button.dataset.cxSummaryToggle);
+        const card=button.closest('[data-cx-card-team]');
+        if(!card||card.dataset.cxCardTeam!==teamId)return;
+        const expandir=!ui.summaryExpandedTeams.has(teamId);
+        if(expandir)ui.summaryExpandedTeams.add(teamId);
+        else ui.summaryExpandedTeams.delete(teamId);
+        card.dataset.cxSummaryExpanded=String(expandir);
+        button.setAttribute('aria-expanded',String(expandir));
+        button.querySelector('span:first-child').textContent=expandir?'Recolher indicadores':'Ver indicadores';
+        button.querySelector('.material-symbols-rounded').textContent=expandir?'expand_less':'expand_more';
+      };
     });
     host.querySelectorAll('[data-cx-toggle-members]').forEach(button=>{
       button.onclick=()=>{

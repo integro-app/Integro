@@ -412,3 +412,13 @@ test("gaveta de período usa rótulos reais, destaca atalho e não duplica cabe�
   assert.match(drawerCSS,/\.ig-filter-dashboard \.ig-filter-body \{\s*overflow-x: hidden/);
   assert.match(drawerCSS,/\.dashboard-period-shortcut\[aria-pressed="true"\]/);
 });
+
+test("Master Local preserva consulta nativa de Leads e Captação sem segunda barra",()=>{
+  assert.match(master,/<section id="indicacoes"[^>]*data-ig-native-query/);
+  assert.match(master,/<div id="indicacoesModuloMasterLocalBase"[^>]*data-ig-native-query/);
+  assert.match(master,/<section id="captacao"[^>]*data-ig-native-query/);
+  const drawer=read("js/integro-filter-drawer.js");
+  assert.match(drawer,/#indicacoesModuloMasterLocalBase,#captacao\[data-ig-native-query\]/);
+  const mobile=read("css/cliente-gestao-final.css");
+  assert.match(mobile,/tbody>tr>td\{[\s\S]*?width:auto!important;min-width:0!important;max-width:none!important/);
+});

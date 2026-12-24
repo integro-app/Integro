@@ -52,3 +52,197 @@ html[data-perfil-integro="master_local"] #clientesIndicacoesDropdown { display: 
 html[data-perfil-integro="master_local"] #clientes #resumoClientes {
   display: none !important;
 }
+
+/* Master Local mobile: telas de Clientes, Leads e Recuperação com a mesma
+   faixa de navegação, consultas compactas e cartões sem colunas cortadas. */
+@media(max-width:760px){
+ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"]:has(:is(#clientes,#indicacoes,#recuperacaoCredito).screen.active) .layout>main.main{
+   padding-top:env(safe-area-inset-top)!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes,#recuperacaoCredito).screen.active>.section-card{
+   padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+   background:transparent!important;overflow:visible!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-page-header{
+   display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;margin:0 0 8px!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-page-header>div:first-child,
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcTitle{
+   position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;
+   justify-self:center!important;box-sizing:border-box!important;width:100vw!important;max-width:none!important;
+   min-height:66px!important;margin:0!important;padding:0 60px!important;
+   background:linear-gradient(115deg,#071a33,#112c4c)!important;color:#fff!important;
+   font-size:clamp(17px,5vw,22px)!important;line-height:1.12!important;text-align:center!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-page-header>div:first-child::after,
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcTitle::after{
+   content:"";position:absolute;inset:0 0 0 auto;width:34px;background:#ff8a00;
+   clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-page-header h2{
+   color:#fff!important;font-size:clamp(17px,5vw,22px)!important;text-align:center!important;margin:0!important;white-space:normal!important;
+ }
+ html[data-perfil-integro="master_local"] #clientes .clientes-header-create{min-height:42px!important;height:42px!important;font-size:13px!important}
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-resumo,.indicacoes-kpis){
+   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;margin:0 0 8px!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-kpi-card,.indicacao-kpi-v2){
+   min-height:58px!important;padding:8px 10px!important;grid-template-columns:minmax(0,1fr)!important;
+   border-radius:10px!important;gap:2px!important;box-shadow:none!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-kpi-icon,.indicacao-kpi-icone,[data-kpi-live="true"]){display:none!important}
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-kpi-content,.indicacao-kpi-conteudo)>small{
+   font-size:10px!important;line-height:1.15!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-kpi-content,.indicacao-kpi-conteudo)>strong{
+   font-size:clamp(16px,4.4vw,20px)!important;line-height:1.15!important;overflow-wrap:anywhere;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-kpi-card,.indicacao-kpi-v2)::after{display:none!important}
+ html[data-perfil-integro="master_local"] #clientes .clientes-master-searchbar{
+   grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:0 0 10px!important;
+ }
+ html[data-perfil-integro="master_local"] #clientes .clientes-master-searchbar button:last-child{grid-column:auto!important}
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-search-field{
+   min-height:44px!important;max-width:100%;min-width:0!important;height:auto!important;padding:0 10px!important;box-sizing:border-box;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-search-field>input{
+   height:42px!important;min-height:42px!important;min-width:0!important;border:0!important;border-radius:0!important;
+   padding:8px 0!important;box-shadow:none!important;background:transparent!important;font-size:16px!important;
+ }
+ html[data-perfil-integro="master_local"] #clientes .clientes-master-searchbar>button{
+   min-width:0!important;height:42px!important;min-height:42px!important;font-size:12px!important;gap:4px!important;padding:6px!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-table-wrap,.indicacoes-table){
+   width:100%!important;min-width:0!important;max-width:100%!important;padding:0!important;overflow:visible!important;border:0!important;background:transparent!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-table,.indicacoes-table table){
+   display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;border-spacing:0!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-table,.indicacoes-table table)>thead{display:none!important}
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-table,.indicacoes-table table)>tbody{
+   display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;gap:8px!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-table,.indicacoes-table table)>tbody>tr{
+   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;box-sizing:border-box;
+   min-width:0!important;gap:4px 10px!important;padding:10px!important;border:1px solid #dce5ef!important;border-radius:12px!important;background:#fff!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-table,.indicacoes-table table)>tbody>tr>td{
+   display:block!important;width:auto!important;min-width:0!important;max-width:none!important;grid-template-columns:none!important;
+   padding:4px 0!important;border:0!important;border-radius:0!important;background:transparent!important;white-space:normal!important;
+   overflow:visible!important;overflow-wrap:anywhere!important;text-align:left!important;font-size:12px!important;box-shadow:none!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-table,.indicacoes-table table)>tbody>tr>td::before{
+   content:attr(data-label);display:block!important;text-align:left!important;font-size:10px!important;color:#61748a!important;margin-bottom:3px!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-table,.indicacoes-table table)>tbody>tr>td:is([data-label="Cliente"],[data-label="Ações"]){grid-column:1/-1!important}
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) :is(.clientes-master-table,.indicacoes-table table)>tbody>tr>td[data-label="Cliente"]::before{display:none!important}
+ html[data-perfil-integro="master_local"] #clientes .cliente-link-btn{
+   border:0!important;background:transparent!important;box-shadow:none!important;min-height:36px!important;
+   padding:0!important;font-size:15px!important;white-space:normal!important;text-align:left!important;width:100%;
+ }
+ html[data-perfil-integro="master_local"] #clientes .cliente-operacional-acoes{display:flex!important;flex-wrap:wrap;gap:6px!important}
+ html[data-perfil-integro="master_local"] #clientes .cliente-operacional-acoes button{flex:1 1 auto!important;font-size:12px!important}
+ html[data-perfil-integro="master_local"] #indicacoes :is(.indicacoes-panel,.indicacoes-visao-geral,.integro-table-frame){padding:0!important;min-width:0!important;max-width:100%!important;border:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important}
+ html[data-perfil-integro="master_local"] #indicacoes .indicacoes-view{gap:8px!important}
+ html[data-perfil-integro="master_local"] #indicacoes .indicacoes-leads-toolbar{
+   grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;width:100%!important;min-width:0!important;
+ }
+ html[data-perfil-integro="master_local"] #indicacoes .indicacoes-leads-toolbar>.indicacoes-filtros-busca{
+   grid-column:1/-1!important;min-width:0!important;width:100%!important;margin:0!important;position:static!important;
+ }
+ html[data-perfil-integro="master_local"] #indicacoes .indicacoes-leads-toolbar>button,
+ html[data-perfil-integro="master_local"] #indicacoes .indicacoes-actions-menu>summary{
+   grid-column:auto!important;min-width:0!important;width:100%!important;min-height:44px!important;height:auto!important;
+   padding:6px 3px!important;gap:3px!important;font-size:11px!important;white-space:normal!important;
+ }
+ html[data-perfil-integro="master_local"] #indicacoes .indicacoes-filter-action .material-symbols-outlined{display:none!important}
+ html[data-perfil-integro="master_local"] #indicacoes .indicacoes-filter-action small{font-size:9px!important;overflow-wrap:anywhere}
+ html[data-perfil-integro="master_local"] #indicacoes .indicacao-cliente-info{min-width:0!important}
+ html[data-perfil-integro="master_local"] #indicacoes .indicacao-cliente-info strong{white-space:normal!important;overflow-wrap:anywhere;font-size:15px!important}
+ html[data-perfil-integro="master_local"] :is(#indicacoes,#captacao) [data-integro-leads-tabs]{
+   display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:6px 0 8px!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#indicacoes,#captacao) [data-integro-leads-tabs]>button{
+   padding:5px 3px!important;min-height:42px!important;font-size:12px!important;white-space:normal!important;
+ }
+ html[data-perfil-integro="master_local"] #captacao .unified-profile-module{gap:8px!important;min-width:0}
+ html[data-perfil-integro="master_local"] #captacao .unified-profile-tabs{overflow-x:auto;gap:4px!important}
+ html[data-perfil-integro="master_local"] #captacao .unified-profile-tab{min-height:42px!important;padding:5px 8px!important;font-size:12px!important}
+ html[data-perfil-integro="master_local"] #captacao .unified-panel{padding:10px!important;min-width:0!important}
+ html[data-perfil-integro="master_local"] #captacao .unified-form{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .mlc-client-label{
+   display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;margin:0 0 6px!important;
+ }
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .mlc-client-label>small{display:none!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcClose{min-height:42px!important;height:42px!important;font-size:13px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-toolbar{margin:0 0 8px!important;gap:6px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-toolbar label{font-size:12px!important;gap:3px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-kpis{gap:6px!important;margin:0 0 8px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-kpis>.clientes-kpi-card{
+   padding:8px 10px!important;min-height:65px!important;border-radius:10px!important;gap:4px!important;box-shadow:none!important;
+ }
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-kpis .clientes-kpi-content>small{font-size:10px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-kpis .clientes-kpi-content>strong{font-size:clamp(16px,4.8vw,21px)!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-kpis .clientes-kpi-content>span{font-size:11px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-kpis>.clientes-kpi-card::after{display:none!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel :is(#rcRecoveryBalances,#rcStatus,#rcListMessage){margin:6px 0!important;font-size:12px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel :is(#rcStatus,#rcListMessage):empty{display:none!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcForward>summary{
+   list-style:none;min-height:42px;display:flex;align-items:center;padding:8px 10px;border:1px solid #dce5ef;border-radius:10px;
+   font-size:13px;font-weight:800;color:#173b62;background:#f5f8fc;
+ }
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcForward>summary::after{content:"+";margin-left:auto;font-size:18px}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcForward[open]>summary::after{content:"−"}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel #rcListTitle{font-size:16px!important;margin:10px 0 6px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-case{padding:10px!important;border-radius:12px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-case-face{gap:4px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-case-head strong{font-size:14px!important;overflow-wrap:anywhere}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-case-head small{font-size:11px!important;background:#f0f4f8;border-radius:20px;padding:3px 7px}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-case-value{font-size:16px!important}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-case-meta{font-size:12px!important;line-height:1.35}
+}
+
+.mobile-captacao-title{display:none!important}
+@media(max-width:760px){
+ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"]:has(#captacao.screen.active) .layout>main.main{padding-top:env(safe-area-inset-top)!important}
+ html[data-perfil-integro="master_local"] #captacao.screen.active>.section-card{
+   padding:0!important;border:0!important;box-shadow:none!important;overflow:visible!important;background:transparent!important;
+ }
+ html[data-perfil-integro="master_local"] #captacao .mobile-captacao-title{
+   display:grid!important;grid-template-columns:minmax(0,1fr);margin:0 0 6px!important;padding:0!important;
+ }
+ html[data-perfil-integro="master_local"] #captacao .mobile-captacao-title>div{
+   position:relative!important;display:flex!important;justify-content:center!important;align-items:center!important;
+   box-sizing:border-box!important;justify-self:center;width:100vw!important;max-width:none!important;min-height:66px;
+   padding:0 60px!important;background:linear-gradient(115deg,#071a33,#112c4c)!important;
+ }
+ html[data-perfil-integro="master_local"] #captacao .mobile-captacao-title>div::after{
+   content:"";position:absolute;inset:0 0 0 auto;width:34px;background:#ff8a00;
+   clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none;
+ }
+ html[data-perfil-integro="master_local"] #captacao .mobile-captacao-title h2{
+   color:#fff!important;text-align:center!important;font-size:clamp(17px,5vw,22px)!important;margin:0!important;
+ }
+ html[data-perfil-integro="master_local"] #captacao .unified-profile-head>div:first-child{display:none!important}
+ html[data-perfil-integro="master_local"] #captacao .unified-profile-head{margin:0!important;justify-content:flex-end!important}
+ html[data-perfil-integro="master_local"] #captacao .unified-profile-actions>button{min-height:42px!important}
+ html[data-perfil-integro="master_local"] #captacao .unified-profile-tabs{
+   display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;overflow:visible!important;
+ }
+ html[data-perfil-integro="master_local"] #captacao .unified-profile-tab{
+   min-width:0!important;width:100%!important;white-space:normal!important;justify-content:center!important;font-size:11px!important;
+ }
+ html[data-perfil-integro="master_local"] #captacao .unified-filterbar{
+   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;
+ }
+ html[data-perfil-integro="master_local"] #captacao .unified-filterbar>input{grid-column:1/-1!important;min-width:0!important}
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-search-field{
+   display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important;
+   border:1px solid #dce5ef!important;border-radius:12px!important;background:#fff!important;
+ }
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-search-field>input{flex:1 1 0!important;width:0!important}
+ html[data-perfil-integro="master_local"] :is(#clientes,#indicacoes) .clientes-search-field>.material-symbols-outlined{flex:0 0 22px}
+ html[data-perfil-integro="master_local"] #recuperacaoCredito #rcPanel .rc-toolbar input{
+   border:1px solid #dce5ef!important;border-radius:12px!important;padding:10px 12px!important;font-size:16px!important;
+ }
+}

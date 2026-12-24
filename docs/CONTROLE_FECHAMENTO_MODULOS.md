@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 24/12/2026 — Segunda revisão mobile por feedback no aparelho (em homologação)
+- Chat: cabeçalho Chat independente; retorno explícito abaixo da barra de menu, sem sobreposição. Voltar encerra a assinatura, invalida eventos atrasados e preserva rascunho de texto por conversa. Em 320/390/412 px foram abertas duas conversas fictícias, enviadas mensagens separadas, testado o retorno, rascunho e compositor a 380 px de altura.
+- Caixas: vista resumida mobile padrão por equipe; caixa e carteira, situação e data visíveis. Botão expande os sete indicadores e metadados de cada equipe sem abrir as demais. Renderizador original testado com 20 equipes fictícias: ~189 px por card resumido em 390 px (56% menor que a revisão anterior de ~431 px); cifras longas sem corte. Desktop apresenta os sete indicadores.
+- Clientes, Leads, Captação, Recuperação: cabeçalhos mobile padronizados, indicadores compactos, ações e pesquisas alinhadas. Leads e Captação usam busca nativa, excluídas da transformação da gaveta genérica; listagem sem larguras de colunas desktop. Recuperação preserva fila, edição/baixa/encaminhamento e filtros. Testes de layout em 320/390/412 px com HTML/CSS originais e fixtures; sem gravação real. Aceite físico após publicação ainda necessário.
+
 ### 24/12/2026 — Refinamento mobile: Dashboard, filtros, Chat e Caixas (em homologação)
 - Dashboard do Master Local: barra azul/laranja ocupa a largura física (320, 390 e 412 px), título centralizado, sem marca duplicada; seis indicadores em uma coluna na versão móvel, Visão Consolidada ocultada no mobile (consulta desktop preservada).
 - Filtro de período: remove cabeçalho/rodapé interno redundante e rótulos técnicos; atalhos selecionados com estado acessível, datas personalizadas, foco inicial no botão fechar. Em Chromium 320/390/412/1440 px, aplicar e cancelar funcionaram com o HTML oficial e callback local; a gaveta não apresentou rolagem horizontal.

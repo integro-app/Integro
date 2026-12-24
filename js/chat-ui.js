@@ -19,7 +19,8 @@
     mensagensConversaId: "",
     enviando: false,
     rascunhos: new Map(),
-    mensagensVersao: 0
+    mensagensVersao: 0,
+    selecaoVersao: 0
   };
 
   function el(id) { return document.getElementById(id); }
@@ -47,6 +48,7 @@
 
   function encerrarDetalhesChat() {
     estado.mensagensVersao++;
+    estado.selecaoVersao++;
     if (estado.unsubMensagens) { try { estado.unsubMensagens(); } catch (_) {} }
     estado.unsubMensagens = null;
     if (estado.unsubPresenca) { try { estado.unsubPresenca(); } catch (_) {} }
@@ -214,14 +216,30 @@
     shell.style.setProperty('--chat-viewport-height', (viewport?.height || global.innerHeight)+'px');
     shell.style.setProperty('--chat-viewport-top', (viewport?.offsetTop || 0)+'px');
   }
-  function voltarConversas() {
-    containerChat()?.querySelector('.integro-chat')?.classList.remove('conversa-aberta');
-    el('chatTexto')?.blur();
-    if (estado.unsubMensagens) estado.unsubMensagens();
+  function voltarConversas({ restaurarFoco = true } = {}) {
+    const shell = containerChat()?.querySelector('.integro-chat');
+    const anterior = estado.conversaAtual;
+    const input = el('chatTexto');
+    if (anterior && input) estado.rascunhos.set(anterior, input.value || "");
+    estado.mensagensVersao++;
+    estado.selecaoVersao++;
+    if (estado.unsubMensagens) { try { estado.unsubMensagens(); } catch (_) {} }
     estado.unsubMensagens = null;
     estado.conversaAtual = "";
-    if(el('chatEmojiMenu'))el('chatEmojiMenu').hidden=true;
-    containerChat()?.querySelector('.integro-chat-conversa.active')?.focus({preventScroll:true});
+    shell?.classList.remove('conversa-aberta');
+    input?.blur();
+    if (input) { input.value = ""; ajustarCompositor(input); }
+    cancelarImagem();
+    if (el('chatEmojiMenu')) el('chatEmojiMenu').hidden = true;
+    if (el('chatMensagens')) el('chatMensagens').innerHTML = '<div class="empty">Escolha um contato ou grupo para iniciar.</div>';
+    if (el("chatTitulo")) el("chatTitulo").textContent = "Selecione uma conversa";
+    if (el("chatAvatar")) el("chatAvatar").textContent = "IN";
+    if (el("chatSubtitulo")) el("chatSubtitulo").textContent = "As mensagens aparecem em tempo real";
+    if (shell) renderConversas();
+    if (restaurarFoco) {
+      const item = Array.from(shell?.querySelectorAll?.('[data-chat-conversa-id]') || []).find(b => b.dataset.chatConversaId === anterior);
+      (item || shell?.querySelector('.integro-chat-conversa'))?.focus({preventScroll:true});
+    }
   }
   global.visualViewport?.addEventListener('resize',atualizarViewportChat);
   global.visualViewport?.addEventListener('scroll',atualizarViewportChat);
@@ -229,14 +247,15 @@
 
   function renderBase(root) {
     if(!document.getElementById('integroChatMobileStyles')){
-      const link=document.createElement('link');link.id='integroChatMobileStyles';link.rel='stylesheet';link.href='css/integro-chat-mobile.css?v=20261104-chat-multiperfil-v1&viewport=20261224';document.head.appendChild(link);
+      const link=document.createElement('link');link.id='integroChatMobileStyles';link.rel='stylesheet';link.href='css/integro-chat-mobile.css?v=20261104-chat-multiperfil-v1&viewport=20261224&retorno=2';document.head.appendChild(link);
     }
     root.dataset.chatReady = "1";
     root.innerHTML = `
       <div class="integro-chat integro-chat-unified">
+        <header class="integro-chat-page-head"><h2>Chat</h2></header>
         <aside class="integro-chat-list">
           <div class="integro-chat-head">
-            <div><h2>Chat interno</h2><p>Conversas da sua empresa</p></div>
+            <div><h2>Chat interno</h2><p>Conversas da sua empresa</p><span class="integro-chat-list-caption">Conversas</span></div>
             <div class="integro-chat-head-actions">
               <button id="chatCriarGrupo" class="integro-chat-new-group" type="button" onclick="IntegroChatUI.abrirModalGrupo()" title="Criar grupo"><span class="material-symbols-rounded">group_add</span><span>Novo grupo</span></button>
               <button class="icon-btn" type="button" onclick="IntegroChatUI.atualizar()" title="Atualizar conversas" aria-label="Atualizar conversas"><span class="material-symbols-rounded">refresh</span></button>
@@ -248,9 +267,9 @@
         </aside>
         <section class="integro-chat-thread">
           <div class="integro-chat-thread-head">
-            <button class="integro-chat-back" type="button" aria-label="Voltar às conversas" onclick="IntegroChatUI.voltarConversas()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 5-7 7 7 7"/></svg></button>
             <span id="chatAvatar" class="integro-chat-avatar large">IN</span>
             <div class="integro-chat-thread-identidade"><h3 id="chatTitulo">Selecione uma conversa</h3><p id="chatSubtitulo"><span class="integro-presenca-dot offline"></span>As mensagens aparecem em tempo real</p></div>
+            <button class="integro-chat-back" type="button" aria-label="Voltar às conversas" onclick="IntegroChatUI.voltarConversas()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>Voltar</span></button>
           </div>
           <div id="chatMensagens" class="integro-chat-mensagens"><div class="empty">Escolha um contato ou grupo para iniciar.</div></div>
           <div id="chatImagemPreview" class="integro-chat-imagem-preview" hidden></div>
@@ -443,8 +462,13 @@
   async function abrirDiretaPorId(id) {
     const destino = estado.usuarios.find(u => uidUsuario(u) === id);
     if (!destino) return notificar("Contato indisponível para esta conversa.", "warning");
-    try { await selecionar((await global.IntegroChatService.criarOuObterConversaDireta(destino)).id); }
-    catch (erro) { notificar(erro.message || "Falha ao abrir conversa.", "error"); }
+    const versao = ++estado.selecaoVersao;
+    try {
+      const conversa = await global.IntegroChatService.criarOuObterConversaDireta(destino);
+      if (versao === estado.selecaoVersao && chatEstaAtivo()) await selecionar(conversa.id);
+    } catch (erro) {
+      if (versao === estado.selecaoVersao) notificar(erro.message || "Falha ao abrir conversa.", "error");
+    }
   }
   async function abrirDireta() {
     const id = String(el("chatUsuarioDestino")?.value || "");
@@ -461,6 +485,7 @@
 
   async function selecionar(id) {
     if (!id) return;
+    estado.selecaoVersao++;
     montarCompositorSeNecessario(containerChat());
     atualizarPermissaoCompositor();
     const input = el("chatTexto");
@@ -652,7 +677,10 @@
   document.addEventListener("usuario-validado", () => setTimeout(() => { iniciarResumoConversas(); if (chatEstaAtivo()) atualizar(); }, 120));
   document.addEventListener("integro-tela-alterada", evento => {
     if (["chatInterno", "chat"].includes(evento.detail?.tela)) setTimeout(atualizar, 0);
-    else encerrarDetalhesChat();
+    else {
+      if (estado.conversaAtual) voltarConversas({ restaurarFoco: false });
+      encerrarDetalhesChat();
+    }
   });
   // Alguns perfis legados trocam a tela via onclick sem emitir
   // "integro-tela-alterada". Após o clique, montar o compositor imediatamente.
