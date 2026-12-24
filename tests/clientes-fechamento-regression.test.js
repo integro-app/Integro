@@ -217,3 +217,41 @@ test("Consulta de Clientes não reutiliza cache do Dashboard sem vínculo da ven
  assert.equal((await ctx.carregarClientesEmpresa())[0]._possuiVendaAtivaConsulta,true);
  assert.equal(linked,2);
 });
+
+test("cadastro com confirmação demorada informa etapa e impede reenvio mesmo após remontar formulário", async () => {
+  const vm=require("node:vm");
+  const html=source("master-local.html");
+  const salvar=html.slice(html.indexOf("  const cadastrosClienteEmAndamento"),html.indexOf("  window.salvarCadastroCompletoClienteOperacional"));
+  let botao={disabled:false,isConnected:true,textContent:"Salvar cliente",closest:()=>null};
+  const campos={opClienteTipo:{value:"PF"},opClienteDocumento:{value:"12345678901"},opClienteNome:{value:"CLIENTE FICTÍCIO"},opClienteTelefone:{value:"11999990000"}};
+  let timer, finish, chamadas=0;
+  const mensagens=[];
+  const contexto={window:null,console,document:{getElementById:id=>id==="btnSalvarClienteOp"?botao:campos[id]},
+    aplicarCaixaAltaFormularioCliente(){},tenantId:()=>"empresa_teste",usuarioAtual:()=>({id:"teste"}),
+    coletarTelefonesClienteCadastro:()=>[{numero:"11999990000"}],db:()=>({}),notificarIntegro:m=>mensagens.push(m),
+    setTimeout:fn=>{timer=fn;return 1;},clearTimeout(){},
+    ClientesService:{criarClienteComLegado:opts=>{chamadas++;assert.equal(opts.consultaServidor,true);opts.aoConfirmarCadastro();return new Promise(resolve=>finish=resolve);}},
+    enviarFotoClienteCadastro:async()=>null,enviarAnexosClienteCadastro:async()=>[],fecharDrawerClienteMaster(){}
+  };
+  contexto.window=contexto;vm.createContext(contexto);vm.runInContext(salvar,contexto);
+  const handler=contexto.salvarCadastroClienteOperacional;
+  const pendente=handler({preventDefault(){}});
+  assert.equal(botao.disabled,true);
+  assert.equal(botao.textContent,"Confirmando cadastro...");
+  timer();
+  assert.equal(botao.textContent,"Aguardando confirmação...");
+  assert.match(mensagens[0],/Não envie/);
+  await handler({preventDefault(){}});
+  assert.equal(chamadas,1);
+  botao.isConnected=false;
+  botao={disabled:false,isConnected:true,textContent:"Salvar cliente"};
+  await handler({preventDefault(){}});
+  assert.equal(chamadas,1);
+  // A segunda tentativa bloqueada não pode remover a proteção da primeira.
+  await handler({preventDefault(){}});
+  assert.equal(chamadas,1);
+  finish({clienteOperacionalId:"op",clienteLegadoId:"leg"});
+  await pendente;
+  assert.ok(mensagens.some(m=>m.includes("Cliente cadastrado com sucesso.")));
+  assert.equal(botao.textContent,"Salvar cliente","tentativa anterior não muda o formulário remontado");
+});
