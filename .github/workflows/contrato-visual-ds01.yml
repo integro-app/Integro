@@ -1,0 +1,36 @@
+name: Contrato visual DS-01
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "css/**"
+      - "*.html"
+      - "scripts/validate-ds01-visual.py"
+      - ".github/workflows/contrato-visual-ds01.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contrato:
+    name: Componentes nos oito painéis e quatro resoluções
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar Chromium isolado
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Verificar contrato visual (sem serviços de produção)
+        run: |
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          python scripts/validate-ds01-visual.py --chromium "$CHROMIUM" --output ds01-visual-result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ds01-visual-result
+          path: ds01-visual-result.json
+          if-no-files-found: warn

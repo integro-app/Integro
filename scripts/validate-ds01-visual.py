@@ -1,0 +1,78 @@
+from pathlib import Path
+import re,json,argparse
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+# QA de CSS real, em páginas isoladas com componentes fictícios.
+# Não faz login, chamadas Firebase, ou grava dados.
+parser=argparse.ArgumentParser(description="Verifica o contrato visual DS-01 nos oito painéis.")
+parser.add_argument("--chromium",required=True,help="Executável Chromium compatível com Playwright")
+parser.add_argument("--output",type=Path,help="Caminho opcional do relatório JSON")
+args=parser.parse_args()
+root=Path(__file__).resolve().parents[1]
+roles=['master-global','master-local','vendedor','supervisor','financeiro','auditor','captador','usuario-integro']
+wrappers=['ig-query-field','vendedor-operacao-busca','mg-clientes-search','mgui-search','movu-search','cx-searchbar']
+tabgroups=['integro-shared-nav','unified-profile-tabs','clientes-module-nav','config-module-nav','vendedor-operacao-tabs','vendedor-clientes-tabs','cx-tabs','movu-tabs']
+fixture='''<main><section class="screen active" id="ds01-probe"><div class="section-card integro-shared-surface" style="padding:12px;margin:0 auto;max-width:100%;box-sizing:border-box"><h2>Controle visual DS-01</h2>'''
+for i,w in enumerate(wrappers):
+    interior=f'<span class="material-symbols-rounded">search</span><input id="s{i}" type="search" value="Busca de teste" data-integro-ui-component="field">'
+    fixture+=f'<div class="ds-probe-search" style="margin:8px 0"><div class="{w}"><label>{interior}</label></div></div>' if w=='cx-searchbar' else f'<div class="ds-probe-search" style="margin:8px 0"><label class="{w}">{interior}</label></div>'
+for i,g in enumerate(tabgroups):
+    fixture+=f'<nav class="{g}" role="tablist" style="margin:8px 0"><button type="button" class="active" aria-selected="true" data-integro-ui-component="button" data-variant="secondary">Ativa</button><button type="button" aria-selected="false" data-integro-ui-component="button" data-variant="secondary">Outra</button></nav>'
+fixture+='''<div class="form-group"><label for="standalone">Nome</label><input id="standalone" data-integro-ui-component="field" type="text" value="Nome fictício"></div><div class="ig-filter-head"><div><small>Busca avançada</small><h2>Filtros</h2></div><button class="ig-filter-close" aria-label="Fechar">×</button></div><div class="vendedor-filtros-head"><h3>Filtros</h3><button aria-label="Fechar">×</button></div></div></section></main>'''
+def get_document(role):
+ p=root/(role+'.html')
+ s=p.read_text()
+ head=s[s.index('<head'):s.index('</head>')+7]
+ head=re.sub(r'<script\b[^>]*>.*?</script>','',head,flags=re.S|re.I)
+ return f'<!doctype html><html lang="pt-BR">{head}<body data-integro-page="{role}">{fixture}</body></html>'
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'])
+ results=[]
+ for role in roles:
+  ctx=b.new_context(viewport={'width':390,'height':844})
+  def route(r):
+   u=urlparse(r.request.url)
+   if u.hostname=='integro.qa' and u.path==f'/{role}.html':
+    return r.fulfill(status=200,content_type='text/html',body=get_document(role))
+   if u.hostname=='integro.qa':
+    path=root/u.path.lstrip('/')
+    if path.is_file() and path.suffix in ['.css','.svg','.png','.woff2']:
+     return r.fulfill(path=str(path))
+   return r.abort()
+  ctx.route("**/*",route)
+  page=ctx.new_page()
+  page.goto(f'http://integro.qa/{role}.html',wait_until='load')
+  for width in [320,390,412,1440]:
+   page.set_viewport_size({'width':width,'height':844})
+   stat=page.evaluate('''()=>{
+    let cs=e=>getComputedStyle(e);
+    let searches=[...document.querySelectorAll(".ds-probe-search input")].map(e=>({id:e.id,border:cs(e).borderLeftWidth,wrapper:cs(e.parentElement).borderLeftWidth,outline:cs(e).outlineStyle}));
+    let tabs=[...document.querySelectorAll("nav[role=tablist]")].map(e=>({cls:e.className,active:cs(e.firstElementChild).backgroundColor,inactive:cs(e.lastElementChild).backgroundColor,text:cs(e.firstElementChild).color}));
+    let draws=[...document.querySelectorAll(".ig-filter-head,.vendedor-filtros-head")].map(e=>({bg:cs(e).backgroundImage,text:cs(e.querySelector("h2,h3")).color}));
+    return{searches,tabs,draws,standalone:cs(document.querySelector("#standalone")).borderLeftWidth};
+   }''')
+   bad=[]
+   for a in stat['searches']:
+    if a['border']!='0px' or a['wrapper']!='1px': bad.append(a)
+   for a in stat['tabs']:
+    if a['active']!='rgb(17, 35, 61)' or a['inactive']!='rgba(0, 0, 0, 0)' or a['text']!='rgb(255, 255, 255)':bad.append(a)
+   for a in stat['draws']:
+    if 'gradient' not in a['bg'] or a['text']!='rgb(255, 255, 255)':bad.append(a)
+   if stat['standalone']!='1px':bad.append({'standalone':stat['standalone']})
+   for i in range(len(wrappers)):
+    state=page.evaluate("""id=>{
+      const e=document.getElementById(id),w=e.parentElement;
+      e.focus();
+      const focus=getComputedStyle(w).borderLeftColor,inner=getComputedStyle(e).boxShadow;
+      e.setAttribute('aria-invalid','true');
+      const invalid=getComputedStyle(w).borderLeftColor;
+      e.removeAttribute('aria-invalid');e.blur();
+      return {focus,inner,invalid};
+    }""",f's{i}')
+    if state['focus']!='rgb(255, 138, 0)' or state['inner']!='none' or state['invalid']!='rgb(177, 42, 64)':bad.append({'focus':f's{i}',**state})
+   print(role,width,'PASS'  if not bad else json.dumps(bad,ensure_ascii=False),flush=True)
+   results.append({'role':role,'width':width,'failures':bad})
+  ctx.close()
+ b.close()
+ if args.output:args.output.write_text(json.dumps(results,indent=2))
+ assert all(not r['failures'] for r in results)
