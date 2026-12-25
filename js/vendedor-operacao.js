@@ -171,6 +171,7 @@
     const candidatos = new Map();
     const clientesComVenda = new Set();
     const contratosTransferidos = new Map();
+    const contratosRenovadosHoje = new Set();
     vendasValidas.forEach(venda => {
       const clienteId = id(venda.clienteId || venda.clienteOperacionalId);
       if (!clienteId) return;
@@ -187,7 +188,21 @@
         candidatos.set(chave, { cliente, clienteId: canonico, venda });
         contratosTransferidos.set(canonico, (contratosTransferidos.get(canonico) || 0) + 1);
       } else if (!candidatos.has(clienteId)) {
-        candidatos.set(clienteId, { cliente, venda: (vendasPorCliente.get(clienteId) || [venda])[0] });
+        const grupo = vendasPorCliente.get(clienteId) || [venda];
+        const renovacoesAtivas = grupo.filter(v => vendaAtiva(v) && saldoVenda(v) > 0.01 &&
+          maiusculo(v.tipoVenda || v.tipo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").startsWith("RENOV"));
+        const quitadasHoje = grupo.filter(v => ["QUITADO","QUITADA"].includes(maiusculo(v.statusVenda || v.status)) &&
+          saldoVenda(v) <= 0.01 && vendasComPagamentoHoje.has(id(v.id || v.vendaId)));
+        if (renovacoesAtivas.length && quitadasHoje.length) {
+          // A quitação registrada no caixa permanece visível, sem ocupar o
+          // lugar do novo contrato que foi efetivamente renovado no dia.
+          // Cada baixa usa seu próprio ID de venda, não a ordem da consulta.
+          contratosRenovadosHoje.add(clienteId);
+          candidatos.set(clienteId, { cliente, venda: renovacoesAtivas.find(v => id(v.id || v.vendaId) === id(cliente.vendaAtivaId)) || renovacoesAtivas[0] });
+          quitadasHoje.forEach(v => candidatos.set(JSON.stringify([clienteId, id(v.id || v.vendaId)]), { cliente, clienteId: canonico, venda: v, quitacaoAnterior: true }));
+        } else {
+          candidatos.set(clienteId, { cliente, venda: grupo[0] });
+        }
       }
     });
 
@@ -278,6 +293,8 @@
         cliente,
         venda,
         contratoTransferidoMultiplo: (contratosTransferidos.get(clienteId) || 0) > 1,
+        renovacaoNoDia: contratosRenovadosHoje.has(id(venda.clienteId || venda.clienteOperacionalId)),
+        quitacaoAnterior: origem.quitacaoAnterior === true,
         parcelas: parcelasVenda,
         clienteNome: texto(primeiroValor(cliente, ["nome", "nomeCompleto"]) || primeiroValor(venda, ["clienteNome", "nomeCliente", "clienteNomeCompleto"]) || "Cliente"),
         clienteApelido: texto(primeiroValor(cliente, ["apelido", "nomeFantasia"]) || primeiroValor(venda, ["clienteApelido", "apelidoCliente"])),
@@ -426,6 +443,7 @@
               <strong class="apelido-cliente-cobranca">${escapar(apelido)}</strong>
               <small class="nome-cliente-cobranca">${escapar(nome)}</small>
               ${item.contratoTransferidoMultiplo ? `<small>Contrato ${escapar(item.venda?.codigo || item.venda?.numero || item.vendaId.slice(-8))}</small>` : ""}
+              ${item.renovacaoNoDia ? `<small>${item.quitacaoAnterior ? "Contrato quitado hoje" : "Renovação ativa"}</small>` : ""}
             </div>
             <button class="cobranca-whatsapp-btn" type="button" ${whatsapp ? "" : "disabled"} title="Enviar mensagem pelo WhatsApp" aria-label="Enviar mensagem pelo WhatsApp para ${escapar(apelido)}" onclick="event.stopPropagation(); abrirWhatsAppClienteCobranca('${escapar(item.clienteId)}','${escapar(item.vendaId)}')">
               <span class="material-symbols-rounded" aria-hidden="true">send</span>

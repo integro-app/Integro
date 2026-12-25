@@ -202,3 +202,91 @@ test("M22: vendas exibidas têm indicadores reais do filtro, estados e conteúdo
   assert.match(css,/\.vendedor-vendas-resumo\s*\{/);
   assert.match(css,/#abaVendasDia \.vendedor-venda-card\s*\{/);
 });
+
+test("histórico validado na carteira identifica renovação mesmo se ficha legada não tem metadados",()=>{
+  const cliente={id:"cliente-operacional",clienteLegadoId:"cliente-legado",clientePlataformaId:"tenant-a"};
+  let vendas=[
+    {id:"quitada",clienteId:"cliente-legado",clientePlataformaId:"tenant-a",statusVenda:"QUITADO"},
+    {id:"externa",clienteId:"cliente-operacional",clientePlataformaId:"tenant-b",statusVenda:"ATIVA"}
+  ];
+  const ctx={State:{getTenantId:()=>"tenant-a",getVendas:()=>vendas}, texto:v=>String(v??"").trim(),numero:v=>Number(v??0)||0};
+  const api=vm.runInNewContext(bloco("  function clienteTemHistoricoVenda(", "\n  function clienteCriadoPeloVendedor(")+";clienteTemHistoricoVenda",ctx);
+  assert.equal(api(cliente),true);
+  vendas[0].statusVenda="CANCELADA";
+  assert.equal(api(cliente),false,"a venda cancelada e a venda de outro tenant não justificam renovação");
+  assert.equal(api({...cliente,ultimaVendaId:"historia-confirmada"}),true);
+  assert.equal(api({...cliente,clientePlataformaId:"tenant-b"}),false);
+});
+
+test("refresh após renovação não reutiliza consulta iniciada antes do contrato",async()=>{
+  let liberarConsulta, contagem=0, historicoVendas=[];
+  const consultaAnterior=new Promise(resolve=>{liberarConsulta=resolve;});
+  const antiga={id:"quitada",tipoVenda:"NOVA",statusVenda:"QUITADO"};
+  const renovada={id:"renovada",tipoVenda:"RENOVACAO",statusVenda:"ATIVA"};
+  const svc={
+    carregarColecaoPorPerfil:async()=>[],
+    carregarVendasVendedor:async(_,opts)=>{
+      contagem++;
+      if (contagem===1){ await consultaAnterior; return [antiga]; }
+      assert.equal(opts.forcar,true);
+      return [antiga,renovada];
+    }
+  };
+  const ctx={
+    window:{IntegroPerfisUnificados:svc}, State:{getClientes:()=>[],setVendas:v=>{historicoVendas=v;}},
+    document:{dispatchEvent(){}}, CustomEvent:function(){},refreshOperacaoPromessa:null,abaAtual:"cobrancas",
+    mesclarVendasConfirmadas:v=>v,caches(){},recalcularDashboardVendedor(){}
+  };
+  vm.runInNewContext(bloco("  async function refreshOperacaoVendedorParcial(", "\n  function idCliente("),ctx);
+  const inicial=ctx.refreshOperacaoVendedorParcial({render:"cobrancas"});
+  await Promise.resolve();
+  const depois=ctx.refreshOperacaoVendedorParcial({render:"vendas"});
+  liberarConsulta();
+  await Promise.all([inicial,depois]);
+  assert.equal(contagem,2);
+  assert.deepEqual(historicoVendas,[antiga,renovada]);
+});
+
+test("renovação não informa sucesso sem ID e retry mantém operação e tipo originais",async()=>{
+  let proximaResposta={}, fechamentos=0, historico=true, uuids=0;
+  const payloads=[], avisos=[], lidos=[];
+  const cliente={id:"cliente-a",clientePlataformaId:"tenant-a",nome:"Cliente Teste"};
+  const fields={
+    novaVendaValor:{value:"100,00"},novaVendaJuros:{value:"15"},novaVendaParcelas:{value:"5"},
+    novaVendaFrequencia:{value:"DIARIA"},novaVendaPrimeiraCobranca:{value:"2026-12-25"}
+  };
+  const context={
+    State:{getClientes:()=>[cliente],getUsuario:()=>({authUid:"vendedor-a"}),getTenantId:()=>"tenant-a",
+      getVendas:()=>[{id:"renovacao-confirmada",statusVenda:"QUITADO"}]},
+    document:{getElementById:id=>fields[id],querySelector:()=>null},
+    window:{crypto:{randomUUID:()=>`chave-${++uuids}`},IntegroVenda:{registrarVendaTransacional:async p=>{payloads.push(p);return proximaResposta;}}},
+    usuarioAtual:{authUid:"vendedor-a"},clienteNovaVendaId:cliente.id,vendaOperacaoPendente:null,
+    texto:v=>String(v??"").trim(),numero:v=>Number(v??0),hoje:()=>"2026-12-25",dataCaixa:()=>"2026-12-25",
+    clienteTemHistoricoVenda:()=>historico,garantirCaixaAberto:async()=>({id:"caixa-a"}),
+    executarOperacaoAssincrona:async o=>o.executar(), UIHelpers:{alerta:t=>avisos.push(t)},console:{error(){},warn(){}},
+    fecharModal:()=>{fechamentos++;},abrirAba(){},carregarVendaConfirmadaServidor:async id=>{lidos.push(id);return true;},
+    agendarRefreshOperacaoVendedor(){}
+  };
+  const api=vm.runInNewContext(bloco("  async function confirmarNovaVenda()", "\n  async function abrirLeadsRecebidosVendedor(")+";confirmarNovaVenda",context);
+  await api();
+  assert.equal(fechamentos,0);
+  assert.equal(lidos.length,0);
+  assert.match(avisos[0],/servidor não confirmou/i);
+  assert.equal(payloads[0].tipoVenda,"RENOVACAO");
+  // O cache pode mudar enquanto a confirmação anterior está incerta;
+  // não mude o contrato da chave idempotente.
+  historico=false;
+  proximaResposta={ok:true,modo:"IDEMPOTENTE",vendaId:"renovacao-confirmada"};
+  await api();
+  assert.equal(payloads[1].operacaoId,payloads[0].operacaoId);
+  assert.equal(payloads[1].tipoVenda,"RENOVACAO");
+  assert.deepEqual(lidos,["renovacao-confirmada"]);
+  assert.equal(fechamentos,1);
+  assert.match(avisos.at(-1),/já estava registrada e quitada/i);
+  assert.match(avisos.at(-1),/Nenhuma nova venda foi criada/);
+  proximaResposta={ok:true,pendente:true,modo:"ANALISE_SALDO_ATIVO",solicitacaoId:"analise"};
+  await api();
+  assert.notEqual(payloads[2].operacaoId,payloads[1].operacaoId);
+  assert.equal(lidos.length,1,"análise não é venda ativa");
+  assert.match(avisos.at(-1),/análise/i);
+});
