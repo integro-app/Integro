@@ -266,9 +266,9 @@
       <div class="integro-fechamento-head"><div><h2>Conferência do caixa</h2><p>Resumo do caixa aberto. Atualizando valores oficiais…</p></div></div>
       <div class="integro-fechamento-body">
         <div class="integro-fechamento-grid">
-          <div class="integro-fechamento-card destaque"><small>Caixa atual</small><strong class="integro-fechamento-aguardando">Atualizando…</strong></div>
-          <div class="integro-fechamento-card"><small>Caixa inicial</small><strong class="integro-fechamento-aguardando">—</strong></div>
-          <div class="integro-fechamento-card"><small>Recebimentos</small><strong class="integro-fechamento-aguardando">—</strong></div>
+          <div class="integro-fechamento-card destaque" data-ds01-finance="caixa" data-ds01-finance-mode="full"><small>Caixa atual</small><strong class="integro-fechamento-aguardando">Atualizando…</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="caixa" data-ds01-finance-mode="compact"><small>Caixa inicial</small><strong class="integro-fechamento-aguardando">—</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recebimentos</small><strong class="integro-fechamento-aguardando">—</strong></div>
           <div class="integro-fechamento-card"><small>Visitas com baixa</small><strong class="integro-fechamento-aguardando">—</strong></div>
         </div>
         <p class="integro-fechamento-painel-info">A consulta não fecha o caixa. Você pode voltar para Cobranças ou Vendas a qualquer momento.</p>
@@ -571,16 +571,16 @@
       <div class="integro-fechamento-body">
         <div class="integro-fechamento-secao-cabeca"><h3>Movimentações do caixa</h3>${inline ? "" : "<small>Valores confirmados pelo servidor</small>"}</div>
         <div class="integro-fechamento-grid">
-          <div class="integro-fechamento-card destaque"><small>Caixa atual</small><strong>${moedaCentavos(resumo.caixaAtualCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Caixa inicial</small><strong>${moedaCentavos(resumo.caixaInicialCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Vendas novas</small><strong>${moedaCentavos(resumo.vendasNovasCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Renovação</small><strong>${moedaCentavos(resumo.renovacoesCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Ingressos</small><strong>${moedaCentavos(resumo.ingressosCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Gastos</small><strong>${moedaCentavos(resumo.gastosCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Retiros</small><strong>${moedaCentavos(resumo.retiradasCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Recebimentos</small><strong>${moedaCentavos(resumo.pagamentosCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Carteira final</small><strong>${moedaCentavos(resumo.carteiraFinalCentavos)}</strong></div>
-          <div class="integro-fechamento-card"><small>Recolhido</small><strong>${moedaCentavos(resumo.recolhimentosCentavos)}</strong></div>
+          <div class="integro-fechamento-card destaque" data-ds01-finance="caixa" data-ds01-finance-mode="full"><small>Caixa atual</small><strong>${moedaCentavos(resumo.caixaAtualCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="caixa" data-ds01-finance-mode="compact"><small>Caixa inicial</small><strong>${moedaCentavos(resumo.caixaInicialCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="vendas" data-ds01-finance-mode="compact"><small>Vendas novas</small><strong>${moedaCentavos(resumo.vendasNovasCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="vendas" data-ds01-finance-mode="compact"><small>Renovação</small><strong>${moedaCentavos(resumo.renovacoesCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="ingressos" data-ds01-finance-mode="compact"><small>Ingressos</small><strong>${moedaCentavos(resumo.ingressosCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="gastos" data-ds01-finance-mode="compact"><small>Gastos</small><strong>${moedaCentavos(resumo.gastosCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="retiros" data-ds01-finance-mode="compact"><small>Retiros</small><strong>${moedaCentavos(resumo.retiradasCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recebimentos</small><strong>${moedaCentavos(resumo.pagamentosCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="carteira" data-ds01-finance-mode="compact"><small>Carteira final</small><strong>${moedaCentavos(resumo.carteiraFinalCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recolhido</small><strong>${moedaCentavos(resumo.recolhimentosCentavos)}</strong></div>
         </div>
         ${inline ? "" : `<div class="integro-fechamento-equacao"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span><p><strong>Conciliação automática:</strong> caixa inicial + recebimentos + ingressos − vendas − gastos − retiradas − recolhimentos, considerando os ajustes oficiais. O valor esperado acima é calculado pelo servidor.</p></div>`}
         <div class="integro-fechamento-visitas" aria-label="Resumo das visitas">

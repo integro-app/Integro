@@ -174,6 +174,14 @@ test("M22: vendas exibidas têm indicadores reais do filtro, estados e conteúdo
   assert.match(elements.listaVendasDia.innerHTML,/&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(elements.listaVendasDia.innerHTML,/<img/);
   assert.match(elements.listaVendasDia.innerHTML,/João &amp; Cia/);
+  context.State.getClientes=()=>[{id:"cliente-1",nome:"CLIENTE TESTE",nomeCompleto:"Cliente  Teste"}];
+  vendas[0].id="venda_ficticia_identificador_caixa_operacional";
+  render();
+  assert.match(elements.listaVendasDia.innerHTML,/data-venda-status="ativa"/);
+  assert.doesNotMatch(elements.listaVendasDia.innerHTML,/vendedor-venda-nome-legal|vendedor-venda-codigo|venda_ficticia_identificador/);
+  vendas[0].codigo="000123";
+  render();
+  assert.match(elements.listaVendasDia.innerHTML,/Nº 000123/);
   vendas[0].statusVenda="EM_ATRASO";
   render();
   assert.match(elements.listaVendasDia.innerHTML,/vendedor-venda-status atraso/);
