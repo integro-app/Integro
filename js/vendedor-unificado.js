@@ -1284,7 +1284,7 @@
       return;
     }
     const clientes = State.getClientes?.() || [];
-    el.innerHTML = vendas.map(venda => {
+    el.innerHTML = vendas.map((venda, indice) => {
       const cliente = clientes.find(c => texto(c.id || c.clienteId || c.clienteOperacionalId) ===
         texto(venda.clienteId || venda.clienteOperacionalId)) || {};
       const nomeExibicao = texto(cliente.apelido || venda.clienteApelido || cliente.nome || cliente.nomeCompleto || venda.clienteNome || "Cliente");
@@ -1314,7 +1314,7 @@
       const tipo = texto(venda.tipoVenda || venda.tipo || "NOVA").toUpperCase().includes("RENOV") ? "Renovação" : "Nova venda";
       const dataVenda = dataRegistro(venda);
       return [
-        '<article class="vendedor-venda-card" data-venda-status="', classeStatus, '" aria-label="Venda de ', nome, '">',
+        '<article class="vendedor-venda-card" data-venda-status="', classeStatus, '" data-venda-indice="', indice, '" role="button" tabindex="0" aria-label="Detalhes da venda de ', nome, '">',
         '<div class="vendedor-venda-identidade">',
         '<div class="vendedor-venda-etiquetas"><span class="vendedor-venda-tipo">', tipo, '</span>',
         '<span class="vendedor-venda-status ', classeStatus, '">', esc(situacao), '</span></div>',
@@ -1333,6 +1333,104 @@
         '</article>'
       ].join("");
     }).join("");
+    el.querySelectorAll?.("[data-venda-indice]").forEach(card => {
+      const venda = vendas[Number(card.dataset.vendaIndice)];
+      if (!venda?.id) return;
+      card.addEventListener("click", () => abrirDetalhesVendaVendedor(venda.id));
+      card.addEventListener("keydown", evento => {
+        if (evento.key === "Enter" || evento.key === " ") {
+          evento.preventDefault();
+          abrirDetalhesVendaVendedor(venda.id);
+        }
+      });
+    });
+  }
+
+  function valorVendaCentavos(venda, chave, legado) {
+    if (Number.isSafeInteger(venda[chave]) && venda[chave] >= 0) return venda[chave];
+    if (venda[chave] != null || venda[legado] == null || venda[legado] === "") return null;
+    const centavos = Math.round(Number(venda[legado])*100);
+    return Number.isSafeInteger(centavos) && centavos >= 0 ? centavos : null;
+  }
+
+  function elegibilidadeCancelamentoVendedor(venda, caixa, uid, tenant) {
+    const dono = row => texto(row?.vendedorAuthUid || row?.vendedorUid) === uid &&
+      (!texto(row?.vendedorAuthUid) || !texto(row?.vendedorUid) || texto(row.vendedorAuthUid) === texto(row.vendedorUid));
+    if (!uid || !tenant || texto(venda?.clientePlataformaId) !== tenant || !dono(venda))
+      return "Somente vendas próprias podem ser canceladas.";
+    if (!["ATIVA","ATIVO","VENCIDA"].includes(texto(venda.statusVenda || venda.status).toUpperCase()) ||
+        venda.ativo === false || venda.excluido === true || venda.recuperacaoCreditoId)
+      return "Venda não elegível para cancelamento.";
+    if (valorVendaCentavos(venda,"totalPagoCentavos","totalPago") !== 0)
+      return "Venda com pagamento ou valor não conferido. Procure a gerência para revisão financeira.";
+    if (!caixa || texto(caixa.id || caixa.caixaId) !== texto(venda.caixaId) ||
+        texto(caixa.clientePlataformaId) !== tenant || !dono(caixa) ||
+        !["ABERTO","REABERTO"].includes(texto(caixa.status).toUpperCase()) || caixa.ativo === false || caixa.excluido === true || caixa.fechado === true)
+      return "Cancelamento permitido apenas com o caixa original aberto. Procure a gerência para conciliação.";
+    const principal = valorVendaCentavos(venda,"valorEmprestadoCentavos","valorEmprestado");
+    const total = valorVendaCentavos(venda,"valorTotalVendaCentavos","valorTotalVenda");
+    const saldo = valorVendaCentavos(venda,"saldoDevedorCentavos","saldoDevedor");
+    if (!(principal > 0) || !(total > 0) || saldo !== total)
+      return "Valores da venda não conferidos. Procure a gerência.";
+    return "";
+  }
+
+  function abrirDetalhesVendaVendedor(id) {
+    const venda = (State.getVendas?.() || []).find(v => texto(v.id) === texto(id));
+    if (!venda) return UIHelpers?.alerta?.("Venda não encontrada.");
+    const uid = texto(window.firebase?.auth?.()?.currentUser?.uid);
+    const tenant = texto(State.getTenantId?.());
+    const motivoBloqueio = elegibilidadeCancelamentoVendedor(venda,caixaAberto(),uid,tenant);
+    const principal = valorVendaCentavos(venda,"valorEmprestadoCentavos","valorEmprestado");
+    const saldo = valorVendaCentavos(venda,"saldoDevedorCentavos","saldoDevedor");
+    modalBase("Detalhes da venda", `<div class="vendedor-nova-venda-form"><strong>${esc(venda.clienteNome || "Cliente")}</strong>
+      <div>Valor liberado: <strong>${principal == null ? "Não conferido" : moeda(principal/100)}</strong></div>
+      <div>Saldo devedor: <strong>${saldo == null ? "Não conferido" : moeda(saldo/100)}</strong></div>
+      ${motivoBloqueio ? `<p>${esc(motivoBloqueio)}</p>` : `<p>O cancelamento mantém o histórico e registra um estorno. Confirme apenas se o principal integral foi efetivamente devolvido.</p>
+      <label>Valor efetivamente devolvido (R$)<input id="vendedorCancelarPrincipal" inputmode="decimal" placeholder="0,00"></label>
+      <label>Justificativa<textarea id="vendedorCancelarMotivo" maxlength="1200" rows="3"></textarea></label>
+      <label><input id="vendedorCancelarConfirmacao" type="checkbox"> Confirmo que o principal integral foi devolvido e conferido.</label>`}
+      </div>`, `<button class="ghost-btn" type="button" onclick="fecharModalVendedorOperacao()">Voltar</button>${motivoBloqueio ? "" : '<button id="confirmarCancelamentoVendaVendedor" class="primary-btn" type="button">Cancelar venda e estornar</button>'}`);
+    document.getElementById("confirmarCancelamentoVendaVendedor")?.addEventListener("click", () => confirmarCancelamentoVendaVendedor(id));
+  }
+
+  async function confirmarCancelamentoVendaVendedor(id) {
+    const venda = (State.getVendas?.() || []).find(v => texto(v.id) === texto(id));
+    const uid = texto(window.firebase?.auth?.()?.currentUser?.uid);
+    const tenant = texto(State.getTenantId?.());
+    const caixa = caixaAberto();
+    const bloqueio = elegibilidadeCancelamentoVendedor(venda,caixa,uid,tenant);
+    if (bloqueio) return UIHelpers?.alerta?.(bloqueio);
+    const motivo = texto(document.getElementById("vendedorCancelarMotivo")?.value);
+    const valorBruto = texto(document.getElementById("vendedorCancelarPrincipal")?.value).replace(",",".");
+    const informado = /^\d+(\.\d{1,2})?$/.test(valorBruto) ? Math.round(Number(valorBruto)*100) : null;
+    const principal = valorVendaCentavos(venda,"valorEmprestadoCentavos","valorEmprestado");
+    if (document.getElementById("vendedorCancelarConfirmacao")?.checked !== true ||
+        informado !== principal || motivo.length < 10 || motivo.length > 1200)
+      return UIHelpers?.alerta?.("Confirme a devolução integral, o valor exato e uma justificativa de pelo menos 10 caracteres.");
+    const botao = document.getElementById("confirmarCancelamentoVendaVendedor");
+    if (!botao || botao.disabled) return;
+    botao.disabled = true;
+    try {
+      const resposta = await callableClientes("decidirVendaComSaldoV27")({
+        __integroRota:"CANCELAMENTO_INTEGRAL_VENDA_V27", vendaId:id,
+        devolucaoIntegralConfirmada:true, principalDevolvidoCentavos:principal, motivo
+      });
+      if (resposta?.data?.ok !== true || texto(resposta.data.vendaId) !== texto(id))
+        throw new Error("Cancelamento não confirmado pelo servidor.");
+      if (texto(State.getTenantId?.()) !== tenant || texto(window.firebase?.auth?.()?.currentUser?.uid) !== uid) return;
+      fecharModal();
+      for (const colecao of ["vendas","parcelas","caixas","clientes_operacionais","lancamentos_financeiros"])
+        window.IntegroDataRuntime?.invalidar?.(colecao);
+      let atualizado = false;
+      try { atualizado = await carregarVendaConfirmadaServidor(id); } catch (_) {}
+      agendarRefreshOperacaoVendedor({render:"vendas",atualizarHistorico:true});
+      UIHelpers?.alerta?.(atualizado
+        ? "Cancelamento confirmado. Estorno registrado com auditoria."
+        : "Cancelamento confirmado pelo servidor. Atualizando os dados do caixa e da carteira.");
+    } catch (erro) {
+      UIHelpers?.alerta?.(erro?.message || "Não foi possível confirmar o cancelamento.");
+    } finally { botao.disabled = false; }
   }
 
   // O contêiner da Operação é "cobrancas", mas cada aba exige a sua permissão.
