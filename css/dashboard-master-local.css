@@ -351,3 +351,18 @@ html[data-perfil-integro="master_local"] #dashboard > .dashboard-section-card {
     }
   }
 }
+
+/* Pendências de fechamento são um aviso distinto do total financeiro. */
+html body[data-integro-page="master-local"] #dashboard .kpi-card[data-dashboard-card="caixa-atual"] .dashboard-caixa-pendencias:not([hidden]){
+  grid-column:1/-1;box-sizing:border-box;min-width:0;
+  border:1px solid #e6c790;border-radius:9px;background:#fff6e5;
+  color:#80551e!important;padding:7px 9px;font-size:12px;line-height:1.35;font-weight:750;
+  text-align:left;white-space:normal;overflow-wrap:anywhere;
+}
+html body[data-integro-page="master-local"] .dashboard-caixa-pendencias-detalhe{
+  margin-top:16px;padding:12px;border:1px solid #e6c790;border-radius:12px;
+  background:#fffaf1;color:#80551e;overflow-x:auto;
+}
+html body[data-integro-page="master-local"] .dashboard-caixa-pendencias-detalhe h4{margin:0 0 6px;color:#80551e;}
+html body[data-integro-page="master-local"] .dashboard-caixa-pendencias-detalhe p{line-height:1.45;margin:0 0 10px;}
+html body[data-integro-page="master-local"] .dashboard-caixa-pendencias-detalhe button{margin-top:10px;min-height:44px;}

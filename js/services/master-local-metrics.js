@@ -65,6 +65,25 @@
     .filter(i => texto(tenant) && texto(i?.clientePlataformaId || i?.tenantId || i?.empresaId) === texto(tenant) && i?.excluido !== true);
   const diaPagamento = p => diaSP(p.dataOperacional || p.data || p.dataPagamento || p.registradoEm || p.criadoEm);
   const diaVenda = v => diaSP(v.dataOperacional || v.dataVenda || v.data || v.criadoEm || v.criadoEmTexto);
+  const diaCaixa = c => diaSP(c?.dataOperacional || c?.dataCaixa || c?.dataAbertura || c?.abertoEm || c?.data || c?.criadoEm);
+  function caixaAbertoOperacional(c) {
+    if(!c || c.excluido===true || c.cancelado===true || c.estornado===true || c.ativo===false)return false;
+    const s=status(c.status || c.statusCaixa || c.situacao || c.estado);
+    // REABERTO pode conservar fechadoEm do fechamento anterior.
+    // O status operacional atual tem precedência sobre data antiga.
+    if(["ABERTO","ABERTA","REABERTO","REABERTA"].includes(s))return true;
+    if(/FECH|ENCERR|CANCEL|ESTORN|EXCLUID|DIVERGENTE/.test(s))return false;
+    return !s && c.aberto===true && c.fechado!==true;
+  }
+  function caixasAbertosAnteriores({tenantId,caixas=[],hoje=hojeSP()}={}) {
+    const porId=new Map();
+    for(const c of apenasTenant(caixas,tenantId)){
+      const id=texto(c.id || c.caixaId || c.docId);
+      if(id)porId.set(id,c);
+    }
+    return [...porId.values()].filter(c=>caixaAbertoOperacional(c)&&diaCaixa(c)&&diaCaixa(c)<hoje)
+      .sort((a,b)=>diaCaixa(a).localeCompare(diaCaixa(b))||texto(a.vendedorNome).localeCompare(texto(b.vendedorNome),"pt-BR"));
+  }
   function calcular({ tenantId, clientes = [], caixas = [], vendas = [], pagamentos = [], usuarios = [], solicitacoes = [] } = {}, data = hojeSP()) {
     const cl = apenasTenant(clientes,tenantId);
     const bx = apenasTenant(caixas,tenantId);
@@ -135,5 +154,5 @@
       comContratos:registros.filter(r=>r.contratosAtivos>0).length,registros};
   }
   return Object.freeze({ hojeSP,diaSP,centavos,reais,saldoVenda,saldoCliente,valorVenda,valorPagamento,
-    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,calcular,auditarCarteira });
+    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,calcular,auditarCarteira });
 });

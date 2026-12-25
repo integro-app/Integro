@@ -146,3 +146,21 @@ test("KPI ativo usa data operacional e centavos na ausência do ledger, e preser
   assert.equal(ctx.vendasNoPeriodo(periodo).fonte,"ledger");
   assert.equal(ctx.vendasNoPeriodo(periodo).total,25);
 });
+
+test("Caixa do dia permanece distinto dos caixas anteriores ainda abertos",()=>{
+ const m=require("../js/services/master-local-metrics");
+ const date="2026-12-25",old="2026-12-24";
+ const base=[
+  {id:"aberto",clientePlataformaId:"a",status:"ABERTO",dataOperacional:old,saldoAtualCentavos:30000},
+  {id:"reaberto",clientePlataformaId:"a",status:"REABERTO",dataOperacional:old,ativo:true,fechadoEm:old,saldoAtualCentavos:5000},
+  {id:"hoje",clientePlataformaId:"a",status:"ABERTO",dataOperacional:date,saldoAtualCentavos:200000},
+  {id:"fechado",clientePlataformaId:"a",status:"FECHADO",dataOperacional:old},
+  {id:"externo",clientePlataformaId:"b",status:"ABERTO",dataOperacional:old}
+ ];
+ assert.deepEqual(m.caixasAbertosAnteriores({tenantId:"a",caixas:base,hoje:date}).map(c=>c.id),["aberto","reaberto"]);
+ const html=read("master-local.html");
+ assert.match(html,/function caixasAbertosNoPeriodo\(periodo=periodoAtual\(\)\)[\s\S]*estaNoPeriodo\(caixaDataISO\(c\), periodo\)/);
+ assert.match(html,/id="kpiCaixasAntigosAviso"[^>]*hidden/);
+ assert.match(html,/const antigas=pendenciasCaixasAnteriores\(\)/);
+ assert.match(html,/Nenhum saldo desses caixas foi incluído no total de hoje/);
+});

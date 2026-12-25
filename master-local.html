@@ -2722,7 +2722,7 @@ body.integro-data-refreshing .section-card{
   <link rel="stylesheet" href="css/master-local-auditoria.css?v=20261120-v1">
   <link rel="stylesheet" href="css/master-local-conciliacao-v2.css?v=20261121-v4">
   <link rel="stylesheet" href="css/caixas-layout-aprovado.css?v=20261127-caixas-status-nome-v5&mobile=20261224&compacto=2&barra=3&selecao=4&cabecalho=6">
-  <link rel="stylesheet" href="css/dashboard-master-local.css?v=20261221-ordem-cards-1&mobile=20261224">
+  <link rel="stylesheet" href="css/dashboard-master-local.css?v=20261221-ordem-cards-1&mobile=20261224&pendencias=20261225">
   <link rel="stylesheet" href="css/equipes-master-local.css?v=20261124-v1">
   <link rel="stylesheet" href="css/integro-sidebar-notifications.css?v=20261126-topo">
   <link id="integroDesktopNavigationCss" rel="stylesheet" href="css/integro-desktop-navigation.css?v=20261221-menu-estavel-2">
@@ -2852,6 +2852,7 @@ body.integro-data-refreshing .section-card{
               <div class="kpi-label">Caixa Atual</div>
               <div class="kpi-value" id="kpiCaixaAtual">R$ 0,00</div>
               <div class="kpi-sub" id="kpiCaixaAtualSub">0 caixa(s) aberto(s)</div>
+              <div id="kpiCaixasAntigosAviso" class="dashboard-caixa-pendencias" role="status" hidden></div>
               <div class="kpi-sparkline" id="sparkCaixas" aria-hidden="true"></div>
             </div>
           </div>
@@ -3493,7 +3494,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/usuarios.js?v=20261120-master-local-usuarios-v3&primeiro-vinculo=20261221"></script>
   <script src="js/clientes.js?v=20261121-master-local-clientes-v4"></script>
   <script src="js/vendas.js?v=20261104-vendas-centavos-v2&resumo=20261213-v2"></script>
-  <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213"></script>
+  <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213&pendencias=20261225"></script>
   <script src="js/services/master-local-reconciliation.js?v=20261121-v4"></script>
   <script src="js/modules/master-local-reconciliation-ui.js?v=20261121-v6"></script>
   <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2"></script>
@@ -17430,8 +17431,32 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   function publicarDadosDashboard(result){
     Object.entries(CACHES).forEach(([key, cache]) => { window[cache] = result[key] || []; });
     window.clientesEmpresaMasterCache = result.clientes || [];
-    window.__integroDashboardRealData = {...result, tenantId:tenantPrincipal(), carregadoEm:new Date().toISOString()};
+    const anterior=window.__integroDashboardRealData;
+    const mesmoAcesso=anterior?.tenantId===tenantPrincipal()&&anterior?.authUid===authUid();
+    const guardado=mesmoAcesso&&!Object.hasOwn(result,"caixasAbertosConferencia")
+      ? {caixasAbertosConfirmados:anterior.caixasAbertosConfirmados,caixasAbertosConferencia:anterior.caixasAbertosConferencia} : {};
+    window.__integroDashboardRealData = {...guardado,...result,tenantId:tenantPrincipal(),authUid:authUid(),carregadoEm:new Date().toISOString()};
     return result;
+  }
+
+  async function confirmarCaixasAbertosDashboard(dados,allowedEquipeIds,allowedEquipeNames){
+    if(isVendedor())return dados;
+    const principal=tenantPrincipal(), database=db();
+    if(!principal||!database)return dados;
+    try{
+      const estados=["ABERTO","REABERTO","ABERTA","REABERTA"];
+      const resultados=await Promise.all(estados.map(st=>database.collection(COLLECTIONS.caixas[0])
+        .where("clientePlataformaId","==",principal).where("status","==",st).limit(1001).get({source:"server"})));
+      if(resultados.some(snap=>snap.size>=1001))throw new Error("Consulta de caixas abertos incompleta.");
+      const abertos=mesclarRegistrosDashboard(...resultados.map(snap=>snap.docs.map(d=>({...d.data(),id:d.id}))))
+        .filter(c=>userCanSeeRecord(c,allowedEquipeIds,allowedEquipeNames));
+      dados.caixasAbertosConfirmados=abertos;
+      dados.caixasAbertosConferencia="CONFIRMADA";
+    }catch(e){
+      dados.caixasAbertosConferencia="PENDENTE";
+      console.warn(LOG_PREFIX,"Não foi possível confirmar todos os caixas abertos.",e?.message||e);
+    }
+    return dados;
   }
 
   async function loadAllRealData(){
@@ -17502,6 +17527,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     result.equipes = allowedEquipes;
     result.usuarios = result.usuarios.filter(u => isMasterLike() || userCanSeeRecord(u, allowedEquipeIds, allowedEquipeNames) || idOf(u) === authUid());
 
+    await confirmarCaixasAbertosDashboard(result,allowedEquipeIds,allowedEquipeNames);
     return publicarDadosDashboard(result);
   }
 
@@ -17717,12 +17743,34 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return {lista,total:lista.reduce((s,l)=>s+valorLancamentoDashboard(l),0)};
   }
 
+  function fonteCaixasAbertosDashboard(){
+    const real=window.__integroDashboardRealData;
+    if(!isVendedor() && real?.tenantId===tenantPrincipal() && Array.isArray(real.caixasAbertosConfirmados))return real.caixasAbertosConfirmados;
+    return cache("caixas");
+  }
+
   function caixasAbertosNoPeriodo(periodo=periodoAtual()){
-    return cache("caixas").filter(c => {
-      const st = status(c);
-      const aberto = !isCancelado(c) && !isCaixaFechado(c) && (st.includes("ABERTO") || st.includes("REABERTO") || c?.aberto === true);
-      return aberto && c.ativo !== false && estaNoPeriodo(caixaDataISO(c), periodo);
+    const M=window.IntegroMasterLocalMetrics;
+    return fonteCaixasAbertosDashboard().filter(c => {
+      const aberto=M?.caixaAbertoOperacional?M.caixaAbertoOperacional(c):!isCancelado(c)&&!isCaixaFechado(c)&&status(c).includes("ABERTO")&&c.ativo!==false;
+      return aberto && belongsTenant(c) && estaNoPeriodo(caixaDataISO(c), periodo);
     });
+  }
+
+  function pendenciasCaixasAnteriores(){
+    if(isVendedor())return [];
+    return window.IntegroMasterLocalMetrics?.caixasAbertosAnteriores?.({
+      tenantId:tenantPrincipal(),caixas:fonteCaixasAbertosDashboard(),hoje:todayISO()
+    })||[];
+  }
+
+  function exibirAvisoCaixasAnteriores(pendencias=pendenciasCaixasAnteriores()){
+    const el=byId("kpiCaixasAntigosAviso");if(!el)return;
+    const conferir=!isVendedor()&&window.__integroDashboardRealData?.caixasAbertosConferencia==="PENDENTE";
+    el.hidden=!pendencias.length&&!conferir;
+    text(el,pendencias.length
+      ? `Atenção: ${pendencias.length} ${pendencias.length===1?"caixa de dia anterior ainda aberto":"caixas de dias anteriores ainda abertos"}. Clique para conferir.`
+      : conferir?"Não foi possível confirmar todos os caixas anteriores. Confira em Caixas.":"");
   }
 
   function atualizarRotulosPeriodo(periodo=periodoAtual()){
@@ -18059,6 +18107,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     text(byId("kpiCarteira"), money(carteira));
     text(byId("kpiCaixaAtual"), money(caixaAtual));
     text(byId("kpiCaixaAtualSub"), `${caixas.length} caixa(s) aberto(s) ${sufixo}`);
+    exibirAvisoCaixasAnteriores();
     text(byId("kpiGastosHoje"), money(gastos.total));
     text(byId("kpiGastosHojeSub"), `${gastos.lista.length} lançamento(s) ${sufixo}`);
 
@@ -18201,7 +18250,18 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const caixas = caixasAbertosNoPeriodo(periodo);
     const total = caixas.reduce((s,c) => s + valorCaixaAtual(c), 0);
     const rows = caixas.map(c => `<tr><td>${esc(c.vendedorNome || c.usuarioNome || c.responsavelNome || "Não informado")}</td><td>${esc(nomeEquipe(c))}</td><td>${money(valorCaixaAtual(c))}</td><td>${esc(status(c) || "ABERTO")}</td></tr>`).join("");
-    openDrawer("Caixas do período", `Somente caixas abertos entre ${rotuloPeriodo(periodo)}. Caixas antigos ainda abertos ficam fora desta visão.`, `<div class="insight-summary-grid"><div class="insight-summary-item"><small>Total em caixa</small><strong>${money(total)}</strong></div><div class="insight-summary-item"><small>Caixas abertos</small><strong>${caixas.length}</strong></div></div>${caixas.length ? `<table class="real-table"><thead><tr><th>Responsável</th><th>Equipe</th><th>Saldo</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhum caixa aberto foi iniciado no período selecionado.</div>`}`);
+    const antigas=pendenciasCaixasAnteriores();
+    const conferindo=window.__integroDashboardRealData?.caixasAbertosConferencia==="PENDENTE";
+    const nav=window.IntegroNavegacaoUnificada;
+    const podeConsultar=nav?.permitido?.(currentUser(),nav?.itemPorId?.("caixas"))===true;
+    const linhasAntigas=antigas.map(c=>{
+      const refs=[c.vendedorAuthUid,c.vendedorUid,c.vendedorId,c.usuarioId].filter(Boolean).map(String);
+      const usuario=cache("usuarios").find(u=>[u.authUid,u.uid,u.id,u.usuarioId].filter(Boolean).map(String).some(id=>refs.includes(id)));
+      return `<tr><td>${esc(c.vendedorNome || c.usuarioNome || c.responsavelNome || usuario?.nome || usuario?.nomeCompleto || "Vendedor não identificado")}</td><td>${esc(nomeEquipe(c))}</td><td>${esc(brData(caixaDataISO(c)))}</td><td>${esc(status(c) || "ABERTO")}</td></tr>`;
+    }).join("");
+    const aviso=antigas.length||conferindo?`<section class="dashboard-caixa-pendencias-detalhe" aria-label="Pendências de fechamento"><h4>Caixas anteriores ainda abertos</h4><p>${antigas.length?antigas.length+" caixa(s) precisam de conferência.":"Não foi possível confirmar a lista de caixas antigos."} O gerente ou supervisor deve verificar o responsável, concluir o fechamento anterior e liberar a abertura do caixa do dia correto. Nenhum saldo desses caixas foi incluído no total de hoje.</p>${linhasAntigas?`<table class="real-table"><thead><tr><th>Vendedor</th><th>Equipe</th><th>Data do caixa</th><th>Status</th></tr></thead><tbody>${linhasAntigas}</tbody></table>`:""}${podeConsultar?`<button id="dashboardVerCaixasPendentes" type="button" class="primary-btn">Consultar caixas</button>`:""}</section>`:"";
+    openDrawer("Caixas do período", `Somente caixas abertos entre ${rotuloPeriodo(periodo)} compõem este total. As pendências de dias anteriores são exibidas separadamente.`, `<div class="insight-summary-grid"><div class="insight-summary-item"><small>Total em caixa</small><strong>${money(total)}</strong></div><div class="insight-summary-item"><small>Caixas abertos</small><strong>${caixas.length}</strong></div></div>${caixas.length ? `<table class="real-table"><thead><tr><th>Responsável</th><th>Equipe</th><th>Saldo</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhum caixa aberto foi iniciado no período selecionado.</div>`}${aviso}`);
+    byId("dashboardVerCaixasPendentes")?.addEventListener("click",()=>{closeDrawer();nav?.abrirPorId?.("caixas");});
   }
 
   function renderGastosHoje(){
