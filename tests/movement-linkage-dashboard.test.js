@@ -136,7 +136,7 @@ test("KPI ativo usa data operacional e centavos na ausência do ledger, e preser
     dateISO:d=>d.dataVenda, valorVenda:v=>v.valorEmprestado, valorLancamentoDashboard:l=>l.valor,
     clienteIdOf:v=>v.clienteId
   });
-  for (const nome of ["itemNoEscopoDashboard","vendasNoPeriodo"]) vm.runInContext(pagina(nome),ctx);
+  for (const nome of ["dataMovimentoDashboard","itemNoEscopoDashboard","vendasNoPeriodo"]) vm.runInContext(pagina(nome),ctx);
   const periodo={inicio:hoje,fim:hoje};
   assert.equal(ctx.vendasNoPeriodo(periodo).total,31.05);
   assert.equal(ctx.vendasNoPeriodo(periodo).vendas[0].id,"hoje");
@@ -163,4 +163,71 @@ test("Caixa do dia permanece distinto dos caixas anteriores ainda abertos",()=>{
  assert.match(html,/id="kpiCaixasAntigosAviso"[^>]*hidden/);
  assert.match(html,/const antigas=pendenciasCaixasAnteriores\(\)/);
  assert.match(html,/Nenhum saldo desses caixas foi incluído no total de hoje/);
+});
+
+test("dashboard: venda registrada no dia 25 em caixa operacional de 22 não aparece no dia 25",()=>{
+  const M=require("../js/services/master-local-metrics");
+  const extract=name=>{
+    const start=master.indexOf("  function "+name+"(",master.indexOf('<script id="integro-dashboard-fase5-dados-reais-js">'));
+    const end=master.indexOf("\n  }",start);
+    assert.ok(start>=0&&end>start);
+    return master.slice(start,end+4);
+  };
+  const today={inicio:"2026-12-25",fim:"2026-12-25"},old={inicio:"2026-12-22",fim:"2026-12-22"};
+  const caixaOld={id:"caixa_empresa_1_seller_1_2026-12-22",clientePlataformaId:"empresa_1",dataOperacional:old.inicio,status:"FECHADO",vendedorId:"seller_1"};
+  const sale={id:"venda1",clientePlataformaId:"empresa_1",caixaId:caixaOld.id,vendedorId:"seller_1",dataVenda:today.inicio,valorTotalVendaCentavos:330000};
+  let cacheCaixas=[caixaOld],ledger=[];
+  const ctx=vm.createContext({window:{IntegroMasterLocalMetrics:M},cache:n=>n==="caixas"?cacheCaixas:[sale],
+    idOf:x=>x.id,tenantOf:x=>x.clientePlataformaId,tenantPrincipal:()=>"empresa_1",caixaDataISO:x=>M.diaCaixa(x),
+    isoLocal:()=>"",toDate:()=>null,usarEscopoCaixaAtual:()=>false,estaNoPeriodo:(d,p)=>d>=p.inicio&&d<=p.fim,
+    movimentosLedgerPorTipo:(_,p)=>ledger.filter(x=>ctx.itemNoEscopoDashboard(x,p)),isCancelado:()=>false,
+    valorVenda:x=>x.valorTotalVendaCentavos/100,valorLancamentoDashboard:x=>x.valorCentavos/100,clienteIdOf:()=>"cliente1"});
+  for(const name of ["dataMovimentoDashboard","itemNoEscopoDashboard","vendasNoPeriodo"])vm.runInContext(extract(name),ctx);
+  assert.equal(ctx.vendasNoPeriodo(today).total,0);
+  assert.equal(ctx.vendasNoPeriodo(old).total,3300);
+  ledger=[{...sale,id:"lancamento",dataOperacional:today.inicio,valorCentavos:330000}];
+  assert.equal(ctx.vendasNoPeriodo(today).total,0);
+  assert.equal(ctx.vendasNoPeriodo(old).total,3300);
+  assert.equal(ctx.vendasNoPeriodo(old).fonte,"ledger");
+  cacheCaixas=[];
+  assert.equal(ctx.dataMovimentoDashboard(sale),old.inicio,"ID canônico confirma data quando histórico não está no cache");
+  assert.equal(ctx.dataMovimentoDashboard({...sale,caixaId:"caixa_desconhecido"}),"","não imputar data de venda a caixa desconhecido");
+});
+
+test("dashboard: observador de caixas substitui fotografia vazia com saldo confirmado sem contar histórico ou outro tenant",()=>{
+  const M=require("../js/services/master-local-metrics");
+  const a=master.indexOf("  const caixasLiveDashboard=");
+  const b=master.indexOf("  async function confirmarCaixasAbertosDashboard(",a);
+  const source=master.slice(a,b);
+  const start=master.indexOf("  function fonteCaixasAbertosDashboard(");
+  const end=master.indexOf("  function pendenciasCaixasAnteriores(",start);
+  let ativo=true,tenant="empresa-a",uid="admin-a",updates=0,stops=0;
+  const callbacks=new Map();
+  const box=(id,status,valor,day="2026-12-25",t="empresa-a")=>({id,status,ativo:true,clientePlataformaId:t,dataOperacional:day,saldoAtualCentavos:valor});
+  const win={IntegroRuntime:{contextoValidado:()=>true,permiteConsultaAmpla:()=>true},IntegroMasterLocalMetrics:M,
+    __integroDashboardRealData:{tenantId:tenant,authUid:uid,caixasAbertosConfirmados:[],caixasAbertosConferencia:"CONFIRMADA"}};
+  const q={where(_,op,v){if(op==="=="&&["ABERTO","REABERTO","ABERTA","REABERTA"].includes(v))this.st=v;return this;},limit(){return this;},onSnapshot(_,cb){callbacks.set(this.st,cb);return ()=>stops++;}};
+  const ctx=vm.createContext({window:win,tenantPrincipal:()=>tenant,authUid:()=>uid,role:()=>"MASTER_LOCAL",isVendedor:()=>false,
+    byId:()=>({classList:{contains:()=>ativo}}),db:()=>({collection:()=>Object.create(q)}),COLLECTIONS:{caixas:["caixas"]},
+    dadosDoEstadoPorEscopo:()=>({equipes:[],usuarios:[]}),computeAllowedEquipes:()=>[],idOf:c=>c.id,norm:v=>String(v),
+    nomeEquipe:()=>"",tenantOf:c=>c.clientePlataformaId,userCanSeeRecord:c=>c.clientePlataformaId===tenant,
+    mesclarRegistrosDashboard:(...ls)=>Array.from(new Map(ls.flat().map(x=>[x.id,x])).values()),updateCards:()=>updates++,
+    exibirAvisoCaixasAnteriores:()=>{},cache:()=>[],belongsTenant:c=>c.clientePlataformaId===tenant,
+    caixaDataISO:c=>M.diaCaixa(c),estaNoPeriodo:(d,p)=>d>=p.inicio&&d<=p.fim});
+  vm.runInContext(source+master.slice(start,end),ctx);
+  ctx.observarCaixasAbertosDashboard();
+  const send=(status,items,fromCache=false)=>callbacks.get(status)({size:items.length,docs:items.map(item=>({id:item.id,data:()=>item})),metadata:{fromCache,hasPendingWrites:false}});
+  send("ABERTO",[box("norte","ABERTO",0),box("sul","ABERTO",130000),box("externo","ABERTO",50000,"2026-12-25","empresa-b")],true);
+  for(const status of ["REABERTO","ABERTA","REABERTA"])send(status,[]);
+  assert.equal(updates,0,"cache local não substitui leitura confirmada");
+  send("ABERTO",[box("norte","ABERTO",0),box("sul","ABERTO",130000),box("antigo","ABERTO",40000,"2026-12-22"),box("externo","ABERTO",50000,"2026-12-25","empresa-b")]);
+  assert.equal(updates,1);
+  const day={inicio:"2026-12-25",fim:"2026-12-25"};
+  assert.equal(ctx.caixasAbertosNoPeriodo(day).length,2);
+  assert.equal(ctx.caixasAbertosNoPeriodo(day).reduce((s,c)=>s+c.saldoAtualCentavos,0),130000);
+  send("ABERTO",[box("norte","ABERTO",0),box("sul","ABERTO",133000)]);
+  assert.equal(ctx.caixasAbertosNoPeriodo(day).reduce((s,c)=>s+c.saldoAtualCentavos,0),133000);
+  ativo=false;ctx.observarCaixasAbertosDashboard();assert.equal(stops,4);
+  tenant="empresa-b";uid="admin-b";send("ABERTO",[box("sul","ABERTO",999999)]);
+  assert.equal(ctx.fonteCaixasAbertosDashboard().length,0,"snapshot antigo nunca vaza para outra empresa");
 });

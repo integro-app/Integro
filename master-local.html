@@ -17439,13 +17439,68 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return result;
   }
 
+  const caixasLiveDashboard={chave:"",cancelar:[],partes:new Map(),confirmados:null,assinatura:""};
+  const estadosCaixaDashboard=["ABERTO","REABERTO","ABERTA","REABERTA"];
+  function pararCaixasLiveDashboard(){
+    for(const off of caixasLiveDashboard.cancelar)off();
+    caixasLiveDashboard.chave="";caixasLiveDashboard.cancelar=[];
+    caixasLiveDashboard.partes.clear();caixasLiveDashboard.confirmados=null;caixasLiveDashboard.assinatura="";
+  }
+  function chaveCaixasLiveDashboard(){return JSON.stringify([tenantPrincipal(),authUid(),role()]);}
+  function observarCaixasAbertosDashboard(){
+    if(isVendedor()||!window.IntegroRuntime?.contextoValidado?.()||
+      !window.IntegroRuntime?.permiteConsultaAmpla?.()||!tenantPrincipal()||!authUid()||
+      !byId("dashboard")?.classList.contains("active")){
+      pararCaixasLiveDashboard();return;
+    }
+    const chave=chaveCaixasLiveDashboard();
+    if(caixasLiveDashboard.chave===chave)return;
+    pararCaixasLiveDashboard();caixasLiveDashboard.chave=chave;
+    const principal=tenantPrincipal(),database=db();
+    if(!database){pararCaixasLiveDashboard();return;}
+    const vigente=()=>caixasLiveDashboard.chave===chave&&chaveCaixasLiveDashboard()===chave&&
+      window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.()&&
+      byId("dashboard")?.classList.contains("active");
+    const falhou=()=>{if(vigente()){
+      caixasLiveDashboard.confirmados=null;caixasLiveDashboard.assinatura="";
+      if(window.__integroDashboardRealData?.tenantId===principal)window.__integroDashboardRealData.caixasAbertosConferencia="PENDENTE";
+      exibirAvisoCaixasAnteriores();
+    }};
+    for(const st of estadosCaixaDashboard){
+      const q=database.collection(COLLECTIONS.caixas[0]).where("clientePlataformaId","==",principal)
+        .where("status","==",st).limit(1001);
+      if(typeof q.onSnapshot!=="function"){pararCaixasLiveDashboard();return;}
+      const cancelar=q.onSnapshot({includeMetadataChanges:true},snap=>{
+        if(!vigente()||snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return;
+        if(snap.size>=1001){falhou();return;}
+        caixasLiveDashboard.partes.set(st,snap.docs.map(d=>({...d.data(),id:d.id})));
+        if(caixasLiveDashboard.partes.size!==estadosCaixaDashboard.length)return;
+        const dados=dadosDoEstadoPorEscopo();
+        const equipes=computeAllowedEquipes(dados.equipes,dados.usuarios);
+        const ids=new Set(equipes.map(e=>idOf(e)).filter(Boolean));
+        const nomes=new Set(equipes.map(e=>norm(nomeEquipe(e)==="Não informado"?(e.nome||e.nomeEquipe||e.unidadeNome):nomeEquipe(e))).filter(Boolean));
+        const confirmados=mesclarRegistrosDashboard(...caixasLiveDashboard.partes.values())
+          .filter(c=>tenantOf(c)===principal&&userCanSeeRecord(c,ids,nomes));
+        const assinatura=JSON.stringify(confirmados);
+        if(caixasLiveDashboard.assinatura===assinatura)return;
+        caixasLiveDashboard.assinatura=assinatura;caixasLiveDashboard.confirmados=confirmados;
+        const real=window.__integroDashboardRealData;
+        if(real?.tenantId===principal&&real.authUid===authUid()){
+          real.caixasAbertosConfirmados=confirmados;real.caixasAbertosConferencia="CONFIRMADA";
+        }
+        // Atualiza só os indicadores; sem loader, sem mexer nos documentos.
+        updateCards();
+      },falhou);
+      caixasLiveDashboard.cancelar.push(cancelar);
+    }
+  }
+
   async function confirmarCaixasAbertosDashboard(dados,allowedEquipeIds,allowedEquipeNames){
     if(isVendedor())return dados;
     const principal=tenantPrincipal(), database=db();
     if(!principal||!database)return dados;
     try{
-      const estados=["ABERTO","REABERTO","ABERTA","REABERTA"];
-      const resultados=await Promise.all(estados.map(st=>database.collection(COLLECTIONS.caixas[0])
+      const resultados=await Promise.all(estadosCaixaDashboard.map(st=>database.collection(COLLECTIONS.caixas[0])
         .where("clientePlataformaId","==",principal).where("status","==",st).limit(1001).get({source:"server"})));
       if(resultados.some(snap=>snap.size>=1001))throw new Error("Consulta de caixas abertos incompleta.");
       const abertos=mesclarRegistrosDashboard(...resultados.map(snap=>snap.docs.map(d=>({...d.data(),id:d.id}))))
@@ -17666,7 +17721,31 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return isVendedor() && DASHBOARD_PERIODO.filtroManual !== true && !!caixaAtualIdDashboard();
   }
 
-  function itemNoEscopoDashboard(item, periodo=periodoAtual(), extrairData=dateISO){
+  function dataMovimentoDashboard(item){
+    const caixaId=String(item?.caixaId||item?.idCaixa||item?.caixaAtualId||"");
+    if(caixaId){
+      // A data da jornada não é a data em que o lançamento foi registrado.
+      const caixa=cache("caixas").find(c=>idOf(c)===caixaId&&tenantOf(c)===tenantPrincipal());
+      if(caixa)return caixaDataISO(caixa);
+      // IDs canônicos são gerados pelo backend com tenant, vendedor e data.
+      // Só usar a informação quando o próprio registro confirma o vínculo.
+      const pref="caixa_"+tenantPrincipal()+"_";
+      const responsaveis=[item.vendedorAuthUid,item.vendedorUid,item.vendedorId,item.usuarioId].filter(Boolean).map(String);
+      if(tenantOf(item)===tenantPrincipal()&&caixaId.startsWith(pref)){
+        const dia=caixaId.slice(-10),responsavel=caixaId.slice(pref.length,-11);
+        if(/^\d{4}-\d{2}-\d{2}$/.test(dia)&&caixaId.slice(-11,-10)==="_"&&responsaveis.includes(responsavel))return dia;
+      }
+      // Caixas de setores especiais ou referências legadas podem não estar
+      // nesta coleção. Uma data operacional explícita é válida; data de
+      // criação/edição não substitui a jornada desconhecida.
+      return window.IntegroMasterLocalMetrics?.diaSP?.(item.dataOperacional)||"";
+    }
+    const data=item?.dataOperacional||item?.dataMovimentacao||item?.dataLancamento||
+      item?.dataVenda||item?.dataPagamento||item?.dataRecebimento||item?.data||item?.criadoEm||item?.criadoEmTexto;
+    return window.IntegroMasterLocalMetrics?.diaSP?.(data)||isoLocal(toDate(data));
+  }
+
+  function itemNoEscopoDashboard(item, periodo=periodoAtual(), extrairData=dataMovimentoDashboard){
     if(usarEscopoCaixaAtual()){
       const id=String(item?.caixaId || item?.idCaixa || item?.caixaAtualId || "");
       return id === caixaAtualIdDashboard();
@@ -17689,7 +17768,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     );
     return fonte
       .filter(item => window.IntegroMovimentacoesView?.isEffective?.(item)!==false)
-      .filter(item => itemNoEscopoDashboard(item, periodo));
+      .filter(item => belongsTenant(item)&&itemNoEscopoDashboard(item, periodo));
   }
 
   function sincronizarPeriodoPadraoComCaixaAtual(){
@@ -17730,7 +17809,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       return {vendas:vendasLedger,total,qtdClientes:clientes.size,fonte:"ledger"};
     }
     const oficial = window.IntegroMasterLocalMetrics;
-    const dataVendaOperacional = v => oficial?.diaVenda?.(v) || dateISO(v);
+    const dataVendaOperacional = v => dataMovimentoDashboard(v);
     const vendas = cache("vendas").filter(v=>!isCancelado(v) && itemNoEscopoDashboard(v, periodo, dataVendaOperacional));
     const total = oficial?.valorVenda ? vendas.reduce((s,v) => s + oficial.valorVenda(v), 0) / 100
       : vendas.reduce((s,v)=>s+valorVenda(v),0);
@@ -17745,7 +17824,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
 
   function fonteCaixasAbertosDashboard(){
     const real=window.__integroDashboardRealData;
-    if(!isVendedor() && real?.tenantId===tenantPrincipal() && Array.isArray(real.caixasAbertosConfirmados))return real.caixasAbertosConfirmados;
+    if(!isVendedor()&&caixasLiveDashboard.chave===chaveCaixasLiveDashboard()&&Array.isArray(caixasLiveDashboard.confirmados))return caixasLiveDashboard.confirmados;
+    if(!isVendedor() && real?.tenantId===tenantPrincipal() && real.authUid===authUid() && Array.isArray(real.caixasAbertosConfirmados))return real.caixasAbertosConfirmados;
     return cache("caixas");
   }
 
@@ -17996,10 +18076,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     for(let iso=periodo.inicio; iso<=periodo.fim && datas.length<370; iso=addDays(iso,1)) datas.push(iso);
     return datas.map(iso=>{
       const periodoDia={inicio:iso,fim:iso};
-      const vendasLedger=movimentosLedgerPorTipo("VENDA",periodoDia);
-      const vendasDia=vendasLedger.length ? vendasLedger : cache("vendas").filter(v=>!isCancelado(v)&&dateISO(v)===iso);
+      const dadosVendas=vendasNoPeriodo(periodoDia);
+      const vendasLedger=dadosVendas.fonte==="ledger"?dadosVendas.vendas:[];
+      const vendasDia=dadosVendas.vendas;
       let novas=0, renovadas=0;
-      vendasDia.forEach(v=>{ const val=vendasLedger.length ? valorLancamentoDashboard(v) : valorVenda(v); if(tipoVendaDashboard(v)==="renovada") renovadas+=val; else novas+=val; });
+      vendasDia.forEach(v=>{ const val=vendasLedger.length ? valorLancamentoDashboard(v) : (window.IntegroMasterLocalMetrics?.valorVenda?.(v)??Math.round(valorVenda(v)*100))/100; if(tipoVendaDashboard(v)==="renovada") renovadas+=val; else novas+=val; });
       const gastos=movimentosLedgerPorTipo("GASTO",periodoDia).reduce((s,l)=>s+valorLancamentoDashboard(l),0);
       const retiros=movimentosLedgerPorTipo(["RETIRADA","RECOLHIMENTO"],periodoDia).reduce((s,l)=>s+valorLancamentoDashboard(l),0);
       return {iso,novas,renovadas,recebido:recebidoNoDia(iso),gastos,retiros};
@@ -18105,8 +18186,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const sufixo = periodo.inicio === periodo.fim ? "no dia" : "no período";
 
     text(byId("kpiCarteira"), money(carteira));
-    text(byId("kpiCaixaAtual"), money(caixaAtual));
-    text(byId("kpiCaixaAtualSub"), `${caixas.length} caixa(s) aberto(s) ${sufixo}`);
+    const caixaPendente=!isVendedor()&&window.__integroDashboardRealData?.caixasAbertosConferencia==="PENDENTE";
+    text(byId("kpiCaixaAtual"), caixaPendente&&!caixas.length?"—":money(caixaAtual));
+    text(byId("kpiCaixaAtualSub"), caixaPendente?"Caixas aguardando confirmação":`${caixas.length} caixa(s) aberto(s) ${sufixo}`);
     exibirAvisoCaixasAnteriores();
     text(byId("kpiGastosHoje"), money(gastos.total));
     text(byId("kpiGastosHojeSub"), `${gastos.lista.length} lançamento(s) ${sufixo}`);
@@ -18241,7 +18323,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   function renderVendas(){
     const periodo = periodoAtual();
     const dados = vendasNoPeriodo(periodo);
-    const rows = dados.vendas.map(v => `<tr><td>${esc(nomeCliente(v))}</td><td>${esc(nomeEquipe(v))}</td><td>${esc(v.vendedorNome || v.usuarioNome || "-")}</td><td>${money(valorVenda(v))}</td><td>${esc(brData(dateISO(v)))}</td></tr>`).join("");
+    const rows = dados.vendas.map(v => `<tr><td>${esc(nomeCliente(v))}</td><td>${esc(nomeEquipe(v))}</td><td>${esc(v.vendedorNome || v.usuarioNome || "-")}</td><td>${money(dados.fonte==="ledger"?valorLancamentoDashboard(v):(window.IntegroMasterLocalMetrics?.valorVenda?.(v)??Math.round(valorVenda(v)*100))/100)}</td><td>${esc(brData(dataMovimentoDashboard(v)))}</td></tr>`).join("");
     openDrawer("Vendas no período", `Período: ${rotuloPeriodo(periodo)}. Valor total vendido, clientes e registros filtrados pela empresa/usuário.`, `<div class="insight-summary-grid"><div class="insight-summary-item"><small>Valor vendido</small><strong>${money(dados.total)}</strong></div><div class="insight-summary-item"><small>Clientes vendidos</small><strong>${dados.qtdClientes}</strong></div><div class="insight-summary-item"><small>Quantidade de vendas</small><strong>${dados.vendas.length}</strong></div></div>${dados.vendas.length ? `<table class="real-table"><thead><tr><th>Cliente</th><th>Equipe</th><th>Vendedor</th><th>Valor</th><th>Data</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhuma venda registrada no período selecionado para esta empresa/usuário.</div>`}`);
   }
 
@@ -18328,6 +18410,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     configurarFiltroPeriodo();
     sincronizarPeriodoPadraoComCaixaAtual();
     await loadAllRealData();
+    observarCaixasAbertosDashboard();
     sincronizarPeriodoPadraoComCaixaAtual();
     sincronizarPeriodoPadraoGerencial();
     updateCards();
@@ -18338,6 +18421,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     configurarFiltroPeriodo();
     const scoped = dadosDoEstadoPorEscopo();
     publicarDadosDashboard(scoped);
+    observarCaixasAbertosDashboard();
     sincronizarPeriodoPadraoComCaixaAtual();
     sincronizarPeriodoPadraoGerencial();
     updateCards();
@@ -18347,6 +18431,18 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   window.atualizarDashboardGerencialReal = refreshRealDashboard;
   window.obterCarteiraAtualDashboardMasterLocal = carteiraAtualMasterLocal;
   window.renderizarDashboardGerencialComCache = refreshDashboardFromCache;
+  document.addEventListener("integro-tela-alterada",event=>{
+    if(event.detail?.tela==="dashboard"){
+      // A entrada reativa a observação de caixas e recalcula a seleção
+      // sem recarregar todas as coleções ou piscar os indicadores.
+      refreshDashboardFromCache({tempoReal:true,origem:"entrada-dashboard"});
+    }else pararCaixasLiveDashboard();
+  });
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)pararCaixasLiveDashboard();
+    else if(byId("dashboard")?.classList.contains("active"))observarCaixasAbertosDashboard();
+  });
+  try{window.firebase?.auth?.().onAuthStateChanged(()=>pararCaixasLiveDashboard());}catch(e){}
   document.addEventListener("integro-configuracoes-atualizadas", () => {
     if(sincronizarPeriodoPadraoGerencial() && byId("dashboard")?.classList.contains("active"))
       updateCards();

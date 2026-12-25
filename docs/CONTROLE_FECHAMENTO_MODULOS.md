@@ -1,5 +1,9 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 25/12/2026 — M02/M12: saldo e vendas do Dashboard pelo caixa operacional (em homologação)
+- Corrige fotografia congelada dos caixas abertos: observação autenticada por tenant e status enquanto Dashboard está ativo, com descarte ao sair/trocar sessão. Resposta de servidor atualiza saldo sem escritas; falha de conferência não é apresentada como zero definitivo.
+- Venda/movimento vinculados a caixa pertencem à sua data operacional, não à data de registro/edição. Total, composição, ranking e gaveta respeitam a seleção. Teste sintético: dois caixas abertos, R$ 0 e R$ 1.300, e vendas de R$ 3.300 vinculadas a jornada anterior, zeradas no período atual. Publicação e aceite físico pendentes.
+
 ### 25/12/2026 — M12: situação parcial de equipe (em homologação)
 - Diagnóstico somente leitura: dois caixas distintos na mesma equipe/data, um fechado e outro aberto. O agregado anterior mostrava apenas Aberto. Agora mostra Parcial, identifica os responsáveis e mantém ações restritas aos caixas abertos. O saldo atual em jornada parcial exclui saldos de caixas fechados; valores históricos e demais indicadores preservados. Nenhum documento real alterado.
 - Complemento: fechamento de caixa divergente com valor físico informado de zero e justificativa registrada; divergência aceita pelo backend pode ser tratada como caixa encerrado, mantendo documentos e trilhas. Botão de aceite exige justificativa, perfil autorizado e confirmação do servidor, e não duplica lançamento. Gatilho de teste em dados fictícios. Publicação e aceite pendentes.
