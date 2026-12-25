@@ -485,3 +485,34 @@ test("diagnóstico comercial apresenta reais e mantém dados técnicos recolhido
   assert.match(html,/<details><summary>Referência de auditoria/);
   assert.doesNotMatch(html,/unified-badge ok">Conferido/);
 });
+
+test("fila de travas operacionais exige concessão explícita e só consulta quando a aba está visível",async()=>{
+  const vm=require("node:vm");
+  const start=financeiroUnificado.indexOf("  function canSeeLegacySalesApprovals()");
+  const end=financeiroUnificado.indexOf("  function renderLegacySalesApprovals(",start);
+  assert.ok(start>=0&&end>start);
+  let perfil="gerente",permissoes={},active=false,calls=0,context="uid-a:tenant-a";
+  const state={activeTab:"resumo",users:[],teams:[]};
+  const panel={isConnected:true,textContent:"",innerHTML:""};
+  const sandbox={
+    U:()=>({access:()=>({perfil}),can:()=>true,user:()=>({permissoes}),tenant:()=>"tenant-a"}),
+    canApproveRequests:()=>true,context:()=>context,state,document:{getElementById:()=>({classList:{contains:()=>active}})},
+    operationalApprovalCall:async()=>{calls++;return {ok:true,clientePlataformaId:"tenant-a",itens:[]};},
+    empty:message=>message,global:{}
+  };
+  vm.runInNewContext(financeiroUnificado.slice(start,end),sandbox);
+  assert.equal(sandbox.canSeeLegacySalesApprovals(),true,"não retirar fluxo legado");
+  assert.equal(sandbox.canSeeOperationalApprovals(),false,"cargo padrão não basta para travas");
+  state.activeTab="aprovacoes";active=true;
+  await sandbox.renderOperationalApprovals(panel,{});
+  assert.equal(calls,0);
+  permissoes={solicitacoes:{aprovar:true}};
+  assert.equal(sandbox.canSeeOperationalApprovals(),true);
+  state.activeTab="resumo";await sandbox.renderOperationalApprovals(panel,{});
+  state.activeTab="aprovacoes";active=false;await sandbox.renderOperationalApprovals(panel,{});
+  assert.equal(calls,0,"não consultar aba que não está aberta");
+  active=true;await sandbox.renderOperationalApprovals(panel,{});
+  assert.equal(calls,1);assert.match(panel.innerHTML,/Nenhuma solicitação por limite/);
+  perfil="auditor";assert.equal(sandbox.canSeeOperationalApprovals(),false);
+  perfil="master_local";permissoes={};assert.equal(sandbox.canSeeOperationalApprovals(),true);
+});

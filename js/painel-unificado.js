@@ -169,8 +169,38 @@
       .find(tela => tela.dataset.acessoPermitido !== "false")?.id || "";
   }
 
+  function atualizarAvisoSemModulos(visivel) {
+    const existente = document.getElementById("integroSemModulos");
+    if (!visivel) {
+      existente?.remove();
+      return;
+    }
+    // Uma conta válida pode ter uma matriz de permissões vazia/negada.
+    // Não abrir Dashboard, nem revelar dados para preencher uma tela vazia.
+    if (existente) return;
+    const main = document.querySelector("main");
+    if (!main) return;
+    const painel = document.createElement("section");
+    painel.id = "integroSemModulos";
+    painel.className = "section-card";
+    painel.setAttribute("aria-labelledby", "integroSemModulosTitulo");
+    const titulo = document.createElement("h2");
+    titulo.id = "integroSemModulosTitulo";
+    titulo.textContent = "Nenhum módulo liberado";
+    const mensagem = document.createElement("p");
+    mensagem.textContent = "Seu acesso está ativo, mas não há módulos autorizados para este perfil. Entre em contato com o administrador da sua empresa.";
+    const sair = document.createElement("button");
+    sair.type = "button";
+    sair.className = "primary-btn";
+    sair.textContent = "Sair da conta";
+    sair.addEventListener("click", () => window.logout?.());
+    painel.append(titulo, mensagem, sair);
+    main.appendChild(painel);
+  }
+
   function abrirTelaInicial(usuario) {
     const id = primeiraTelaPermitida(usuario);
+    atualizarAvisoSemModulos(!id);
     if (!id) return;
 
     const telaAtual = Array.from(document.querySelectorAll(".screen[id]"))

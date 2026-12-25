@@ -94,3 +94,21 @@ test("dashboard mobile compacta os cinco KPIs, centraliza título e oculta somen
   assert.match(visual,/#sidebar\.sidebar\s*\{[\s\S]*?background: linear-gradient\(180deg,#11233c 0%,#0a182a 100%\)/);
   assert.match(visual,/#vendasDiaSincronizacao\[hidden\]/);
 });
+
+test("Movimentações do vendedor não é ocultada quando a tela autorizada está ativa",()=>{
+  const css=fs.readFileSync(path.join(__dirname,"..","css","vendedor-operacao.css"),"utf8");
+  assert.doesNotMatch(css,/body\.perfil-vendedor #movimentacoes\s*\{\s*display\s*:\s*none\s*!important/);
+  assert.match(css,/body\.perfil-vendedor #movimentacoes:not\(\.active\),body\.perfil-vendedor #movimentacoes\[hidden\]\{display:none!important\}/);
+});
+
+test("Movimentações mobile usa grade de uma coluna para título e ação evitando recorte pelo flex-wrap",()=>{
+  const css=read("css/vendedor-operacao.css");
+  assert.match(css,/#movimentacoes\.screen\.active \.vendedor-mov-head\s*\{\s*display:grid!important;grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(css,/#movimentacoes \.vendedor-mov-head>\.primary-btn\s*\{[^}]*width:100%!important;max-width:100%/);
+});
+
+test("KPIs de Movimentações em telas estreitas não truncam valores",()=>{
+  const css=read("css/vendedor-operacao.css");
+  assert.match(css,/@media\(max-width:480px\)\s*\{[\s\S]*?#movimentacoes \.vendedor-mov-kpis\s*\{\s*grid-template-columns:minmax\(0,1fr\)!important/);
+  assert.match(css,/#movimentacoes \.vendedor-mov-kpis strong\s*\{[^}]*text-overflow:clip!important/);
+});

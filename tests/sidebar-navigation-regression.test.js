@@ -25,13 +25,14 @@ test("menu mobile e legado compartilham controlador e não disputam fechamento",
 
 test("grupo abre submenu e item comum navega; renderizações não duplicam listeners", () => {
   const listeners = {};
+  let captureClick=false,stopCount=0,closed=0;
   const user = { tipoUsuario: "master_local" };
   const host = {
     dataset: {},
     innerHTML: "",
     className: "",
     setAttribute() {},
-    addEventListener(name, fn) { (listeners[name] ||= []).push(fn); },
+    addEventListener(name, fn, capture) { (listeners[name] ||= []).push(fn); if(name==="click")captureClick=capture; },
     querySelectorAll() { return []; },
     contains() { return true; }
   };
@@ -57,6 +58,7 @@ test("grupo abre submenu e item comum navega; renderizações não duplicam list
     IntegroAcesso: { acessoUsuario: () => ({perfil: "master_local"}), pode: () => true },
     IntegroMenuCategorias: { alternar: botao => { if(!botao.classList.contains("integro-sidebar-group-trigger")) return false; alternancias++; return true; } },
     abrirModuloNavegacaoIntegro: () => { navegacoes++; return true; },
+    matchMedia:()=>({matches:true}),IntegroMobileNavigation:{isOpen:()=>true,closeSidebar:()=>closed++},
     setTimeout() {}
   };
   window.window = window;
@@ -67,19 +69,21 @@ test("grupo abre submenu e item comum navega; renderizações não duplicam list
   assert.equal(window.IntegroNavegacaoUnificada.renderizar(user), true);
   assert.equal(window.IntegroNavegacaoUnificada.renderizar(user), true);
   assert.equal(listeners.click.length, 1);
+  assert.equal(captureClick,true,"interceptar antes de onclick legado no destino");
 
   const group = { dataset: {modulo: "clientes"}, classList: {contains: v => v === "integro-sidebar-group-trigger"} };
   const leaf = { dataset: {modulo: "dashboard"}, classList: {contains: () => false} };
   let prevented = false;
   listeners.click[0]({
     target: { closest: () => group },
-    preventDefault() { prevented = true; }
+    preventDefault() { prevented = true; },stopImmediatePropagation(){stopCount++;}
   });
   assert.equal(alternancias, 1);
   assert.equal(navegacoes, 0);
   assert.equal(prevented, true);
-  listeners.click[0]({ target: {closest: () => leaf}, preventDefault() {} });
-  assert.equal(navegacoes, 1);
+  assert.equal(stopCount,1);assert.equal(closed,0,"grupo permanece aberto");
+  listeners.click[0]({ target: {closest: () => leaf}, preventDefault() {},stopImmediatePropagation(){stopCount++;} });
+  assert.equal(navegacoes, 1);assert.equal(stopCount,2);assert.equal(closed,1,"destino direto fecha o menu mobile");
 });
 
 
