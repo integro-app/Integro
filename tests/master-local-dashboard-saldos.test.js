@@ -13,14 +13,19 @@ const money=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 function painel({vendas, clientes=[], caixas, perfil="master_local", dia=today}){
   const elements=Object.fromEntries(["dashboardDataInicio","dashboardDataFim","kpiCarteira","kpiCaixaAtual","kpiCaixaAtualSub"]
     .map(id=>[id,{value:dia,dataset:{},style:{}}]));
-  const window={usuarioLogado:{tipoUsuario:perfil,clientePlataformaId:"a"},State:{
+  const window={usuarioLogado:{tipoUsuario:perfil,clientePlataformaId:"a",authUid:"uid-a"},State:{
     getVendas:()=>vendas,getClientes:()=>clientes,getCaixas:()=>caixas
   },IntegroMasterLocalMetrics:metrics};
   const document={getElementById:id=>elements[id],querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}};
-  const ctx={window,document,localStorage:{getItem:()=>null},console,CustomEvent:class{},
+  const ctx={window,document,firebase:{auth:()=>({currentUser:{uid:"uid-a"}})},localStorage:{getItem:()=>null},console,CustomEvent:class{},
     Intl,Date:class extends Date{constructor(...args){super(...(args.length?args:[today+"T12:00:00"]));}}};
   vm.runInNewContext(read("js/services/movement-view-service.js"),ctx);
   vm.runInNewContext(source,ctx);
+  window.renderizarDashboardGerencialComCache();
+  // O primeiro refresh inicializa o período padrão da sessão. A consulta
+  // histórica representa a escolha do usuário após esta inicialização.
+  elements.dashboardDataInicio.value=dia;
+  elements.dashboardDataFim.value=dia;
   window.renderizarDashboardGerencialComCache();
   return elements;
 }
