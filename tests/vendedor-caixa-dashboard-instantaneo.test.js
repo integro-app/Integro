@@ -154,3 +154,11 @@ test("confirmar fechamento continua consultando novamente o servidor e exigindo 
   assert.match(fechamento,/const anterior = obterResumoCompartilhado\(caixa\)/);
   assert.match(fechamento,/caixaCompartilhado\.chave !== chave/);
 });
+
+test("Conferência do caixa usa as categorias financeiras aprovadas, sem colorir contadores de visitas",()=>{
+  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","js/services/vendedor-fechamento-caixa.js"),"utf8");
+  for(const [label,tone] of [["Caixa atual","caixa"],["Caixa inicial","caixa"],["Vendas novas","vendas"],["Renovação","vendas"],["Ingressos","ingressos"],["Gastos","gastos"],["Retiros","retiros"],["Recebimentos","recebido"],["Carteira final","carteira"],["Recolhido","recebido"]]){
+    assert.match(source,new RegExp('data-ds01-finance="'+tone+'" data-ds01-finance-mode="(?:full|compact)"><small>'+label+'</small>'));
+  }
+  assert.match(source,/class="integro-fechamento-card"><small>Previstas<\/small>/);
+});

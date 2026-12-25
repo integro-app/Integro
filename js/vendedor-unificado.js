@@ -844,12 +844,13 @@
     const disponiveisNaAba = clientesDoVendedor().filter(cliente =>
       clientesAbaAtual === "leads" ? clienteEmFluxoLead(cliente) : !clienteEmFluxoLead(cliente)
     ).length;
-    const estadoInicial = `<div class="empty-state-operacao vendedor-keep vendedor-clientes-estado-inicial"><span class="material-symbols-rounded">manage_search</span><strong>${disponiveisNaAba} registro(s) disponíveis nesta aba</strong><p>Os dados estão carregados, mas a lista só aparece depois de clicar em Buscar, conforme o padrão do ÍNTEGRO.</p></div>`;
+    const estadoInicial = `<div class="empty-state-operacao vendedor-keep vendedor-clientes-estado-inicial"><span class="material-symbols-rounded">manage_search</span><strong>${disponiveisNaAba} registro(s) disponíveis nesta aba</strong><p>Use a busca ou os filtros para localizar seus clientes.</p></div>`;
     const estadoVazio = `<div class="empty-state-operacao vendedor-keep"><span class="material-symbols-rounded">person_search</span><strong>Nenhum resultado encontrado</strong><p>Ajuste a pesquisa, a aba ou os filtros.</p></div>`;
     tela.dataset.vendedorClientesMontado = "true";
     observarClientesVendedor();
     tela.innerHTML = `
       <div class="section-card vendedor-clientes-gestao vendedor-clientes-v24">
+        <header class="section-header vendedor-clientes-heading vendedor-clientes-header"><div><h2>Clientes</h2></div></header>
         ${kpisClientesVendedor(lista)}
         <div class="vendedor-clientes-tabs" role="tablist" aria-label="Clientes do vendedor">
           <button type="button" class="${clientesAbaAtual === "leads" ? "active" : ""}" onclick="trocarAbaClientesVendedor('leads')"><span class="material-symbols-rounded">campaign</span>Leads recebidos</button>
@@ -955,7 +956,7 @@
           <div class="vendedor-operacao-barra">
             <label class="vendedor-operacao-busca" for="buscaCobrancaInput">
               <span class="material-symbols-rounded">search</span>
-              <input id="buscaCobrancaInput" aria-label="Buscar cliente em cobranças" type="search" placeholder="Buscar por nome, apelido ou telefone" oninput="buscarCobrancasVendedor()" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarCobrancasVendedor()}">
+              <input id="buscaCobrancaInput" aria-label="Buscar cliente em cobranças" type="search" placeholder="Buscar cliente" oninput="buscarCobrancasVendedor()" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarCobrancasVendedor()}">
             </label>
             <button class="ghost-btn vendedor-filtro-btn" type="button" aria-label="Filtros de cobranças" onclick="toggleFiltrosCobrancasVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
           </div>
@@ -982,7 +983,7 @@
           <div class="vendedor-operacao-barra vendedor-vendas-barra">
             <label class="vendedor-operacao-busca" for="buscaVendaVendedorInput">
               <span class="material-symbols-rounded">search</span>
-              <input id="buscaVendaVendedorInput" aria-label="Buscar nas vendas do dia" type="search" placeholder="Buscar por cliente, documento ou código da venda" oninput="renderVendasDia()" autocomplete="off">
+              <input id="buscaVendaVendedorInput" aria-label="Buscar nas vendas do dia" type="search" placeholder="Buscar venda" oninput="renderVendasDia()" autocomplete="off">
             </label>
             <button class="ghost-btn vendedor-filtro-btn" type="button" aria-label="Filtros de vendas" onclick="toggleFiltrosVendasVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
           </div>
@@ -1272,9 +1273,15 @@
     el.innerHTML = vendas.map(venda => {
       const cliente = clientes.find(c => texto(c.id || c.clienteId || c.clienteOperacionalId) ===
         texto(venda.clienteId || venda.clienteOperacionalId)) || {};
-      const nome = esc(cliente.apelido || venda.clienteApelido || cliente.nome || cliente.nomeCompleto || venda.clienteNome || "Cliente");
-      const nomeCompleto = esc(cliente.nomeCompleto || cliente.nome || venda.clienteNome || "");
-      const codigo = esc(venda.codigo || venda.numero || venda.id || "Sem código");
+      const nomeExibicao = texto(cliente.apelido || venda.clienteApelido || cliente.nome || cliente.nomeCompleto || venda.clienteNome || "Cliente");
+      const nomeLegal = texto(cliente.nomeCompleto || cliente.nome || venda.clienteNome || "");
+      const compararNome = valor => texto(valor).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ");
+      const nome = esc(nomeExibicao);
+      const nomeCompleto = nomeLegal && compararNome(nomeLegal)!==compararNome(nomeExibicao) ? esc(nomeLegal) : "";
+      // IDs de gravação e de caixa não são códigos comerciais. Continuam
+      // disponíveis à busca, sem poluir a identificação do card.
+      const codigoBruto = texto(venda.codigo || venda.numero || "");
+      const codigo = codigoBruto && codigoBruto.length<=32 && !/^venda_|^caixa_|_caixa_/i.test(codigoBruto) ? esc(codigoBruto) : "";
       const status = texto(venda.statusVenda || venda.status || "ATIVA").toUpperCase();
       const statusNormalizado = status.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "_");
       const situacao = ["QUITADO", "QUITADA"].includes(statusNormalizado) ? "Quitada" :
@@ -1293,13 +1300,13 @@
       const tipo = texto(venda.tipoVenda || venda.tipo || "NOVA").toUpperCase().includes("RENOV") ? "Renovação" : "Nova venda";
       const dataVenda = dataRegistro(venda);
       return [
-        '<article class="vendedor-venda-card" aria-label="Venda ', codigo, '">',
+        '<article class="vendedor-venda-card" data-venda-status="', classeStatus, '" aria-label="Venda de ', nome, '">',
         '<div class="vendedor-venda-identidade">',
         '<div class="vendedor-venda-etiquetas"><span class="vendedor-venda-tipo">', tipo, '</span>',
         '<span class="vendedor-venda-status ', classeStatus, '">', esc(situacao), '</span></div>',
         '<strong title="', nome, '">', nome, '</strong>',
-        '<small title="', nomeCompleto, '">', nomeCompleto, '</small>',
-        '<small class="vendedor-venda-codigo">', codigo, '</small>',
+        nomeCompleto ? '<small class="vendedor-venda-nome-legal">'+nomeCompleto+'</small>' : '',
+        codigo ? '<small class="vendedor-venda-codigo">Nº '+codigo+'</small>' : '',
         '</div>',
         '<div class="vendedor-venda-metrica"><span>Data da venda</span><strong>',
           esc(dataVenda ? dataVenda.split("-").reverse().join("/") : "Não informada"), '</strong></div>',

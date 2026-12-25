@@ -226,3 +226,22 @@ test("Cobranças combina texto instantâneo e filtros sem botão Buscar nem alte
   assert.match(css,/#abaCobrancas \.ig-querybar\s*\{\s*grid-template-columns: minmax\(0,1fr\) 44px !important/);
   assert.match(read("css/integro-visual.css"),/A área de Operação do vendedor não muda de posição entre abas/);
 });
+
+test("Refino visual vendedor mantém o foco laranja, aba ativa legível e status na lateral do card",()=>{
+  assert.match(css,/\.vendedor-operacao-topbar \.tab-operacao-clean\[aria-selected="true"\][^{]*\{[^}]*background:#11233d!important/);
+  assert.match(css,/:is\(\.ig-query-field,\.vendedor-operacao-busca\)>input\[type="search"\]\s*\{[^}]*border:0!important/);
+  assert.match(css,/:is\(\.ig-query-field,\.vendedor-operacao-busca\):focus-within\s*\{[^}]*border-color:#ff8a00!important/);
+  assert.match(css,/\.vendedor-venda-card:is\(\[data-venda-status="ativa"\],\[data-venda-status="emdia"\]\)\{--seller-sale-tone:#4d9472;/);
+  assert.match(css,/\.vendedor-operacao-header::before\s*\{[^}]*width:100vw/);
+});
+
+test("o FAB de Vendas usa viewport real e cabeçalhos das telas operacionais conservam a identidade",()=>{
+  assert.match(css,/#cobrancas\.screen\.active \.vendedor-operacao-unificada\{transform:none!important;\}/);
+  assert.match(vendedor,/class="section-header vendedor-clientes-heading vendedor-clientes-header"><div><h2>Clientes<\/h2>/);
+});
+
+test("cadastro no cabeçalho mobile do vendedor permanece dentro da coluna",()=>{
+  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","css/vendedor-operacao.css"),"utf8");
+  assert.match(source,/\.vendedor-clientes-header:has\(\.clientes-header-create\)\{\s*display:grid!important;grid-template-columns:minmax\(0,1fr\)!important;grid-template-rows:48px auto!important/);
+  assert.match(source,/\.vendedor-clientes-header \.clientes-header-create\{\s*position:static!important;inset:auto!important;transform:none!important;width:100%!important;max-width:100%!important/);
+});

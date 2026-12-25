@@ -80,3 +80,13 @@ test("carga legada não reinicia indicadores do período exibido pelo dashboard 
   assert.equal(el("kpiCarteira").innerText,"0.00");
   assert.equal(el("recebidoProgressFill").style.width,"0%");
 });
+
+test("Dashboard do vendedor usa paleta clara e comparações com contraste legível",()=>{
+  const css=fs.readFileSync(path.join(root,"css/integro-financial-colors.css"),"utf8");
+  assert.match(css,/\.perfil-vendedor #dashboard\.dashboard-vendedor-pro[^\n]+\[data-ds01-finance-mode="full"\]\{\s*background:linear-gradient\(125deg,#fff 8%,var\(--dsf-light\)/);
+  assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\{color:#50647a!important/);
+  assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\.up\{color:#27674b!important/);
+  assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\.down\{color:#8e3d50!important/);
+  const firebase=JSON.parse(fs.readFileSync(path.join(root,"firebase.json"),"utf8"));
+  assert.ok(firebase.hosting.headers.some(entry=>entry.source==="/css/integro-financial-colors.css"&&entry.headers.some(header=>header.key==="Cache-Control"&&header.value.includes("no-cache"))));
+});

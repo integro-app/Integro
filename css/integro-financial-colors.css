@@ -100,3 +100,34 @@ html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caix
 /* Inadimplência tinha seletor por ID na versão anterior do atlas. */
 html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-ds01-finance]
  :is(.kpi-icon, .kpi-icon svg,.kpi-icon .material-symbols-rounded,.dashboard-recuperacao-atalho) {color:var(--dsf-ink)!important;}
+
+/* O Dashboard do vendedor carrega estilos históricos mais específicos
+   após o shell. A paleta aprovada deve prevalecer também nesse perfil. */
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"]{
+  background:linear-gradient(125deg,#fff 8%,var(--dsf-light) 100%)!important;color:var(--dsf-contrast)!important;
+  border:1px solid var(--dsf-border)!important;box-shadow:inset 4px 0 0 var(--dsf-main),0 3px 10px rgba(17,35,61,.05)!important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"]::before,
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"]::after{opacity:0!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance]
+ :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.progress-head span,.progress-head strong,.kpi-sparkline,.kpi-sparkline span){
+  color:var(--dsf-contrast)!important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-label{color:var(--dsf-ink)!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-icon{
+  background:var(--dsf-light)!important;border:1px solid var(--dsf-border)!important;color:var(--dsf-ink)!important;box-shadow:none!important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance]
+ .kpi-icon :is(svg,.material-symbols-rounded,.material-symbols-outlined){color:var(--dsf-ink)!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-trend .trend-arrow{
+  background:var(--dsf-light)!important;color:var(--dsf-ink)!important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .progress-bar{background:var(--dsf-border)!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .progress-bar>span{background:var(--dsf-main)!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance]
+ .kpi-breakdown>[data-ds01-finance] small{color:var(--dsf-ink)!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance]
+ .kpi-breakdown>[data-ds01-finance] strong{color:var(--dsf-contrast)!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare{color:#50647a!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare.up{color:#27674b!important;}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare.down{color:#8e3d50!important;}
