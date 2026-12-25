@@ -30,7 +30,9 @@
   }
   const cash = v => v == null ? 'Não registrado' : (v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const openBox = v => ['ABERTO','REABERTO'].includes(upper(v.status)) && v.ativo !== false;
-  const caixaFechado = caixa => ['FECHADO','FECHADA'].includes(upper(caixa.status));
+  const caixaFechado = caixa => ['FECHADO','FECHADA'].includes(upper(caixa.status)) ||
+    (upper(caixa.status)==='DIVERGENTE'&&caixa.ativo===false&&caixa.fechado===true&&
+      caixa.divergenciaAceita===true&&upper(caixa.statusTratamentoDivergencia)==='ACEITA'&&!!caixa.tratamentoDivergenciaId);
   const rotulosSituacaoCaixa = {ABERTO:'Aberto',PARCIAL:'Parcial',FECHADO:'Fechado',CONFERENCIA:'Em conferência'};
   function estadoCaixasDoDia(caixas){
     if(!caixas.length)return '';
@@ -741,12 +743,13 @@
       const dataJornada=latest?dateBR(boxDay(latest)):'—';
       const validado=estrutura.caixasChecked&&models.every(conferido);
       const jornadaFechada=status==='FECHADO';
+      const fechadosConfirmados=models.map(m=>m.box).filter(caixaFechado);
       const nomeResponsavel=box=>text(box.vendedorNome||row.vendedores.find(v=>id(v)===text(box.vendedorId))?.nome||'Vendedor');
       const listaSituacao=(label,caixas)=>caixas.length?label+' ('+caixas.length+'): '+caixas.slice(0,2).map(nomeResponsavel).join(', ')+(caixas.length>2?' +'+(caixas.length-2):''):'';
       const situacoes=estrutura.caixasChecked&&['PARCIAL','CONFERENCIA'].includes(status)?[
         listaSituacao('Aberto',models.map(m=>m.box).filter(openBox)),
-        listaSituacao('Fechado',models.map(m=>m.box).filter(b=>['FECHADO','FECHADA'].includes(upper(b.status)))),
-        listaSituacao('Conferir',models.map(m=>m.box).filter(b=>!openBox(b)&&!['FECHADO','FECHADA'].includes(upper(b.status))))
+        listaSituacao('Fechado',fechadosConfirmados),
+        listaSituacao('Conferir',models.map(m=>m.box).filter(b=>!openBox(b)&&!caixaFechado(b)))
       ].filter(Boolean):[];
       const totalCaixas=estrutura.caixasChecked?history.filter(box=>
         text(box.equipeId)===text(row.id)&&estrutura.caixasIds.has(id(box))).length:'—';
@@ -776,7 +779,7 @@
               return `<div class="cx-team-seller">
                 <span class="material-symbols-rounded cx-team-seller-icon" aria-hidden="true">person</span>
                 <button type="button" data-cx-open-box="${esc(id(box))}" data-cx-team="${esc(row.id)}">
-                  <strong>${esc(responsavel)}</strong><small>${openBox(box)?'Caixa aberto':['FECHADO','FECHADA'].includes(upper(box.status))?'Caixa fechado':'Caixa em conferência'}</small>
+                  <strong>${esc(responsavel)}</strong><small>${openBox(box)?'Caixa aberto':caixaFechado(box)?(upper(box.status)==='DIVERGENTE'?'Caixa fechado · divergência aceita':'Caixa fechado'):'Caixa em conferência'}</small>
                 </button>
                 <span class="cx-team-seller-value">${estrutura.caixasChecked&&conferido(m)?cash(m.current):'Conferindo…'}</span>
                 <label class="cx-box-check" title="Selecionar caixa">
