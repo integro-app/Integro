@@ -101,3 +101,38 @@ test("painel redireciona chamadas legadas de relatorios para o financeiro empres
   assert.match(painel, /IntegroNavegacaoUnificada\?\.abrirPorId\?\.\("relatorios"/);
   assert.match(painel, /Financeiro → Relatórios/);
 });
+
+test("perfil sem módulos autorizados tem aviso e saída, sem liberar telas; aviso some quando permissões mudam",()=>{
+  const elements=new Map();let logout=0;
+  class Element {
+    constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.style={};this.hidden=false;this.attributes={};this.listeners={};}
+    setAttribute(k,v){this.attributes[k]=v;}
+    removeAttribute(k){delete this.attributes[k];}
+    append(...children){this.children.push(...children);}
+    appendChild(e){this.append(e);elements.set(e.id,e);}
+    addEventListener(k,fn){this.listeners[k]=fn;}
+    remove(){elements.delete(this.id);}
+  }
+  const main=new Element("main"),dashboard=new Element("section");
+  dashboard.id="dashboard";dashboard.style.display="block";elements.set("dashboard",dashboard);
+  const document={documentElement:{dataset:{}},addEventListener(){},dispatchEvent(){},
+    querySelector:s=>s==="main"?main:null,querySelectorAll:s=>s===".screen[id]"?[dashboard]:[],
+    getElementById:id=>elements.get(id)||null,createElement:tag=>new Element(tag)};
+  const window={logout:()=>logout++,IntegroAcesso:{acessoUsuario:u=>({perfil:u.perfil}),pode:(u,p)=>u.permissoes.includes(p),
+    escopoConsulta:()=>({}),aplicarNaInterface(){}},IntegroNavegacaoUnificada:{renderizar(){}}};
+  vm.runInNewContext(painel,{window,document,CSS:{escape:s=>s},CustomEvent:class{}});
+  const api=window.IntegroPainel;
+  api.aplicar({perfil:"gerente",permissoes:[]});
+  const aviso=elements.get("integroSemModulos");
+  assert.equal(dashboard.hidden,true);
+  assert.equal(dashboard.style.display,"none");
+  assert.equal(dashboard.dataset.acessoPermitido,"false");
+  assert.match(aviso.children[0].textContent,/Nenhum módulo liberado/);
+  aviso.children[2].listeners.click();assert.equal(logout,1);
+  api.aplicar({perfil:"gerente",permissoes:[]});
+  assert.equal(elements.get("integroSemModulos"),aviso,"não duplicar aviso");
+  api.aplicar({perfil:"gerente",permissoes:["dashboard.ver"]});
+  assert.equal(dashboard.hidden,false);
+  assert.equal(dashboard.style.display,"block");
+  assert.equal(elements.has("integroSemModulos"),false);
+});

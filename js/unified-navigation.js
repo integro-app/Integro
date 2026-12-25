@@ -319,12 +319,22 @@
       host.addEventListener("click", evento => {
         const botao = evento.target.closest("[data-menu-unificado]");
         if (!botao || !host.contains(botao)) return;
-        if (global.IntegroMenuCategorias?.alternar?.(botao)) {
-          evento.preventDefault();
-          return;
+        // Captura antes do onclick legado, que ainda é atribuído ao botão
+        // por scripts históricos. Um grupo não pode navegar e fechar o
+        // drawer antes de o usuário escolher o filho.
+        evento.preventDefault();
+        evento.stopImmediatePropagation?.();
+        if (global.IntegroMenuCategorias?.alternar?.(botao)) return;
+        const abriu = abrirPorId(botao.dataset.modulo, botao);
+        // O listener mobile de fechamento por clique respeita preventDefault.
+        // Fechar explicitamente apenas após destino válido, inclusive a tela
+        // já aberta, sem tocar no rail permanente do desktop.
+        if (abriu !== false && botao.dataset.modulo !== "sair" &&
+            global.matchMedia?.("(max-width: 980px)")?.matches &&
+            global.IntegroMobileNavigation?.isOpen?.()) {
+          global.IntegroMobileNavigation.closeSidebar({ restoreFocus: false });
         }
-        abrirPorId(botao.dataset.modulo, botao);
-      });
+      }, true);
     }
     document.dispatchEvent(new CustomEvent("integro-menu-unificado-renderizado", {
       detail: { usuario: usuarioAtual, permissoesExplicitas: temPermissoesExplicitas(usuarioAtual) }

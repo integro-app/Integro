@@ -476,14 +476,24 @@
     if(!result?.data?.ok)throw Error("O servidor não confirmou a solicitação.");
     return result.data;
   }
-  function canSeeOperationalApprovals() {
+  function canSeeLegacySalesApprovals() {
     const role=U().access().perfil;
     return role==="master_local" || (["gerente","supervisor"].includes(role) && (U().can("solicitacoes.aprovar")||canApproveRequests()));
   }
+  function canSeeOperationalApprovals() {
+    const role=U().access().perfil;
+    if(role==="master_local")return true;
+    if(!canSeeLegacySalesApprovals())return false;
+    // A callable exige uma concessão explícita para travas operacionais.
+    // A permissão padrão do cargo não autoriza esta fila específica.
+    const p=U().user()?.permissoes||{};
+    return p["solicitacoes.aprovar"]===true||p.solicitacoes?.aprovar===true||p.financeiro?.aprovar===true;
+  }
   async function renderOperationalApprovals(panel,filters) {
     const scope=context(),tenant=U().tenant();
-    const live=()=>panel?.isConnected&&scope===context()&&state.activeTab==="aprovacoes";
-    if(!panel||!canSeeOperationalApprovals())return;
+    const live=()=>panel?.isConnected&&scope===context()&&state.activeTab==="aprovacoes"&&
+      document.getElementById("financeiroOperacional")?.classList.contains("active");
+    if(!live()||!canSeeOperationalApprovals())return;
     panel.textContent="Consultando travas operacionais…";
     try{
       const result=await operationalApprovalCall({__integroRota:"LISTAR_APROVACOES_OPERACIONAIS_V27",status:filters.status==="CANCELADA"?"TODAS":filters.status||"TODAS"});
@@ -524,7 +534,7 @@
   }
 
   function renderLegacySalesApprovals(view,filters){
-    if(!canSeeOperationalApprovals()||!global.IntegroV27SalesApproval?.open)return;
+    if(!canSeeLegacySalesApprovals()||!global.IntegroV27SalesApproval?.open)return;
     const list=state.legacySales.filter(item=>(!filters.type||filters.type==="VENDA")&&
       (!filters.status||requestStatus(item)===filters.status)&&(!filters.box||requestBoxId(item)===filters.box)&&
       (!filters.team||String(item.equipeId||"")===filters.team)&&(!filters.seller||[item.vendedorAuthUid,item.vendedorId,item.solicitanteAuthUid].map(String).includes(filters.seller))&&
@@ -533,7 +543,7 @@
     view.insertAdjacentHTML?.("beforeend",`<section class="unified-panel" data-legacy-sales-approvals><div class="unified-panel-head"><div><h3>Exceções de venda com saldo ativo</h3><p>Autorização da exceção comercial, separada do limite por operação.</p></div></div><div class="unified-card-list">${list.map(item=>`<article class="unified-record-card"><div><h4>${U().esc(item.clienteNome||"Cliente")}</h4><p>${U().esc(userNameByRequest(item))} · ${U().esc(item.equipeNome||item.equipeId||"")}</p><span class="unified-badge ${statusClass(requestStatus(item))}">${U().esc(requestStatus(item))}</span></div><div class="unified-profile-actions"><strong>${U().moneyCents(requestValueCents(item))}</strong><button class="ghost-btn" type="button" data-legacy-sale-id="${U().esc(item.id||item.docId)}">Analisar</button></div></article>`).join("")}</div></section>`);
     view.querySelector?.("[data-legacy-sales-approvals]")?.addEventListener("click",event=>{
       const b=event.target.closest?.("[data-legacy-sale-id]");
-      if(b&&canSeeOperationalApprovals())void global.IntegroV27SalesApproval.open(b.dataset.legacySaleId);
+      if(b&&canSeeLegacySalesApprovals())void global.IntegroV27SalesApproval.open(b.dataset.legacySaleId);
     });
   }
 
@@ -573,8 +583,8 @@
     if(canSeeOperationalApprovals()){
       view.insertAdjacentHTML?.("beforeend",'<section class="unified-panel" data-operational-approvals></section>');
       void renderOperationalApprovals(view.querySelector?.("[data-operational-approvals]"),{...filters});
-      renderLegacySalesApprovals(view,filters);
     }
+    if(canSeeLegacySalesApprovals())renderLegacySalesApprovals(view,filters);
   }
 
   function readApprovalFilters() {
