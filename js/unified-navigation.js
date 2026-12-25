@@ -72,6 +72,11 @@
     if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "master_local") {
       if (id === "minhaConta") return "configuracoes";
       if (id === "captacao") return "clientes";
+      if (id === "financeiroOperacional") {
+        const tab = global.IntegroFinanceiroUnificado?.state?.activeTab;
+        if (tab === "aprovacoes") return "operacao";
+        if (tab === "auditoria") return "auditoria";
+      }
     }
     return MODULO_PAI[id] || id;
   }

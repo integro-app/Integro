@@ -28,6 +28,14 @@ service cloud.firestore {
         tenant is string && tenant.size() > 0;
     }
 
+    // Se uma política operacional estiver ativa, somente os callables
+    // executam gravações monetárias. O documento de política é privado do
+    // backend; nem o Master Local pode falsificar autorização pelo SDK.
+    function approvalPolicyActive(tenant) {
+      let path = /databases/$(database)/documents/politicas_aprovacao_operacional/$(tenant);
+      return exists(path) && get(path).data.get("status", "") == "ATIVA";
+    }
+
     function hasTenant() {
       // M02: funcionarios da plataforma nao sao operadores de qualquer tenant.
       return validTenantProfile(userDoc());
@@ -808,8 +816,8 @@ service cloud.firestore {
         canProbeMissingLedgerId(id)
       ) || canReadFinance(resource.data);
       allow list: if canReadFinance(resource.data);
-      allow create: if canCreateLedger(request.resource.data);
-      allow update: if canUpdateLedger();
+      allow create: if canCreateLedger(request.resource.data) && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", ""));
+      allow update: if canUpdateLedger() && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", ""));
       allow delete: if false;
     }
 
@@ -882,7 +890,7 @@ service cloud.firestore {
       allow read: if canReadCaixa(resource.data);
       // A jornada e o caixa único são reservados atomicamente pelo servidor.
       allow create: if false;
-      allow update: if canUpdateCaixa();
+      allow update: if canUpdateCaixa() && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", ""));
       allow delete: if false;
     }
 
@@ -1079,8 +1087,8 @@ service cloud.firestore {
       }
 
       allow read: if isOperationalReader(resource.data);
-      allow create: if canCreatePagamento(request.resource.data);
-      allow update: if canUpdatePagamento();
+      allow create: if canCreatePagamento(request.resource.data) && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", ""));
+      allow update: if canUpdatePagamento() && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", ""));
       allow delete: if false;
     }
 
@@ -1114,8 +1122,8 @@ service cloud.firestore {
       }
 
       allow read: if isOperationalReader(resource.data);
-      allow create: if canCreateVenda(request.resource.data);
-      allow update: if canUpdateVenda();
+      allow create: if canCreateVenda(request.resource.data) && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", ""));
+      allow update: if canUpdateVenda() && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", ""));
       allow delete: if false;
     }
 
@@ -1129,7 +1137,7 @@ service cloud.firestore {
       }
 
       allow read: if isOperationalReader(resource.data);
-      allow create: if isOperationalCreator(request.resource.data) && isSameTenantWrite() &&
+      allow create: if isOperationalCreator(request.resource.data) && isSameTenantWrite() && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) &&
         request.resource.data.get("vendaId", "") is string &&
         existsAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)) &&
         getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("recuperacaoCreditoId", "") == "" &&
@@ -1137,7 +1145,7 @@ service cloud.firestore {
         request.resource.data.get("clienteId", "") == getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteId", "") &&
         request.resource.data.get("clienteOperacionalId", request.resource.data.get("clienteId", "")) == getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteOperacionalId", getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data.get("clienteId", "")) &&
         (isMasterLocal() || isOwnSellerData(getAfter(/databases/$(database)/documents/vendas/$(request.resource.data.vendaId)).data));
-      allow update: if canUpdateParcela();
+      allow update: if canUpdateParcela() && !approvalPolicyActive(request.resource.data.get("clientePlataformaId", ""));
       allow delete: if false;
     }
 
@@ -1207,6 +1215,7 @@ service cloud.firestore {
       allow create: if !id.matches("^rvp_v27_.*") &&
         request.resource.data.get("tipo", "") != "REVISAO_VENDA_COM_PAGAMENTO" &&
         request.resource.data.get("tipoSolicitacao", "") != "REVISAO_VENDA_COM_PAGAMENTO" &&
+        (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || !(request.resource.data.get("tipoSolicitacao",request.resource.data.get("tipo","")) in ["GASTO","GASTOS","DESPESA","DESPESAS"])) &&
         canCreateSolicitacao(request.resource.data);
       allow update: if !id.matches("^rvp_v27_.*") &&
         resource.data.get("tipo", "") != "REVISAO_VENDA_COM_PAGAMENTO" &&
@@ -1362,24 +1371,32 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    function approvalSafeNewClient(data) {
+      return !approvalPolicyActive(data.get("clientePlataformaId", "")) ||
+        (data.get("saldoDevedorCentavos", 0) == 0 && data.get("saldoDevedor", 0) == 0 &&
+         data.get("saldoAtual", 0) == 0 && data.get("saldo", 0) == 0 &&
+         data.get("valorEmAberto", 0) == 0 && data.get("totalPagoCentavos", 0) == 0 &&
+         data.get("possuiVendaAtiva", false) == false && data.get("vendaAtivaId", "") in ["", null]);
+    }
+
     match /clientes_operacionais/{id} {
       allow read: if isOperationalReader(resource.data) ||
         (isActiveUser() && isCaptador() && isSameTenantRead());
-      allow create: if !request.resource.data.keys().hasAny(["recuperacaoCreditoId"]) &&
+      allow create: if approvalSafeNewClient(request.resource.data) && !request.resource.data.keys().hasAny(["recuperacaoCreditoId"]) &&
         (canCreateClienteLead(request.resource.data) ||
         (isActiveUser() && isSameTenantWrite() &&
           (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data)))));
-      allow update: if canUpdateClienteOperacional(id);
+      allow update: if canUpdateClienteOperacional(id) && (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || unchanged(["saldoDevedor","saldoDevedorCentavos","saldoAtual","saldo","valorEmAberto","totalPago","totalPagoCentavos","possuiVendaAtiva","vendaAtivaId"]));
       allow delete: if false;
     }
 
     match /clientes/{id} {
       allow read: if isOperationalReader(resource.data) ||
         (isActiveUser() && isCaptador() && isSameTenantRead());
-      allow create: if canCreateClienteLead(request.resource.data) ||
+      allow create: if approvalSafeNewClient(request.resource.data) && (canCreateClienteLead(request.resource.data) ||
         (isActiveUser() && isSameTenantWrite() &&
-          (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data))));
-      allow update: if canUpdateClienteOperacional(id);
+          (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data)))));
+      allow update: if canUpdateClienteOperacional(id) && (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || unchanged(["saldoDevedor","saldoDevedorCentavos","saldoAtual","saldo","valorEmAberto","totalPago","totalPagoCentavos","possuiVendaAtiva","vendaAtivaId"]));
       allow delete: if false;
     }
 

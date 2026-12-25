@@ -232,3 +232,90 @@ test("venda com saldo: sessão revogada não decide; concorrência preserva noti
   assert.equal(retry.idempotente,true);
   assert.equal((await aviso.docs[0].ref.get()).data().lida,true);
 });
+
+test("travas operacionais executam venda, gasto e quitação uma única vez após aprovação",async()=>{
+  const {createApprovalWorkflow,POLICY_COLLECTION,REQUEST_COLLECTION}=require("../functions/operational-approval-transactions");
+  const {criarOperacoesFinanceiras}=require("../functions/financial-callables");
+  const {movimentarCaixa}=require("../functions/cash-movements");
+  const {criarRecebimentoMasterLocal}=require("../functions/master-local-operational-receipts");
+  const {criarCorrecoesBaixaVendedor}=require("../functions/seller-collection-corrections");
+  const core=require("../functions/financial-core");
+  const deps={admin,functions,db},guard=createApprovalWorkflow(deps),finance=criarOperacoesFinanceiras(deps);
+  const receipt=criarRecebimentoMasterLocal(deps),flexible=criarCorrecoesBaixaVendedor(deps);
+  const tid="qa-travas-operacionais", seller="qa-travas-vendedor",master="qa-travas-master",manager="qa-travas-gerente", outside="qa-travas-externo",team="qa-travas-norte",box="qa-travas-caixa",cat="qa-travas-gasto",today=core.hojeSP();
+  const person=(uid,role,tenant=tid,permissoes={})=>db.collection("usuarios").doc(uid).set({authUid:uid,id:uid,tipoUsuario:role,cargoChave:role,acessoLiberado:true,ativo:true,status:"ATIVO",clientePlataformaId:tenant,equipeId:team,permissoes});
+  const operations=["VENDA","GASTO","QUITACAO"].map((tipo,i)=>({id:"r"+i,tipo,escopo:"EMPRESA",alvoId:"",ativo:true,limiteOperacaoCentavos:1000}));
+  await Promise.all([person(seller,"vendedor"),person(master,"master_local"),person(manager,"gerente",tid,{solicitacoes:{aprovar:true}}),person(outside,"master_local","outro-travas"),
+    db.collection("equipes").doc(team).set({clientePlataformaId:tid,nome:"Norte",ativo:true}),
+    db.collection("caixas").doc(box).set({clientePlataformaId:tid,vendedorAuthUid:seller,vendedorId:seller,equipeId:team,status:"ABERTO",ativo:true,dataOperacional:today,saldoInicialCentavos:80000,saldoAtualCentavos:80000,saldoAtual:800,carteiraFinalCentavos:0}),
+    db.collection("categoriasMovimentacao").doc(cat).set({clientePlataformaId:tid,tipo:"GASTO",status:"ATIVO",ativo:true,nome:"Despesa QA"}),
+    db.collection(POLICY_COLLECTION).doc(tid).delete()]);
+  const ctx=uid=>({auth:{uid}});
+  const saved=await guard.saveDraft({clientePlataformaId:tid,revisaoEsperada:0,politica:{versao:1,regras:operations}},ctx(master));
+  assert.equal(saved.ativa,false);
+  const activation={clientePlataformaId:tid,acao:"ATIVAR",revisaoEsperada:1,revisaoSituacaoEsperada:0,motivo:"Ativação fictícia QA"};
+  await assert.rejects(guard.changeStatus(activation,ctx(master)),{code:"failed-precondition"});
+  await db.collection("usuarios").doc(manager).update({equipeId:""});
+  assert.equal((await guard.changeStatus(activation,ctx(master))).ativa,true);
+  await assert.rejects(guard.changeStatus(activation,ctx(master)),{code:"aborted"});
+  const saldo=async()=> (await db.collection("caixas").doc(box).get()).data().saldoAtualCentavos;
+  const execute=(approver,decision,sid)=>guard.decide({solicitacaoId:sid,decisao:decision},ctx(approver),(tx,request,actor)=>{
+    const internal={tx,request,approver:actor},context=ctx(approver);
+    if(request.payload.rota==="VENDA")return finance.registrarVenda(request.payload,context,internal);
+    if(["GASTO","GASTO_EDICAO"].includes(request.payload.rota))return movimentarCaixa(deps,request.payload,context,internal);
+    if(request.payload.rota==="QUITACAO_MASTER")return receipt(request.payload,context,internal);
+    if(request.payload.rota==="QUITACAO_FLEXIVEL")return flexible.corrigir(request.payload,context,internal);
+    return finance.registrarPagamento(request.payload,context,internal);
+  });
+  async function sale(key,principal=10000,parcelas=1){
+    const clienteId="qa-travas-cliente-"+key,operacaoId="qa-travas-venda-"+key;
+    await db.collection("clientes_operacionais").doc(clienteId).set({clientePlataformaId:tid,vendedorAuthUid:seller,vendedorId:seller,equipeId:team,nome:"Cliente QA",saldoDevedorCentavos:0,saldoDevedor:0,ativo:true,status:"ATIVO"});
+    const payload={caixaId:box,clienteId,clienteOperacionalId:clienteId,operacaoId,valorEmprestadoCentavos:principal,valorTotalCentavos:principal,taxaJuros:0,quantidadeParcelas:parcelas,primeiraCobranca:today,frequencia:"DIARIA",tipoVenda:"NOVA"};
+    const before=await saldo(),pending=await finance.registrarVenda(payload,ctx(seller));
+    assert.equal(pending.pendente,true);assert.equal(await saldo(),before);
+    assert.equal((await db.collection("vendas").where("operacaoId","==",operacaoId).get()).size,0);
+    assert.equal((await finance.registrarVenda(payload,ctx(seller))).solicitacaoId,pending.solicitacaoId);
+    await assert.rejects(execute(outside,"APROVAR",pending.solicitacaoId),{code:"not-found"});
+    const results=await Promise.all([execute(master,"APROVAR",pending.solicitacaoId),execute(master,"APROVAR",pending.solicitacaoId)]);
+    assert.equal(results.filter(r=>r.idempotente).length,1);assert.equal(await saldo(),before-principal);
+    return {clienteId,vendaId:results[0].resultado.vendaId};
+  }
+  const first=await sale("simples");
+  const beforeGasto=await saldo(),gasto=await movimentarCaixa(deps,{acaoMovimentacaoCaixa:"CRIAR",caixaId:box,tipoLancamento:"GASTO",valorCentavos:2000,categoriaId:cat,origemId:"qa-travas-gasto-op"},ctx(seller));
+  assert.equal(gasto.pendente,true);assert.equal(await saldo(),beforeGasto);
+  const gastoApproved=await execute(master,"APROVAR",gasto.solicitacaoId);assert.equal(await saldo(),beforeGasto-2000);
+  const oldLedger=gastoApproved.resultado.lancamentoId;
+  const editPayload={acaoMovimentacaoCaixa:"EDITAR",lancamentoId:oldLedger,caixaId:box,operacaoId:"qa-travas-edicao",tipoLancamento:"GASTO",valorCentavos:2500,categoriaId:cat,observacao:"QA ajuste",motivo:"QA ajuste"};
+  const edit=await movimentarCaixa(deps,editPayload,ctx(master));assert.equal(edit.pendente,true);assert.equal(await saldo(),beforeGasto-2000);
+  assert.equal((await movimentarCaixa(deps,editPayload,ctx(master))).solicitacaoId,edit.solicitacaoId);
+  await assert.rejects(execute(master,"APROVAR",edit.solicitacaoId),{code:"permission-denied"});
+  await assert.rejects(execute(outside,"APROVAR",edit.solicitacaoId),{code:"not-found"});
+  const edited=await execute(manager,"APROVAR",edit.solicitacaoId);assert.equal(await saldo(),beforeGasto-2500);
+  assert.equal((await db.collection("lancamentos_financeiros").doc(oldLedger).get()).data().statusLancamento,"CANCELADO");
+  const cancelPayload={acaoMovimentacaoCaixa:"CANCELAR",lancamentoId:edited.resultado.lancamentoId,caixaId:box,motivo:"QA cancelamento"};
+  await movimentarCaixa(deps,cancelPayload,ctx(master));assert.equal(await saldo(),beforeGasto);
+  assert.equal((await movimentarCaixa(deps,cancelPayload,ctx(master))).modo,"IDEMPOTENTE");assert.equal(await saldo(),beforeGasto);
+  const legado="qa-travas-gasto-legado";
+  await db.collection("solicitacoes").doc(legado).set({clientePlataformaId:tid,caixaId:box,vendedorAuthUid:seller,vendedorId:seller,equipeId:team,tipoSolicitacao:"GASTO",status:"PENDENTE",valorCentavos:2000,categoriaId:cat});
+  await assert.rejects(movimentarCaixa(deps,{acaoMovimentacaoCaixa:"APROVAR",solicitacaoId:legado},ctx(master)),{code:"failed-precondition"});
+  assert.equal(await saldo(),beforeGasto);
+  assert.equal((await db.collection("solicitacoes").doc(legado).get()).data().status,"PENDENTE");
+  const p=(await db.collection("parcelas").where("vendaId","==",first.vendaId).get()).docs[0].id;
+  const beforeQuit=await saldo(),quit=await finance.registrarPagamento({caixaId:box,vendaId:first.vendaId,parcelaId:p,valorCentavos:10000,clienteId:first.clienteId},ctx(seller));
+  assert.equal(quit.pendente,true);assert.equal(await saldo(),beforeQuit);
+  await execute(master,"APROVAR",quit.solicitacaoId);assert.equal(await saldo(),beforeQuit+10000);
+  assert.equal((await db.collection("vendas").doc(first.vendaId).get()).data().saldoDevedorCentavos,0);
+  const second=await sale("flexivel",6000,2);
+  const p2=(await db.collection("parcelas").where("vendaId","==",second.vendaId).get()).docs[0].id;
+  const beforeFlex=await saldo(),flex=await flexible.corrigir({acao:"PAGAMENTO",caixaId:box,vendaId:second.vendaId,parcelaId:p2,clienteId:second.clienteId,valorCentavos:6000},ctx(seller));
+  assert.equal(flex.pendente,true);assert.equal(await saldo(),beforeFlex);await execute(master,"APROVAR",flex.solicitacaoId);assert.equal(await saldo(),beforeFlex+6000);
+  const third=await sale("master",4000,1);
+  const beforeML=await saldo(),ml=await receipt({acao:"RECEBER",clienteId:third.clienteId,vendaId:third.vendaId,modo:"TOTAL",saldoEsperadoCentavos:4000,caixaEsperadoId:box,operacaoId:"11111111-1111-1111-1111-111111111111"},ctx(master));
+  assert.equal(ml.pendente,true);assert.equal(await saldo(),beforeML);
+  await assert.rejects(execute(master,"APROVAR",ml.solicitacaoId),{code:"permission-denied"});
+  await db.collection("caixas").doc(box).update({status:"FECHADO"});
+  await assert.rejects(execute(manager,"APROVAR",ml.solicitacaoId),{code:"failed-precondition"});
+  assert.equal((await db.collection(REQUEST_COLLECTION).doc(ml.solicitacaoId).get()).data().status,"PENDENTE");assert.equal(await saldo(),beforeML);
+  await db.collection("caixas").doc(box).update({status:"ABERTO"});
+  await execute(manager,"APROVAR",ml.solicitacaoId);assert.equal(await saldo(),beforeML+4000);
+});

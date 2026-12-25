@@ -2,10 +2,12 @@
 
 const crypto = require("node:crypto");
 const core = require("./financial-core");
+const {createApprovalWorkflow}=require("./operational-approval-transactions");
 const {vendaTransferida, parcelaTransferida} = require("./transferred-collection-scope");
 
 function criarOperacoesFinanceiras({ admin, functions, db }) {
   const ts = () => admin.firestore.FieldValue.serverTimestamp();
+  const approvalWorkflow=createApprovalWorkflow({admin,functions,db});
 
   function erro(codigo, mensagem) {
     throw new functions.https.HttpsError(codigo, mensagem);
@@ -41,8 +43,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     ].map(core.texto).some(valor => valor && ids.has(valor));
   }
 
-  async function usuarioAtivo(contexto, reader) {
-    const uid = core.texto(contexto?.auth?.uid);
+  async function usuarioAtivo(contexto, reader, uidOriginal) {
+    const uid = core.texto(uidOriginal || contexto?.auth?.uid);
     if (!uid) erro("unauthenticated", "Sessão não autenticada.");
     const ref = db.collection("usuarios").doc(uid);
     const snapshot = reader ? await reader.get(ref) : await ref.get();
@@ -247,13 +249,14 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     }));
   }
 
-  async function registrarVenda(dadosRecebidos, contexto) {
+  async function registrarVenda(dadosRecebidos, contexto, internal=null) {
     const entrada = dadosRecebidos?.entrada || dadosRecebidos || {};
     // Rota operacional explícita na callable existente (IAM não permite novos endpoints).
     if (entrada.acaoMovimentacaoCaixa !== undefined) {
+      if(internal)erro("failed-precondition","Rota incompatível com a aprovação de venda.");
       return require("./cash-movements").movimentarCaixa({admin,functions,db},entrada,contexto);
     }
-    const sessao = await usuarioAtivo(contexto);
+    const sessao = await usuarioAtivo(contexto,internal?.tx,internal?.request.actorUid);
     const { uid, usuario, tenantId } = sessao;
     const caixaId = validarId(entrada.caixaId, "Caixa");
     const clienteId = validarId(entrada.clienteOperacionalId || entrada.clienteId, "Cliente");
@@ -291,10 +294,10 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const vendedorId = idUsuario(uid, usuario);
     const vendedorNome = nomeUsuario(usuario);
     const dataOperacional = core.hojeSP();
-    const [configuracaoAtualSnap, configuracaoLegadaSnap] = await Promise.all([
-      db.collection("configuracoes_empresas").doc(tenantId).get().catch(() => null),
-      db.collection("configuracoes_empresa").doc(tenantId).get().catch(() => null)
-    ]);
+    const configRefs=[db.collection("configuracoes_empresas").doc(tenantId),db.collection("configuracoes_empresa").doc(tenantId)];
+    const [configuracaoAtualSnap, configuracaoLegadaSnap] = await Promise.all(
+      configRefs.map(ref=>internal?internal.tx.get(ref):ref.get().catch(()=>null))
+    );
     const configuracaoEmpresa = configuracaoAtualSnap?.exists
       ? (configuracaoAtualSnap.data() || {})
       : (configuracaoLegadaSnap?.exists ? (configuracaoLegadaSnap.data() || {}) : {});
@@ -305,7 +308,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       .update(JSON.stringify([tenantId,uid,clienteId,operacaoId])).digest("hex").slice(0,32);
     const solicitacaoSaldoId = `vsa_${idSeguro(tenantId).slice(0,40)}_${hashSolicitacao}`;
 
-    const resultado = await db.runTransaction(async transaction => {
+    const run=internal?fn=>fn(internal.tx):fn=>db.runTransaction(fn);
+    const resultado = await run(async transaction => {
       const [caixaSnap, clienteLocalizado, vendaSnap] = await Promise.all([
         transaction.get(caixaRef),
         localizarClienteNaTransacao(transaction, clienteId, entrada, tenantId),
@@ -327,6 +331,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         erro("failed-precondition", "Referências do cliente da venda não conferem.");
 
       if (vendaSnap.exists) {
+        if(internal)erro("failed-precondition","Venda original já registrada. Confira a carteira.");
         const existente = vendaSnap.data() || {};
         validarRegistroDoVendedor(existente, tenantId, uid, usuario, "Venda");
         if (["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(
@@ -438,6 +443,16 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         erro("failed-precondition", "Saldo insuficiente no caixa. Registre e confirme um ingresso antes da venda.");
       const novoSaldoCaixaCentavos = saldoCaixaCentavos - valorEmprestadoCentavos;
       const clienteNome = core.texto(entrada.clienteNome || cliente.nomeCompleto || cliente.nome || cliente.apelido || "Cliente");
+      const proposta={rota:"VENDA",caixaId,clienteId:core.texto(entrada.clienteId)||clienteId,
+        clienteOperacionalId:core.texto(entrada.clienteOperacionalId)||clienteId,
+        clienteLegadoId:core.texto(entrada.clienteLegadoId),clienteCanonicoId:clienteIdCanonico,
+        clienteNome:core.texto(cliente.nomeCompleto||cliente.nome||cliente.apelido||"Cliente"),
+        operacaoId,valorEmprestadoCentavos,valorTotalCentavos,taxaJuros,quantidadeParcelas,frequencia,primeiraCobranca,tipoVenda,
+        saldoClienteEsperadoCentavos:saldoClienteCentavos,diaOperacional:dataOperacional,origem:core.texto(entrada.origem||"vendedor")};
+      const gate=await approvalWorkflow.guard(transaction,{tenantId,actorUid:uid,responsavelUid:uid,
+        equipeId:core.texto(caixa.equipeId||usuario.equipeId),caixaId,operacaoId,tipo:"VENDA",valorCentavos:valorEmprestadoCentavos,payload:proposta},internal);
+      if(gate.pendente)return gate;
+
       const jurosValorCentavos = valorTotalCentavos - valorEmprestadoCentavos;
       const agora = ts();
 
@@ -607,7 +622,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       };
     });
 
-    if (resultado?.pendente === true) {
+    if (resultado?.pendente === true && resultado.modo === "ANALISE_SALDO_ATIVO" && !internal) {
       await notificarAnaliseVenda({
         tenantId,
         vendedorUid: uid,
@@ -621,9 +636,9 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     return resultado;
   }
 
-  async function registrarPagamento(dadosRecebidos, contexto) {
+  async function registrarPagamento(dadosRecebidos, contexto, internal=null) {
     const entrada = dadosRecebidos?.entrada || dadosRecebidos || {};
-    const { uid, usuario, tenantId } = await usuarioAtivo(contexto);
+    const { uid, usuario, tenantId } = await usuarioAtivo(contexto,internal?.tx,internal?.request.actorUid);
     const caixaId = validarId(entrada.caixaId, "Caixa");
     const vendaId = validarId(entrada.vendaId, "Venda");
     const parcelaId = validarId(entrada.parcelaId, "Parcela");
@@ -638,9 +653,10 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const parcelaRef = db.collection("parcelas").doc(parcelaId);
     const pagamentoRef = db.collection("pagamentos").doc(pagamentoId);
 
-    return db.runTransaction(async transaction => {
+    const run=internal?fn=>fn(internal.tx):fn=>db.runTransaction(fn);
+    return run(async transaction => {
       // A autorização faz parte da mesma fotografia que atualiza os saldos.
-      const atual = await usuarioAtivo(contexto, transaction);
+      const atual = await usuarioAtivo(contexto, transaction, internal?.request.actorUid);
       if (atual.tenantId !== tenantId) erro("permission-denied", "Empresa do usuário alterada durante o pagamento.");
       const usuario = atual.usuario;
       const vendedorId = idUsuario(uid, usuario);
@@ -730,6 +746,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       }
 
       if (pagamentoAnterior && calculo.deltaCentavos === 0) {
+        if(internal)erro("failed-precondition","A quitação original já foi registrada.");
         // Um retry idempotente precisa devolver a fotografia financeira completa:
         // sem ela, o front-end recebe ok:true mas perde os valores da baixa.
         return {
@@ -752,6 +769,15 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
           )
         };
       }
+      if(calculo.novoSaldoVendaCentavos===0 && calculo.deltaCentavos>0){
+        const proposta={rota:"QUITACAO_VENDEDOR",caixaId,vendaId,parcelaId,clienteId,
+          valorCentavos:valorNovoCentavos,valorAnteriorCentavos,saldoVendaEsperadoCentavos:core.centavosDe(venda,"saldoDevedorCentavos",["saldoDevedor","saldoAtual"]),
+          diaOperacional:dataOperacional,origem:core.texto(entrada.origem||"vendedor")};
+        const gate=await approvalWorkflow.guard(transaction,{tenantId,actorUid:uid,responsavelUid:uid,
+          equipeId:core.texto(caixa.equipeId||usuario.equipeId),caixaId,operacaoId:pagamentoId,tipo:"QUITACAO",valorCentavos:calculo.deltaCentavos,payload:proposta},internal);
+        if(gate.pendente)return gate;
+      }else if(internal)erro("failed-precondition","O pagamento não corresponde mais à quitação aprovada.");
+
 
       const valorParcelaCentavos = core.centavosDe(parcela, "valorCentavos", ["valor", "valorPrevisto", "valorParcela"]);
       const statusParcela = core.statusParcela(

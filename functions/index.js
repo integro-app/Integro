@@ -184,7 +184,19 @@ const { criarFluxosFinanceirosV27 } = require("./v27-finance-workflows");
 const fluxosFinanceirosV27 = criarFluxosFinanceirosV27({ admin, functions, db: dbSessaoProtegida, pagamentosFinanceirosEmpresariais });
 exports.solicitarAtribuicaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.solicitarAtribuicao));
 exports.solicitarAlteracaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.solicitarAlteracao));
-exports.decidirSolicitacaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.decidirSolicitacao));
+exports.decidirSolicitacaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao((dados,contexto)=>{
+  if(dados?.__integroRota==="LISTAR_APROVACOES_OPERACIONAIS_V27")return operationalApprovalWorkflow.listRequests(dados,contexto);
+  if(dados?.__integroRota==="DECIDIR_APROVACAO_OPERACIONAL_V27")return operationalApprovalWorkflow.decide(dados,contexto,(tx,request,approver)=>{
+    const internal={tx,request,approver};
+    if(request.tipo==="VENDA"&&request.payload.rota==="VENDA")return operacoesFinanceiras.registrarVenda(request.payload,contexto,internal);
+    if(request.tipo==="GASTO"&&["GASTO","GASTO_EDICAO"].includes(request.payload.rota))return require("./cash-movements").movimentarCaixa({admin,functions,db:dbSessaoProtegida},request.payload,contexto,internal);
+    if(request.tipo==="QUITACAO"&&request.payload.rota==="QUITACAO_MASTER")return receberMasterLocal(request.payload,contexto,internal);
+    if(request.tipo==="QUITACAO"&&request.payload.rota==="QUITACAO_VENDEDOR")return operacoesFinanceiras.registrarPagamento(request.payload,contexto,internal);
+    if(request.tipo==="QUITACAO"&&request.payload.rota==="QUITACAO_FLEXIVEL")return correcoesBaixaVendedor.corrigir(request.payload,contexto,internal);
+    throw new functions.https.HttpsError("failed-precondition","Tipo de execução não reconhecido.");
+  });
+  return fluxosFinanceirosV27.decidirSolicitacao(dados,contexto);
+}));
 exports.estornarPagamentoFinanceiroEmpresarialV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.estornarPagamento));
 
 const { criarProcessadorLembretesFinanceiros } = require("./enterprise-finance-reminders");
@@ -378,7 +390,12 @@ exports.decidirCadastroDuplicadoV27 = functions.region("southamerica-east1").htt
 
 const { criarConfiguracoesV27 } = require("./v27-config");
 const configuracoesV27 = criarConfiguracoesV27({ admin, functions, db: dbSessaoProtegida });
+const {createApprovalWorkflow} = require("./operational-approval-transactions");
+const operationalApprovalWorkflow = createApprovalWorkflow({admin,functions,db:dbSessaoProtegida});
 exports.salvarConfiguracoesEmpresaV27 = functions.region("southamerica-east1").https.onCall((dados, contexto) => {
+  if(dados?.__integroRota === "LER_RASCUNHO_APROVACOES_V27") return protegerSessao(operationalApprovalWorkflow.readDraft)(dados,contexto);
+  if(dados?.__integroRota === "SALVAR_RASCUNHO_APROVACOES_V27") return protegerSessao(operationalApprovalWorkflow.saveDraft)(dados,contexto);
+  if(dados?.__integroRota === "ALTERAR_SITUACAO_APROVACOES_V27") return protegerSessao(operationalApprovalWorkflow.changeStatus)(dados,contexto);
   if (dados?.__integroRota === "DESTINOS_RECEBIMENTO_V27") {
     return protegerSessao(configuracoesV27.salvarDestinosRecebimento)(dados, contexto);
   }

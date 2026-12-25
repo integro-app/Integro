@@ -111,6 +111,7 @@
           if(pendente?.signature!==signature)pendente={signature,id:global.crypto.randomUUID()};
           result=await pagamento({...payload,operacaoId:pendente.id});
           if(!result?.ok)throw Error("O servidor não confirmou o recebimento.");
+          if(result.pendente===true){if(live())status.textContent="Quitação encaminhada para aprovação. Nenhum valor foi recebido no caixa.";return;}
         }
         if(live())aoSalvar({inad,result});
       }catch(e){
