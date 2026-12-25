@@ -516,3 +516,26 @@ test("fila de travas operacionais exige concessão explícita e só consulta qua
   perfil="auditor";assert.equal(sandbox.canSeeOperationalApprovals(),false);
   perfil="master_local";permissoes={};assert.equal(sandbox.canSeeOperationalApprovals(),true);
 });
+
+test("aceite de divergência encerrada usa callable oficial, exige justificativa e não duplica", async () => {
+  const vm=require("node:vm");
+  const trecho=financeiroUnificado.slice(financeiroUnificado.indexOf("  function divergenceAccepted("),financeiroUnificado.indexOf("  function renderDivergences("));
+  const action=financeiroUnificado.slice(financeiroUnificado.indexOf("  async function acceptDivergence("),financeiroUnificado.indexOf("  async function regularize("));
+  const U=()=>({upper:v=>String(v??"").toUpperCase(),access:()=>({perfil:"master_local"}),tenant:()=>"demo",user:()=>({}),notify:()=>{}});
+  const box={id:"box",status:"DIVERGENTE",ativo:false,fechado:true};
+  let calls=0,input,reason="";
+  const state={boxes:[box],locks:new Set()};
+  const global={prompt:()=>reason,IntegroCaixa:{registrarTratamentoDivergenciaCaixa:async payload=>{calls++;input=payload;return {statusTratamento:"ACEITA"}}}};
+  const api=vm.runInNewContext(trecho+action+";({acceptDivergence,canAcceptBox,divergentBoxes})",{U,state,global,context:()=>"same",load:async()=>{},can:()=>false,Date});
+  assert.equal(api.canAcceptBox(box),true);
+  await api.acceptDivergence("box");assert.equal(calls,0);
+  reason="Saldo fictício confirmado";
+  await api.acceptDivergence("box");assert.equal(calls,1);
+  assert.equal(input.decisao,"ACEITAR_DIVERGENCIA");
+  assert.equal(input.justificativa,reason);
+  assert.equal(input.valorCentavos,undefined);
+  assert.equal(api.canAcceptBox({...box,regularizacaoFinanceiraId:"existing"}),false);
+  Object.assign(box,{divergenciaAceita:true,statusTratamentoDivergencia:"ACEITA",tratamentoDivergenciaId:"tratamento"});
+  assert.equal(api.divergentBoxes().length,0);
+  await api.acceptDivergence("box");assert.equal(calls,1);
+});

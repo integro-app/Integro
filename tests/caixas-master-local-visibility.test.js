@@ -7,7 +7,8 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "master-local.html"), "utf8");
-const rotulosSituacaoCaixa={ABERTO:"Aberto",FECHADO:"Fechado",CONFERENCIA:"Em conferência"};
+const rotulosSituacaoCaixa={ABERTO:"Aberto",PARCIAL:"Parcial",FECHADO:"Fechado",CONFERENCIA:"Em conferência"};
+const caixaFechado=require("node:vm").runInNewContext(fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8").split("  const caixaFechado =")[1].split("  const rotulosSituacaoCaixa")[0].trim().replace(/;$/,""),{upper:v=>String(v??"").toUpperCase()});
 
 function trechoEntre(inicio, fim) {
   const start = html.indexOf(inicio);
@@ -400,7 +401,7 @@ test("M12: supervisão não inventa R$ 0,00 quando saldo do caixa falta na fonte
 test("M12: total e linhas de supervisão propagam saldo desconhecido sem convertê-lo em zero", () => {
   const source = fs.readFileSync(path.join(root, "js/modules/caixas-supervisao.js"), "utf8");
   assert.match(source, /abertosNaTela\.length!==modelosAbertos\.length/);
-  assert.match(source, /cash\(models\.some\(m=>m\[k\]==null\)\?null:models\.reduce/);
+  assert.match(source, /cash\(itens\.some\(m=>m\[k\]==null\)\?null:itens\.reduce/);
   assert.match(source, /const cash = v => v == null \? 'Não registrado'/);
 });
 
@@ -724,7 +725,7 @@ test("Cartões de caixas no mobile permitem seleção individual e abrem o docum
   const start=source.indexOf("  function renderCardsCaixa("),end=source.indexOf("  function render() {",start);
   assert.ok(start>0&&end>start);
   const functions=vm.runInNewContext(source.slice(start,end)+";renderCardsCaixa",{
-    rotulosSituacaoCaixa,esc:v=>String(v??""),text:v=>String(v??"").trim(),id:v=>String(v?.id||""),
+    rotulosSituacaoCaixa,caixaFechado,esc:v=>String(v??""),text:v=>String(v??"").trim(),id:v=>String(v?.id||""),
     openBox:box=>box.status==="ABERTO"&&box.ativo!==false,
     badge:box=>"<span>"+box.status+"</span>",
     dateBR:v=>v==="2026-11-21"?"21/11/2026":"—",
@@ -880,8 +881,12 @@ test("Equipe com caixa ABERTO inativo ou divergente não aparece falsamente ence
   const classificar=vm.runInNewContext(codigo+"estadoCaixasDoDia",{upper:v=>String(v??"").toUpperCase()});
   assert.equal(classificar([{status:"ABERTO",ativo:false}]),"CONFERENCIA");
   assert.equal(classificar([{status:"FECHADO"},{status:"DIVERGENTE"}]),"CONFERENCIA");
-  assert.equal(classificar([{status:"FECHADO"},{status:"REABERTO",dataOperacional:"2026-10-31"}]),"ABERTO");
+  assert.equal(classificar([{status:"FECHADO"},{status:"REABERTO",dataOperacional:"2026-10-31"}]),"PARCIAL");
   assert.equal(classificar([{status:"FECHADA"}]),"FECHADO");
+  assert.equal(classificar([{status:"DIVERGENTE",ativo:false,fechado:true,divergenciaAceita:true,statusTratamentoDivergencia:"ACEITA",tratamentoDivergenciaId:"tratamento1"},{status:"FECHADO"}]),"FECHADO");
+  assert.equal(classificar([{status:"DIVERGENTE",ativo:false,fechado:true,divergenciaAceita:true}]),"CONFERENCIA");
+  assert.equal(classificar([{status:"FECHADO"},{status:"FECHADO",ativo:false}]),"FECHADO");
+  assert.equal(classificar([{status:"ABERTO",ativo:true}]),"ABERTO");
   assert.equal(classificar([]),"");
   assert.ok(source.includes("estadoCaixasDoDia(boxes)"));
 });
@@ -930,7 +935,7 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   const start=source.indexOf("  function renderCardsCaixa(");
   const end=source.indexOf("  function render() {",start);
   const context={
-    Intl,Date,rotulosSituacaoCaixa,esc:v=>String(v??""),text:v=>String(v??"").trim(),id:v=>String(v?.id||""),
+    Intl,Date,rotulosSituacaoCaixa,caixaFechado,esc:v=>String(v??""),text:v=>String(v??"").trim(),id:v=>String(v?.id||""),
     boxDay:box=>box.dataOperacional,dateBR:v=>v,
     openBox:box=>box.status==="ABERTO",upper:v=>String(v??"").toUpperCase(),
     num:v=>Number(v)||0,cash:v=>"T"+v,podeGerir:()=>false,
@@ -951,6 +956,16 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
       collected:0,income:0,withdrawals:0,clients:2,visited:2}]
   };
   const cards=renderCards([entry],()=>true);
+  const misto=renderCards([{...entry,status:"PARCIAL",models:[
+    {...caixa,box:{...box,vendedorNome:"VENDEDOR"},current:40000},
+    {...caixa,box:{...box2,status:"FECHADO",vendedorNome:"Gustavo"},current:25000,final:25000}
+  ]}],()=>true);
+  assert.match(misto,/aria-label="Parcial"/);
+  assert.match(misto,/Aberto \(1\): VENDEDOR · Fechado \(1\): Gustavo/);
+  assert.match(misto,/Caixa Atual<\/small>\s*<strong>T40000<\/strong>/);
+  assert.doesNotMatch(misto,/Caixa Atual<\/small>\s*<strong>T65000/);
+  assert.match(misto,/Gustavo<\/strong><small>Caixa fechado/);
+
   assert.match(cards,/Caixa Atual/);
   assert.match(cards,/Vendas/);
   assert.match(cards,/Gastos/);
@@ -1043,7 +1058,7 @@ test("Caixa aberto de data anterior usa o mesmo rótulo no desktop e no mobile",
   const end=source.indexOf("  function render() {",begin);
   assert.ok(begin>0&&end>begin);
   const context={
-    Intl,Date,rotulosSituacaoCaixa,esc:v=>String(v??""),text:v=>String(v??"").trim(),
+    Intl,Date,rotulosSituacaoCaixa,caixaFechado,esc:v=>String(v??""),text:v=>String(v??"").trim(),
     id:v=>String(v?.id||""),boxDay:box=>box.dataOperacional,
     dateBR:v=>v,openBox:box=>box.status==="ABERTO",
     upper:v=>String(v??"").toUpperCase(),
@@ -1139,7 +1154,7 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
   const ctx={
     Intl,Date,ui,overview,verifiedBoxes,estrutura:{caixasChecked:true,caixasError:""},
     diaSaoPaulo:new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}),
-    estadoCaixasDoDia:()=>"ABERTO",rotulosSituacaoCaixa,
+    estadoCaixasDoDia:()=>"ABERTO",rotulosSituacaoCaixa,caixaFechado,
     rows:()=>[{id:"equipe-1",nome:"Equipe 1",ativa:true,vendedores:[]}],
     teamBoxes:(row,list)=>list,boxDay:box=>box.dataOperacional,dateBR:x=>x,
     text:x=>String(x??"").trim(),id:box=>box.id,esc:x=>String(x??""),

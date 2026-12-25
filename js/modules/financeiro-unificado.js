@@ -739,11 +739,24 @@
     view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Caixas e reconciliação</h3><p>Leitura oficial do caixa, fechamento e ledger.</p></div></div>${!list.length ? empty("Nenhum caixa real encontrado.") : `<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Data</th><th>Vendedor</th><th>Equipe</th><th>Status</th><th>Saldo</th><th>Ação</th></tr></thead><tbody>${list.map(box => `<tr onclick="IntegroFinanceiroUnificado.openBox('${U().esc(box.id)}')"><td data-label="Data">${U().esc(box.dataOperacional || box.data || "-")}</td><td data-label="Vendedor">${U().esc(box.vendedorNome || box.nomeVendedor || box.vendedorId || "-")}</td><td data-label="Equipe">${U().esc(box.equipeNome || box.equipeId || "-")}</td><td data-label="Status"><span class="unified-badge ${statusClass(box.status)}">${U().esc(box.status || "-")}</span></td><td data-label="Saldo">${U().moneyCents(box.saldoAtualCentavos || Math.round(Number(box.saldoAtual || 0) * 100))}</td><td data-label="Ação"><button class="ghost-btn" type="button">Diagnosticar</button></td></tr>`).join("")}</tbody></table></div>`}</div>`;
   }
 
-  function divergentBoxes() { return state.boxes.filter(box => U().upper(box.status) === "DIVERGENTE" || box.regularizacaoSolicitada === true); }
+  function divergenceAccepted(box) {
+    return U().upper(box.status)==="DIVERGENTE" && box.ativo===false && box.fechado===true &&
+      box.divergenciaAceita===true && U().upper(box.statusTratamentoDivergencia)==="ACEITA" && !!box.tratamentoDivergenciaId;
+  }
+  function divergentBoxes() { return state.boxes.filter(box => !divergenceAccepted(box) && (U().upper(box.status) === "DIVERGENTE" || box.regularizacaoSolicitada === true)); }
+  function canAcceptDivergence() {
+    return U().access().perfil==="master_local" || (["gerente","supervisor","financeiro"].includes(U().access().perfil) &&
+      ["podeTratarDivergencia","podeAceitarDivergencia","podeAceitarDivergenciaFinanceira"].some(can));
+  }
+  function canAcceptBox(box) {
+    return canAcceptDivergence() && U().upper(box.status)==="DIVERGENTE" &&
+      box.ativo===false && box.fechado===true && !box.regularizacaoFinanceiraId &&
+      !box.regularizacaoSolicitada && !box.tratamentoDivergenciaId && !divergenceAccepted(box);
+  }
   function renderDivergences() {
     const view = document.getElementById("finViewDivergencias"); if (!view) return;
     const list = divergentBoxes();
-    view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Divergências</h3><p>Caixas divergentes ou com regularização solicitada.</p></div></div>${!list.length ? empty("Nenhuma divergência real encontrada.") : `<div class="unified-card-list">${list.map(box => `<article class="unified-record-card"><div><h4>${U().esc(box.vendedorNome || box.id)}</h4><p>${U().esc(box.dataOperacional || "-")} • ${U().esc(box.equipeNome || box.equipeId || "Sem equipe")}</p><div class="unified-record-meta"><span class="unified-badge aviso">${U().esc(box.status || "DIVERGENTE")}</span>${box.regularizacaoSolicitada ? '<span class="unified-badge aviso">Regularização solicitada</span>' : ""}</div></div><div class="unified-profile-actions"><button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openBox('${U().esc(box.id)}')">Diagnosticar</button>${can("regularizar") ? `<button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.regularize('${U().esc(box.id)}')">Regularizar</button>` : ""}</div></article>`).join("")}</div>`}</div>`;
+    view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Divergências</h3><p>Caixas divergentes ou com regularização solicitada.</p></div></div>${!list.length ? empty("Nenhuma divergência real encontrada.") : `<div class="unified-card-list">${list.map(box => `<article class="unified-record-card"><div><h4>${U().esc(box.vendedorNome || box.id)}</h4><p>${U().esc(box.dataOperacional || "-")} • ${U().esc(box.equipeNome || box.equipeId || "Sem equipe")}</p><div class="unified-record-meta"><span class="unified-badge aviso">${U().esc(box.status || "DIVERGENTE")}</span>${box.regularizacaoSolicitada ? '<span class="unified-badge aviso">Regularização solicitada</span>' : ""}</div></div><div class="unified-profile-actions"><button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openBox('${U().esc(box.id)}')">Diagnosticar</button>${can("regularizar") ? `<button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.regularize('${U().esc(box.id)}')">Regularizar</button>` : ""}${canAcceptBox(box)?`<button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.acceptDivergence('${U().esc(box.id)}')">Aceitar divergência</button>`:""}</div></article>`).join("")}</div>`}</div>`;
   }
 
   function renderReports() {
@@ -1131,6 +1144,26 @@
     } catch (error) { U().openDrawer("Diagnóstico do caixa", box.vendedorNome || box.id, `<div class="unified-status show err">${U().esc(error.message || "Erro de reconciliação")}</div>`); }
   }
 
+  async function acceptDivergence(id) {
+    const box=divergentBoxes().find(item=>String(item.id)===String(id));
+    if(!box||!canAcceptBox(box)||state.locks.has(`accept:${id}`))return;
+    const reason=(global.prompt?.("Justificativa para aceitar a divergência (sem movimentar dinheiro):")||"").trim();
+    if(!reason)return;
+    const scope=context();
+    state.locks.add(`accept:${id}`);
+    try {
+      const api=global.IntegroCaixa?.registrarTratamentoDivergenciaCaixa;
+      if(typeof api!=="function")throw Error("Tratamento de divergência indisponível.");
+      const result=await api({caixaId:id,decisao:"ACEITAR_DIVERGENCIA",justificativa:reason,
+        operacaoId:`aceitar_${id}_${Date.now()}`,clientePlataformaId:U().tenant(),usuario:U().user()});
+      if(scope!==context())return;
+      if(result?.statusTratamento!=="ACEITA")throw Error("Aceite não confirmado pelo servidor.");
+      await load();
+      U().notify("Divergência aceita e preservada na auditoria.","ok");
+    }catch(error){if(scope===context())U().notify(error.message||"Não foi possível aceitar a divergência.","err");}
+    finally{state.locks.delete(`accept:${id}`);}
+  }
+
   async function regularize(id) {
     if (!can("regularizar") || state.locks.has(`regularize:${id}`)) return;
     const nature = U().upper(global.prompt?.("Natureza da regularização: CREDITO ou DEBITO") || "");
@@ -1180,5 +1213,5 @@
   });
   document.addEventListener("DOMContentLoaded", () => setTimeout(() => activate(U()?.user?.()), 0));
 
-  global.IntegroFinanceiroUnificado = Object.freeze({ mount, load, applyRealtimeData, openTab, setPeriod, applyCustomPeriod, readFilters, clearFilters, setSort, loadMore, openEntry, openCorrectDestination, previewDestination, correctDestination, openNewMovement, openEditMovement, updateMovementCategories, saveMovement, deleteMovement, reverse, openBox, regularize, exportCsv, renderApprovals, readApprovalFilters, clearApprovalFilters, openApproval, openApproveRequest, approveRequest, openRejectRequest, rejectRequest, get state() { return state; } });
+  global.IntegroFinanceiroUnificado = Object.freeze({ mount, load, applyRealtimeData, openTab, setPeriod, applyCustomPeriod, readFilters, clearFilters, setSort, loadMore, openEntry, openCorrectDestination, previewDestination, correctDestination, openNewMovement, openEditMovement, updateMovementCategories, saveMovement, deleteMovement, reverse, openBox, regularize, acceptDivergence, exportCsv, renderApprovals, readApprovalFilters, clearApprovalFilters, openApproval, openApproveRequest, approveRequest, openRejectRequest, rejectRequest, get state() { return state; } });
 })(window);
