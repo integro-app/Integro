@@ -2722,7 +2722,7 @@ body.integro-data-refreshing .section-card{
   <link rel="stylesheet" href="css/master-local-auditoria.css?v=20261120-v1">
   <link rel="stylesheet" href="css/master-local-conciliacao-v2.css?v=20261121-v4">
   <link rel="stylesheet" href="css/caixas-layout-aprovado.css?v=20261127-caixas-status-nome-v5&mobile=20261224&compacto=2&barra=3&selecao=4&cabecalho=6">
-  <link rel="stylesheet" href="css/dashboard-master-local.css?v=20261221-ordem-cards-1&mobile=20261224&pendencias=20261225">
+  <link rel="stylesheet" href="css/dashboard-master-local.css?v=20261225-kpi-refino-1">
   <link rel="stylesheet" href="css/equipes-master-local.css?v=20261124-v1">
   <link rel="stylesheet" href="css/integro-sidebar-notifications.css?v=20261126-topo">
   <link id="integroDesktopNavigationCss" rel="stylesheet" href="css/integro-desktop-navigation.css?v=20261221-menu-estavel-2">
@@ -2837,9 +2837,9 @@ body.integro-data-refreshing .section-card{
 
         <div class="kpi-grid dashboard-kpis-clean dashboard-kpis-primary" data-dashboard-container>
           <div class="kpi-card dashboard-tone-orange" data-dashboard-views="visao-geral,carteira" data-dashboard-card="carteira-final" data-ds01-finance="carteira" data-ds01-finance-mode="full" title="Clique para acompanhar a carteira">
-            <div class="kpi-icon"><span class="material-symbols-rounded">account_balance_wallet</span></div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-5a2 2 0 0 0 0 4h5"/><path d="M16 12h.01"/></svg></div>
             <div class="kpi-content">
-              <div class="kpi-label">Carteira Final</div>
+              <div class="kpi-label">Carteira</div>
               <div class="kpi-value" id="kpiCarteira">R$ 0,00</div>
               <div class="kpi-trend neutral" id="kpiCarteiraTrend"><span class="trend-arrow">•</span><span>Comparando com o período anterior</span></div>
               <div class="kpi-sparkline" id="sparkCarteira" aria-hidden="true"></div>
@@ -2847,9 +2847,9 @@ body.integro-data-refreshing .section-card{
           </div>
 
           <div class="kpi-card dashboard-tone-blue" data-dashboard-views="visao-geral,operacao" data-dashboard-card="caixa-atual" data-ds01-finance="caixa" data-ds01-finance-mode="full" title="Clique para consultar os caixas abertos">
-            <div class="kpi-icon"><span class="material-symbols-rounded">account_balance</span></div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18L12 3 3 9Zm2 1v7m5-7v7m4-7v7m5-7v7M3 21h18M4 18h16"/></svg></div>
             <div class="kpi-content">
-              <div class="kpi-label">Caixa Atual</div>
+              <div class="kpi-label">Caixa</div>
               <div class="kpi-value" id="kpiCaixaAtual">R$ 0,00</div>
               <div class="kpi-sub" id="kpiCaixaAtualSub">0 caixa(s) aberto(s)</div>
               <div id="kpiCaixasAntigosAviso" class="dashboard-caixa-pendencias" role="status" hidden></div>
@@ -2858,9 +2858,9 @@ body.integro-data-refreshing .section-card{
           </div>
 
           <div class="kpi-card dashboard-tone-green" data-dashboard-views="visao-geral,comercial,operacao" data-dashboard-card="recebido-hoje" data-ds01-finance="recebido" data-ds01-finance-mode="full" title="Clique para comparar o recolhimento pretendido com o recolhido real">
-            <div class="kpi-icon"><span class="material-symbols-rounded">south</span></div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m-5-5 5 5 5-5M4 18v3h16v-3"/></svg></div>
             <div class="kpi-content">
-              <div class="kpi-label">Recolhido Hoje</div>
+              <div class="kpi-label">Recebido</div>
               <div class="kpi-value" id="kpiRecebidoHoje">R$ 0,00</div>
               <div class="kpi-progress" id="recebidoProgressBox">
                 <div class="progress-head"><span id="recebidoProgressLabel">Recolhimento pretendido</span><strong id="recebidoProgressPct">0%</strong></div>
@@ -2872,13 +2872,13 @@ body.integro-data-refreshing .section-card{
           </div>
 
           <div class="kpi-card dashboard-tone-purple" data-dashboard-views="visao-geral,comercial" data-dashboard-card="vendas-hoje" data-ds01-finance="vendas" data-ds01-finance-mode="full" title="Clique para ver as vendas do dia">
-            <div class="kpi-icon"><span class="material-symbols-rounded">shopping_cart</span></div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2 11h12l2-8H6M9 19h.01m9 0h.01"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg></div>
             <div class="kpi-content">
-              <div class="kpi-label">Vendas Hoje</div>
+              <div class="kpi-label">Vendas</div>
               <div class="kpi-value" id="kpiVendasHoje">R$ 0,00</div>
               <div class="kpi-breakdown" aria-label="Composição das vendas">
-                <span><small>Novas</small><strong id="kpiVendasNovas">R$ 0,00</strong></span>
-                <span><small>Renovadas</small><strong id="kpiVendasRenovadas">R$ 0,00</strong></span>
+                <span><small>Novas vendas</small><strong id="kpiVendasNovas">R$ 0,00</strong></span>
+                <span><small>Renovações</small><strong id="kpiVendasRenovadas">R$ 0,00</strong></span>
               </div>
               <div class="kpi-sub" id="kpiVendasHojeSub">0 cliente(s) vendidos</div>
               <div class="kpi-sparkline" id="sparkVendas" aria-hidden="true"></div>
@@ -2886,9 +2886,9 @@ body.integro-data-refreshing .section-card{
           </div>
 
           <div class="kpi-card dashboard-tone-red" data-dashboard-views="visao-geral,operacao" data-dashboard-card="gastos-hoje" data-ds01-finance="gastos" data-ds01-finance-mode="full" title="Clique para consultar os gastos do dia">
-            <div class="kpi-icon"><span class="material-symbols-rounded">payments</span></div>
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M16 12H8m3-3-3 3 3 3"/></svg></div>
             <div class="kpi-content">
-              <div class="kpi-label">Gastos Hoje</div>
+              <div class="kpi-label">Saídas</div>
               <div class="kpi-value" id="kpiGastosHoje">R$ 0,00</div>
               <div class="kpi-breakdown" aria-label="Composição das saídas">
                 <span><small>Gastos</small><strong id="kpiDespesasValor">R$ 0,00</strong></span>
@@ -17854,13 +17854,12 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function atualizarRotulosPeriodo(periodo=periodoAtual()){
-    const unicoDia = periodo.inicio === periodo.fim;
     text(byId("dashboardPeriodoResumo"), rotuloPeriodo(periodo));
     const labels = {
-      'vendas-hoje': unicoDia ? 'VENDAS DO DIA' : 'VENDAS NO PERÍODO',
-      'recebido-hoje': unicoDia ? 'RECEBIDO NO DIA' : 'RECEBIDO NO PERÍODO',
-      'gastos-hoje': unicoDia ? 'SAÍDAS DO DIA' : 'SAÍDAS NO PERÍODO',
-      'caixa-atual': unicoDia ? 'CAIXAS DO DIA' : 'CAIXAS DO PERÍODO'
+      'vendas-hoje': 'Vendas',
+      'recebido-hoje': 'Recebido',
+      'gastos-hoje': 'Saídas',
+      'caixa-atual': 'Caixa'
     };
     Object.entries(labels).forEach(([card,label])=>{
       const el=document.querySelector(`[data-dashboard-card="${card}"] .kpi-label`);

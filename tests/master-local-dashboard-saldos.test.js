@@ -101,3 +101,27 @@ test("aviso direciona aos caixas sem executar fechamento nem movimentar saldo",(
  assert.match(source,/nav\?\.abrirPorId\?\.\("caixas"\)/);
  assert.match(source,/where\("clientePlataformaId","==",principal\)\.where\("status","==",st\)/);
 });
+
+// Os nomes estáveis e os IDs devem continuar compatíveis com o controlador
+// de período e a navegação de cada KPI.
+test("dashboard: os seis indicadores mantêm títulos simples e ícones próprios", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../master-local.html"), "utf8");
+  const grid = source.slice(source.indexOf('<div class="kpi-grid dashboard-kpis-clean dashboard-kpis-primary"'), source.indexOf('<div class="dashboard-hidden-kpis"'));
+  const labels = Array.from(grid.matchAll(/class="kpi-label">([^<]+)</g), m => m[1]);
+  assert.deepEqual(labels, ["Carteira", "Caixa", "Recebido", "Vendas", "Saídas", "Inadimplência"]);
+  assert.equal((grid.match(/class="kpi-icon" aria-hidden="true"><svg/g)||[]).length, 6);
+  for(const id of ["kpiCarteira","kpiCaixaAtual","kpiRecebidoHoje","kpiVendasHoje","kpiVendasNovas","kpiVendasRenovadas","kpiGastosHoje","dashboardRecuperacaoSaldo"])
+    assert.match(grid, new RegExp('id="' + id + '"'));
+  const start = source.indexOf("  function atualizarRotulosPeriodo(");
+  const body = source.slice(start, source.indexOf("\n  }",start)+4);
+  const result = {};
+  const ctx = require("node:vm").createContext({
+    byId: () => ({}), text: () => {}, rotuloPeriodo: p=>p.inicio,
+    document: {querySelector: selector=>({set textContent(value){result[selector]=value;}})}
+  });
+  require("node:vm").runInContext(body,ctx);
+  for(const p of [{inicio:"2026-12-25",fim:"2026-12-25"},{inicio:"2026-12-19",fim:"2026-12-25"}]){
+    ctx.atualizarRotulosPeriodo(p);
+    assert.deepEqual(Object.values(result),["Vendas","Recebido","Saídas","Caixa"]);
+  }
+});
