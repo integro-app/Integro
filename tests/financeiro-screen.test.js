@@ -525,8 +525,8 @@ test("aceite de divergência encerrada usa callable oficial, exige justificativa
   const box={id:"box",status:"DIVERGENTE",ativo:false,fechado:true};
   let calls=0,input,reason="";
   const state={boxes:[box],locks:new Set()};
-  const global={prompt:()=>reason,IntegroCaixa:{registrarTratamentoDivergenciaCaixa:async payload=>{calls++;input=payload;return {statusTratamento:"ACEITA"}}}};
-  const api=vm.runInNewContext(trecho+action+";({acceptDivergence,canAcceptBox,divergentBoxes})",{U,state,global,context:()=>"same",load:async()=>{},can:()=>false,Date});
+  const global={IntegroCaixa:{registrarTratamentoDivergenciaCaixa:async payload=>{calls++;input=payload;return {statusTratamento:"ACEITA"}}}};
+  const api=vm.runInNewContext(trecho+action+";({acceptDivergence,canAcceptBox,divergentBoxes})",{U,state,global,document:{getElementById:id=>id==="finAceiteDivergenciaMotivo"?{value:reason}:null},context:()=>"same",load:async()=>{},can:()=>false,Date});
   assert.equal(api.canAcceptBox(box),true);
   await api.acceptDivergence("box");assert.equal(calls,0);
   reason="Saldo fictício confirmado";
