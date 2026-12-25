@@ -1,0 +1,102 @@
+/* DS-01.1 | Paleta financeira semântica (25/12/2026).
+   A cor identifica o significado, independente de tela, perfil ou valor.
+   Pleno = superfície clara com nuance suave, acento e tipografia marinho; compacto = mesmo tom com faixa discreta.
+   Status de cliente/caixa, seleções e controles não são alterados. */
+html body[data-integro-page] [data-ds01-finance="carteira"] {--dsf-main:#b2873e;--dsf-light:#faf6ed;--dsf-border:#e7d6b4;--dsf-ink:#805b1f;--dsf-contrast:#11233d}
+html body[data-integro-page] [data-ds01-finance="caixa"] {--dsf-main:#5275a5;--dsf-light:#eff4fa;--dsf-border:#cedbeb;--dsf-ink:#38577f;--dsf-contrast:#11233d}
+html body[data-integro-page] [data-ds01-finance="vendas"] {--dsf-main:#8270b6;--dsf-light:#f4f1fa;--dsf-border:#dcd5ee;--dsf-ink:#62518f;--dsf-contrast:#11233d}
+html body[data-integro-page] [data-ds01-finance="gastos"] {--dsf-main:#b96872;--dsf-light:#fbf2f3;--dsf-border:#e9cfd2;--dsf-ink:#914a55;--dsf-contrast:#11233d}
+html body[data-integro-page] [data-ds01-finance="retiros"] {--dsf-main:#a06a8f;--dsf-light:#f8f1f7;--dsf-border:#e6d3e2;--dsf-ink:#79516f;--dsf-contrast:#11233d}
+html body[data-integro-page] [data-ds01-finance="recebido"] {--dsf-main:#4d9472;--dsf-light:#eff7f2;--dsf-border:#cde1d4;--dsf-ink:#366b52;--dsf-contrast:#11233d}
+html body[data-integro-page] [data-ds01-finance="ingressos"] {--dsf-main:#508d91;--dsf-light:#edf6f6;--dsf-border:#cce0e1;--dsf-ink:#376c70;--dsf-contrast:#11233d}
+html body[data-integro-page] [data-ds01-finance="inadimplencia"] {--dsf-main:#b97841;--dsf-light:#fcf3e9;--dsf-border:#e8d0b7;--dsf-ink:#8a501f;--dsf-contrast:#11233d}
+
+/* Preserva dimensões, display, posição, sombras já aprovadas e ações.
+   Se uma classe de status existir no cartão externo, ela não é tocada. */
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"],
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"]:not(#dashboardRecuperacaoCard),
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-ds01-finance][data-ds01-finance-mode="full"] {
+  background:linear-gradient(125deg,#ffffff 8%,var(--dsf-light) 100%)!important;color:var(--dsf-contrast)!important;
+  border-color:var(--dsf-border)!important;
+  box-shadow:inset 4px 0 0 var(--dsf-main),0 4px 12px rgba(17,35,61,.045)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"]
+ :is(small,strong,.kpi-label,.kpi-value,.kpi-sub,.kpi-icon,.dashboard-kpi-label,.material-symbols-rounded,.material-symbols-outlined,.dashboard-recuperacao-atalho),
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]:not(#dashboardRecuperacaoCard)
+ :is(.kpi-label,.kpi-value,.kpi-sub,.progress-head span,.progress-head strong) {
+  color:var(--dsf-contrast)!important;
+}
+/* Contraste individual do conteúdo interno da superfície plena. */
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"] > :is(small,strong,span,p,h3,h4) {color:var(--dsf-contrast)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"] .kpi-content {color:var(--dsf-contrast)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"] .kpi-content > :is(small,strong,p,.kpi-label,.kpi-value,.kpi-sub) {color:var(--dsf-contrast)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="compact"] {
+  background:var(--dsf-light)!important;color:var(--dsf-ink)!important;
+  border-color:var(--dsf-border)!important;
+  border-inline-start-color:var(--dsf-border)!important;
+  box-shadow:inset 3px 0 0 var(--dsf-main)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="compact"] :is(small,strong,.cx-approved-icon,.material-symbols-rounded,.material-symbols-outlined,.cx-approved-value,span:not(.unified-badge),svg) {color:var(--dsf-ink)!important;}
+/* Minicards dentro de um KPI: o seu significado é independente do card pai. */
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary .kpi-breakdown > [data-ds01-finance] :is(small,strong){color:var(--dsf-ink)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) .cx-approved-metric[data-ds01-finance] .cx-approved-icon {background:var(--dsf-light)!important;border-color:var(--dsf-main)!important;color:var(--dsf-ink)!important;}
+/* O layout de Caixas possui regras de cor próprias com prioridade histórica.
+   Substituir só cores em indicadores, não a faixa de status do card da equipe. */
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-metric[data-ds01-finance][data-ds01-finance-mode="full"] {
+  background:linear-gradient(125deg,#ffffff 8%,var(--dsf-light) 100%)!important;color:var(--dsf-contrast)!important;
+  border-color:var(--dsf-border)!important;
+  box-shadow:inset 4px 0 0 var(--dsf-main),0 4px 12px rgba(17,35,61,.045)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-metric[data-ds01-finance][data-ds01-finance-mode="full"]
+ :is(.cx-approved-value > small,.cx-approved-value > strong,.cx-approved-icon,.cx-metric-state) {color:var(--dsf-contrast)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao] .cx-approved-team
+ .cx-approved-metric[data-ds01-finance][data-ds01-finance-mode="full"] .cx-approved-icon {
+  background:var(--dsf-light)!important;border-color:var(--dsf-border)!important;color:var(--dsf-ink)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-movements .cx-approved-metric[data-ds01-finance][data-ds01-finance-mode="compact"],
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao].cx-team-detail .cx-journey-kpi[data-ds01-finance][data-ds01-finance-mode="compact"] {
+  background:var(--dsf-light)!important;color:var(--dsf-ink)!important;border-color:var(--dsf-border)!important;box-shadow:inset 3px 0 0 var(--dsf-main)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao] .cx-approved-team
+ :is(.cx-approved-metric,.cx-balance-breakdown > div,.cx-sales-breakdown > div)[data-ds01-finance][data-ds01-finance-mode="compact"] :is(small,strong,.cx-approved-icon,.material-symbols-rounded),
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao].cx-team-detail .cx-journey-kpi[data-ds01-finance][data-ds01-finance-mode="compact"] :is(small,strong,.material-symbols-rounded) {color:var(--dsf-ink)!important;}
+/* Hierarquia visual: categoria em tom médio, número em marinho, ícone em
+   pequena cápsula tonal. A superfície clara reduz a saturação do dashboard. */
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"]
+ :is(.kpi-icon,.integro-kpi-icon,.vendedor-mov-kpi-icon,.cx-approved-icon) {
+  color:var(--dsf-ink)!important;background:var(--dsf-light)!important;border-color:var(--dsf-border)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"]
+ :is(.kpi-icon,.integro-kpi-icon,.vendedor-mov-kpi-icon,.cx-approved-icon) :is(svg,.material-symbols-rounded,.material-symbols-outlined) {color:var(--dsf-ink)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"] > small,
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"] :is(.kpi-label,.dashboard-kpi-label,.kpi-content > small) {color:var(--dsf-ink)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="compact"] strong:not(.unified-badge) {color:var(--dsf-contrast)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]
+ :is(.kpi-label,.dashboard-recuperacao-atalho) {color:var(--dsf-ink)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]
+ :is(.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.kpi-trend strong,.progress-head span,.progress-head strong) {color:var(--dsf-contrast)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]
+ .kpi-icon {background:var(--dsf-light)!important;border-color:var(--dsf-border)!important;color:var(--dsf-ink)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]
+ .kpi-icon :is(svg,.material-symbols-rounded,.material-symbols-outlined) {color:var(--dsf-ink)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]
+ .kpi-trend .trend-arrow {background:var(--dsf-light)!important;color:var(--dsf-ink)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]
+ .progress-bar {background:var(--dsf-border)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]
+ .progress-bar span {background:var(--dsf-main)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]
+ .kpi-sparkline {background:transparent!important;border-bottom-color:var(--dsf-border)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]:not(#dashboardRecuperacaoCard)
+ .kpi-breakdown > [data-ds01-finance][data-ds01-finance-mode="compact"] small {color:var(--dsf-ink)!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance]:not(#dashboardRecuperacaoCard)
+ .kpi-breakdown > [data-ds01-finance][data-ds01-finance-mode="compact"] strong:not(.unified-badge) {color:var(--dsf-contrast)!important;}
+/* O conjunto Caixas tem seletores locais de alta prioridade. */
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-metric[data-ds01-finance][data-ds01-finance-mode="full"] .cx-approved-value > small {color:var(--dsf-ink)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao] .cx-approved-team
+ :is(.cx-approved-metric,.cx-balance-breakdown > div,.cx-sales-breakdown > div)[data-ds01-finance][data-ds01-finance-mode="compact"] strong:not(.unified-badge),
+html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao].cx-team-detail .cx-journey-kpi[data-ds01-finance][data-ds01-finance-mode="compact"] strong:not(.unified-badge) {color:var(--dsf-contrast)!important;}
+
+/* Inadimplência tinha seletor por ID na versão anterior do atlas. */
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-ds01-finance]
+ :is(.kpi-icon, .kpi-icon svg,.kpi-icon .material-symbols-rounded,.dashboard-recuperacao-atalho) {color:var(--dsf-ink)!important;}
