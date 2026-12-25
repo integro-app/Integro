@@ -258,3 +258,72 @@ html body[data-integro-page="master-local"] #integroSemModulos {
 html body[data-integro-page="master-local"] #integroSemModulos h2{margin:0;font-size:20px;line-height:1.3;}
 html body[data-integro-page="master-local"] #integroSemModulos p{margin:0;color:#53667d;line-height:1.55;overflow-wrap:break-word;}
 html body[data-integro-page="master-local"] #integroSemModulos button{justify-self:start;min-height:44px;}
+
+/* DS-01.2 — componentes compostos compartilhados por todos os perfis.
+   A classificação genérica de campo/botão é necessária para formulários,
+   mas a moldura de uma busca composta pertence ao invólucro e o estado
+   de uma aba pertence à navegação. Não alterar visibilidade ou ações. */
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.ig-query-field,.vendedor-operacao-busca,.mg-clientes-search,.mgui-search,.movu-search,.cx-searchbar>label):has(>input[type="search"]):not(.ig-filter-body *) {
+  border:1px solid var(--ds01-border)!important;
+  border-radius:var(--ds01-radius-field)!important;
+  background:#fff!important;
+  box-shadow:none!important;
+  min-width:0;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.ig-query-field,.vendedor-operacao-busca,.mg-clientes-search,.mgui-search,.movu-search,.cx-searchbar>label):not(.ig-filter-body *)>input[type="search"],
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(.ig-query-field,.vendedor-operacao-busca,.mg-clientes-search,.mgui-search,.movu-search,.cx-searchbar>label):not(.ig-filter-body *)>input[type="search"]:is(:focus,:focus-visible,[aria-invalid="true"],:user-invalid) {
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;outline:none!important;transition:none!important;min-width:0!important;max-width:100%!important;
+  color:var(--ds01-navy)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.ig-query-field,.vendedor-operacao-busca,.mg-clientes-search,.mgui-search,.movu-search,.cx-searchbar>label):has(>input[type="search"]:focus):not(.ig-filter-body *) {
+  border-color:var(--ds01-orange)!important;box-shadow:var(--ds01-focus)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.ig-query-field,.vendedor-operacao-busca,.mg-clientes-search,.mgui-search,.movu-search,.cx-searchbar>label):has(>input[type="search"][aria-invalid="true"]):not(.ig-filter-body *) {
+  border-color:var(--ds01-danger)!important;box-shadow:0 0 0 2px rgba(177,42,64,.12)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(.integro-shared-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.vendedor-operacao-tabs,.vendedor-clientes-tabs,.subnav-tabs,.cx-tabs,.movu-tabs,[data-dashboard-navigation],[role="tablist"])>button:not(:disabled):not([aria-disabled="true"]):not([hidden]){
+  border-radius:var(--ds01-radius-field)!important;
+  background:transparent!important;border-color:transparent!important;
+  color:#50647a!important;box-shadow:none!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(.integro-shared-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.vendedor-operacao-tabs,.vendedor-clientes-tabs,.subnav-tabs,.cx-tabs,.movu-tabs,[data-dashboard-navigation],[role="tablist"])>button:is(.active,[aria-selected="true"]):not(:disabled):not([aria-disabled="true"]):not([hidden]){
+  background:var(--ds01-navy-soft)!important;border-color:var(--ds01-navy-soft)!important;
+  color:#fff!important;box-shadow:inset 0 -3px 0 var(--ds01-orange)!important;
+  font-weight:750!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(.integro-shared-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.vendedor-operacao-tabs,.vendedor-clientes-tabs,.subnav-tabs,.cx-tabs,.movu-tabs,[data-dashboard-navigation],[role="tablist"])>button:not(:disabled):not([hidden]) :is(.material-symbols-rounded,.material-symbols-outlined,svg){
+  color:inherit!important;
+}
+
+/* Gaveta unificada de filtros e gavetas legadas reconhecidas: mesma faixa,
+   contraste e botão de fechar. Os módulos continuam donos dos controles. */
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.ig-filter-head,.vendedor-filtros-head){
+  background:var(--ds01-gradient)!important;color:#fff!important;
+  border-bottom:3px solid var(--ds01-orange)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.ig-filter-head,.vendedor-filtros-head) :is(h1,h2,h3,strong){color:#fff!important;}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.ig-filter-head,.vendedor-filtros-head) :is(small,p){color:#d2deef!important;}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.ig-filter-head,.vendedor-filtros-head) :is(.ig-filter-close,button[aria-label="Fechar"]){
+  background:rgba(255,255,255,.12)!important;color:#fff!important;border-color:rgba(255,255,255,.20)!important;
+}
+@media(max-width:760px){
+  html body[data-integro-page]:not([data-integro-page="login"])
+   :is(.ig-query-field,.vendedor-operacao-busca,.mg-clientes-search,.mgui-search,.movu-search,.cx-searchbar>label):not(.ig-filter-body *)>input[type="search"]{font-size:16px!important;}
+}
