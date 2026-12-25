@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 25/12/2026 — Design System DS-01 v1.0 (publicação autorizada)
+- Atlas visual aprovado: paleta oficial (marinho #071428, laranja #FF8A00, canvas #F4F6FA), escala de controles e tipografia, estados semânticos, cards responsivos e exemplos de desktop/mobile. Camada `css/integro-ds01.css` carregada após o CSS existente nos oito painéis principais; preserva login/loader, navegação, caixa, permissões, APIs e dados; não substitui DOM nem esconde informações.
+- Botões de ação com contraste e foco, campos de 44 px (16 px no celular) com validação e transição sem deslocamento, badge/alerta/superfície/tabela/gavetas e cabeçalho do chat. Dashboard Master Local: cinco KPIs marinho, inadimplência em laranja, ordem e acesso original; no mobile valor e rótulo na mesma linha mantendo progressos, detalhes e ocultação sem permissão. Minicards financeiros e status especializados mantêm semântica.
+- Homologação: 75 regressões direcionadas, 91 scripts inline válidos, Chromium com CSS real dos oito perfis em 320/390/412/1440 px (32 combinações de componentes), cards reais do Dashboard Master Local com dados fictícios e permissão simulada, foco sem deslocamento, cores/estados e ocultação. Não equivale a homologação manual completa de cada fluxo ou aparelho físico. Publicação aguarda auditoria integrada e confirmação remota; nenhum dado real alterado.
+
 ### 25/12/2026 — publicação combinada de Aprovações e menu Movimentações
 - Proprietário autorizou ambos os lotes; as políticas permanecem inativas por padrão, sem ativação de nenhuma empresa na implantação. Conciliação das duas revisões preserva ambos os módulos e seus cache-busters. 89 regressões direcionadas aprovadas em conjunto; auditoria integrada da revisão combinada e publicação ainda pendentes. Sem alteração de dados reais.
 
