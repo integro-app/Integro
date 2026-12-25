@@ -290,3 +290,70 @@ test("renovação não informa sucesso sem ID e retry mantém operação e tipo 
   assert.equal(lidos.length,1,"análise não é venda ativa");
   assert.match(avisos.at(-1),/análise/i);
 });
+
+
+test("vendedor só pode cancelar venda própria sem pagamentos com o caixa original aberto",()=>{
+  const api=vm.runInNewContext(bloco("  function valorVendaCentavos(","\n  function abrirDetalhesVendaVendedor(")+"\n;elegibilidadeCancelamentoVendedor",{texto:v=>String(v??"").trim()});
+  const venda={id:"a",clientePlataformaId:"tenant-a",vendedorAuthUid:"auth-a",
+    caixaId:"original",statusVenda:"ATIVA",totalPagoCentavos:0,
+    valorEmprestadoCentavos:10000,valorTotalVendaCentavos:12000,saldoDevedorCentavos:12000};
+  const caixa={id:"original",clientePlataformaId:"tenant-a",vendedorAuthUid:"auth-a",status:"ABERTO"};
+  assert.equal(api(venda,caixa,"auth-a","tenant-a"),"");
+  assert.equal(api(venda,{...caixa,status:"REABERTO"},"auth-a","tenant-a"),"");
+  assert.match(api(venda,{...caixa,id:"novo"},"auth-a","tenant-a"),/caixa original aberto/);
+  assert.match(api(venda,{...caixa,status:"FECHADO"},"auth-a","tenant-a"),/caixa original aberto/);
+  assert.match(api(venda,{...caixa,fechado:true},"auth-a","tenant-a"),/caixa original aberto/);
+  assert.match(api({...venda,vendedorAuthUid:"auth-b"},caixa,"auth-a","tenant-a"),/vendas próprias/);
+  assert.match(api({...venda,clientePlataformaId:"tenant-b"},caixa,"auth-a","tenant-a"),/vendas próprias/);
+  assert.match(api({...venda,totalPagoCentavos:100},caixa,"auth-a","tenant-a"),/revisão financeira/);
+  assert.match(api({...venda,totalPagoCentavos:undefined},caixa,"auth-a","tenant-a"),/revisão financeira/);
+  assert.match(api({...venda,statusVenda:"QUITADA"},caixa,"auth-a","tenant-a"),/não elegível/);
+  assert.match(api({...venda,saldoDevedorCentavos:11000},caixa,"auth-a","tenant-a"),/Valores da venda/);
+  assert.match(vendedor,/data-venda-indice/);
+  assert.match(vendedor,/card\.addEventListener\("click",.*abrirDetalhesVendaVendedor/);
+  assert.match(vendedor,/CANCELAMENTO_INTEGRAL_VENDA_V27/);
+  assert.match(vendedor,/devolucaoIntegralConfirmada:true/);
+});
+
+test("card abre ação de estorno e confirmação só envia ao callable com devolução completa",async()=>{
+  const venda={id:"ativa",clienteNome:"Cliente fictício",clientePlataformaId:"tenant-a",vendedorAuthUid:"auth-a",
+    caixaId:"original",statusVenda:"ATIVA",totalPagoCentavos:0,
+    valorEmprestadoCentavos:10000,valorTotalVendaCentavos:12000,saldoDevedorCentavos:12000};
+  let caixa={id:"original",clientePlataformaId:"tenant-a",vendedorAuthUid:"auth-a",status:"ABERTO"};
+  let modal="",alerta="",submit,fechou=0,atualizou=0;
+  const chamadas=[];
+  const botao={disabled:false,addEventListener(evento,fn){assert.equal(evento,"click");submit=fn}};
+  const campos={confirmarCancelamentoVendaVendedor:botao,
+    vendedorCancelarPrincipal:{value:"100,00"},vendedorCancelarMotivo:{value:"Devolução integral conferida"},
+    vendedorCancelarConfirmacao:{checked:false}};
+  const source=bloco("  function valorVendaCentavos(","\n  // O contêiner da Operação");
+  const api=vm.runInNewContext(source+"\n;({abrirDetalhesVendaVendedor,confirmarCancelamentoVendaVendedor})",{
+    State:{getVendas:()=>[venda],getTenantId:()=>"tenant-a"},
+    window:{firebase:{auth:()=>({currentUser:{uid:"auth-a"}})}},
+    caixaAberto:()=>caixa,document:{getElementById:id=>campos[id]||null},
+    texto:v=>String(v??"").trim(),esc:v=>String(v),moeda:v=>"R$ "+v,
+    modalBase:(titulo,body,acoes)=>{modal=titulo+body+acoes},UIHelpers:{alerta:msg=>{alerta=msg}},
+    callableClientes:nome=>async entrada=>{chamadas.push({nome,...entrada});return {data:{ok:true,vendaId:"ativa"}}},
+    fecharModal:()=>{fechou++},carregarVendaConfirmadaServidor:async()=>true,
+    agendarRefreshOperacaoVendedor:()=>{atualizou++}
+  });
+  api.abrirDetalhesVendaVendedor(venda.id);
+  assert.match(modal,/Cancelar venda e estornar/);
+  await submit();
+  assert.match(alerta,/Confirme a devolução integral/);
+  assert.equal(chamadas.length,0);
+  campos.vendedorCancelarConfirmacao.checked=true;
+  caixa={...caixa,status:"FECHADO"};
+  await submit();
+  assert.match(alerta,/caixa original aberto/);
+  assert.equal(chamadas.length,0);
+  caixa={...caixa,status:"ABERTO"};
+  await submit();
+  assert.equal(chamadas.length,1);
+  assert.equal(chamadas[0].nome,"decidirVendaComSaldoV27");
+  assert.equal(chamadas[0].__integroRota,"CANCELAMENTO_INTEGRAL_VENDA_V27");
+  assert.equal(chamadas[0].principalDevolvidoCentavos,10000);
+  assert.equal(fechou,1);
+  assert.equal(atualizou,1);
+  assert.match(alerta,/Cancelamento confirmado/);
+});

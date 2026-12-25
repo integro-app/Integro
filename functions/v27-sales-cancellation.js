@@ -21,11 +21,15 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
     const user=userSnap.exists?userSnap.data()||{}:{};
     const tenant=text(user.clientePlataformaId);
     const roles=[user.cargoChave,user.perfil,user.tipoUsuario].map(up);
+    const gestor=roles.some(role=>["MASTER_LOCAL","GERENTE"].includes(role));
+    const vendedor=!gestor&&roles.includes("VENDEDOR");
+    const dono=(row)=>text(row.vendedorAuthUid||row.vendedorUid)===uid &&
+      (!text(row.vendedorAuthUid)||!text(row.vendedorUid)||text(row.vendedorAuthUid)===text(row.vendedorUid));
     if(!userSnap.exists||text(user.authUid)!==uid||!tenant||
        user.acessoLiberado!==true||user.ativo===false||user.excluido===true||
        ["BLOQUEADO","INATIVO","SUSPENSO"].includes(up(user.status))||
-       !roles.some(role=>["MASTER_LOCAL","GERENTE"].includes(role)))
-      fail("permission-denied","Somente gestor ativo da própria empresa pode cancelar uma venda.");
+       user.trocaSenhaObrigatoria===true||user.empresaBloqueada===true||(!gestor&&!vendedor))
+      fail("permission-denied","Somente gestor autorizado ou vendedor ativo da própria empresa pode cancelar uma venda.");
     const entrada=payload?.entrada||payload||{};
     const vendaId=text(entrada.vendaId);
     const motivo=text(entrada.motivo);
@@ -48,6 +52,25 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       const sale=saleSnap.data()||{};
       if(text(sale.clientePlataformaId)!==tenant)
         fail("permission-denied","Venda fora da empresa atual.");
+      if(vendedor) {
+        const perfilAtualSnap=await tx.get(db.collection("usuarios").doc(uid));
+        const perfilAtual=perfilAtualSnap.data()||{};
+        if(!perfilAtualSnap.exists||text(perfilAtual.authUid)!==uid||
+           text(perfilAtual.clientePlataformaId)!==tenant||perfilAtual.acessoLiberado!==true||
+           perfilAtual.ativo===false||perfilAtual.excluido===true||perfilAtual.trocaSenhaObrigatoria===true||
+           perfilAtual.empresaBloqueada===true||["BLOQUEADO","INATIVO","SUSPENSO"].includes(up(perfilAtual.status))||
+           ![perfilAtual.cargoChave,perfilAtual.perfil,perfilAtual.tipoUsuario].map(up).includes("VENDEDOR"))
+          fail("permission-denied","Perfil do vendedor não está mais autorizado.");
+        if(!dono(sale)||sale.excluido===true||sale.recuperacaoCreditoId)fail("permission-denied","O vendedor só pode cancelar uma venda própria.");
+        const caixaOriginalId=text(sale.caixaId);
+        if(!safeId(caixaOriginalId))fail("failed-precondition","Caixa original inválido.");
+        const caixaOriginalSnap=await tx.get(db.collection("caixas").doc(caixaOriginalId));
+        const caixaOriginal=caixaOriginalSnap.data()||{};
+        if(!caixaOriginalSnap.exists||text(caixaOriginal.clientePlataformaId)!==tenant||!dono(caixaOriginal))
+          fail("permission-denied","Caixa original não pertence ao vendedor autenticado.");
+        if(!["ABERTO","REABERTO"].includes(up(caixaOriginal.status))||caixaOriginal.ativo===false||caixaOriginal.excluido===true||caixaOriginal.fechado===true)
+          fail("failed-precondition","Caixa original fechado ou inativo. Procure a gerência para conciliação.");
+      }
       const reversalSnap=await tx.get(reversalRef);
       if(["CANCELADA","CANCELADO"].includes(up(sale.statusVenda||sale.status))) {
         if(reversalSnap.exists&&text(reversalSnap.data()?.origemId)===vendaId)
@@ -81,8 +104,10 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       const cliente=clienteSnap.data()||{},caixa=caixaSnap.data()||{},original=originalSnap.data()||{};
       if([cliente,caixa,original].some(row=>text(row.clientePlataformaId)!==tenant))
         fail("permission-denied","Vínculos de empresa inconsistentes.");
-      if(!["ABERTO","REABERTO"].includes(up(caixa.status)))
+      if(!["ABERTO","REABERTO"].includes(up(caixa.status))||caixa.ativo===false||caixa.excluido===true||caixa.fechado===true)
         fail("failed-precondition","Caixa fechado: cancelamento exige conciliação financeira específica.");
+      if(vendedor&&(!dono(original)||!dono(cliente)))
+        fail("permission-denied","Cliente ou lançamento original não pertence à carteira atual do vendedor.");
       if(!pagamentosSnap.empty)fail("failed-precondition","Há pagamentos vinculados à venda. Use o fluxo de estorno assistido.");
       const principal=cent(sale,"valorEmprestadoCentavos",["valorEmprestado"]);
       const total=cent(sale,"valorTotalVendaCentavos",["valorTotalVenda"]);
@@ -117,7 +142,7 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       const novoCaixa=atualCaixa+principal;
       if(!Number.isSafeInteger(novoCaixa))
         fail("failed-precondition","Saldo do caixa fora do limite permitido.");
-      const agora=ts(),data=core.hojeSP();
+      const agora=ts(),data=text(caixa.dataOperacional||caixa.dataCaixa||core.hojeSP()).slice(0,10);
       const other=outrasAbertas.sort((a,b)=>text(b.data().criadoEmTexto).localeCompare(text(a.data().criadoEmTexto)))[0];
       tx.set(reversalRef,{
         lancamentoId:reversalId,clientePlataformaId:tenant,caixaId,

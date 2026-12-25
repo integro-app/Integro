@@ -52,21 +52,40 @@ test("preparar venda independente: debitar caixa, gerar parcelas e ledger",async
   assert.equal((await db.collection("parcelas").where("vendaId","==",saleId).get()).size,3);
 });
 
-test("vendedor, outra empresa, valor errado e caixa fechado não podem estornar",async()=>{
-  await assert.rejects(()=>context("vendedor.1.a").then(c=>cancellation.cancelar(cancelPayload(),c)),rejection("permission-denied"));
+test("vendedor de outra venda, outra empresa, valor errado e caixa original fechado não podem estornar",async()=>{
+  await assert.rejects(()=>context("vendedor.2.a").then(c=>cancellation.cancelar(cancelPayload(),c)),rejection("permission-denied"));
+  await assert.rejects(()=>context("vendedor.1.b").then(c=>cancellation.cancelar(cancelPayload(),c)),rejection("permission-denied"));
   await assert.rejects(()=>context("master.local.b").then(c=>cancellation.cancelar(cancelPayload(),c)),rejection("permission-denied"));
   await assert.rejects(()=>context("master.local.a").then(c=>cancellation.cancelar(cancelPayload({
     principalDevolvidoCentavos:principal-100
   }),c)),rejection("failed-precondition"));
   await db.collection("caixas").doc(caixaId).update({status:"FECHADO"});
+  const seller=await context("vendedor.1.a");
+  const novoCaixaId=caixaId+"-outro";
+  await db.collection("caixas").doc(novoCaixaId).set({
+    clientePlataformaId:"tenant-a",vendedorAuthUid:seller.auth.uid,
+    vendedorId:seller.auth.uid,equipeId:"equipe-a1",status:"ABERTO",saldoAtualCentavos:100
+  });
+  await assert.rejects(()=>cancellation.cancelar(cancelPayload({caixaId:novoCaixaId}),seller),rejection("failed-precondition"));
   await assert.rejects(()=>context("master.local.a").then(c=>cancellation.cancelar(cancelPayload(),c)),rejection("failed-precondition"));
-  await db.collection("caixas").doc(caixaId).update({status:"ABERTO"});
+  await db.collection("caixas").doc(caixaId).update({status:"ABERTO",vendedorAuthUid:(await context("vendedor.2.a")).auth.uid});
+  await assert.rejects(()=>cancellation.cancelar(cancelPayload(),seller),rejection("permission-denied"));
+  await db.collection("caixas").doc(caixaId).update({vendedorAuthUid:seller.auth.uid,fechado:true});
+  await assert.rejects(()=>cancellation.cancelar(cancelPayload(),seller),rejection("failed-precondition"));
+  await db.collection("caixas").doc(caixaId).update({fechado:false});
+  const other=(await context("vendedor.2.a")).auth.uid;
+  const clientRef=db.collection("clientes_operacionais").doc(clienteId);
+  const ownerBefore=(await clientRef.get()).data();
+  await clientRef.update({vendedorAuthUid:other,vendedorUid:other,vendedorId:other});
+  await assert.rejects(()=>cancellation.cancelar(cancelPayload(),seller),rejection("permission-denied"));
+  await clientRef.set(ownerBefore);
   assert.equal((await db.collection("vendas").doc(saleId).get()).data().statusVenda,"ATIVA");
 });
 
-test("devolução integral atomiza contrato, parcelas, saldo do cliente, caixa e estorno",async()=>{
+test("vendedor da própria venda confirma devolução integral e estorna atomicamente",async()=>{
   const manager=await context("master.local.a");
-  const result=await cancellation.cancelar(cancelPayload(),manager);
+  const seller=await context("vendedor.1.a");
+  const result=await cancellation.cancelar(cancelPayload(),seller);
   assert.equal(result.ok,true);
   assert.equal(result.modo,"CANCELAMENTO");
   assert.equal(result.parcelasCanceladas,3);
@@ -90,10 +109,11 @@ test("devolução integral atomiza contrato, parcelas, saldo do cliente, caixa e
   assert.equal(original.valorCentavos,principal);
   const history=await db.collection("logs").where("vendaId","==",saleId).get();
   assert.ok(history.docs.some(x=>x.data().tipoAcao==="VENDA_CANCELADA_ESTORNO_INTEGRAL"));
+  assert.equal(ledger.criadoPorId,seller.auth.uid);
+  assert.equal((await cancellation.cancelar(cancelPayload(),seller)).modo,"IDEMPOTENTE");
   const retry=await cancellation.cancelar(cancelPayload(),manager);
   assert.equal(retry.modo,"IDEMPOTENTE");
   assert.equal((await db.collection("caixas").doc(caixaId).get()).data().saldoAtualCentavos,18000);
-  const seller=await context("vendedor.1.a");
   await assert.rejects(()=>sales.registrarPagamento({
     caixaId,vendaId:saleId,parcelaId:parcelas.docs[0].id,valorCentavos:100
   },seller),rejection("failed-precondition"));
@@ -112,6 +132,7 @@ test("pagamento existente impede cancelamento mesmo com devolução confirmada",
   });
   await assert.rejects(()=>context("master.local.a").then(c=>cancellation.cancelar(
     cancelPayload({vendaId:outra.vendaId}),c)),rejection("failed-precondition"));
+  await assert.rejects(()=>cancellation.cancelar(cancelPayload({vendaId:outra.vendaId}),seller),rejection("failed-precondition"));
   assert.equal((await db.collection("vendas").doc(outra.vendaId).get()).data().statusVenda,"ATIVA");
 });
 
