@@ -157,7 +157,6 @@ async function carregarModuloMasterLocal(modulo, forcar = false) {
     switch (chave) {
       case "dashboard":
         await carregarTudoMasterLocal(forcar);
-        renderDashboardMasterLocal();
         break;
       case "usuarios":
         await Promise.all([carregarUsuarios(forcar), carregarCargos?.(), carregarEquipes?.()]);
@@ -429,6 +428,19 @@ async function carregarLogs(forcar = false) {
 
 function renderDashboardMasterLocal(){
   const tenantId=String(State.getTenantId?.()||"");
+  // Quando o controlador de período está instalado, ele é o único dono dos
+  // KPIs compartilhados. A carga legada não pode trocar valores do período
+  // selecionado por valores de hoje, nem zerar o progresso entre atualizações.
+  const painelPrincipal = typeof window.renderizarDashboardGerencialComCache === "function" &&
+    typeof window.atualizarDashboardGerencialReal === "function";
+  const indicadoresPrincipais = new Set(["kpiCarteira","kpiRecebidoHoje","kpiInadimplencia",
+    "kpiVendasHoje","kpiVendasNovas","kpiVendasRenovadas","kpiVendasHojeSub",
+    "kpiCaixaAtual","kpiCaixaAtualSub","kpiGastosHoje","kpiDespesasValor",
+    "kpiRetiradasValor","kpiGastosHojeSub","recebidoProgressLabel",
+    "recebidoProgressPct","recebidoProgressSub"]);
+  const setIndicador = (id, valor) => {
+    if (!painelPrincipal || !indicadoresPrincipais.has(id)) setTextSafe(id, valor);
+  };
   const M=window.IntegroMasterLocalMetrics;
   if(!M?.calcular){console.error("[ÍNTEGRO] Indicadores do Master Local não carregados.");return;}
   const canon=carteiraOperacionalMasterLocal.escopo===escopoMasterLocal()&&
@@ -445,7 +457,7 @@ function renderDashboardMasterLocal(){
     ["kpiInadimplencia",moedaCentavosMasterLocal(k.inadimplenciaCentavos)],
     ["kpiCaixas",k.caixasAbertos],["kpiUsuarios",k.usuarios],
     ["kpiSolicitacoes",k.solicitacoesPendentes],["badgeSolicitacoes",k.solicitacoesPendentes]
-  ])setTextSafe(id,valor);
+  ])setIndicador(id,valor);
   const hoje=k.dataOperacional;
   const vendasHoje=k.vendasValidas.filter(v=>M.diaVenda(v)===hoje);
   const renovacoes=vendasHoje.filter(v=>{
@@ -454,10 +466,10 @@ function renderDashboardMasterLocal(){
   });
   const novas=vendasHoje.filter(v=>!renovacoes.includes(v));
   const somar=lista=>lista.reduce((n,v)=>n+M.valorVenda(v),0);
-  setTextSafe("kpiVendasHoje",moedaCentavosMasterLocal(k.valorVendasHojeCentavos));
-  setTextSafe("kpiVendasNovas",moedaCentavosMasterLocal(somar(novas)));
-  setTextSafe("kpiVendasRenovadas",moedaCentavosMasterLocal(somar(renovacoes)));
-  setTextSafe("kpiVendasHojeSub",`${vendasHoje.length} venda(s) no dia`);
+  setIndicador("kpiVendasHoje",moedaCentavosMasterLocal(k.valorVendasHojeCentavos));
+  setIndicador("kpiVendasNovas",moedaCentavosMasterLocal(somar(novas)));
+  setIndicador("kpiVendasRenovadas",moedaCentavosMasterLocal(somar(renovacoes)));
+  setIndicador("kpiVendasHojeSub",`${vendasHoje.length} venda(s) no dia`);
   const caixas=M.apenasTenant(State.getCaixas?.()||[],tenantId)
     .filter(c=>["ABERTO","REABERTO"].includes(String(c.status||"").toUpperCase())&&c.ativo!==false);
   const valorCaixa=c=>{
@@ -472,8 +484,8 @@ function renderDashboardMasterLocal(){
   };
   const valores=caixas.map(valorCaixa);
   const confiavel=valores.every(Number.isSafeInteger);
-  setTextSafe("kpiCaixaAtual",confiavel?moedaCentavosMasterLocal(valores.reduce((n,v)=>n+v,0)):"—");
-  setTextSafe("kpiCaixaAtualSub",`${caixas.length} caixa(s) aberto(s)${confiavel?"":" · saldo não confirmado"}`);
+  setIndicador("kpiCaixaAtual",confiavel?moedaCentavosMasterLocal(valores.reduce((n,v)=>n+v,0)):"—");
+  setIndicador("kpiCaixaAtualSub",`${caixas.length} caixa(s) aberto(s)${confiavel?"":" · saldo não confirmado"}`);
   const movOk=movimentosMasterLocal.carregada&&movimentosMasterLocal.escopo===escopoMasterLocal();
   if(movOk){
     const lancamentos=M.apenasTenant(State.getLancamentosFinanceiros?.()||[],tenantId)
@@ -484,19 +496,19 @@ function renderDashboardMasterLocal(){
     const gastos=lancamentos.filter(l=>["GASTO","DESPESA"].includes(tipo(l)));
     const retiros=lancamentos.filter(l=>["RETIRADA","RETIRO"].includes(tipo(l)));
     const valor=lista=>lista.reduce((n,l)=>n+M.centavos(l,["valorCentavos"],["valor","valorLancamento"]),0);
-    setTextSafe("kpiGastosHoje",moedaCentavosMasterLocal(valor(gastos)+valor(retiros)));
-    setTextSafe("kpiDespesasValor",moedaCentavosMasterLocal(valor(gastos)));
-    setTextSafe("kpiRetiradasValor",moedaCentavosMasterLocal(valor(retiros)));
-    setTextSafe("kpiGastosHojeSub",
+    setIndicador("kpiGastosHoje",moedaCentavosMasterLocal(valor(gastos)+valor(retiros)));
+    setIndicador("kpiDespesasValor",moedaCentavosMasterLocal(valor(gastos)));
+    setIndicador("kpiRetiradasValor",moedaCentavosMasterLocal(valor(retiros)));
+    setIndicador("kpiGastosHojeSub",
       `${gastos.length+retiros.length} lançamento(s)${movimentosMasterLocal.parcial?" · consulta parcial":""}`);
   }else{
-    for(const id of ["kpiGastosHoje","kpiDespesasValor","kpiRetiradasValor"])setTextSafe(id,"—");
-    setTextSafe("kpiGastosHojeSub","Movimentações ainda não confirmadas");
+    for(const id of ["kpiGastosHoje","kpiDespesasValor","kpiRetiradasValor"])setIndicador(id,"—");
+    setIndicador("kpiGastosHojeSub","Movimentações ainda não confirmadas");
   }
-  setTextSafe("recebidoProgressLabel","Recebimento confirmado");
-  setTextSafe("recebidoProgressPct","—");
-  setTextSafe("recebidoProgressSub","Meta de recolhimento não configurada");
-  const fill=document.getElementById("recebidoProgressFill");if(fill?.style)fill.style.width="0%";
+  setIndicador("recebidoProgressLabel","Recebimento confirmado");
+  setIndicador("recebidoProgressPct","—");
+  setIndicador("recebidoProgressSub","Meta de recolhimento não configurada");
+  const fill=document.getElementById("recebidoProgressFill");if(!painelPrincipal&&fill?.style&&fill.style.width!=="0%")fill.style.width="0%";
   const dataEl=document.getElementById("topData");
   if(dataEl)dataEl.innerText=hoje.split("-").reverse().join("/");
   renderAtividadesRecentes(M.apenasTenant(State.getLogs?.()||[],tenantId),k.pagamentos,k.vendasValidas);
@@ -515,7 +527,7 @@ function renderAuditoriaCarteiraMasterLocal(){
 
 function setTextSafe(id, valor) {
   const el = document.getElementById(id);
-  if (el) el.innerText = valor;
+  if (el && String(el.innerText) !== String(valor)) el.innerText = valor;
 }
 
 function dataEhHoje(valor){const M=window.IntegroMasterLocalMetrics;return !!M&&!!M.diaSP(valor)&&M.diaSP(valor)===M.hojeSP();}

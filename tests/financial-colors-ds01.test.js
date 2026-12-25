@@ -31,3 +31,52 @@ test("Dashboard Master Local mantém semântica explícita e ocultação de Inad
  for(const [id,tone] of [["carteira-final","carteira"],["caixa-atual","caixa"],["recebido-hoje","recebido"],["vendas-hoje","vendas"],["gastos-hoje","gastos"],["inadimplentes-recuperacao","inadimplencia"]])
   assert.match(source,new RegExp('data-dashboard-card="'+id+'" data-ds01-finance="'+tone+'" data-ds01-finance-mode="full"'+(tone==="inadimplencia"?" hidden":"")));
 });
+
+test("cards dinâmicos recebem a cor no checkpoint da mutação, sem esperar um frame",()=>{
+  const vm=require("node:vm");
+  let observer,frames=0;
+  const sandbox={MutationObserver:class {constructor(fn){observer=fn;} observe(){}},requestAnimationFrame(){frames++;}};
+  sandbox.window=sandbox;sandbox.module={exports:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(root,"js/integro-financial-colors.js"),"utf8"),sandbox);
+  const body={dataset:{integroPage:"master-local"},matches:()=>false,querySelectorAll:()=>[]};
+  assert.equal(sandbox.module.exports.initialize({body}),true);
+  // Nó realista inserido por renderização posterior; o tipo é declarado no HTML.
+  const card={nodeType:1,isConnected:true,dataset:{},matches:selector=>selector.includes("[data-dashboard-card]"),
+    getAttribute:name=>name==="data-dashboard-card"?"caixa-atual":null,querySelectorAll:()=>[]};
+  observer([{target:body,addedNodes:[card]}]);
+  assert.equal(card.dataset.ds01Finance,"caixa");
+  assert.equal(card.dataset.ds01FinanceMode,"full");
+  assert.equal(frames,0,"não deve esperar requestAnimationFrame para aplicar a cor");
+});
+
+test("carga legada não reinicia indicadores do período exibido pelo dashboard principal",()=>{
+  const vm=require("node:vm"),M=require("../js/services/master-local-metrics");
+  const original=fs.readFileSync(path.join(root,"js/master-local.js"),"utf8");
+  const ids=new Map(), writes=[];
+  const el=id=>{
+    if(!ids.has(id)){
+      let value=id==="recebidoProgressPct"?"75%":id==="kpiCarteira"?"500.00":"valor existente";
+      ids.set(id,{style:{width:"75%"},get innerText(){return value;},set innerText(v){writes.push([id,v]);value=v;}});
+    }
+    return ids.get(id);
+  };
+  const State={getUsuario:()=>({authUid:"uid-a"}),getTenantId:()=>"empresa-a",
+    getClientes:()=>[],getCaixas:()=>[],getVendas:()=>[],getPagamentos:()=>[],
+    getSolicitacoes:()=>[],getUsuarios:()=>[],getLogs:()=>[]};
+  const window={IntegroMasterLocalMetrics:M,renderizarDashboardGerencialComCache(){},atualizarDashboardGerencialReal(){}};
+  const document={addEventListener(){},getElementById:el,querySelector(){return null;},querySelectorAll(){return [];}};
+  const ctx={window,document,State,console,moeda:v=>v.toFixed(2),Date,Map,Set,setTimeout,clearTimeout};
+  vm.runInNewContext(original,ctx);
+  ctx.renderDashboardMasterLocal();
+  ctx.renderDashboardMasterLocal();
+  assert.equal(el("kpiCarteira").innerText,"500.00");
+  assert.equal(el("recebidoProgressPct").innerText,"75%");
+  assert.equal(el("recebidoProgressFill").style.width,"75%");
+  assert.equal(writes.filter(([id])=>id==="kpiClientes").length,1,"não reescrever texto idêntico");
+  assert.equal(writes.filter(([id])=>id==="kpiCarteira").length,0);
+  // O renderer legado continua funcional quando o controlador principal não existe.
+  delete window.renderizarDashboardGerencialComCache;
+  ctx.renderDashboardMasterLocal();
+  assert.equal(el("kpiCarteira").innerText,"0.00");
+  assert.equal(el("recebidoProgressFill").style.width,"0%");
+});

@@ -80,12 +80,12 @@
   function initialize(document){
     if(!document?.body||!document.body.dataset.integroPage||document.body.dataset.integroPage==="login")return false;
     decorate(document.body);
-    // Trabalha somente nos componentes novos/alterados, em um lote por frame.
+    // Decora os componentes novos no próprio checkpoint do MutationObserver,
+    // antes da pintura. Não deixa um frame com o fundo padrão antes da cor final.
     // Textos de valores (strong) não provocam varredura da página.
     if(typeof global.MutationObserver!=="function")return true;
-    const pending=new Set();let scheduled=false;
-    const flush=()=>{scheduled=false;for(const node of pending)if(node.isConnected!==false)decorate(node);pending.clear();};
-    const schedule=node=>{if(!node)return;pending.add(node);if(!scheduled){scheduled=true;(global.requestAnimationFrame||global.setTimeout)(flush);}};
+    const pending=new Set();
+    const schedule=node=>{if(node)pending.add(node);};
     const observer=new global.MutationObserver(records=>{
       for(const record of records){
         for(const node of record.addedNodes||[]){
@@ -97,6 +97,8 @@
           if(owner)schedule(owner);
         }
       }
+      for(const node of pending)if(node.isConnected!==false)decorate(node);
+      pending.clear();
     });
     observer.observe(document.body,{childList:true,subtree:true});
     return true;

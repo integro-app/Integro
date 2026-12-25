@@ -128,6 +128,24 @@
         ]
       },
       {
+        "source": "/js/master-local.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/js/integro-financial-colors.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/js/services/financial-operations.js",
         "headers": [
           {
