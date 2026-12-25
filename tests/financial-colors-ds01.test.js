@@ -9,18 +9,18 @@ test("DS-01.1: cada indicador financeiro tem uma categoria independente e aliase
  for(const [k,labels] of Object.entries(groups))for(const label of labels)assert.equal(api.labelTone(label),k,label);
  for(const label of ["Saldo devedor","Caixas abertos","Clientes ativos","Aprovações","Sem caixa","Cliente Carteira","Créditos no período","Saldo final","R$ 100,00"])assert.equal(api.labelTone(label),"",label);
 });
-test("Paleta de sete categorias distintas e contraste dark para carteira",()=>{
- const main={carteira:"#facc15",caixa:"#2563eb",vendas:"#7c3aed",gastos:"#dc2626",retiros:"#a11d4c",recebido:"#087f4c",ingressos:"#0f766e"};
+test("Paleta de sete acentos suaves distintos e contraste marinho comum",()=>{
+ const main={carteira:"#b2873e",caixa:"#5275a5",vendas:"#8270b6",gastos:"#b96872",retiros:"#a06a8f",recebido:"#4d9472",ingressos:"#508d91"};
  assert.equal(new Set(Object.values(main)).size,7);
  for(const [tone,hex] of Object.entries(main))assert.match(css,new RegExp('data-ds01-finance="'+tone+'"[^}]*--dsf-main:'+hex));
- assert.match(css,/--dsf-contrast:#422006/);assert.match(css,/data-ds01-finance-mode="compact"/);
+ assert.match(css,/--dsf-contrast:#11233d/);assert.match(css,/linear-gradient\(125deg,#ffffff 8%,var\(--dsf-light\) 100%\)/);assert.match(css,/inset 4px 0 0 var\(--dsf-main\)/);assert.match(css,/data-ds01-finance-mode="compact"/);
  assert.doesNotMatch(css,/\bdisplay\s*:/);assert.doesNotMatch(css,/\bz-index\s*:/);
  assert.doesNotMatch(css,/\.cx-approved-team\s*\{/);
 });
 test("Todos os oito painéis carregam uma vez a paleta DS-01.1, após a base DS-01",()=>{
  for(const role of roles){
   const source=fs.readFileSync(path.join(root,role+".html"),"utf8");
-  const link="css/integro-financial-colors.css?v=20261225-ds01-1",script="js/integro-financial-colors.js?v=20261225-ds01-1";
+  const link="css/integro-financial-colors.css?v=20261225-ds01-2",script="js/integro-financial-colors.js?v=20261225-ds01-1";
   assert.equal(source.split(link).length-1,1,role);assert.equal(source.split(script).length-1,1,role);
   assert.ok(source.indexOf(link)>source.indexOf("css/integro-ds01.css"),role);
  }
