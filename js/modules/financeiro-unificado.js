@@ -203,6 +203,7 @@
             <button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.load()"><span class="material-symbols-rounded">refresh</span>Atualizar</button>
           </div>
         </header>
+        <style>html body[data-integro-page].integro-menu-categorias #financeiroUnificadoRoot nav[data-fin-contextual="true"]:not([hidden]){display:flex!important;flex-wrap:wrap}#financeiroUnificadoRoot .unified-profile-tabs[hidden],#financeiroUnificadoRoot [data-fin-tab][hidden]{display:none!important}</style>
         <nav class="unified-profile-tabs integro-shared-nav" aria-label="Áreas do financeiro">
           ${[["resumo","dashboard","Resumo"],["aprovacoes","task_alt","Aprovações"],["lancamentos","receipt_long","Lançamentos"],["caixas","point_of_sale","Caixas"],["divergencias","warning","Divergências"],["relatorios","monitoring","Relatórios"],["auditoria","policy","Auditoria"]].map(([id,icon,label]) => `<button class="unified-profile-tab${id === "resumo" ? " active" : ""}" type="button" data-fin-tab="${id}" onclick="IntegroFinanceiroUnificado.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}</button>`).join("")}
         </nav>
@@ -219,6 +220,7 @@
         <section id="finViewAuditoria" data-fin-view="auditoria" hidden></section>
       </div>`;
     state.mounted = true;
+    syncOperationalTabs(state.activeTab);
     return true;
   }
 
@@ -748,8 +750,27 @@
 
   function empty(message) { return `<div class="unified-empty"><div><span class="material-symbols-rounded">manage_search</span><strong>${U().esc(message)}</strong></div></div>`; }
 
+  function syncOperationalTabs(tab) {
+    const master = U()?.access?.()?.perfil === "master_local";
+    const related = ["caixas","divergencias"].includes(tab) ? ["caixas","divergencias"]
+      : ["relatorios","resumo"].includes(tab) ? ["relatorios","resumo"] : [tab];
+    const nav = root()?.querySelector?.("nav.unified-profile-tabs");
+    if (!nav) return;
+    // Master Local: somente subáreas da seção atual, sem atalhos duplicados.
+    // Outros perfis conservam exatamente suas abas e acessos anteriores.
+    nav.hidden = master && related.length === 1;
+    nav.dataset.finContextual = String(master && related.length > 1);
+    nav.querySelectorAll("[data-fin-tab]").forEach(button => {
+      button.hidden = master && !related.includes(button.dataset.finTab);
+    });
+    if (master && document.getElementById("financeiroOperacional")?.classList.contains("active")) {
+      global.IntegroNavegacaoUnificada?.ativarItem?.(tab === "aprovacoes" ? "operacao" : tab === "auditoria" ? "auditoria" : "movimentacoes");
+    }
+  }
+
   function openTab(tab) {
     state.activeTab = tab;
+    syncOperationalTabs(tab);
     document.querySelectorAll("[data-fin-tab]").forEach(button => button.classList.toggle("active", button.dataset.finTab === tab));
     document.querySelectorAll("[data-fin-view]").forEach(view => { view.hidden = view.dataset.finView !== tab; });
     if (tab === "aprovacoes") renderApprovals();

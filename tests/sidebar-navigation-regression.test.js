@@ -766,3 +766,35 @@ test("Master Local delega fechamento legado ao controlador mobile e fecha após 
   assert.match(legacy,/mobile\.closeSidebar\(\{restoreFocus:false\}\)/);
   assert.match(mobile,/document\.addEventListener\("integro-tela-alterada", \(event\) => \{[\s\S]*?!isMobile\(\)[\s\S]*?closeSidebar\(\{ restoreFocus: false \}\)/);
 });
+
+test("Master Local: Movimentações tem três destinos, mantém abas internas e centraliza aprovações/auditoria", () => {
+  const menu = read("js/integro-menu-categorias.js");
+  const source = menu.slice(menu.indexOf("if(parent==='movimentacoes')"), menu.indexOf("return mirrored(parent);", menu.indexOf("if(parent==='movimentacoes')")));
+  const master = source.slice(source.indexOf("if(perfil()==='master_local')"), source.indexOf("      return [['lancamentos'"));
+  assert.deepEqual([...master.matchAll(/\['(\w+)','([^']+)','\w+',\[/g)].map(m=>m[1]), ["lancamentos","caixas","relatorios"]);
+  assert.match(master,/\['caixas','divergencias'\]/);
+  assert.match(master,/\['relatorios','resumo'\]/);
+  assert.match(menu,/key:'auditoria:operacional'[\s\S]*?abrirFinanceiroOperacional\('auditoria',null,'auditoria'\)/);
+  assert.match(menu,/id==='aprovacoesFinanceiro'&&active==='financeiroOperacional'/);
+  assert.match(menu,/perfil\(\)!=='master_local'&&global\.IntegroAcesso\?\.pode.*Extrato operacional/);
+  assert.match(menu,/if\(result===false\)return;activate\(parent,item.key\);if\(perfil\(\)==='master_local'\)global\.IntegroMobileNavigation\?\.closeSidebar/);
+});
+
+test("abas de contexto de caixa e relatório não ocultam as funções no Master Local nem mudam outros perfis", () => {
+  const tabs=["resumo","aprovacoes","lancamentos","caixas","divergencias","relatorios","auditoria"];
+  const buttons=tabs.map(finTab=>({dataset:{finTab},hidden:false}));
+  const nav={dataset:{},hidden:false,querySelectorAll:()=>buttons};
+  const root={querySelector:()=>nav};
+  let role="master_local",active=[];
+  const document={getElementById:id=>id==="financeiroUnificadoRoot"?root:id==="financeiroOperacional"?{classList:{contains:()=>true}}:null};
+  const global={IntegroNavegacaoUnificada:{ativarItem:id=>active.push(id)}};
+  const source=read("js/modules/financeiro-unificado.js");
+  const start=source.indexOf("  function syncOperationalTabs(tab)");
+  const end=source.indexOf("  function openTab(tab)",start);
+  const run=vm.runInNewContext(source.slice(start,end)+"\nsyncOperationalTabs;",{document,global,U:()=>({access:()=>({perfil:role})}),root:()=>root});
+  run("divergencias");assert.deepEqual(buttons.filter(b=>!b.hidden).map(b=>b.dataset.finTab),["caixas","divergencias"]);assert.equal(nav.hidden,false);
+  run("resumo");assert.deepEqual(buttons.filter(b=>!b.hidden).map(b=>b.dataset.finTab),["resumo","relatorios"]);
+  run("aprovacoes");assert.equal(nav.hidden,true);assert.equal(active.at(-1),"operacao");
+  run("auditoria");assert.equal(active.at(-1),"auditoria");
+  role="gerente";run("lancamentos");assert.equal(nav.hidden,false);assert.deepEqual(buttons.filter(b=>!b.hidden).map(b=>b.dataset.finTab),tabs);
+});
