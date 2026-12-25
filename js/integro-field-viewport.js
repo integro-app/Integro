@@ -10,6 +10,23 @@
   let settle = 0;
   let baseline = 0;
   let baselineWidth = 0;
+  const saleModalSelector = "#vendedorOperacaoModal.open:has(.integro-venda-simulacao)";
+
+  // Na simulação da venda, o card inteiro é a única superfície rolável
+  // enquanto há teclado. Não chamar scrollIntoView (que pode deslocar
+  // o documento externo no Android e Safari).
+  function revealSale(field, modal, top, bottom) {
+    const card = modal.querySelector(".vendedor-operacao-modal-card");
+    if (!card) return;
+    const rect = field.getBoundingClientRect();
+    const bounds = card.getBoundingClientRect();
+    const visibleTop = Math.max(top, bounds.top + 8);
+    const visibleBottom = Math.min(bottom, bounds.bottom - 8);
+    if (visibleBottom <= visibleTop) return;
+    const shift = rect.top < visibleTop ? rect.top - visibleTop :
+      rect.bottom > visibleBottom ? rect.bottom - visibleBottom : 0;
+    if (Math.abs(shift) >= 1) card.scrollBy({ top: shift, behavior: "instant" });
+  }
 
   function reveal(field, top, bottom) {
     function delta() {
@@ -84,7 +101,11 @@
     if (!rect.width || !rect.height) return;
     const top = viewport.offsetTop + 16;
     const bottom = viewport.offsetTop + height - 16;
-    if (bottom > top) reveal(field, top, bottom);
+    if (bottom > top) {
+      const saleModal = field.closest?.(saleModalSelector);
+      if (saleModal) revealSale(field, saleModal, top, bottom);
+      else reveal(field, top, bottom);
+    }
   }
 
   function schedule() {
@@ -101,11 +122,15 @@
   document.addEventListener("focusout", afterFocus);
   viewport.addEventListener("resize", schedule, { passive: true });
   // A abertura do teclado também pode deslocar a área visível (sem alterar
-  // sua altura). Sincronizar apenas o cadastro operacional com esse pan.
+  // a altura). Cadastro e simulação de venda acompanham esse pan; o card
+  // da venda mantém a edição visível sem disputar com a rolagem externa.
   viewport.addEventListener("scroll", () => {
-    if (root.hasAttribute("data-integro-keyboard-open")
-      && document.activeElement?.closest?.("#adicionarCliente.active")) {
+    if (!root.hasAttribute("data-integro-keyboard-open")) return;
+    const field = document.activeElement;
+    const saleModal = field?.closest?.(saleModalSelector);
+    if (field?.closest?.("#adicionarCliente.active") || saleModal) {
       root.style.setProperty("--integro-keyboard-top", viewport.offsetTop + "px");
+      if (saleModal) schedule();
     }
   }, { passive: true });
   window.addEventListener("resize", schedule, { passive: true });

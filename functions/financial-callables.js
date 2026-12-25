@@ -656,17 +656,20 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
     const run=internal?fn=>fn(internal.tx):fn=>db.runTransaction(fn);
     return run(async transaction => {
       // A autorização faz parte da mesma fotografia que atualiza os saldos.
-      const atual = await usuarioAtivo(contexto, transaction, internal?.request.actorUid);
-      if (atual.tenantId !== tenantId) erro("permission-denied", "Empresa do usuário alterada durante o pagamento.");
-      const usuario = atual.usuario;
-      const vendedorId = idUsuario(uid, usuario);
-      const vendedorNome = nomeUsuario(usuario);
-      const [caixaSnap, vendaSnap, parcelaSnap, pagamentoSnap] = await Promise.all([
+      // Perfil e documentos conhecidos não dependem uns dos outros para a
+      // leitura. Mantemos a revalidação transacional, mas eliminamos uma
+      // viagem de rede antes de validar/usar os dados financeiros.
+      const [atual, caixaSnap, vendaSnap, parcelaSnap, pagamentoSnap] = await Promise.all([
+        usuarioAtivo(contexto, transaction, internal?.request.actorUid),
         transaction.get(caixaRef),
         transaction.get(vendaRef),
         transaction.get(parcelaRef),
         transaction.get(pagamentoRef)
       ]);
+      if (atual.tenantId !== tenantId) erro("permission-denied", "Empresa do usuário alterada durante o pagamento.");
+      const usuario = atual.usuario;
+      const vendedorId = idUsuario(uid, usuario);
+      const vendedorNome = nomeUsuario(usuario);
       if (!caixaSnap.exists) erro("not-found", "Caixa não encontrado.");
       if (!vendaSnap.exists) erro("not-found", "Venda não encontrada.");
       if (!parcelaSnap.exists) erro("not-found", "Parcela não encontrada.");

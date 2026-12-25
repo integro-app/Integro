@@ -293,14 +293,17 @@
     global.historicoCobrancasCache = historico;
   }
 
-  function aplicarResultado(item, caixa, resultado) {
+  function aplicarResultado(item, caixa, resultado, { adiarRender = false } = {}) {
     atualizarPagamentos(item, caixa, resultado);
     atualizarParcelas(resultado, caixa);
     atualizarVendaClienteCaixa(item, caixa, resultado);
     if (normalizar(resultado.acao) !== "NAO_PAGAMENTO") atualizarHistoricoPagamento(item, caixa);
-    global.renderCobrancas?.();
-    global.atualizarEstadoBotaoFechamento?.();
-    global.IntegroVendedorCobrancaCorrecoes?.corrigirBotoesCobranca?.();
+    // O executor unificado fará uma única pintura com status CONFIRMED.
+    if (!adiarRender) {
+      global.renderCobrancas?.();
+      global.atualizarEstadoBotaoFechamento?.();
+      global.IntegroVendedorCobrancaCorrecoes?.corrigirBotoesCobranca?.();
+    }
   }
 
   async function confirmarPagamento(vendaId) {
@@ -359,8 +362,8 @@
         campo?.blur?.();
         global.fecharModalVendedorOperacao?.();
       };
-      const aplicar = resultado => aplicarResultado(item, caixa, resultado);
       const executarBaixa = global.IntegroVendedorAsync?.executarBaixa;
+      const aplicar = resultado => aplicarResultado(item, caixa, resultado, { adiarRender: !!executarBaixa });
       const resultado = executarBaixa
         ? await executarBaixa({ vendaId, caixa, tipo: "PAGAMENTO", fechar, executar, aplicar })
         : await executar();

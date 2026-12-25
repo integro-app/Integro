@@ -40,3 +40,37 @@ html[data-integro-keyboard-open] #drawer:focus-within .usuario-drawer-actions {
 @media (prefers-reduced-motion: reduce) {
   html body :is(input, textarea, select) { transition: none !important; }
 }
+
+/* Venda/renovação e teclado: o overlay acompanha a área realmente visível
+   (inclusive pan do Android), e o card é a única superfície de rolagem.
+   O cabeçalho e os botões acompanham o fluxo, em vez de consumir a área
+   de edição quando o teclado ocupa grande parte da tela. */
+@media (max-width: 980px) and (pointer: coarse) {
+  html[data-integro-keyboard-open] body #vendedorOperacaoModal.open:has(.integro-venda-simulacao) {
+    position: fixed !important;
+    inset: var(--integro-keyboard-top, 0px) 0 auto !important;
+    width: 100% !important;
+    height: var(--integro-keyboard-height) !important;
+    max-height: none !important;
+    padding: 8px !important;
+    box-sizing: border-box !important;
+    place-items: center !important;
+  }
+  html[data-integro-keyboard-open] body #vendedorOperacaoModal.open:has(.integro-venda-simulacao) .vendedor-operacao-modal-card {
+    display: block !important;
+    max-height: calc(var(--integro-keyboard-height) - 16px) !important;
+    margin: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scroll-padding-block: 12px;
+    box-sizing: border-box !important;
+  }
+  html[data-integro-keyboard-open] body #vendedorOperacaoModal.open:has(.integro-venda-simulacao) .vendedor-operacao-modal-body {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  html[data-integro-keyboard-open] body #vendedorOperacaoModal.open:has(.integro-venda-simulacao) :is(.vendedor-operacao-modal-head,.vendedor-operacao-modal-actions) {
+    position: static !important;
+  }
+}

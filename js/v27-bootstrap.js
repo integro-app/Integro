@@ -98,9 +98,9 @@
   async function ensureSellerCollectionCorrections() {
     if (!page.endsWith("/master-local.html") && !page.endsWith("/vendedor.html")) return false;
     try {
-      await loadIfMissing(() => Boolean(global.IntegroVendedorCobrancaCorrecoes), "js/services/vendedor-cobranca-correcoes.js", "seller-collection-corrections", "20261126-baixas-mobile");
+      await loadIfMissing(() => Boolean(global.IntegroVendedorCobrancaCorrecoes), "js/services/vendedor-cobranca-correcoes.js", "seller-collection-corrections", "20261126-baixas-mobile&sync=20261225");
       global.IntegroVendedorCobrancaCorrecoes?.install?.();
-      await loadIfMissing(() => Boolean(global.IntegroVendedorPagamentoFlexivel), "js/services/vendedor-pagamento-flexivel.js", "seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile");
+      await loadIfMissing(() => Boolean(global.IntegroVendedorPagamentoFlexivel), "js/services/vendedor-pagamento-flexivel.js", "seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile&sync=20261225");
       global.IntegroVendedorPagamentoFlexivel?.install?.();
       return true;
     } catch (error) {
