@@ -259,10 +259,16 @@
       const valorPagoTotalParcelas = parcelasVenda.reduce((soma, item) => soma + (item.valorPagoCentavos != null ? numero(item.valorPagoCentavos) / 100 : numero(item.valorPago)), 0);
       const parcelasPagasInteiras = parcelasVenda.filter(parcelaPaga).length;
       const progresso = parcelaNominal > 0 ? Math.max(parcelasPagasInteiras, valorPagoTotalParcelas / parcelaNominal) : parcelasPagasInteiras;
-      const pendentes = parcelasVenda.filter(item => !parcelaPaga(item));
+      const parcelasAtivas = parcelasVenda.filter(item => !["CANCELADO", "CANCELADA", "ESTORNADO", "ESTORNADA"].includes(maiusculo(item.statusParcela || item.status)));
+      const pendentes = parcelasAtivas.filter(item => !parcelaPaga(item));
       const vencidas = pendentes.filter(item => dataParcela(item) && dataParcela(item) < hoje);
       const proxima = pendentes.find(item => dataParcela(item)) || null;
-      const proximaData = dataParcela(proxima) || dataIso(venda.dataPrimeiraCobranca);
+      const primeiraCobranca = dataIso(venda.dataPrimeiraCobranca || venda.primeiraCobranca) ||
+        parcelasAtivas.map(dataParcela).filter(Boolean).sort()[0] || "";
+      // O contrato pode integrar a carteira financeira imediatamente, mas não
+      // a rota de cobrança antes da primeira data contratada, nem após antecipação.
+      const cobrancaIniciada = !primeiraCobranca || primeiraCobranca <= hoje;
+      const proximaData = dataParcela(proxima) || (parcelasAtivas.length === 0 ? primeiraCobranca : "");
 
       let situacao = "EM_DIA";
       let diasIndicador = 0;
@@ -277,7 +283,7 @@
       const valorPagoHoje = pagamentos.reduce((soma, item) => soma + valorPagamento(item), 0);
       const parcelasRecebidasNesteCaixa = new Set(pagamentos.map(p=>id(p.parcelaId)).filter(Boolean));
       const recebimentoAgendado = parcelasVenda.some(p=>parcelasRecebidasNesteCaixa.has(id(p.id||p.parcelaId)) && dataParcela(p) && dataParcela(p)<=hoje);
-      const comCobrancaHoje = recebimentoAgendado || pendentes.some(item => dataParcela(item) && dataParcela(item) <= hoje) || proximaData === hoje;
+      const comCobrancaHoje = cobrancaIniciada && (recebimentoAgendado || pendentes.some(item => dataParcela(item) && dataParcela(item) <= hoje) || proximaData === hoje);
       const pagoHoje = valorPagoHoje > 0.009;
       const naoPagoHoje = !pagoHoje && naoPagamentos.length > 0;
       // O gestor pode registrar NÃO PAGO por encerramento sem visita. Isso
@@ -309,6 +315,7 @@
         progressoTexto: `${formatarNumero(progresso)}/${totalParcelas}`,
         situacao,
         diasIndicador,
+        cobrancaIniciada,
         comCobrancaHoje,
         pagoHoje,
         naoPagoHoje,
@@ -505,6 +512,7 @@
     const termoNumerico = /^[0-9+()./\s-]+$/.test(termo) ? digitos(termo) : "";
     const filtros = filtrosAtivos();
     return lista.filter(item => {
+      if (item.cobrancaIniciada === false) return false;
       if (filtros.carteiraCompleta && !(Number(item.saldoClienteTotal ?? item.saldoDevedor) > 0.01)) return false;
       if (!filtros.carteiraCompleta && !item.comCobrancaHoje) return false;
       if (termo) {
@@ -525,9 +533,9 @@
   // sem ser reduzido pelos outros checkboxes selecionados.
   function atualizarContagensFiltrosCobranca(carteira) {
     const carteiraCompleta = filtrosAtivos().carteiraCompleta;
-    const base = carteira.filter(item => carteiraCompleta
+    const base = carteira.filter(item => item.cobrancaIniciada !== false && (carteiraCompleta
       ? Number(item.saldoClienteTotal ?? item.saldoDevedor) > 0.01
-      : item.comCobrancaHoje);
+      : item.comCobrancaHoje));
     const contagens = {
       pendentes: base.filter(item => item.pendenteHoje).length,
       pagos: base.filter(item => item.pagoHoje).length,
@@ -585,7 +593,7 @@
       pendentes: pendentes.length,
       atrasados: pendentes.filter(item => item.situacao === "ATRASADO").length,
       // Não inflar visitas: encerramento gerencial é uma decisão administrativa.
-      visitados: carteira.filter(item => item.pagoHoje || (item.naoPagoHoje && !item.naoPagoSemVisitaGerencial)).length,
+      visitados: carteira.filter(item => item.cobrancaIniciada !== false && (item.pagoHoje || (item.naoPagoHoje && !item.naoPagoSemVisitaGerencial))).length,
       proxima: priorizados[0] || null
     };
   }

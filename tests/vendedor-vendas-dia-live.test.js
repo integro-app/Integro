@@ -261,8 +261,10 @@ test("renovação não informa sucesso sem ID e retry mantém operação e tipo 
     document:{getElementById:id=>fields[id],querySelector:()=>null},
     window:{crypto:{randomUUID:()=>`chave-${++uuids}`},IntegroVenda:{registrarVendaTransacional:async p=>{payloads.push(p);return proximaResposta;}}},
     usuarioAtual:{authUid:"vendedor-a"},clienteNovaVendaId:cliente.id,vendaOperacaoPendente:null,
+    confirmacaoVendaEmAndamento:false,escopoVendasDiaAtual:()=>"tenant-a:vendedor-a",setBotaoProcessando:()=>()=>{},
+    aplicarVendaConfirmadaResposta:()=>false,
     texto:v=>String(v??"").trim(),numero:v=>Number(v??0),hoje:()=>"2026-12-25",dataCaixa:()=>"2026-12-25",
-    clienteTemHistoricoVenda:()=>historico,garantirCaixaAberto:async()=>({id:"caixa-a"}),
+    clienteTemHistoricoVenda:()=>historico,caixaParaNovaVenda:async()=>({id:"caixa-a"}),
     executarOperacaoAssincrona:async o=>o.executar(), UIHelpers:{alerta:t=>avisos.push(t)},console:{error(){},warn(){}},
     fecharModal:()=>{fechamentos++;},abrirAba(){},carregarVendaConfirmadaServidor:async id=>{lidos.push(id);return true;},
     agendarRefreshOperacaoVendedor(){}
@@ -320,17 +322,19 @@ test("card abre ação de estorno e confirmação só envia ao callable com devo
     caixaId:"original",statusVenda:"ATIVA",totalPagoCentavos:0,
     valorEmprestadoCentavos:10000,valorTotalVendaCentavos:12000,saldoDevedorCentavos:12000};
   let caixa={id:"original",clientePlataformaId:"tenant-a",vendedorAuthUid:"auth-a",status:"ABERTO"};
-  let modal="",alerta="",submit,fechou=0,atualizou=0;
+  let modal="",alerta="",submit,receber,fechou=0,atualizou=0;
+  const pagamentos=[];
   const chamadas=[];
   const botao={disabled:false,addEventListener(evento,fn){assert.equal(evento,"click");submit=fn}};
   const campos={confirmarCancelamentoVendaVendedor:botao,
+    receberPagamentoVendaVendedor:{addEventListener(evento,fn){assert.equal(evento,"click");receber=fn}},
     vendedorCancelarPrincipal:{value:"100,00"},vendedorCancelarMotivo:{value:"Devolução integral conferida"},
     vendedorCancelarConfirmacao:{checked:false}};
   const source=bloco("  function valorVendaCentavos(","\n  // O contêiner da Operação");
   const api=vm.runInNewContext(source+"\n;({abrirDetalhesVendaVendedor,confirmarCancelamentoVendaVendedor})",{
     State:{getVendas:()=>[venda],getTenantId:()=>"tenant-a"},
-    window:{firebase:{auth:()=>({currentUser:{uid:"auth-a"}})}},
-    caixaAberto:()=>caixa,document:{getElementById:id=>campos[id]||null},
+    window:{firebase:{auth:()=>({currentUser:{uid:"auth-a"}})}, abrirPagamentoCliente:id=>pagamentos.push(id)},
+    item:()=>({podeOperar:true,cobrancaIniciada:false,parcelas:[{id:"p1",statusParcela:"PENDENTE"}]}), caixaAberto:()=>caixa,document:{getElementById:id=>campos[id]||null},
     texto:v=>String(v??"").trim(),esc:v=>String(v),moeda:v=>"R$ "+v,
     modalBase:(titulo,body,acoes)=>{modal=titulo+body+acoes},UIHelpers:{alerta:msg=>{alerta=msg}},
     callableClientes:nome=>async entrada=>{chamadas.push({nome,...entrada});return {data:{ok:true,vendaId:"ativa"}}},
@@ -339,6 +343,9 @@ test("card abre ação de estorno e confirmação só envia ao callable com devo
   });
   api.abrirDetalhesVendaVendedor(venda.id);
   assert.match(modal,/Cancelar venda e estornar/);
+  assert.match(modal,/Registrar pagamento/);
+  await receber();
+  assert.deepEqual(pagamentos,[venda.id]);
   await submit();
   assert.match(alerta,/Confirme a devolução integral/);
   assert.equal(chamadas.length,0);
@@ -356,4 +363,76 @@ test("card abre ação de estorno e confirmação só envia ao callable com devo
   assert.equal(fechou,1);
   assert.equal(atualizou,1);
   assert.match(alerta,/Cancelamento confirmado/);
+});
+
+test("venda com sessão vinculada evita GET de pré-validação, fallback não usa caixa errado",async()=>{
+  let caixa={id:"caixa-a"},prevalidacoes=0;
+  const win={firebase:{auth:()=>({currentUser:{uid:"auth-a"}}),functions(){}},
+    IntegroV27Session:{caixaId:()=>"caixa-a",sessionId:()=>"sessao-a"}};
+  const api=vm.runInNewContext(bloco("  async function caixaParaNovaVenda()","\n  async function abrirListaNovaVenda()")+";caixaParaNovaVenda",{
+    window:win,texto:v=>String(v??"").trim(),caixaAberto:()=>caixa,
+    garantirCaixaAberto:async()=>{prevalidacoes++;return {id:"confirmado"}}
+  });
+  assert.equal((await api()).id,"caixa-a");assert.equal(prevalidacoes,0);
+  caixa={id:"caixa-antigo"};
+  assert.equal((await api()).id,"confirmado");assert.equal(prevalidacoes,1);
+  caixa={id:"caixa-a"};
+  win.__INTEGRO_FORCE_LOCAL_FINANCIAL_OPERATIONS=true;
+  assert.equal((await api()).id,"confirmado");assert.equal(prevalidacoes,2);
+});
+
+test("snapshot canônico da criação exibe venda imediatamente e rejeita dados fora de escopo",()=>{
+  let vendas=[],escopo="tenant-a:auth-a";
+  const confirmadas=new Map();
+  const api=vm.runInNewContext(bloco("  function aplicarVendaConfirmadaResposta(","\n  async function carregarVendaConfirmadaServidor(")+";aplicarVendaConfirmadaResposta",{
+    texto:v=>String(v??"").trim(),escopoVendasDiaAtual:()=>escopo,
+    State:{getVendas:()=>vendas,setVendas:x=>{vendas=x},getTenantId:()=>"tenant-a"},
+    window:{firebase:{auth:()=>({currentUser:{uid:"auth-a"}})}},
+    vendasConfirmadasNoServidor:confirmadas,mesclarVendasConfirmadas:x=>x,caches(){}
+  });
+  const contexto={tenant:"tenant-a",uid:"auth-a",caixaId:"caixa-a",escopo};
+  const venda={id:"venda-a",operacaoId:"op-a",clientePlataformaId:"tenant-a",
+    vendedorAuthUid:"auth-a",caixaId:"caixa-a",statusVenda:"ATIVA",tipoVenda:"RENOVACAO",valorTotalVendaCentavos:11500};
+  const resposta={ok:true,modo:"CRIACAO",vendaId:"venda-a",vendaConfirmada:venda};
+  assert.equal(api({...resposta,modo:"IDEMPOTENTE"},"op-a",contexto),false);
+  assert.equal(api({...resposta,vendaConfirmada:{...venda,vendedorAuthUid:"auth-b"}},"op-a",contexto),false);
+  assert.equal(vendas.length,0);
+  assert.equal(api(resposta,"op-a",contexto),true);
+  assert.equal(vendas[0],venda);
+  assert.equal(confirmadas.get("venda-a").venda,venda);
+  escopo="tenant-b:auth-b";
+  assert.equal(api(resposta,"op-a",contexto),false);
+});
+
+test("confirmação bloqueia duplo clique antes de rede e usa snapshot sem GET posterior",async()=>{
+  let resolver,fechou=0,lidos=0,refresh=0,visivel=0,avisos=[],payloads=[],processando=false;
+  const cliente={id:"cliente-a",nome:"Cliente teste"};
+  const fields={novaVendaValor:{value:"100,00"},novaVendaJuros:{value:"15"},novaVendaParcelas:{value:"5"},
+    novaVendaFrequencia:{value:"DIARIA"},novaVendaPrimeiraCobranca:{value:"2026-12-25"},confirmarNovaVendaVendedorBtn:{}};
+  const contexto={
+    State:{getClientes:()=>[cliente],getUsuario:()=>({authUid:"auth-a"}),getTenantId:()=>"tenant-a"},
+    document:{getElementById:id=>fields[id],querySelector:()=>null},
+    window:{crypto:{randomUUID:()=>"op-a"},IntegroVenda:{registrarVendaTransacional:p=>{
+      payloads.push(p);return new Promise(r=>{resolver=r});
+    }}},
+    usuarioAtual:{authUid:"auth-a"},clienteNovaVendaId:cliente.id,vendaOperacaoPendente:null,
+    confirmacaoVendaEmAndamento:false,escopoVendasDiaAtual:()=>"tenant-a:auth-a",
+    setBotaoProcessando:()=>{processando=true;return ()=>{processando=false}},
+    aplicarVendaConfirmadaResposta:r=>{assert.equal(r.ok,true);visivel++;return true},
+    texto:v=>String(v??"").trim(),numero:v=>Number(v??0),hoje:()=>"2026-12-25",dataCaixa:()=>"2026-12-25",
+    clienteTemHistoricoVenda:()=>true,caixaParaNovaVenda:async()=>({id:"caixa-a"}),
+    executarOperacaoAssincrona:async o=>o.executar(),UIHelpers:{alerta:t=>avisos.push(t)},console,
+    fecharModal:()=>{fechou++},abrirAba(){assert.equal(visivel,1)},carregarVendaConfirmadaServidor:async()=>{lidos++;return true},
+    agendarRefreshOperacaoVendedor:()=>{refresh++}
+  };
+  const api=vm.runInNewContext(bloco("  async function confirmarNovaVenda()","\n  async function abrirLeadsRecebidosVendedor(")+";confirmarNovaVenda",contexto);
+  const primeira=api();
+  assert.equal(processando,true);
+  await api();
+  assert.equal(payloads.length,1);
+  assert.equal(fechou,0);assert.equal(visivel,0);assert.equal(avisos.length,0);
+  resolver({ok:true,modo:"CRIACAO",vendaId:"venda-a"});
+  await primeira;
+  assert.equal(fechou,1);assert.equal(visivel,1);assert.equal(lidos,0);assert.equal(refresh,1);
+  assert.equal(processando,false);assert.match(avisos[0],/Venda registrada/);
 });
