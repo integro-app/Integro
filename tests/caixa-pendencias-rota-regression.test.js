@@ -212,3 +212,20 @@ test("saldo legado fora de esquema numerico nao impede fechamento da carteira ca
  assert.equal(s.inconsistencias.length,0);
  assert.equal(s.avisosCarteira[0].bloqueiaFechamento,false);
 });
+
+test("venda com primeira cobrança amanhã mantém carteira sem pendência ou previsão hoje",()=>{
+ const futuro={...sale,dataPrimeiraCobranca:"2026-11-13"};
+ const parcela={...part,dataVencimento:"2026-11-13",statusParcela:"PENDENTE",valorPagoCentavos:0};
+ const s=conferir({sales:[futuro],installments:[parcela]});
+ assert.equal(s.carteiraFinalCentavos,10000);
+ assert.equal(s.totalCobrancas,0);
+ assert.equal(s.totalPrevistoCentavos,0);
+ assert.equal(s.pendenciasCobranca,0);
+ const a=calcularConferencia({box:{...box,saldoAtualCentavos:102000},sales:[{...futuro,saldoDevedorCentavos:8000}],clients:[],
+   installments:[{...parcela,statusParcela:"PAGA",valorPagoCentavos:2000}],payments:[{id:"pag",vendaId:"v1",parcelaId:"p1",valorCentavos:2000,status:"CONFIRMADO"}],
+   requests:[],visits:[],ledger:[{id:"l",origemId:"pag",natureza:"CREDITO",tipoLancamento:"PAGAMENTO",valorCentavos:2000,statusLancamento:"CONFIRMADO"}],ownerUid:"gu",sellerIds:["gu"],fail});
+ assert.equal(a.totalCobrancas,0);
+ assert.equal(a.totalPrevistoCentavos,0);
+ assert.equal(a.totalPagamentosCentavos,2000);
+ assert.equal(a.caixaFinalEsperadoCentavos,102000);
+});

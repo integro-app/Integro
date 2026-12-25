@@ -9,6 +9,7 @@
   let documentoNovaVendaConsulta = "";
   let origemCadastroNovaVenda = false;
   let vendaOperacaoPendente = null;
+  let confirmacaoVendaEmAndamento = false;
   let filtrosClientesAbertos = false;
   let clientesPesquisaExecutada = false;
   const clientesPesquisaExecutadaPorAba = { leads: false, carteira: false };
@@ -274,6 +275,24 @@
     return [...mapa.values()];
   }
 
+  function aplicarVendaConfirmadaResposta(resultado, operacaoId, contexto) {
+    const venda = resultado?.vendaConfirmada;
+    const id = texto(resultado?.vendaId);
+    const escopo = escopoVendasDiaAtual();
+    if (resultado?.ok !== true || resultado.modo !== "CRIACAO" || !id || !venda ||
+        texto(venda.id) !== id || texto(venda.operacaoId) !== operacaoId ||
+        texto(venda.clientePlataformaId) !== contexto.tenant || texto(venda.vendedorAuthUid) !== contexto.uid ||
+        texto(venda.caixaId) !== contexto.caixaId || texto(venda.statusVenda) !== "ATIVA" ||
+        !escopo || escopo !== contexto.escopo || texto(State.getTenantId?.()) !== contexto.tenant ||
+        texto(window.firebase?.auth?.()?.currentUser?.uid) !== contexto.uid)
+      return false;
+    vendasConfirmadasNoServidor.set(id, { venda, escopo, confirmadaEm: Date.now() });
+    const atuais = (State.getVendas?.() || []).filter(item => texto(item.id || item.vendaId) !== id);
+    State.setVendas?.(mesclarVendasConfirmadas([...atuais, venda]));
+    caches();
+    return true;
+  }
+
   async function carregarVendaConfirmadaServidor(vendaId) {
     const id = texto(vendaId);
     const db = window.db || window.firebase?.firestore?.();
@@ -468,6 +487,10 @@
       texto(venda.clientePlataformaId || venda.tenantId || venda.empresaId) === tenant &&
       [venda.clienteId, venda.clienteOperacionalId, venda.clienteLegadoId].map(texto).some(id => ids.has(id)) &&
       venda.excluido !== true && !["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(texto(venda.statusVenda || venda.status).toUpperCase()));
+  }
+
+  function rotuloAcaoVendaCliente(cliente = {}, emLead = false) {
+    return clienteTemHistoricoVenda(cliente) ? "Renovar crédito" : emLead ? "Converter em venda" : "Vender";
   }
 
   function clienteCriadoPeloVendedor(cliente = {}) {
@@ -829,7 +852,7 @@
       <td>${esc(origemClienteVendedor(cliente))}</td>
       <td>${dataCadastroCliente(cliente)}</td>
       <td>${dataAtualizacaoCliente(cliente)}</td>
-      <td><div class="vendedor-table-actions"><button type="button" class="icon-action whatsapp" title="WhatsApp" ${whatsapp ? "" : "disabled"} onclick="event.stopPropagation();abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span></button><button type="button" class="icon-action primary" title="Vender" ${clientePodeIniciarNovaVenda(cliente) ? "" : "disabled"} onclick="event.stopPropagation();selecionarClienteNovaVendaVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span></button></div></td>
+      <td><div class="vendedor-table-actions"><button type="button" class="icon-action whatsapp" title="WhatsApp" ${whatsapp ? "" : "disabled"} onclick="event.stopPropagation();abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span></button><button type="button" class="icon-action primary" title="${esc(rotuloAcaoVendaCliente(cliente))}" ${clientePodeIniciarNovaVenda(cliente) ? "" : "disabled"} onclick="event.stopPropagation();selecionarClienteNovaVendaVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span></button></div></td>
     </tr>`;
   }
 
@@ -843,7 +866,7 @@
     return `<article class="vendedor-cliente-mobile-card status-${meta.classe} situacao-${situacao.classe}" tabindex="0" title="Abrir opções do cliente" onclick="abrirDrawerClienteVendedor('${esc(clienteId)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirDrawerClienteVendedor('${esc(clienteId)}')}">
       <div class="vendedor-cliente-mobile-top"><div><span class="vendedor-tipo-badge ${clienteEmFluxoLead(cliente) ? "lead" : "cliente"}">${tipoRegistroClienteVendedor(cliente)}</span><h3>${esc(nome)}</h3><p>${esc(cliente.documento || cliente.cpfCnpj || "Sem documento")}</p></div><span class="vendedor-score-badge">${scoreCliente(cliente)}</span></div>
       <div class="vendedor-cliente-mobile-meta">${badgeStatusCliente(status)}<span>${esc(origemClienteVendedor(cliente))}</span><span>Cadastro: ${dataCadastroCliente(cliente)}</span><span>Atualização: ${dataAtualizacaoCliente(cliente)}</span></div>
-      <div class="vendedor-cliente-mobile-actions"><button type="button" class="ghost-btn vendedor-cliente-btn-whatsapp" ${whatsapp ? "" : "disabled"} onclick="event.stopPropagation();abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span>WhatsApp</button><button type="button" class="primary-btn vendedor-cliente-btn-vender" ${clientePodeIniciarNovaVenda(cliente) ? "" : "disabled"} onclick="event.stopPropagation();selecionarClienteNovaVendaVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span>Vender</button></div>
+      <div class="vendedor-cliente-mobile-actions"><button type="button" class="ghost-btn vendedor-cliente-btn-whatsapp" ${whatsapp ? "" : "disabled"} onclick="event.stopPropagation();abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span>WhatsApp</button><button type="button" class="primary-btn vendedor-cliente-btn-vender" ${clientePodeIniciarNovaVenda(cliente) ? "" : "disabled"} onclick="event.stopPropagation();selecionarClienteNovaVendaVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span>${esc(rotuloAcaoVendaCliente(cliente))}</button></div>
     </article>`;
   }
 
@@ -1383,14 +1406,37 @@
     const motivoBloqueio = elegibilidadeCancelamentoVendedor(venda,caixaAberto(),uid,tenant);
     const principal = valorVendaCentavos(venda,"valorEmprestadoCentavos","valorEmprestado");
     const saldo = valorVendaCentavos(venda,"saldoDevedorCentavos","saldoDevedor");
+    const registro = item(id);
+    const podeReceber = Boolean(uid && tenant && caixaAberto() && registro?.podeOperar && saldo > 0 &&
+      texto(venda.clientePlataformaId) === tenant &&
+      !["QUITADO", "QUITADA", "CANCELADO", "CANCELADA", "INATIVO", "INATIVA"].includes(texto(venda.statusVenda || venda.status).toUpperCase()) &&
+      venda.excluido !== true && venda.ativo !== false && !venda.recuperacaoCreditoId);
     modalBase("Detalhes da venda", `<div class="vendedor-nova-venda-form"><strong>${esc(venda.clienteNome || "Cliente")}</strong>
       <div>Valor liberado: <strong>${principal == null ? "Não conferido" : moeda(principal/100)}</strong></div>
       <div>Saldo devedor: <strong>${saldo == null ? "Não conferido" : moeda(saldo/100)}</strong></div>
+      ${venda.dataPrimeiraCobranca ? `<div>Primeira cobrança: <strong>${esc(texto(venda.dataPrimeiraCobranca).slice(0,10).split("-").reverse().join("/"))}</strong></div>` : ""}
+      ${podeReceber ? '<button id="receberPagamentoVendaVendedor" class="primary-btn" type="button">Registrar pagamento</button>' : ""}
       ${motivoBloqueio ? `<p>${esc(motivoBloqueio)}</p>` : `<p>O cancelamento mantém o histórico e registra um estorno. Confirme apenas se o principal integral foi efetivamente devolvido.</p>
       <label>Valor efetivamente devolvido (R$)<input id="vendedorCancelarPrincipal" inputmode="decimal" placeholder="0,00"></label>
       <label>Justificativa<textarea id="vendedorCancelarMotivo" maxlength="1200" rows="3"></textarea></label>
       <label><input id="vendedorCancelarConfirmacao" type="checkbox"> Confirmo que o principal integral foi devolvido e conferido.</label>`}
       </div>`, `<button class="ghost-btn" type="button" onclick="fecharModalVendedorOperacao()">Voltar</button>${motivoBloqueio ? "" : '<button id="confirmarCancelamentoVendaVendedor" class="primary-btn" type="button">Cancelar venda e estornar</button>'}`);
+    const botaoReceber = document.getElementById("receberPagamentoVendaVendedor");
+    botaoReceber?.addEventListener("click", async () => {
+      if (botaoReceber.disabled) return;
+      if (!item(id)?.parcelas?.length) {
+        botaoReceber.disabled = true;
+        const rotulo = botaoReceber.textContent;
+        botaoReceber.textContent = "Sincronizando parcelas…";
+        try { await refreshOperacaoVendedorParcial({ render: "vendas", clientes: false }); }
+        catch (_) { /* Sem parcelas confirmadas, não abrir baixa. */ }
+        finally { botaoReceber.disabled = false; botaoReceber.textContent = rotulo; }
+      }
+      if (document.getElementById("receberPagamentoVendaVendedor") !== botaoReceber ||
+          texto(window.firebase?.auth?.()?.currentUser?.uid) !== uid || texto(State.getTenantId?.()) !== tenant || !caixaAberto()) return;
+      if (!item(id)?.parcelas?.length) return UIHelpers?.alerta?.("As parcelas ainda não foram sincronizadas. Tente novamente em instantes.");
+      return window.abrirPagamentoCliente?.(id);
+    });
     document.getElementById("confirmarCancelamentoVendaVendedor")?.addEventListener("click", () => confirmarCancelamentoVendaVendedor(id));
   }
 
@@ -1654,7 +1700,7 @@
       <div class="vendedor-cliente-drawer-actions">
         <button class="ghost-btn" type="button" ${whatsapp ? "" : "disabled"} onclick="abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span>WhatsApp</button>
         <button class="ghost-btn" type="button" onclick="editarCadastroCompletoClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">edit</span>Editar cadastro</button>
-        <button class="primary-btn" type="button" ${ativo ? 'disabled title="Cliente com venda ativa"' : ""} onclick="venderClienteDrawerVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span>${emLead ? "Converter em venda" : "Vender"}</button>
+        <button class="primary-btn" type="button" ${ativo ? 'disabled title="Cliente com venda ativa"' : ""} onclick="venderClienteDrawerVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span>${esc(rotuloAcaoVendaCliente(cliente, emLead))}</button>
       </div>
     </div>`;
   }
@@ -3026,8 +3072,22 @@
     renderVendasDia();
   }
 
+  async function caixaParaNovaVenda() {
+    const caixaSessao = texto(window.IntegroV27Session?.caixaId?.());
+    const sessao = texto(window.IntegroV27Session?.sessionId?.());
+    const caixa = caixaAberto();
+    // O backend valida vínculo, perfil, status e saldo no mesmo commit.
+    // Evite GET redundante quando a sessão atual já indica exatamente o caixa:
+    // nunca use um saldo local para autorizar uma venda.
+    if (sessao && caixaSessao && texto(window.firebase?.auth?.()?.currentUser?.uid) &&
+        caixa && texto(caixa.id) === caixaSessao &&
+        typeof window.firebase?.functions === "function" && !window.__INTEGRO_FORCE_LOCAL_FINANCIAL_OPERATIONS)
+      return caixa;
+    return garantirCaixaAberto();
+  }
+
   async function abrirListaNovaVenda() {
-    const caixa = await garantirCaixaAberto();
+    const caixa = await caixaParaNovaVenda();
     if (!caixa) return UIHelpers?.alerta?.("Nenhum caixa aberto foi localizado para este vendedor. Atualize a página ou confirme o vínculo do caixa.");
     const clientes = (State.getClientes?.() || []).filter(c => pertenceAoVendedor(c) && c.excluido !== true && clientePodeIniciarNovaVenda(c));
     const inicio = `<section class="integro-venda-inicio"><div class="integro-venda-etapa"><span>01</span><div><strong>Identificar cliente</strong><small>Consulta segura de CPF ou CNPJ no Firebase</small></div></div><div class="integro-venda-consulta"><label for="consultaDocumentoNovaVenda">CPF / CNPJ</label><div><input id="consultaDocumentoNovaVenda" inputmode="numeric" autocomplete="off" placeholder="Digite o CPF ou CNPJ" value="${esc(documentoNovaVendaConsulta)}" oninput="invalidarConsultaNovaVendaVendedor()" onkeydown="if(event.key==='Enter')consultarDocumentoNovaVendaVendedor()"><button id="btnConsultarDocumentoNovaVenda" class="primary-btn" type="button" onclick="consultarDocumentoNovaVendaVendedor()">Consultar</button></div></div><p id="statusDocumentoNovaVenda" class="integro-doc-status" role="status" aria-live="polite">Consulte um documento para iniciar uma ficha nova ou localizar um cliente existente.</p></section>`;
@@ -3139,9 +3199,9 @@
   }
 
   async function confirmarNovaVenda() {
+    if (confirmacaoVendaEmAndamento) return;
     const cliente = (State.getClientes?.() || []).find(c => texto(c.id || c.clienteId) === texto(clienteNovaVendaId));
-    const caixa = await garantirCaixaAberto();
-    if (!cliente || !caixa) return UIHelpers?.alerta?.("Cliente ou caixa aberto não encontrado.");
+    if (!cliente) return UIHelpers?.alerta?.("Cliente não encontrado.");
     const valor = numero(texto(document.getElementById("novaVendaValor")?.value).replace(/\./g, "").replace(",", "."));
     const juros = numero(texto(document.getElementById("novaVendaJuros")?.value).replace(",", "."));
     const parcelas = Number(document.getElementById("novaVendaParcelas")?.value);
@@ -3158,29 +3218,48 @@
     if (principalCentavos < 1) return UIHelpers?.alerta?.("Valor inferior a um centavo.");
     const total = Math.round(principalCentavos * (1 + juros / 100)) / 100;
     const botao = document.getElementById("confirmarNovaVendaVendedorBtn");
-    // O mesmo formulário mantém a mesma chave em retry de rede. Alterar qualquer
-    // condição da venda cria nova operação, evitando duplicidade e colisão de payload.
-    const assinatura = JSON.stringify({
+    const contexto = {
       uid: texto(usuarioAtual?.authUid || State.getUsuario?.()?.authUid),
-      tenant: texto(State.getTenantId?.()), caixaId: texto(caixa.id),
-      clienteId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId),
-      principalCentavos, juros, parcelas, frequencia, primeiraCobranca
-    });
-    if (!vendaOperacaoPendente || vendaOperacaoPendente.assinatura !== assinatura) {
-      const idSeguro = window.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2,12));
-      vendaOperacaoPendente = {assinatura, id:"venda_" + idSeguro,
-        tipoVenda: clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA"};
-    }
-    const operacaoId = vendaOperacaoPendente.id;
-    const tipoVenda = vendaOperacaoPendente.tipoVenda;
+      tenant: texto(State.getTenantId?.()),
+      escopo: escopoVendasDiaAtual(),
+      sessao: texto(window.IntegroV27Session?.sessionId?.()),
+      caixaSessao: texto(window.IntegroV27Session?.caixaId?.())
+    };
+    const mesmoContexto = () => contexto.uid === texto(State.getUsuario?.()?.authUid) &&
+      contexto.tenant === texto(State.getTenantId?.()) && contexto.escopo === escopoVendasDiaAtual() &&
+      contexto.sessao === texto(window.IntegroV27Session?.sessionId?.()) &&
+      contexto.caixaSessao === texto(window.IntegroV27Session?.caixaId?.());
+    let confirmada = false;
+    confirmacaoVendaEmAndamento = true;
+    const restaurarBotao = setBotaoProcessando(botao,"Confirmando venda");
     try {
+      const caixa = await caixaParaNovaVenda();
+      if (!mesmoContexto()) return;
+      if (!caixa) return UIHelpers?.alerta?.("Caixa aberto não encontrado.");
+      contexto.caixaId = texto(caixa.id);
+      // O mesmo formulário mantém a mesma chave em retry de rede. Alterar qualquer
+      // condição da venda cria nova operação, evitando duplicidade e colisão de payload.
+      const assinatura = JSON.stringify({
+        uid: texto(usuarioAtual?.authUid || State.getUsuario?.()?.authUid),
+        tenant: texto(State.getTenantId?.()), caixaId: texto(caixa.id),
+        clienteId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId),
+        principalCentavos, juros, parcelas, frequencia, primeiraCobranca
+      });
+      if (!vendaOperacaoPendente || vendaOperacaoPendente.assinatura !== assinatura) {
+        const idSeguro = window.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2,12));
+        vendaOperacaoPendente = {assinatura, id:"venda_" + idSeguro,
+          tipoVenda: clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA"};
+      }
+      const operacaoId = vendaOperacaoPendente.id;
+      const tipoVenda = vendaOperacaoPendente.tipoVenda;
       const resultadoVenda = await executarOperacaoAssincrona({
         id: operacaoId,
         tipo: "VENDA",
         aliases: ["cliente:" + texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId)],
-        botao,
+        // O botão já foi bloqueado antes de qualquer espera de rede.
         textoProcessando: "Registrando venda",
         executar: async () => {
+          if (!mesmoContexto()) throw new Error("Sessão alterada. Venda não enviada.");
           const resposta = await window.IntegroVenda.registrarVendaTransacional({ usuario: usuarioAtual || State.getUsuario?.(), clientePlataformaId: State.getTenantId?.(), caixaId: caixa.id, clienteId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteOperacionalId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteLegadoId: texto(cliente.clienteLegadoId || (cliente.clienteOperacionalId ? cliente.id : '')), clienteNome: texto(cliente.nomeCompleto || cliente.nome || cliente.apelido), operacaoId, valorEmprestado: valor, valorTotalVenda: total, taxaJuros: juros, quantidadeParcelas: parcelas, frequencia, primeiraCobranca, tipoVenda, origem: "painel_unificado_vendedor" });
           // Não declarar venda registrada com resposta vazia ou sem ID.
           // Se a confirmação se perder, a mesma operação e o mesmo tipo
@@ -3190,9 +3269,10 @@
             throw new Error("O servidor não confirmou o registro da venda. Confira a lista antes de tentar novamente com as mesmas condições.");
           return resposta;
         },
-        renderizar: () => renderVendasDia?.(),
-        rollback: () => { renderClientesVendedor?.({ forcar: true }); renderVendasDia?.(); }
+        renderizar: estado => { if (estado === "FAILED" && mesmoContexto()) renderVendasDia?.(); }
       });
+      confirmada = true;
+      if (!mesmoContexto()) return;
       // A resposta foi confirmada pelo servidor; o próximo formulário cria nova chave.
       vendaOperacaoPendente = null;
       fecharModal();
@@ -3202,18 +3282,24 @@
       }
       // Selecionar Vendas uma vez, antes da leitura assíncrona: se o vendedor
       // seguir para Cobranças, a confirmação não pode trocar a aba de volta.
+      let vendaVisivel = aplicarVendaConfirmadaResposta(resultadoVenda,operacaoId,contexto);
       const itemOperacao = document.querySelector('#sidebar [data-modulo="operacao"], #sidebar [data-modulo="cobrancas"]');
       window.trocarTela?.("cobrancas", itemOperacao || null);
       abrirAba("vendas");
       // A lista exibe somente documentos confirmados pela transação.
-      let vendaVisivel = false;
       const vendaConfirmadaId = texto(resultadoVenda?.vendaId || resultadoVenda?.id);
-      if (vendaConfirmadaId) {
-        try { vendaVisivel = await carregarVendaConfirmadaServidor(vendaConfirmadaId); }
-        catch (erroSync) {
-          console.warn("[ÍNTEGRO VENDEDOR] Venda confirmada, leitura imediata pendente.", erroSync);
+      if (!vendaVisivel && vendaConfirmadaId) {
+        // Backend anterior ou retry idempotente: leia o documento real.
+        // Para criação confirmada, não atrase o feedback aguardando esse GET.
+        if (resultadoVenda.modo === "IDEMPOTENTE") {
+          try { vendaVisivel = await carregarVendaConfirmadaServidor(vendaConfirmadaId); }
+          catch (erroSync) { console.warn("[ÍNTEGRO VENDEDOR] Leitura idempotente pendente.", erroSync); }
+        } else {
+          Promise.resolve(carregarVendaConfirmadaServidor(vendaConfirmadaId)).catch(erroSync =>
+            console.warn("[ÍNTEGRO VENDEDOR] Venda confirmada, leitura imediata pendente.", erroSync));
         }
       }
+      if (!mesmoContexto()) return;
       // Força o refresh da carteira sem depender de cache de vendas anterior.
       agendarRefreshOperacaoVendedor({ render: "vendas" });
       // Uma chave retomada após perda de resposta pode apontar para um
@@ -3231,7 +3317,16 @@
         : "Venda registrada. Atualizando a lista de hoje diretamente do Firebase.");
     } catch (erro) {
       console.error(erro);
-      UIHelpers?.alerta?.(erro?.message || "Não foi possível registrar a venda.");
+      if (mesmoContexto()) {
+        if (confirmada) {
+          // Uma falha de renderização depois do commit não desfaz a venda.
+          agendarRefreshOperacaoVendedor({ render: "vendas" });
+          UIHelpers?.alerta?.("Operação confirmada pelo servidor. Atualizando os dados; não repita o registro.");
+        } else UIHelpers?.alerta?.(erro?.message || "Não foi possível registrar a venda.");
+      }
+    } finally {
+      restaurarBotao();
+      confirmacaoVendaEmAndamento = false;
     }
   }
 

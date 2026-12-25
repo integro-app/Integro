@@ -213,13 +213,16 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
     // Baixa automática gerencial significa "sem baixa", não visita física realizada.
     const physicallyVisited=unpaidVisits.some(v=>v.visitaRealizada!==false && v.semBaixaGerencial!==true);
     const managerialMissing=unpaidVisits.some(v=>v.semBaixaGerencial===true);
-    // A data da primeira cobrança é apenas fallback de vendas sem parcelas.
+    // A primeira cobrança contratada delimita o início da rota; antecipações
+    // movimentam o caixa normalmente, mas não criam visita ou previsão antes dela.
     // Com parcelas reais, usar os vencimentos e o estado de cada parcela.
     // Uma parcela integralmente quitada em outro caixa não cria visita fantasma.
-    const scheduled=parts.some(p=>due(p)&&due(p)<=day&&(!paid(p)||confirmedPayments.some(pay=>pay.parcelaId===p.id))) ||
-      (parts.length===0 && text(sale.dataPrimeiraCobranca).slice(0,10)===day);
+    const firstDue=text(sale.dataPrimeiraCobranca || sale.primeiraCobranca).slice(0,10) || parts.map(due).filter(Boolean).sort()[0] || "";
+    const started=!firstDue || firstDue<=day;
+    const scheduled=started&&(parts.some(p=>due(p)&&due(p)<=day&&(!paid(p)||confirmedPayments.some(pay=>pay.parcelaId===p.id))) ||
+      (parts.length===0 && firstDue===day));
     const expected=money(sale,'valorParcelaCentavos',['valorParcela','parcelaValor']) || (parts.length ? money(parts[0],'valorCentavos',['valorParcela','valor','valorPrevisto']) : 0);
-    return {id:sale.id,clienteId:text(sale.clienteId || sale.clienteOperacionalId),clienteNome:text(sale.clienteNome || sale.nomeCliente || ""),required:scheduled||received||visited,received,visited,physicallyVisited,managerialMissing,expected};
+    return {id:sale.id,clienteId:text(sale.clienteId || sale.clienteOperacionalId),clienteNome:text(sale.clienteNome || sale.nomeCliente || ""),required:started&&(scheduled||received||visited),received,visited,physicallyVisited,managerialMissing,expected};
   }).filter(r=>r.required);
   const initial=money(box,"saldoInicialCentavos",["valorInicial","caixaInicial","saldoInicial"]);
   // Aceitação de divergência registra auditoria, não entrada/saída física.

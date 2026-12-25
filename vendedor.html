@@ -18772,6 +18772,8 @@ async function verificarCaixaAbertoDiaAnterior() {
     if (!vendaComSaldoOperacional(venda)) return false;
 
     const hoje = hojeISOOperacional();
+    const primeira = String(venda.dataPrimeiraCobranca || venda.primeiraCobranca || "").slice(0, 10);
+    if (primeira && primeira > hoje) return false;
     const parcelaVencidaOuHoje = (parcelasVenda || []).some(parcela => {
       const status = normalizar(parcela.status || parcela.statusParcela || "PENDENTE");
       const data = dataParcela(parcela);
@@ -20972,7 +20974,7 @@ async function verificarCaixaAbertoDiaAnterior() {
 
 <script src="js/integro-connectivity-guard.js?v=20261101-operacao3"></script>
 <script src="js/integro-mobile-navigation.js?v=20260818-v272-perf1&build=20261101-visualrestore2&scroll=20261107-directional1&desktop=20261123-padrao2&notificacoes=20261126-topo&integracao=20261216-1"></script>
-<script src="js/vendedor-operacao.js?v=20260818-cobrancas-saldo1&build=20261101-operacao3&fix=20261120-quitados1&busca=20261221&transferencia=20261222&renovacao=20261225"></script>  <script src="js/integro-ui.js?v=20260805-v2&layout=20261123-padrao1"></script>
+<script src="js/vendedor-operacao.js?v=20260818-cobrancas-saldo1&build=20261101-operacao3&fix=20261120-quitados1&busca=20261221&transferencia=20261222&renovacao=20261225&primeira-cobranca=20261225"></script>  <script src="js/integro-ui.js?v=20260805-v2&layout=20261123-padrao1"></script>
   <script src="js/integro-interface.js?v=20260806-v20&build=20261101-visualrestore2&headers=20261123"></script>
 
 <style id="integro-vendedor-leads-recebidos-fix-v20">

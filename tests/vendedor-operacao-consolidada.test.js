@@ -295,3 +295,55 @@ test("quitação e renovação no mesmo dia preservam dois contratos e pagamento
   assert.deepEqual(operacao.montarCarteira({...dados,vendas:[renovada,antiga]}).map(x=>x.vendaId).sort(),["primeira","renovada"]);
   assert.deepEqual(operacao.montarCarteira({...dados,pagamentosHoje:[]}).map(x=>x.vendaId),["renovada"]);
 });
+
+test("primeira cobrança amanhã não vira rota nem com recebimento antecipado, mas permanece na carteira",()=>{
+ const dados=base();
+ dados.vendas[0].dataPrimeiraCobranca="2026-08-04";
+ dados.parcelas=[{...dados.parcelas[0],dataVencimento:"2026-08-04",status:"PENDENTE",valorPago:0}];
+ for(const frequencia of ["DIARIA","SEMANAL","QUINZENAL","MENSAL"]){
+   dados.vendas[0].frequencia=frequencia;
+   const [item]=operacao.montarCarteira(dados);
+   assert.equal(item.cobrancaIniciada,false);
+   assert.equal(item.comCobrancaHoje,false);
+   assert.equal(item.pendenteHoje,false);
+   assert.equal(item.saldoDevedor,180);
+   assert.equal(item.podeOperar,true);
+   const [adiantado]=operacao.montarCarteira({...dados,pagamentosHoje:[{vendaId:"venda-1",parcelaId:"p1",valorPago:25,data:"2026-08-03",vendedorId:"vend-1",clientePlataformaId:"tenant-1"}]});
+   assert.equal(adiantado.valorPagoHoje,25);
+   assert.equal(adiantado.pagoHoje,true);
+   assert.equal(adiantado.comCobrancaHoje,false);
+   const resumo=operacao.resumoHoje({carteira:[adiantado],pagamentos:[{vendaId:"venda-1",valorPago:25,data:"2026-08-03",vendedorId:"vend-1",clientePlataformaId:"tenant-1"}],usuario,hoje:dados.hoje});
+   assert.equal(resumo.previstoHoje,0); assert.equal(resumo.visitados,0); assert.equal(resumo.recebidoHoje,25);
+   const [vencimento]=operacao.montarCarteira({...dados,hoje:"2026-08-04"});
+   assert.equal(vencimento.comCobrancaHoje,true);
+   assert.equal(vencimento.pendenteHoje,true);
+ }
+ // A data contratada protege a rota também se uma consulta legada trouxer
+ // parcela conflitante ou os vencimentos ainda não tiverem sincronizado.
+ assert.equal(operacao.montarCarteira({...dados,parcelas:base().parcelas})[0].comCobrancaHoje,false);
+ assert.equal(operacao.montarCarteira({...dados,parcelas:[]})[0].comCobrancaHoje,false);
+ assert.equal(operacao.montarCarteira({...dados,parcelas:[],hoje:"2026-08-04"})[0].comCobrancaHoje,true);
+});
+
+test("render de Cobranças não exibe a venda futura mesmo com busca, filtro carteira completa ou baixa antecipada",()=>{
+ const vm=require("node:vm");
+ const source=fs.readFileSync(path.join(__dirname,"..","js","vendedor-operacao.js"),"utf8");
+ const dados=base(); dados.vendas[0].dataPrimeiraCobranca="2026-08-04";
+ dados.parcelas=[{...dados.parcelas[0],status:"PENDENTE",valorPago:0,dataVencimento:"2026-08-04"}];
+ const elementos={listaCobrancas:{innerHTML:""},filtroCobrancaCarteiraCompleta:{checked:true},buscaCobrancaInput:{value:"Maria"}};
+ const contagem={dataset:{cobrancaContagem:"pagos"},textContent:""};
+ const window={document:{getElementById:id=>elementos[id]||null,querySelectorAll:sel=>sel==="[data-cobranca-contagem]"?[contagem]:[],addEventListener(){}},
+   clientesCache:dados.clientes,vendasCache:dados.vendas,parcelasCache:dados.parcelas,
+   pagamentosHojeCache:[{vendaId:"venda-1",valorPago:25,data:"2026-08-03",vendedorId:"vend-1",clientePlataformaId:"tenant-1"}],
+   usuarioLogado:usuario,obterDataCaixaVendedor:()=>dados.hoje};
+ vm.runInNewContext(source,{window});
+ assert.equal(window.montarCobrancasPorVenda().length,1,"carteira integral disponível ao fluxo de pagamento");
+ assert.equal(window.renderCobrancas().length,0);
+ assert.doesNotMatch(elementos.listaCobrancas.innerHTML,/Dona Maria/);
+ assert.equal(contagem.textContent,"0");
+ elementos.filtroCobrancaCarteiraCompleta.checked=false;
+ assert.equal(window.renderCobrancas().length,0);
+ dados.hoje="2026-08-04";
+ assert.equal(window.renderCobrancas().length,1);
+ assert.match(elementos.listaCobrancas.innerHTML,/Dona Maria/);
+});

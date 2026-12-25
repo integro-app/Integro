@@ -456,7 +456,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const jurosValorCentavos = valorTotalCentavos - valorEmprestadoCentavos;
       const agora = ts();
 
-      transaction.create(vendaRef, {
+      const dadosVendaConfirmada = {
         ativo: true,
         excluido: false,
         operacaoId,
@@ -495,7 +495,10 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         statusVenda: "ATIVA",
         data: dataOperacional,
         dataVenda: dataOperacional,
-        criadoEmTexto: new Date().toISOString(),
+        criadoEmTexto: new Date().toISOString()
+      };
+      transaction.create(vendaRef, {
+        ...dadosVendaConfirmada,
         criadoEm: agora,
         atualizadoEm: agora
       });
@@ -618,7 +621,10 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         operacaoId,
         saldoCaixaCentavos: novoSaldoCaixaCentavos,
         saldoClienteCentavos: novoSaldoClienteCentavos,
-        quantidadeParcelas
+        quantidadeParcelas,
+        // Retorne os dados efetivamente gravados pela transação, sem FieldValue.
+        // Só CRIACAO retorna este snapshot; retries históricos exigem leitura atual.
+        vendaConfirmada: { ...dadosVendaConfirmada, id: vendaId }
       };
     });
 

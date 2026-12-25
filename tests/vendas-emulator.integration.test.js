@@ -59,6 +59,8 @@ test("vendedor usuario_cliente cria venda mensal atomica e retry nao duplica led
   assert.equal(result.modo,"CRIACAO");
   const venda=(await db.collection("vendas").doc(result.vendaId).get()).data();
   assert.equal(venda.vendedorAuthUid,pessoa);
+  const {criadoEm,atualizadoEm,...persistido}=venda;
+  assert.deepEqual(result.vendaConfirmada,{...persistido,id:result.vendaId});
   assert.equal(venda.tipoVenda,"NOVA");
   assert.equal(venda.saldoDevedorCentavos,12000);
   const parcelas=await db.collection("parcelas").where("vendaId","==",result.vendaId).get();
@@ -73,6 +75,7 @@ test("vendedor usuario_cliente cria venda mensal atomica e retry nao duplica led
   assert.equal(caixa.saldoAtualCentavos,10000);
   const retry=await registrar(entrada("cliente-vendedor-1","venda_homol_1"));
   assert.equal(retry.modo,"IDEMPOTENTE");
+  assert.equal(retry.vendaConfirmada,undefined,"retry não deve reapresentar snapshot histórico como nova venda");
   await assert.rejects(()=>registrar(entrada("cliente-vendedor-1","venda_homol_1",{
     taxaJuros:30,valorTotalCentavos:13000
   })),falhaCodigo("already-exists"));
