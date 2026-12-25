@@ -143,14 +143,18 @@
     }
   }
 
-  async function executarBaixa({ vendaId, caixa, tipo, fechar, executar, aplicar }) {
+  async function executarBaixa({ vendaId, caixa, tipo, fechar, executar, aplicar, somenteHistorico = false }) {
     const contexto = contextoBaixa(caixa);
     const id = chaveBaixa(contexto, vendaId);
     const anterior = operacoesAssincronas.get(id)?.status;
     if (anterior === "QUEUED" || anterior === "PROCESSING") return null;
     const noMesmoCaixa = () => contextoBaixa() === contexto;
+    // Uma visita nova de não pagamento grava apenas histórico. Não precisa
+    // esperar a fila de recebimentos que altera os saldos absolutos do caixa.
+    // Correções de baixas e todos os pagamentos continuam serializados.
+    const alteraSaldos = !(tipo === "NAO_PAGAMENTO" && somenteHistorico === true);
     const execucao = executarOperacaoAssincrona({
-      id, tipo, contexto, aguardar: filaDeBaixasPorCaixa.get(contexto),
+      id, tipo, contexto, aguardar: alteraSaldos ? filaDeBaixasPorCaixa.get(contexto) : undefined,
       renderizar(status) {
         if (status === "QUEUED") fechar?.();
         if (status === "PROCESSING" || !noMesmoCaixa()) return;
@@ -174,7 +178,7 @@
     // Os resultados contêm saldos absolutos. Aplicá-los em sequência evita
     // que uma resposta mais antiga sobrescreva o saldo de uma baixa posterior.
     const terminou = execucao.catch(() => {});
-    filaDeBaixasPorCaixa.set(contexto, terminou);
+    if (alteraSaldos) filaDeBaixasPorCaixa.set(contexto, terminou);
     try {
       const resultado = await execucao;
       return noMesmoCaixa() ? resultado : null;
@@ -182,7 +186,7 @@
       if (noMesmoCaixa()) throw erro;
       return null;
     } finally {
-      if (filaDeBaixasPorCaixa.get(contexto) === terminou) filaDeBaixasPorCaixa.delete(contexto);
+      if (alteraSaldos && filaDeBaixasPorCaixa.get(contexto) === terminou) filaDeBaixasPorCaixa.delete(contexto);
     }
   }
   const idsUsuario = usuario => new Set([

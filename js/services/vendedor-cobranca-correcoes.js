@@ -137,12 +137,12 @@
     global.alert?.(mensagem);
   }
 
-  function atualizarCachesAposResultado(item, caixa, resultado, acao, valorCentavos = 0, motivo = "", observacao = "") {
+  function atualizarCachesAposResultado(item, caixa, resultado, acao, valorCentavos = 0, motivo = "", observacao = "", { somenteHistorico = false, adiarRender = false } = {}) {
     const vendaId = texto(item?.vendaId);
     const caixaId = texto(caixa?.id || caixa?.caixaId);
     const agora = new Date().toISOString();
     if (acao === "PAGAMENTO" && resultado.alocacoes && global.IntegroVendedorPagamentoFlexivel?.aplicarResultado) {
-      global.IntegroVendedorPagamentoFlexivel.aplicarResultado(item, caixa, resultado);
+      global.IntegroVendedorPagamentoFlexivel.aplicarResultado(item, caixa, resultado, { adiarRender });
       return;
     }
     const pagamentos = [...(global.State?.getPagamentos?.() || global.pagamentosHojeCache || [])];
@@ -180,7 +180,7 @@
       else pagamentos.push(payload);
     } else {
       for (let i = 0; i < pagamentos.length; i++) {
-        if (ehDaBaixa(pagamentos[i])) pagamentos[i] = { ...pagamentos[i], status: "CANCELADO", cancelado: true, atualizadoEmTexto: agora };
+        if (!somenteHistorico && ehDaBaixa(pagamentos[i])) pagamentos[i] = { ...pagamentos[i], status: "CANCELADO", cancelado: true, atualizadoEmTexto: agora };
       }
       const historicoId = texto(resultado?.historicoId);
       const indice = historicos.findIndex(registro => texto(registro.id || registro.historicoId || registro.operacaoId) === historicoId);
@@ -203,14 +203,19 @@
       else historicos.push(payload);
     }
 
-    global.State?.setPagamentos?.(pagamentos);
+    // A operação simples não cancela ou regrava nenhum pagamento.
+    if (!somenteHistorico) {
+      global.State?.setPagamentos?.(pagamentos);
+      global.pagamentosHojeCache = pagamentos;
+    }
     global.State?.setHistoricoCobrancas?.(historicos);
-    global.pagamentosHojeCache = pagamentos;
     global.historicoCobrancasCache = historicos;
-    if (acao === "NAO_PAGAMENTO" && resultado.alocacoes) global.IntegroVendedorPagamentoFlexivel?.aplicarResultado?.(item, caixa, resultado);
-    global.renderCobrancas?.();
-    atualizarFechamento();
-    corrigirBotoesCobranca();
+    if (acao === "NAO_PAGAMENTO" && resultado.alocacoes) global.IntegroVendedorPagamentoFlexivel?.aplicarResultado?.(item, caixa, resultado, { adiarRender: true });
+    if (!adiarRender) {
+      global.renderCobrancas?.();
+      atualizarFechamento();
+      corrigirBotoesCobranca();
+    }
   }
 
   async function confirmarPagamento(vendaId) {
@@ -327,10 +332,10 @@
         if (resposta?.data?.ok !== true) throw new Error("Servidor não confirmou o não pagamento.");
         return resposta.data;
       };
-      const aplicar = resultado => atualizarCachesAposResultado(item, caixa, resultado, "NAO_PAGAMENTO", 0, motivo, observacao);
       const executarBaixa = global.IntegroVendedorAsync?.executarBaixa;
+      const aplicar = resultado => atualizarCachesAposResultado(item, caixa, resultado, "NAO_PAGAMENTO", 0, motivo, observacao, { somenteHistorico: novaBaixa, adiarRender: !!executarBaixa });
       const resultado = executarBaixa
-        ? await executarBaixa({ vendaId, caixa, tipo: "NAO_PAGAMENTO", fechar: removerDialogo, executar, aplicar })
+        ? await executarBaixa({ vendaId, caixa, tipo: "NAO_PAGAMENTO", somenteHistorico: novaBaixa, fechar: removerDialogo, executar, aplicar })
         : await executar();
       if (!resultado) return;
       if (!executarBaixa) { removerDialogo(); aplicar(resultado); }

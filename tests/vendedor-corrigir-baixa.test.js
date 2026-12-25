@@ -198,13 +198,20 @@ test("baixas fecham os dois modais imediatamente e aguardam a confirmação ante
  assert.equal(visual("b",{pagoHoje:true}).pagoHoje,false);
  assert.equal(visual("b",{pagoHoje:true}).naoPagoHoje,true);
  assert.deepEqual(atualizacoesDeCard,["a","b"]);
- assert.equal(chamadas.length,1,"os saldos do caixa são aplicados na ordem da fila");
+ assert.equal(chamadas.length,1,"a nova visita aguarda apenas o próximo microtask");
+ await Promise.resolve();
+ assert.equal(chamadas.length,2,"não pagamento sem movimento financeiro não aguarda recebimento do outro cliente");
+ assert.equal(status("b"),"PROCESSING");
+ assert.equal(chamadas[1].nome,"registrarNaoPagamentoOperacional");
+ assert.equal(caixas[0].saldoAtualCentavos,10000,"nada muda antes da confirmação financeira");
+ const renderAntesPagamento=renderizacoes;
  chamadas[0].resolve({data:{ok:true,pagamentoId:"paix",valorPagoParcelaCentavos:2600,statusParcela:"PAGA",
    saldoVendaCentavos:2400,saldoClienteCentavos:2400,saldoCaixaCentavos:12600,deltaCentavos:2600}});
  await pagamento;
  assert.equal(status("a"),"CONFIRMED");
  assert.equal(pagamentos[0].status,"CONFIRMADO");
  assert.equal(caixas[0].saldoAtualCentavos,12600);
+ assert.equal(renderizacoes,renderAntesPagamento+1,"uma pintura após confirmação, sem dupla renderização");
  assert.equal(chamadas[1].nome,"registrarNaoPagamentoOperacional");
  chamadas[1].resolve({data:{ok:false}});
  const renderizacoesAntesDaFalha=renderizacoes;
@@ -224,6 +231,24 @@ test("baixas fecham os dois modais imediatamente e aguardam a confirmação ante
  await retentativa;
  assert.equal(status("b"),"CONFIRMED");
  assert.equal(historico[0].id,"visita-b");
+ assert.equal(caixas[0].saldoAtualCentavos,12600,"visita sem pagamento não altera o caixa");
+ let terminaFinanceira;
+ const fila = window.IntegroVendedorAsync;
+ const enviadas=[];
+ const primeira = fila.executarBaixa({ vendaId:"x",caixa:window.caixaAtual,tipo:"PAGAMENTO",
+   executar:()=>new Promise(resolve=>{enviadas.push("pagamento");terminaFinanceira=resolve;}), aplicar:()=>{} });
+ await Promise.resolve();
+ const visita = fila.executarBaixa({ vendaId:"z",caixa:window.caixaAtual,tipo:"NAO_PAGAMENTO",somenteHistorico:true,
+   executar:()=>{enviadas.push("visita");return {ok:true,historicoId:"z"};}, aplicar:()=>{} });
+ await visita;
+ assert.equal(status("z"),"CONFIRMED","visita confirma sem depender da resposta de pagamento");
+ assert.equal(status("x"),"PROCESSING","pagamento segue pendente até confirmação");
+ const correcao = fila.executarBaixa({ vendaId:"y",caixa:window.caixaAtual,tipo:"NAO_PAGAMENTO",
+   executar:()=>{enviadas.push("correcao");return {ok:true};}, aplicar:()=>{} });
+ await Promise.resolve();
+ assert.deepEqual(enviadas,["pagamento","visita"],"correção de baixa continua serializada com movimentação financeira");
+ terminaFinanceira({ok:true}); await primeira; await correcao;
+ assert.deepEqual(enviadas,["pagamento","visita","correcao"]);
 });
 
 
@@ -263,8 +288,8 @@ test("resumo sai dos cards e cada filtro recebe seu contador", () => {
     assert.ok(unificado.includes('data-cobranca-contagem="' + chave + '"'), "contador de " + chave);
   }
   const bootstrap = fs.readFileSync(path.join(__dirname, "../js/v27-bootstrap.js"), "utf8");
-  assert.match(bootstrap, /seller-collection-corrections", "20261126-baixas-mobile"/);
-  assert.match(bootstrap, /seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile"/);
+  assert.match(bootstrap, /seller-collection-corrections", "20261126-baixas-mobile&sync=20261225"/);
+  assert.match(bootstrap, /seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile&sync=20261225"/);
 });
 
 

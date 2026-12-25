@@ -262,3 +262,64 @@ test("Pan do teclado atualiza a janela apenas no cadastro operacional ativo", ()
   events.scroll();
   assert.equal(vars.get("--integro-keyboard-top"),"120px");
 });
+
+test("Simulação de venda: teclado usa viewport visual e apenas a rolagem do card", () => {
+  const events = {}, callbacks = [], attrs = new Set(), vars = new Map();
+  let fieldTop = 140, scrolled = 0, external = 0, active = true;
+  const root = {
+    clientWidth: 390,
+    hasAttribute: name => attrs.has(name),
+    toggleAttribute: (name, enabled) => enabled ? attrs.add(name) : attrs.delete(name),
+    removeAttribute: name => attrs.delete(name),
+    style:{setProperty:(name,value)=>vars.set(name,value),removeProperty:name=>vars.delete(name)}
+  };
+  const viewport = {height:780,scale:1,offsetTop:0,addEventListener:(name,fn)=>{events[name]=fn;}};
+  const modalCard = {
+    getBoundingClientRect:()=>({top:viewport.offsetTop+8,bottom:viewport.offsetTop+viewport.height-8}),
+    scrollBy:({top})=>{scrolled+=top;fieldTop-=top;}
+  };
+  const modal={querySelector: selector=>selector===".vendedor-operacao-modal-card"?modalCard:null};
+  const field={
+    parentElement:root,
+    matches: selector=>active&&!selector.startsWith(":disabled"),
+    closest: selector=>selector==="#vendedorOperacaoModal.open:has(.integro-venda-simulacao)"?modal:null,
+    getBoundingClientRect:()=>({top:fieldTop,bottom:fieldTop+48,width:300,height:48}),
+    scrollIntoView:()=>{external++;}
+  };
+  let mobile=true;
+  const window = {visualViewport:viewport,innerHeight:780,matchMedia:()=>({get matches(){return mobile;}}),
+    addEventListener(){},requestAnimationFrame:fn=>callbacks.push(fn),
+    scrollBy:()=>{external++;}
+  };
+  vm.runInNewContext(ler("js/integro-field-viewport.js"),{window,
+    document:{documentElement:root,activeElement:field,addEventListener(){}}});
+  callbacks.shift()();
+  viewport.height=302;viewport.offsetTop=120;events.resize();callbacks.shift()();
+  assert.equal(vars.get("--integro-keyboard-top"),"120px");
+  assert.equal(vars.get("--integro-keyboard-height"),"302px");
+  // O navegador desloca o viewport mais 96 px enquanto o campo segue onde estava.
+  viewport.offsetTop=216;events.scroll();callbacks.shift()();
+  assert.equal(vars.get("--integro-keyboard-top"),"216px");
+  assert.equal(fieldTop,232);
+  assert.equal(scrolled,-92);
+  assert.equal(external,0,"nenhuma rolagem do documento");
+  // Próximo campo abaixo do teclado, ainda dentro da venda.
+  fieldTop=580;events.resize();callbacks.shift()();
+  assert.equal(fieldTop+48,502);
+  assert.equal(external,0);
+  // Fechar teclado restaura as variáveis sem descartar o formulário.
+  viewport.height=780;viewport.offsetTop=0;events.resize();callbacks.shift()();
+  assert.equal(attrs.size+vars.size,0);
+  mobile=false;viewport.height=302;events.resize();callbacks.shift()();
+  assert.equal(attrs.size+vars.size,0);
+});
+
+test("Venda e renovação: CSS do teclado tem um único scroll, sem encobrir campos", ()=>{
+  const css=ler("css/integro-form-focus.css");
+  const vendedor=ler("js/vendedor-unificado.js");
+  assert.match(vendedor,/modalBase\(tipo === "RENOVACAO" \? "Renovação" : "Nova venda"[\s\S]+?class="integro-venda-simulacao"/);
+  assert.match(css,/@media \(max-width: 980px\) and \(pointer: coarse\)[\s\S]*?#vendedorOperacaoModal\.open:has\(\.integro-venda-simulacao\)\s*\{[^}]*inset:\s*var\(--integro-keyboard-top, 0px\) 0 auto !important;[^}]*height:\s*var\(--integro-keyboard-height\)/);
+  assert.match(css,/\.vendedor-operacao-modal-card\s*\{[^}]*overflow-y:\s*auto !important/);
+  assert.match(css,/\.vendedor-operacao-modal-body\s*\{[^}]*overflow:\s*visible !important/);
+  assert.match(css,/:is\(\.vendedor-operacao-modal-head,\.vendedor-operacao-modal-actions\)\s*\{[^}]*position:\s*static !important/);
+});
