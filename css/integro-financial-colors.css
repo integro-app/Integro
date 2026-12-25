@@ -131,3 +131,14 @@ html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard
 html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare{color:#50647a!important;}
 html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare.up{color:#27674b!important;}
 html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare.down{color:#8e3d50!important;}
+
+/* O comparativo por dia útil é texto de apoio em qualquer painel claro,
+   não somente no Dashboard de vendedor. */
+html[data-perfil-integro] body[data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare{color:#50647a!important;}
+html[data-perfil-integro] body[data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare.up{color:#27674b!important;}
+html[data-perfil-integro] body[data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare.down{color:#8e3d50!important;}
+/* O comparativo contém spans com cor legada explícita. O contraste no
+   elemento pai sozinho não corrige o texto que o usuário efetivamente lê. */
+html[data-perfil-integro] body[data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare span{color:#50647a!important;}
+html[data-perfil-integro] body[data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare.up span{color:#27674b!important;}
+html[data-perfil-integro] body[data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance] .kpi-workday-compare.down span{color:#8e3d50!important;}

@@ -44,7 +44,7 @@ test("faixa lateral de status continua sob controle da semântica da seção",()
 });
 
 test("DS-01.2: busca composta, abas e gavetas são componentes transversais, não exceções de perfil",()=>{
- const shared=css.slice(css.indexOf("/* DS-01.2"));
+ const shared=css.slice(css.indexOf("/* DS-01.2"),css.indexOf("/* DS-01.3"));
  for(const selector of [".ig-query-field",".vendedor-operacao-busca",".mg-clientes-search",".mgui-search",".movu-search",".cx-searchbar>label"]){
   assert.ok(shared.includes(selector),selector);
  }
@@ -56,4 +56,13 @@ test("DS-01.2: busca composta, abas e gavetas são componentes transversais, nã
  assert.doesNotMatch(shared,/\.perfil-vendedor|data-perfil-integro|display\s*:|z-index\s*:/);
  const firebase=JSON.parse(fs.readFileSync(path.join(root,"firebase.json"),"utf8"));
  assert.ok(firebase.hosting.headers.some(e=>e.source==="/css/integro-ds01.css"&&e.headers.some(h=>h.key==="Cache-Control"&&h.value.includes("no-cache"))));
+});
+
+test("DS-01.3: cabeçalhos comuns, ações de segurança e indicadores do Global preservam contraste",()=>{
+ const shared=css.slice(css.indexOf("/* DS-01.3"));
+ assert.match(shared,/\.account-security-grid \.config-inline-actions\{\s*display:grid!important;grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(shared,/\.indicacoes-actions-popover\{\s*left:0!important;right:auto!important/);
+ assert.match(shared,/\.mgd-stats>button\.mgd-stat\[data-kpi\][^}]*background:linear-gradient/s);
+ assert.match(shared,/\.integro-chat-search\):has\(>input\)/);
+ assert.doesNotMatch(shared,/display\s*:\s*none|z-index\s*:/);
 });

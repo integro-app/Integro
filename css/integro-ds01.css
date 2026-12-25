@@ -327,3 +327,126 @@ html body[data-integro-page]:not([data-integro-page="login"])
   html body[data-integro-page]:not([data-integro-page="login"])
    :is(.ig-query-field,.vendedor-operacao-busca,.mg-clientes-search,.mgui-search,.movu-search,.cx-searchbar>label):not(.ig-filter-body *)>input[type="search"]{font-size:16px!important;}
 }
+
+/* DS-01.3 — composição real: cabeçalho genérico dos módulos que ainda
+   usavam painel branco. Mantém as superfícies já desenhadas (Dashboard,
+   Caixas, Vendas, Clientes, recuperação, captação e Chat) e suas ações. */
+@media(max-width:760px){
+  html body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor):has(.screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno)) :is(.unified-profile-head,.integro-page-header-standard):has(>div:first-child>h2)) .layout>main.main{
+    padding-top:env(safe-area-inset-top)!important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor) .screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno))>:is(.section-card,.unified-profile-module):has(:is(.unified-profile-head,.integro-page-header-standard)>div:first-child>h2){
+    padding-top:0!important;overflow:visible!important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor) .screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno)) :is(.unified-profile-head,.integro-page-header-standard):has(>div:first-child>h2){
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+    gap:8px!important;margin:0 0 8px!important;padding:0!important;overflow:visible!important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor) .screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno)) :is(.unified-profile-head,.integro-page-header-standard)>div:first-child:has(>h2){
+    position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;
+    justify-self:center!important;box-sizing:border-box!important;width:100vw!important;max-width:none!important;
+    min-height:66px!important;margin:0!important;padding:0 60px!important;
+    background:linear-gradient(115deg,#071a33,#112c4c)!important;color:#fff!important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor) .screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno)) :is(.unified-profile-head,.integro-page-header-standard)>div:first-child:has(>h2)::after{
+    content:"";position:absolute;inset:0 0 0 auto;width:34px;background:var(--ds01-orange);
+    clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor) .screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno)) :is(.unified-profile-head,.integro-page-header-standard)>div:first-child>h2{
+    color:#fff!important;text-align:center!important;font-size:clamp(17px,5vw,22px)!important;
+    margin:0!important;white-space:normal!important;
+  }
+  /* Ações longas de segurança precisam de largura real, não de flex nowrap. */
+  html body[data-integro-page]:not([data-integro-page="login"]) .account-security-grid .config-inline-actions{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;min-width:0!important;
+  }
+  html body[data-integro-page]:not([data-integro-page="login"]) .account-security-grid .config-inline-actions>button{
+    width:100%!important;max-width:100%!important;min-width:0!important;white-space:normal!important;justify-content:center!important;
+  }
+  /* Ações de leads na primeira coluna: popover abre para dentro da tela. */
+  html body[data-integro-page]:not([data-integro-page="login"]) #indicacoes .indicacoes-actions-menu .indicacoes-actions-popover{
+    left:0!important;right:auto!important;max-width:calc(100vw - 24px)!important;
+  }
+}
+/* Buscas compostas remanescentes observadas em telas autenticadas. O
+   componente de Chat usa input sem type; manter o campo simples nos demais. */
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(#caixas [data-caixas-supervisao] .cx-query-row .cx-searchbar label,.clientes-search-field,.integro-chat-search):has(>input) {
+  border:1px solid var(--ds01-border)!important;border-radius:var(--ds01-radius-field)!important;
+  background:#fff!important;box-shadow:none!important;min-width:0;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(#caixas [data-caixas-supervisao] .cx-query-row .cx-searchbar label,.clientes-search-field,.integro-chat-search)>input {
+  border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+  outline:none!important;transition:none!important;min-width:0!important;max-width:100%!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(#caixas [data-caixas-supervisao] .cx-query-row .cx-searchbar label,.clientes-search-field,.integro-chat-search):focus-within {
+  border-color:var(--ds01-orange)!important;box-shadow:var(--ds01-focus)!important;
+}
+
+/* O mesmo cabeçalho full-width nas superfícies administrativas que possuem
+   um topo global (equipe interna e Master Global). Ações na linha seguinte. */
+@media(max-width:760px){
+  html body[data-integro-page="master-global"] main.main,
+  html body[data-integro-page="usuario-integro"] .shell>main{
+    padding-top:0!important;padding-block-start:0!important;
+  }
+  html body[data-integro-page="master-global"] main.main>.topbar,
+  html body[data-integro-page="usuario-integro"] .shell>main>header{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;
+    padding:0!important;margin:0 0 10px!important;border:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important;
+  }
+  html body[data-integro-page="master-global"] main.main>.topbar>.top-left,
+  html body[data-integro-page="usuario-integro"] .shell>main>header>div:first-child{
+    display:flex!important;align-items:center!important;justify-content:center!important;position:relative!important;
+    justify-self:center!important;box-sizing:border-box!important;width:100vw!important;max-width:none!important;
+    min-height:66px!important;padding:0 60px!important;margin:0!important;background:linear-gradient(115deg,#071a33,#112c4c)!important;
+  }
+  html body[data-integro-page="master-global"] main.main>.topbar>.top-left::after,
+  html body[data-integro-page="usuario-integro"] .shell>main>header>div:first-child::after{
+    content:"";position:absolute;inset:0 0 0 auto;width:34px;background:var(--ds01-orange);
+    clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none;
+  }
+  html body[data-integro-page="master-global"] main.main>.topbar>.top-left h1,
+  html body[data-integro-page="usuario-integro"] .shell>main>header h1{
+    position:static!important;transform:none!important;width:100%!important;max-width:none!important;
+    font-size:clamp(17px,5vw,22px)!important;color:#fff!important;text-align:center!important;line-height:1.15!important;margin:0!important;
+  }
+  html body[data-integro-page="master-global"] main.main>.topbar>.top-left>div{
+    flex:1;min-width:0;text-align:center;
+  }
+  html body[data-integro-page="usuario-integro"] .shell>main>header>button{
+    width:100%!important;max-width:100%!important;margin:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor) .layout>main.main:has(.screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno)) :is(.unified-profile-head,.integro-page-header-standard)>div:first-child>h2){
+    padding-top:0!important;padding-block-start:0!important;
+  }
+}
+/* Estatísticas do Master Global são botões, mas não botões secundários.
+   A decoração genérica não deve produzir texto branco sobre fundo branco. */
+html body[data-integro-page] #dashboard .mgd-stats>button.mgd-stat[data-kpi]{
+  --ds01-stat-tone:#5275a5;--ds01-stat-light:#eff4fa;--ds01-stat-border:#cedbeb;
+  background:linear-gradient(125deg,#fff 8%,var(--ds01-stat-light) 100%)!important;
+  color:var(--ds01-navy-soft)!important;border:1px solid var(--ds01-stat-border)!important;
+  box-shadow:inset 4px 0 0 var(--ds01-stat-tone)!important;
+}
+html body[data-integro-page] #dashboard .mgd-stats>button.mgd-stat[data-kpi="ativos"]{--ds01-stat-tone:#4d9472;--ds01-stat-light:#eff7f2;--ds01-stat-border:#cde1d4}
+html body[data-integro-page] #dashboard .mgd-stats>button.mgd-stat[data-kpi="bloqueados"]{--ds01-stat-tone:#b96872;--ds01-stat-light:#fbf2f3;--ds01-stat-border:#e9cfd2}
+html body[data-integro-page] #dashboard .mgd-stats>button.mgd-stat[data-kpi="teste"]{--ds01-stat-tone:#b2873e;--ds01-stat-light:#faf6ed;--ds01-stat-border:#e7d6b4}
+html body[data-integro-page] #dashboard .mgd-stats>button.mgd-stat[data-kpi] :is(.mgd-stat-label,.mgd-stat-value,.mgd-stat-meta,.mgd-stat-foot,.mgd-stat-icon,.material-symbols-rounded){
+  color:var(--ds01-navy-soft)!important;
+}
+html body[data-integro-page] #dashboard .mgd-stats>button.mgd-stat[data-kpi] .mgd-stat-icon{background:var(--ds01-stat-light)!important;}
+@media(max-width:760px){
+  html body[data-integro-page="master-global"].integro-mobile-app-mode main.main{
+    padding-top:0!important;padding-block-start:0!important;
+  }
+  html body[data-integro-page="master-global"].integro-mobile-app-mode main.main>.topbar>.top-left{
+    width:100vw!important;max-width:none!important;justify-self:center!important;margin-inline:0!important;
+  }
+}
+html body[data-integro-page="master-global"] main.main #dashboard .mgd-stats>button.mgd-stat[data-kpi][data-integro-ui-component="button"]{
+  background:linear-gradient(125deg,#fff 8%,var(--ds01-stat-light) 100%)!important;
+  border-color:var(--ds01-stat-border)!important;box-shadow:inset 4px 0 0 var(--ds01-stat-tone)!important;
+}

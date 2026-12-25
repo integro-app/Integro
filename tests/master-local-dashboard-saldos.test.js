@@ -11,7 +11,7 @@ const today=metrics.hojeSP(), yesterday=metrics.hojeSP(Date.now()-86400000);
 const money=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 
 function painel({vendas, clientes=[], caixas, perfil="master_local", dia=today}){
-  const elements=Object.fromEntries(["dashboardDataInicio","dashboardDataFim","kpiCarteira","kpiCaixaAtual","kpiCaixaAtualSub"]
+  const elements=Object.fromEntries(["dashboardDataInicio","dashboardDataFim","kpiCarteira","kpiCaixaAtual","kpiCaixaAtualSub","kpiCaixasAntigosAviso"]
     .map(id=>[id,{value:dia,dataset:{},style:{}}]));
   const window={usuarioLogado:{tipoUsuario:perfil,clientePlataformaId:"a",authUid:"uid-a"},State:{
     getVendas:()=>vendas,getClientes:()=>clientes,getCaixas:()=>caixas
@@ -62,4 +62,42 @@ test("saldo zero confirmado não restaura carteira antiga nem saldo legado",()=>
   const data=painel({vendas,clientes,caixas});
   assert.equal(data.kpiCarteira.textContent,money(0));
   assert.equal(data.kpiCaixaAtual.textContent,money(0));
+});
+
+
+test("caixas abertos antigos ficam no aviso, nunca no saldo do dia",()=>{
+ const caixas=[
+   {id:"a-hoje",clientePlataformaId:"a",vendedorId:"v1",status:"ABERTO",dataOperacional:today,saldoAtualCentavos:43000},
+   {id:"a-ontem",clientePlataformaId:"a",vendedorId:"v2",status:"ABERTO",dataOperacional:yesterday,saldoAtualCentavos:30000},
+   {id:"a-reaberto",clientePlataformaId:"a",vendedorId:"v3",status:"REABERTO",ativo:true,fechadoEm:yesterday,dataOperacional:yesterday,saldoAtualCentavos:25000},
+   {id:"a-fechado",clientePlataformaId:"a",status:"FECHADO",dataOperacional:yesterday,saldoAtualCentavos:99900},
+   {id:"a-inativo",clientePlataformaId:"a",status:"ABERTO",ativo:false,dataOperacional:yesterday,saldoAtualCentavos:99900},
+   {id:"b-ontem",clientePlataformaId:"b",status:"ABERTO",dataOperacional:yesterday,saldoAtualCentavos:99900}
+ ];
+ const data=painel({vendas:[],caixas});
+ assert.equal(data.kpiCaixaAtual.textContent,money(430));
+ assert.equal(data.kpiCaixasAntigosAviso.hidden,false);
+ assert.match(data.kpiCaixasAntigosAviso.textContent,/2 caixas de dias anteriores/);
+ const semPendencias=painel({vendas:[],caixas:[caixas[0],caixas[3],caixas[5]]});
+ assert.equal(semPendencias.kpiCaixasAntigosAviso.hidden,true);
+});
+test("pendência é tenant-scoped, deduplicada e REABERTO prevalece sobre fechadoEm",()=>{
+ const rows=[
+  {id:"reaberto",clientePlataformaId:"a",status:"REABERTO",dataOperacional:yesterday,fechadoEm:yesterday,ativo:true},
+  {id:"reaberto",clientePlataformaId:"a",status:"REABERTO",dataOperacional:yesterday,fechadoEm:yesterday,ativo:true},
+  {id:"antigo-fechado",clientePlataformaId:"a",status:"ABERTO",dataOperacional:yesterday},
+  {id:"antigo-fechado",clientePlataformaId:"a",status:"FECHADO",dataOperacional:yesterday},
+  {id:"hoje",clientePlataformaId:"a",status:"ABERTO",dataOperacional:today},
+  {id:"outro-tenant",clientePlataformaId:"b",status:"ABERTO",dataOperacional:yesterday},
+  {id:"sem-tenant",status:"ABERTO",dataOperacional:yesterday}
+ ];
+ assert.deepEqual(metrics.caixasAbertosAnteriores({tenantId:"a",caixas:rows,hoje:today}).map(c=>c.id),["reaberto"]);
+ assert.equal(metrics.caixaAbertoOperacional(rows[0]),true);
+});
+test("aviso direciona aos caixas sem executar fechamento nem movimentar saldo",()=>{
+ assert.match(source,/Nenhum saldo desses caixas foi incluído no total de hoje/);
+ assert.match(source,/nav\?\.permitido\?\.\(currentUser\(\),nav\?\.itemPorId\?\.\("caixas"\)\)===true/);
+ assert.match(source,/dashboardVerCaixasPendentes/);
+ assert.match(source,/nav\?\.abrirPorId\?\.\("caixas"\)/);
+ assert.match(source,/where\("clientePlataformaId","==",principal\)\.where\("status","==",st\)/);
 });
