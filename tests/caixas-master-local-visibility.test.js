@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "master-local.html"), "utf8");
-const rotulosSituacaoCaixa={ABERTO:"Aberto",FECHADO:"Fechado",CONFERENCIA:"Em conferência"};
+const rotulosSituacaoCaixa={ABERTO:"Aberto",PARCIAL:"Parcial",FECHADO:"Fechado",CONFERENCIA:"Em conferência"};
 
 function trechoEntre(inicio, fim) {
   const start = html.indexOf(inicio);
@@ -400,7 +400,7 @@ test("M12: supervisão não inventa R$ 0,00 quando saldo do caixa falta na fonte
 test("M12: total e linhas de supervisão propagam saldo desconhecido sem convertê-lo em zero", () => {
   const source = fs.readFileSync(path.join(root, "js/modules/caixas-supervisao.js"), "utf8");
   assert.match(source, /abertosNaTela\.length!==modelosAbertos\.length/);
-  assert.match(source, /cash\(models\.some\(m=>m\[k\]==null\)\?null:models\.reduce/);
+  assert.match(source, /cash\(itens\.some\(m=>m\[k\]==null\)\?null:itens\.reduce/);
   assert.match(source, /const cash = v => v == null \? 'Não registrado'/);
 });
 
@@ -880,8 +880,10 @@ test("Equipe com caixa ABERTO inativo ou divergente não aparece falsamente ence
   const classificar=vm.runInNewContext(codigo+"estadoCaixasDoDia",{upper:v=>String(v??"").toUpperCase()});
   assert.equal(classificar([{status:"ABERTO",ativo:false}]),"CONFERENCIA");
   assert.equal(classificar([{status:"FECHADO"},{status:"DIVERGENTE"}]),"CONFERENCIA");
-  assert.equal(classificar([{status:"FECHADO"},{status:"REABERTO",dataOperacional:"2026-10-31"}]),"ABERTO");
+  assert.equal(classificar([{status:"FECHADO"},{status:"REABERTO",dataOperacional:"2026-10-31"}]),"PARCIAL");
   assert.equal(classificar([{status:"FECHADA"}]),"FECHADO");
+  assert.equal(classificar([{status:"FECHADO"},{status:"FECHADO",ativo:false}]),"FECHADO");
+  assert.equal(classificar([{status:"ABERTO",ativo:true}]),"ABERTO");
   assert.equal(classificar([]),"");
   assert.ok(source.includes("estadoCaixasDoDia(boxes)"));
 });
@@ -951,6 +953,16 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
       collected:0,income:0,withdrawals:0,clients:2,visited:2}]
   };
   const cards=renderCards([entry],()=>true);
+  const misto=renderCards([{...entry,status:"PARCIAL",models:[
+    {...caixa,box:{...box,vendedorNome:"VENDEDOR"},current:40000},
+    {...caixa,box:{...box2,status:"FECHADO",vendedorNome:"Gustavo"},current:25000,final:25000}
+  ]}],()=>true);
+  assert.match(misto,/aria-label="Parcial"/);
+  assert.match(misto,/Aberto \(1\): VENDEDOR · Fechado \(1\): Gustavo/);
+  assert.match(misto,/Caixa Atual<\/small>\s*<strong>T40000<\/strong>/);
+  assert.doesNotMatch(misto,/Caixa Atual<\/small>\s*<strong>T65000/);
+  assert.match(misto,/Gustavo<\/strong><small>Caixa fechado/);
+
   assert.match(cards,/Caixa Atual/);
   assert.match(cards,/Vendas/);
   assert.match(cards,/Gastos/);

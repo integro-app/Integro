@@ -1,5 +1,9 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 25/12/2026 — M12: situação parcial de equipe (em homologação)
+- Diagnóstico somente leitura: dois caixas distintos na mesma equipe/data, um fechado e outro aberto. O agregado anterior mostrava apenas Aberto. Agora mostra Parcial, identifica os responsáveis e mantém ações restritas aos caixas abertos. O saldo atual em jornada parcial exclui saldos de caixas fechados; valores históricos e demais indicadores preservados. Nenhum documento real alterado.
+- Publicação e aceite pendentes.
+
 ### 25/12/2026 — DS-01.1: paleta semântica financeira (candidato para publicação)
 - Decisão do proprietário: cada grupo monetário deve manter sua própria cor em todos os cards e minicards. Proposta inicial de cores saturadas rejeitada pelo proprietário. Revisão premium: Carteira ouro fosco #B2873E, Caixa azul ardósia #5275A5, Vendas lavanda #8270B6, Gastos rosa queimado #B96872, Retiros ameixa #A06A8F, Recebido/Recolhido verde sálvia #4D9472, Ingressos petróleo suave #508D91, Inadimplência cobre #B97841. Card principal com gradiente branco-matizado, faixa e ícone tonal, valores marinho; minicard suave na mesma família.
 - CSS e marcação visual compartilhados nos oito painéis, com identificadores explícitos no dashboard Master Local, classes estáveis de caixas e movimentações e lista exata de rótulos dos componentes de indicadores. Cards adicionados/reutilizados são marcados localmente, sem consulta de dados, sem tocar status do cliente/caixa, badges, filtros, permissões, saldos, cálculos ou eventos. Login preservado.

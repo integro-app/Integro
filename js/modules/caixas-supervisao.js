@@ -31,10 +31,11 @@
   const cash = v => v == null ? 'Não registrado' : (v/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const openBox = v => ['ABERTO','REABERTO'].includes(upper(v.status)) && v.ativo !== false;
   const caixaFechado = caixa => ['FECHADO','FECHADA'].includes(upper(caixa.status));
-  const rotulosSituacaoCaixa = {ABERTO:'Aberto',FECHADO:'Fechado',CONFERENCIA:'Em conferência'};
+  const rotulosSituacaoCaixa = {ABERTO:'Aberto',PARCIAL:'Parcial',FECHADO:'Fechado',CONFERENCIA:'Em conferência'};
   function estadoCaixasDoDia(caixas){
     if(!caixas.length)return '';
     if(caixas.some(caixa=>!openBox(caixa)&&!caixaFechado(caixa)))return 'CONFERENCIA';
+    if(caixas.some(openBox)&&caixas.some(caixaFechado))return 'PARCIAL';
     return caixas.some(openBox)?'ABERTO':'FECHADO';
   }
   function day(value) {
@@ -338,7 +339,7 @@
   }
   function cachedData() { return {sales:global.CX?.vendas || S()?.getVendas?.() || [],payments:global.CX?.pagamentos || S()?.getPagamentos?.() || [],moves:global.CX?.solicitacoes || S()?.getSolicitacoes?.() || []}; }
   function card() { return global.document.getElementById('caixas')?.querySelector('.section-card'); }
-  const badge = estado => `<span class="cx-state ${estado==='ABERTO'?'open':estado==='CONFERENCIA'?'divergent':'closed'}">${rotulosSituacaoCaixa[estado]}</span>`;
+  const badge = estado => `<span class="cx-state ${estado==='ABERTO'?'open':['CONFERENCIA','PARCIAL'].includes(estado)?'divergent':'closed'}">${rotulosSituacaoCaixa[estado]}</span>`;
   // Status do documento e autorização de login são verificações diferentes.
   // Avisar o gestor quando o caixa parece aberto, mas o UID cadastrado não
   // corresponde ao vendedor ou a flag de atividade está desligada.
@@ -740,6 +741,13 @@
       const dataJornada=latest?dateBR(boxDay(latest)):'—';
       const validado=estrutura.caixasChecked&&models.every(conferido);
       const jornadaFechada=status==='FECHADO';
+      const nomeResponsavel=box=>text(box.vendedorNome||row.vendedores.find(v=>id(v)===text(box.vendedorId))?.nome||'Vendedor');
+      const listaSituacao=(label,caixas)=>caixas.length?label+' ('+caixas.length+'): '+caixas.slice(0,2).map(nomeResponsavel).join(', ')+(caixas.length>2?' +'+(caixas.length-2):''):'';
+      const situacoes=estrutura.caixasChecked&&['PARCIAL','CONFERENCIA'].includes(status)?[
+        listaSituacao('Aberto',models.map(m=>m.box).filter(openBox)),
+        listaSituacao('Fechado',models.map(m=>m.box).filter(b=>['FECHADO','FECHADA'].includes(upper(b.status)))),
+        listaSituacao('Conferir',models.map(m=>m.box).filter(b=>!openBox(b)&&!['FECHADO','FECHADA'].includes(upper(b.status))))
+      ].filter(Boolean):[];
       const totalCaixas=estrutura.caixasChecked?history.filter(box=>
         text(box.equipeId)===text(row.id)&&estrutura.caixasIds.has(id(box))).length:'—';
       const ultimaSincronizacao=dateTime(estrutura.caixasSincronizadosEm);
@@ -747,14 +755,15 @@
         if (!validado) return '<strong class="cx-metric-state">Conferindo…</strong>';
         if (!models.length) return '<strong>—</strong>';
         const campoFechamento=camposFechamento[key];
-        if (models.some(m=>m[key]==null||
+        const itens=key==='current'&&status==='PARCIAL'?models.filter(m=>openBox(m.box)):models;
+        if (itens.some(m=>m[key]==null||
           (!openBox(m.box)&&campoFechamento&&m.fechamento?.[campoFechamento]==null))) {
           return '<strong class="cx-metric-state">Não registrado</strong>';
         }
-        return `<strong>${cash(models.reduce((n,m)=>n+num(m[key]),0))}</strong>`;
+        return `<strong>${cash(itens.reduce((n,m)=>n+num(m[key]),0))}</strong>`;
       }
       const rotulo=rotulosSituacaoCaixa[status];
-      const classeStatus=status==='CONFERENCIA'?'is-warning':status==='ABERTO'?'is-open':status==='FECHADO'?'is-closed':'';
+      const classeStatus=['CONFERENCIA','PARCIAL'].includes(status)?'is-warning':status==='ABERTO'?'is-open':status==='FECHADO'?'is-closed':'';
       const podeSelecionar=row.ativa&&estrutura.caixasChecked&&!ui.actionBusy&&
         (podeGerir('abrir')||podeGerir('fechar'));
       const membros=models.length?`
@@ -763,12 +772,11 @@
           <summary>Caixas dos vendedores <span class="material-symbols-rounded">expand_more</span></summary>
           <div class="cx-team-day-sellers">
             ${models.map(m=>{
-              const box=m.box,responsavel=text(box.vendedorNome||
-                row.vendedores.find(v=>id(v)===text(box.vendedorId))?.nome||'Vendedor');
+              const box=m.box,responsavel=nomeResponsavel(box);
               return `<div class="cx-team-seller">
                 <span class="material-symbols-rounded cx-team-seller-icon" aria-hidden="true">person</span>
                 <button type="button" data-cx-open-box="${esc(id(box))}" data-cx-team="${esc(row.id)}">
-                  <strong>${esc(responsavel)}</strong><small>${openBox(box)?'Caixa aberto':'Histórico do caixa'}</small>
+                  <strong>${esc(responsavel)}</strong><small>${openBox(box)?'Caixa aberto':['FECHADO','FECHADA'].includes(upper(box.status))?'Caixa fechado':'Caixa em conferência'}</small>
                 </button>
                 <span class="cx-team-seller-value">${estrutura.caixasChecked&&conferido(m)?cash(m.current):'Conferindo…'}</span>
                 <label class="cx-box-check" title="Selecionar caixa">
@@ -839,6 +847,7 @@
             </div>
           </details>
         </div>
+        ${situacoes.length?`<p class="cx-team-alert" role="status" data-cx-situacao-vendedores>${esc(situacoes.join(' · '))}</p>`:''}
         <div class="cx-approved-metrics" aria-label="Indicadores financeiros de ${esc(row.nome)}">
           <div class="cx-approved-balances">
             <div class="cx-approved-metric cx-approved-current cx-approved-balance">
@@ -935,7 +944,7 @@
           ...avisosDuplicidadePorVendedor(row,history)])]};
     });
     const searchedEntries=allEntries.filter(v=>(!ui.team||text(v.row.id)===ui.team)&&matchesSearch(v.row));
-    const entries=searchedEntries.filter(v=>!ui.status||v.status===ui.status)
+    const entries=searchedEntries.filter(v=>!ui.status||v.status===ui.status||(ui.status==='ABERTO'&&v.status==='PARCIAL'))
       .sort((a,b)=>{
         const cmp=a.row.nome.localeCompare(b.row.nome,'pt-BR',{sensitivity:'base'});
         if(ui.order==='name-desc')return -cmp;
@@ -982,6 +991,10 @@
       const caixa=m.box,registro=overview.get(id(caixa));
       const fingerprint=JSON.stringify([caixa.status,caixa.atualizadoEm,caixa.saldoAtualCentavos]);
       return verifiedBoxes.has(id(caixa))&&!!registro?.data&&!registro.error&&registro.fingerprint===fingerprint;
+    };
+    const valorLinha=(models,k,status)=>{
+      const itens=k==='current'&&status==='PARCIAL'?models.filter(m=>openBox(m.box)):models;
+      return cash(itens.some(m=>m[k]==null)?null:itens.reduce((n,m)=>n+num(m[k]),0));
     };
     const totaisConferidos=modelosNaTela.every(overviewConferido);
     const semResumoHistorico=entries.some(v=>v.semResumoHistorico);
@@ -1056,7 +1069,7 @@
         <p>${estrutura.error?esc(estrutura.error):'Revise os filtros ou consulte todas as equipes da empresa.'}</p>
         ${estrutura.loaded&&ui.equipesFiltro!=='todas'?
           '<button type="button" data-cx-open-filters>Abrir filtros</button>':''}
-      </section>`}</div><div class="cx-table-scroll cx-overview-scroll"><table class="integro-caixas-overview"><thead><tr><th></th><th>Equipe e vendedores</th><th>Estado</th><th>Caixa / data</th><th>Caixa inicial</th><th>Caixa atual</th><th>Carteira final</th><th>Progresso</th><th>Última atualização</th></tr></thead><tbody>${entries.map(({row,latest,history,models,avisos,status})=>`<tr data-cx-row="${esc(row.id)}" tabindex="0" aria-label="Consultar caixas da equipe ${esc(row.nome)}"><td><input type="checkbox" data-caixas-equipe="${esc(row.id)}" aria-label="Selecionar ${esc(row.nome)}" ${selected.has(text(row.id))?'checked':''} ${!row.ativa||!estrutura.caixasChecked?'disabled':''}></td><td><button class="cx-team-link" data-cx-open="${esc(row.id)}">${esc(row.nome)}</button><small class="cx-team-count">${row.vendedores.length?row.vendedores.length+' vendedor(es) vinculado(s)':'Sem vendedor vinculado — confira o cadastro da equipe'}</small><div class="cx-sellers">${row.vendedores.slice(0,4).map(v=>{const idsVendedor=new Set([id(v),v.authUid,v.uid].filter(Boolean).map(text));const pertence=b=>[...identities(b)].some(ref=>idsVendedor.has(ref));const aberto=estrutura.caixasChecked&&history.some(b=>openBox(b)&&pertence(b));const existente=estrutura.caixasChecked&&history.some(pertence);return `<span class="cx-seller-chip ${aberto?'is-open':existente?'is-closed':'is-pending'}"><b>${esc(v.nome||v.nomeCompleto||v.email||'Vendedor')}</b><small>${!estrutura.caixasChecked?'Conferindo…':aberto?'Aberto':existente?'Sem caixa aberto':'Sem caixa registrado'}</small></span>`;}).join('')}${row.vendedores.length>4?`<span class="cx-seller-more">+${row.vendedores.length-4} vendedor(es)</span>`:''}</div></td><td>${status?badge(status):latest?'Situação a confirmar':'—'}${models.length>1?`<small>${models.filter(m=>openBox(m.box)).length} aberto(s) · ${models.filter(m=>caixaFechado(m.box)).length} fechado(s) nesta equipe (não por vendedor)</small>`:''}${avisos.length?`<small role="status" style="display:block;color:#b45309">${esc(avisos.join(' · '))}</small>`:''}</td><td data-label="Caixa / data">${latest?`<strong>${dateBR(boxDay(latest))}</strong><small>${esc(latest.numeroCaixa || latest.codigo || 'Caixa do dia')}${models.length>1?` · ${models.length} vendedores`:''}</small>`:'—'}</td>${['initial','current','wallet'].map(k=>`<td data-label="${({initial:'Caixa inicial',current:'Caixa atual',wallet:'Carteira final'})[k]}">${!models.length?'—':models.some(m=>!overviewConferido(m))?'Conferindo…':cash(models.some(m=>m[k]==null)?null:models.reduce((n,m)=>n+num(m[k]),0))}</td>`).join('')}<td data-label="Progresso">${models.every(m=>m.progress!=null)?`<div class="cx-progress"><progress max="100" value="${Math.round(models.reduce((n,m)=>n+num(m.progress),0)/(models.length||1))}" aria-label="Progresso das cobranças"></progress><span>${Math.round(models.reduce((n,m)=>n+num(m.progress),0)/(models.length||1))}%</span></div>`:models.length?`<span class="cx-progress-empty">${models.some(m=>overview.get(id(m.box))?.error)?'Consulta indisponível':models.some(m=>!overview.has(id(m.box)))?'Consultando…':'Não registrado'}</span>`:'—'}</td><td data-label="Última atualização">${latest?dateTime(latest.atualizadoEm||latest.fechadoEm||latest.abertoEm):'—'}</td></tr>`).join('')||`<tr><td colspan="9">${estrutura.loading?'Carregando equipes da empresa…':estrutura.error?'Falha ao carregar equipes: '+esc(estrutura.error):!estrutura.loaded?'Aguardando consulta das equipes…':all.length?'Nenhuma equipe encontrada para os filtros selecionados.':'Nenhuma equipe ativa disponível para este acesso. Confira as equipes cadastradas e suas permissões.'}</td></tr>`}</tbody></table></div></div>`;
+      </section>`}</div><div class="cx-table-scroll cx-overview-scroll"><table class="integro-caixas-overview"><thead><tr><th></th><th>Equipe e vendedores</th><th>Estado</th><th>Caixa / data</th><th>Caixa inicial</th><th>Caixa atual</th><th>Carteira final</th><th>Progresso</th><th>Última atualização</th></tr></thead><tbody>${entries.map(({row,latest,history,models,avisos,status})=>`<tr data-cx-row="${esc(row.id)}" tabindex="0" aria-label="Consultar caixas da equipe ${esc(row.nome)}"><td><input type="checkbox" data-caixas-equipe="${esc(row.id)}" aria-label="Selecionar ${esc(row.nome)}" ${selected.has(text(row.id))?'checked':''} ${!row.ativa||!estrutura.caixasChecked?'disabled':''}></td><td><button class="cx-team-link" data-cx-open="${esc(row.id)}">${esc(row.nome)}</button><small class="cx-team-count">${row.vendedores.length?row.vendedores.length+' vendedor(es) vinculado(s)':'Sem vendedor vinculado — confira o cadastro da equipe'}</small><div class="cx-sellers">${row.vendedores.slice(0,4).map(v=>{const idsVendedor=new Set([id(v),v.authUid,v.uid].filter(Boolean).map(text));const pertence=b=>[...identities(b)].some(ref=>idsVendedor.has(ref));const aberto=estrutura.caixasChecked&&history.some(b=>openBox(b)&&pertence(b));const existente=estrutura.caixasChecked&&history.some(pertence);return `<span class="cx-seller-chip ${aberto?'is-open':existente?'is-closed':'is-pending'}"><b>${esc(v.nome||v.nomeCompleto||v.email||'Vendedor')}</b><small>${!estrutura.caixasChecked?'Conferindo…':aberto?'Aberto':existente?'Sem caixa aberto':'Sem caixa registrado'}</small></span>`;}).join('')}${row.vendedores.length>4?`<span class="cx-seller-more">+${row.vendedores.length-4} vendedor(es)</span>`:''}</div></td><td>${status?badge(status):latest?'Situação a confirmar':'—'}${models.length>1?`<small>${models.filter(m=>openBox(m.box)).length} aberto(s) · ${models.filter(m=>caixaFechado(m.box)).length} fechado(s) nesta equipe (não por vendedor)</small>`:''}${avisos.length?`<small role="status" style="display:block;color:#b45309">${esc(avisos.join(' · '))}</small>`:''}</td><td data-label="Caixa / data">${latest?`<strong>${dateBR(boxDay(latest))}</strong><small>${esc(latest.numeroCaixa || latest.codigo || 'Caixa do dia')}${models.length>1?` · ${models.length} vendedores`:''}</small>`:'—'}</td>${['initial','current','wallet'].map(k=>`<td data-label="${({initial:'Caixa inicial',current:'Caixa atual',wallet:'Carteira final'})[k]}">${!models.length?'—':models.some(m=>!overviewConferido(m))?'Conferindo…':valorLinha(models,k,status)}</td>`).join('')}<td data-label="Progresso">${models.every(m=>m.progress!=null)?`<div class="cx-progress"><progress max="100" value="${Math.round(models.reduce((n,m)=>n+num(m.progress),0)/(models.length||1))}" aria-label="Progresso das cobranças"></progress><span>${Math.round(models.reduce((n,m)=>n+num(m.progress),0)/(models.length||1))}%</span></div>`:models.length?`<span class="cx-progress-empty">${models.some(m=>overview.get(id(m.box))?.error)?'Consulta indisponível':models.some(m=>!overview.has(id(m.box)))?'Consultando…':'Não registrado'}</span>`:'—'}</td><td data-label="Última atualização">${latest?dateTime(latest.atualizadoEm||latest.fechadoEm||latest.abertoEm):'—'}</td></tr>`).join('')||`<tr><td colspan="9">${estrutura.loading?'Carregando equipes da empresa…':estrutura.error?'Falha ao carregar equipes: '+esc(estrutura.error):!estrutura.loaded?'Aguardando consulta das equipes…':all.length?'Nenhuma equipe encontrada para os filtros selecionados.':'Nenhuma equipe ativa disponível para este acesso. Confira as equipes cadastradas e suas permissões.'}</td></tr>`}</tbody></table></div></div>`;
     host.querySelector('[data-cx-filters]').ontoggle=e=>{if(e.currentTarget.isConnected)ui.filtersOpen=e.currentTarget.open;};
     host.querySelector('[data-cx-clear]').onclick=()=>{
       ui.equipesFiltro='ativas';ui.team='';ui.status='';ui.search='';ui.order='name';
@@ -1727,10 +1740,13 @@
     const falhasConferencia=items.filter(item=>!!overview.get(id(item.box))?.error);
     const confirmado=estrutura.caixasChecked&&items.every(item=>item.verified);
     const registrosConferidos=confirmado&&items.every(item=>item.comRegistros);
-    const soma=key=>!items.length?'—':falhasConferencia.length||estrutura.caixasError?'Não confirmado':
-      !registrosConferidos?'Conferindo…':
-      items.some(item=>item.m[key]==null)?'Não registrado':
-      cash(items.reduce((sum,item)=>sum+num(item.m[key]),0));
+    const soma=key=>{
+      const itens=key==='current'&&boxes.some(openBox)?items.filter(item=>openBox(item.box)):items;
+      return !itens.length?'—':falhasConferencia.length||estrutura.caixasError?'Não confirmado':
+        !registrosConferidos?'Conferindo…':
+        itens.some(item=>item.m[key]==null)?'Não registrado':
+        cash(itens.reduce((sum,item)=>sum+num(item.m[key]),0));
+    };
     const aberto=boxes.some(openBox);
     const diaAtual=diaSaoPaulo.format(new Date());
     const estado=registrosConferidos?estadoClientesJornada(items,selectedDay,diaAtual,host):null;
@@ -1738,7 +1754,7 @@
     const podeFechar=aberto&&podeGerir('fechar');
     const situacaoJornada=estrutura.caixasChecked&&boxes.every(b=>verifiedBoxes.has(id(b)))?estadoCaixasDoDia(boxes):'';
     const rotuloSituacao=rotulosSituacaoCaixa[situacaoJornada];
-    const corSituacao=situacaoJornada==='ABERTO'?'is-open':situacaoJornada==='CONFERENCIA'?'is-warning':'is-closed';
+    const corSituacao=situacaoJornada==='ABERTO'?'is-open':['CONFERENCIA','PARCIAL'].includes(situacaoJornada)?'is-warning':'is-closed';
     const encerrada=situacaoJornada==='FECHADO';
     const desempenho=items.map(({box,m})=>openBox(box)?estado?.rotas.get(id(box))||{}:m);
     const resumoCobrancas=registrosConferidos&&desempenho.length>0&&desempenho.every(m=>
@@ -1812,6 +1828,7 @@
       </div>
       ${items.length?`<div class="cx-journey-sellers"><span>Caixas da data</span>${items.map(({box,verified})=>`<button type="button" class="ghost-btn" data-cx-journey-seller="${esc(id(box))}" ${verified?'':'disabled'}>
         <span class="material-symbols-rounded" aria-hidden="true">person</span>${esc(box.vendedorNome||box.vendedorId||'Vendedor')}
+        <small>${verified?rotulosSituacaoCaixa[estadoCaixasDoDia([box])]:'Conferindo…'}</small>
         <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></button>`).join('')}</div>`:''}
       <div class="cx-team-detail-metrics cx-team-primary-metrics">
         <article class="cx-journey-balance">
