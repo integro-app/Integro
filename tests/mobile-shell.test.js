@@ -177,3 +177,16 @@ test("menu lateral mantém acessibilidade e seus gatilhos sem duplicar instalaç
     assert.match(read(file), /js\/integro-mobile-navigation\.js\?v=20260818-v272-perf1&build=[^"]+&scroll=20261107-directional1/, file);
   }
 });
+
+test("menu mobile: alvo de toque amplo, desenho delicado e título central sem mudar visibilidade", () => {
+  const css = read("css/integro-ds01.css");
+  const refinamento = css.slice(css.indexOf("/* DS-01.4 — acionador móvel discreto"));
+  assert.match(refinamento, /@media\(max-width:760px\)/);
+  assert.match(refinamento, /width:44px!important;height:44px!important/);
+  assert.match(refinamento, /width:32px;height:32px/);
+  assert.match(refinamento, /width:18px;height:2px/);
+  assert.match(refinamento, /text-align:center!important/);
+  assert.doesNotMatch(refinamento, /visibility:\s*hidden|display:\s*none|pointer-events:\s*auto/);
+  for (const [file] of [...pages,["usuario-integro.html","usuario-integro"]])
+    assert.match(read(file), /integro-ds01\.css\?v=20261225-ds01-v1&menu=20261225/);
+});

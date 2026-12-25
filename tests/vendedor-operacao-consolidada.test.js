@@ -264,3 +264,34 @@ test("carteira transferida mantém os contratos anteriores distintos para a baix
   assert.equal(recebida.find(x=>x.vendaId==="antiga").pagoHoje,true);
   assert.equal(recebida.find(x=>x.vendaId==="recente").pagoHoje,false);
 });
+
+test("quitação e renovação no mesmo dia preservam dois contratos e pagamento separado",()=>{
+  const cli={id:"cli-1",nome:"Cliente Teste",vendedorId:"vend-1",clientePlataformaId:"tenant-1",
+    saldoDevedor:115,vendaAtivaId:"renovada",ultimaVendaId:"renovada",statusCliente:"ATIVO"};
+  const comum={clienteId:cli.id,vendedorId:"vend-1",clientePlataformaId:"tenant-1"};
+  // O backend grava criadoEm como Timestamp, sem criadoEmMs. A consulta pode
+  // apresentar o contrato original primeiro e não determina qual ficou ativo.
+  const antiga={...comum,id:"primeira",tipoVenda:"NOVA",statusVenda:"QUITADO",saldoDevedorCentavos:0,
+    valorParcelaCentavos:2800,quantidadeParcelas:10,criadoEmTexto:"2026-08-03T14:00:00Z"};
+  const renovada={...comum,id:"renovada",tipoVenda:"RENOVACAO",statusVenda:"ATIVA",saldoDevedorCentavos:11500,
+    valorParcelaCentavos:2300,quantidadeParcelas:5,criadoEmTexto:"2026-08-03T17:00:00Z"};
+  const dados=base({clientes:[cli],vendas:[antiga,renovada],caixaId:"caixa-atual",
+    parcelas:[{...comum,id:"parcela-antiga",vendaId:antiga.id,dataVencimento:"2026-08-03",valorCentavos:2800,
+      valorPagoCentavos:2800,status:"PAGA"},
+      {...comum,id:"parcela-nova",vendaId:renovada.id,dataVencimento:"2026-08-04",valorCentavos:2300,status:"PENDENTE"}],
+    pagamentosHoje:[{...comum,vendaId:antiga.id,parcelaId:"parcela-antiga",caixaId:"caixa-atual",
+      valorCentavos:28000,status:"CONFIRMADO",dataOperacional:"2026-08-03"}]});
+  const lista=operacao.montarCarteira(dados);
+  assert.equal(lista.length,2);
+  const novo=lista.find(v=>v.vendaId==="renovada"), anterior=lista.find(v=>v.vendaId==="primeira");
+  assert.ok(novo.renovacaoNoDia && !novo.quitacaoAnterior && !novo.pagoHoje);
+  assert.equal(novo.saldoDevedor,115);
+  assert.equal(novo.valorPagoHoje,0);
+  assert.equal(novo.parcelas[0].id,"parcela-nova");
+  assert.ok(anterior.renovacaoNoDia && anterior.quitacaoAnterior && anterior.pagoHoje);
+  assert.equal(anterior.saldoDevedor,0);
+  assert.equal(anterior.valorPagoHoje,280);
+  assert.equal(anterior.parcelas[0].id,"parcela-antiga");
+  assert.deepEqual(operacao.montarCarteira({...dados,vendas:[renovada,antiga]}).map(x=>x.vendaId).sort(),["primeira","renovada"]);
+  assert.deepEqual(operacao.montarCarteira({...dados,pagamentosHoje:[]}).map(x=>x.vendaId),["renovada"]);
+});

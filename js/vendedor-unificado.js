@@ -341,8 +341,9 @@
 
   async function refreshOperacaoVendedorParcial({ render = "cobrancas", clientes = true, atualizarHistorico = false } = {}) {
     if (refreshOperacaoPromessa) {
-      if (!atualizarHistorico) return refreshOperacaoPromessa;
-      // Uma atualização iniciada antes da gravação não confirma a visita nova.
+      if (!atualizarHistorico && render !== "vendas") return refreshOperacaoPromessa;
+      // Uma leitura iniciada antes da gravação não confirma a nova visita
+      // nem o contrato/parcelas recém-criados por nova venda ou renovação.
       try { await refreshOperacaoPromessa; } catch (_) {}
       return refreshOperacaoVendedorParcial({ render, clientes, atualizarHistorico });
     }
@@ -457,7 +458,16 @@
   }
 
   function clienteTemHistoricoVenda(cliente = {}) {
-    return Boolean(cliente.vendaAtivaId || cliente.ultimaVendaId || cliente.possuiVendaAtiva === true || cliente.possuiHistoricoVenda === true || numero(cliente.totalVendas || cliente.vendasRealizadas) > 0 || (Array.isArray(cliente.vendasIds) && cliente.vendasIds.length) || (Array.isArray(cliente.historicoVendas) && cliente.historicoVendas.length));
+    if (cliente.vendaAtivaId || cliente.ultimaVendaId || cliente.possuiVendaAtiva === true || cliente.possuiHistoricoVenda === true || numero(cliente.totalVendas || cliente.vendasRealizadas) > 0 || (Array.isArray(cliente.vendasIds) && cliente.vendasIds.length) || (Array.isArray(cliente.historicoVendas) && cliente.historicoVendas.length)) return true;
+    // Carteiras legadas/recém-atualizadas podem não trazer os metadados do
+    // contrato anterior. Só usar histórico real vinculado por ID e tenant.
+    const tenant = texto(State.getTenantId?.());
+    const ids = new Set([cliente.id, cliente.clienteId, cliente.clienteOperacionalId, cliente.clienteLegadoId].map(texto).filter(Boolean));
+    if (!tenant || !ids.size || texto(cliente.clientePlataformaId || cliente.tenantId || cliente.empresaId) !== tenant) return false;
+    return (State.getVendas?.() || []).some(venda =>
+      texto(venda.clientePlataformaId || venda.tenantId || venda.empresaId) === tenant &&
+      [venda.clienteId, venda.clienteOperacionalId, venda.clienteLegadoId].map(texto).some(id => ids.has(id)) &&
+      venda.excluido !== true && !["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(texto(venda.statusVenda || venda.status).toUpperCase()));
   }
 
   function clienteCriadoPeloVendedor(cliente = {}) {
@@ -3060,9 +3070,11 @@
     });
     if (!vendaOperacaoPendente || vendaOperacaoPendente.assinatura !== assinatura) {
       const idSeguro = window.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2,12));
-      vendaOperacaoPendente = {assinatura, id:"venda_" + idSeguro};
+      vendaOperacaoPendente = {assinatura, id:"venda_" + idSeguro,
+        tipoVenda: clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA"};
     }
     const operacaoId = vendaOperacaoPendente.id;
+    const tipoVenda = vendaOperacaoPendente.tipoVenda;
     try {
       const resultadoVenda = await executarOperacaoAssincrona({
         id: operacaoId,
@@ -3070,7 +3082,16 @@
         aliases: ["cliente:" + texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId)],
         botao,
         textoProcessando: "Registrando venda",
-        executar: () => window.IntegroVenda.registrarVendaTransacional({ usuario: usuarioAtual || State.getUsuario?.(), clientePlataformaId: State.getTenantId?.(), caixaId: caixa.id, clienteId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteOperacionalId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteLegadoId: texto(cliente.clienteLegadoId || (cliente.clienteOperacionalId ? cliente.id : '')), clienteNome: texto(cliente.nomeCompleto || cliente.nome || cliente.apelido), operacaoId, valorEmprestado: valor, valorTotalVenda: total, taxaJuros: juros, quantidadeParcelas: parcelas, frequencia, primeiraCobranca, tipoVenda: clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA", origem: "painel_unificado_vendedor" }),
+        executar: async () => {
+          const resposta = await window.IntegroVenda.registrarVendaTransacional({ usuario: usuarioAtual || State.getUsuario?.(), clientePlataformaId: State.getTenantId?.(), caixaId: caixa.id, clienteId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteOperacionalId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteLegadoId: texto(cliente.clienteLegadoId || (cliente.clienteOperacionalId ? cliente.id : '')), clienteNome: texto(cliente.nomeCompleto || cliente.nome || cliente.apelido), operacaoId, valorEmprestado: valor, valorTotalVenda: total, taxaJuros: juros, quantidadeParcelas: parcelas, frequencia, primeiraCobranca, tipoVenda, origem: "painel_unificado_vendedor" });
+          // Não declarar venda registrada com resposta vazia ou sem ID.
+          // Se a confirmação se perder, a mesma operação e o mesmo tipo
+          // serão reutilizados ao repetir precisamente o mesmo formulário.
+          const pendente = resposta?.pendente === true || resposta?.modo === "ANALISE_SALDO_ATIVO";
+          if (!resposta || resposta.ok === false || (!pendente && !texto(resposta.vendaId || resposta.id)))
+            throw new Error("O servidor não confirmou o registro da venda. Confira a lista antes de tentar novamente com as mesmas condições.");
+          return resposta;
+        },
         renderizar: () => renderVendasDia?.(),
         rollback: () => { renderClientesVendedor?.({ forcar: true }); renderVendasDia?.(); }
       });
@@ -3097,6 +3118,17 @@
       }
       // Força o refresh da carteira sem depender de cache de vendas anterior.
       agendarRefreshOperacaoVendedor({ render: "vendas" });
+      // Uma chave retomada após perda de resposta pode apontar para um
+      // contrato já quitado. Não confundir confirmação idempotente com
+      // criação de outra venda/renovação nem reenviar dinheiro sozinho.
+      if (resultadoVenda.modo === "IDEMPOTENTE") {
+        const anterior = vendaVisivel ? (State.getVendas?.() || []).find(v => texto(v.id || v.vendaId) === vendaConfirmadaId) : null;
+        const quitada = anterior && ["QUITADO", "QUITADA"].includes(texto(anterior.statusVenda || anterior.status).toUpperCase());
+        UIHelpers?.alerta?.(quitada
+          ? "Esta operação já estava registrada e quitada. Nenhuma nova venda foi criada. Para renovar, abra uma nova operação e confira as condições."
+          : "Esta operação já estava registrada. Nenhum novo valor foi lançado; confira a venda na lista.");
+        return;
+      }
       UIHelpers?.alerta?.(vendaVisivel ? "Venda registrada e incluída nas vendas de hoje."
         : "Venda registrada. Atualizando a lista de hoje diretamente do Firebase.");
     } catch (erro) {
