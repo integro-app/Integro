@@ -1,0 +1,44 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const root=path.resolve(__dirname,"..");
+const css=fs.readFileSync(path.join(root,"css/integro-ds01.css"),"utf8");
+const roles=["master-global","master-local","vendedor","supervisor","financeiro","auditor","captador","usuario-integro"];
+test("DS-01 é uma única camada final nos oito painéis, não altera o login aprovado",()=>{
+ for(const role of roles){
+   const html=fs.readFileSync(path.join(root,role+".html"),"utf8");
+   const link="css/integro-ds01.css?v=20261225-ds01-v1";
+   assert.equal(html.split(link).length-1,1,role);
+   assert.ok(html.indexOf(link)>html.indexOf("css/integro-form-focus.css"),role);
+   assert.ok(html.indexOf(link)<html.indexOf("</head>"),role);
+ }
+ assert.doesNotMatch(fs.readFileSync(path.join(root,"index.html"),"utf8"),/integro-ds01\.css/);
+});
+test("tokens da folha DS-01 e estados semânticos têm uma referência única",()=>{
+ for(const hex of ["#071428","#11233d","#ff8a00","#ffb25c","#f4f6fa","#dce4ee","#137a48","#2463a5","#8a6300","#a95300","#b12a40"]){assert.ok(css.includes(hex),hex);}
+ for(const token of ["--ds01-control: 44px","--ds01-radius-field: 10px","--ds01-radius-card: 14px","--ds01-radius-panel: 18px","--ds01-focus"])assert.ok(css.includes(token),token);
+ assert.match(css,/aria-invalid="true"/);
+ assert.match(css,/:user-invalid/);
+ assert.match(css,/:focus-visible/);
+ assert.match(css,/:disabled/);
+ assert.match(css,/font-size:16px!important/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
+test("KPI de recuperação preserva hidden e detalhes; menus e shells não são reimplementados",()=>{
+ assert.match(css,/\.dashboard-kpis-primary > \.kpi-card\[data-dashboard-card\]:not\(#dashboardRecuperacaoCard\)/);
+ assert.match(css,/#dashboardRecuperacaoCard\[data-dashboard-card\]/);
+ assert.doesNotMatch(css,/\bdisplay\s*:\s*none/);
+ assert.doesNotMatch(css,/\bz-index\s*:/);
+ assert.doesNotMatch(css,/#integroSidebarMenu|\.iv-sidebar-children|\.sidebar\.collapsed/);
+ assert.match(css,/\.kpi-progress,\.kpi-breakdown,\.dashboard-recuperacao-atalho/);
+ assert.match(css,/\.btn-cobrar-clean/);
+ assert.doesNotMatch(css,/:is\(\.topbar,\.integro-global-header\)/);
+});
+test("faixa lateral de status continua sob controle da semântica da seção",()=>{
+ assert.match(css,/border-block-color:var\(--ds01-border\);border-inline-end-color:var\(--ds01-border\)/);
+ assert.match(css,/\.unified-approval-card:has\(\.unified-record-meta > \.unified-badge:first-child\.ok\)/);
+ assert.match(css,/\.unified-approval-card:has\(\.unified-record-meta > \.unified-badge:first-child\.aviso\)/);
+ assert.match(css,/\.unified-approval-card:has\(\.unified-record-meta > \.unified-badge:first-child\.erro\)/);
+});

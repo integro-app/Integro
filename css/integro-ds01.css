@@ -1,0 +1,241 @@
+/* ÍNTEGRO · DS-01 v1.0 — atlas visual aprovado em 25/12/2026.
+   Camada transversal de acabamento, carregada por último nos oito painéis.
+   Não altera IDs, eventos, permissões, posição do menu, z-index ou dados.
+   As classes específicas de cobrança, caixas, status e navegação mantêm
+   a geometria funcional e a semântica existentes. */
+html body[data-integro-page]:not([data-integro-page="login"]) {
+  --ds01-navy: #071428;
+  --ds01-navy-soft: #11233d;
+  --ds01-orange: #ff8a00;
+  --ds01-orange-soft: #ffb25c;
+  --ds01-canvas: #f4f6fa;
+  --ds01-border: #dce4ee;
+  --ds01-muted: #64748b;
+  --ds01-white: #fff;
+  --ds01-success: #137a48;
+  --ds01-success-bg: #e8f7ee;
+  --ds01-info: #2463a5;
+  --ds01-info-bg: #e7f1fd;
+  --ds01-warning: #8a6300;
+  --ds01-warning-bg: #fff5cc;
+  --ds01-attention: #a95300;
+  --ds01-attention-bg: #fff0df;
+  --ds01-danger: #b12a40;
+  --ds01-danger-bg: #ffeaed;
+  --ds01-neutral: #607087;
+  --ds01-neutral-bg: #eef1f5;
+  --ds01-gradient: linear-gradient(145deg,var(--ds01-navy-soft),var(--ds01-navy));
+  --ds01-accent: linear-gradient(135deg,var(--ds01-orange-soft),var(--ds01-orange));
+  --ds01-radius-field: 10px;
+  --ds01-radius-card: 14px;
+  --ds01-radius-panel: 18px;
+  --ds01-control: 44px;
+  --ds01-gap: 12px;
+  --ds01-shadow: 0 3px 12px rgba(17,35,61,.055);
+  --ds01-focus: 0 0 0 3px rgba(255,138,0,.20);
+  --igui-focus: var(--ds01-orange);
+  --igui-focus-halo: rgba(255,138,0,.20);
+  --igui-radius-control: var(--ds01-radius-field);
+  --igui-radius-card: var(--ds01-radius-panel);
+  --igui-border: var(--ds01-border);
+  --igui-control: var(--ds01-white);
+  accent-color: var(--ds01-orange);
+}
+
+/* Componentes existentes e os atributos opt-in compartilham a mesma escala.
+   Nenhuma regra torna um botão oculto visível, ou altera disabled/hidden. */
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(button.primary-btn,button.btn-primary,button.orange-btn,button.secondary-btn,button.ghost-btn,button.outline-btn,button.success-btn,button.danger-btn,[data-integro-ui-component="button"]):not(.btn-cobrar-clean) { font-family:var(--it-font,Inter,Arial,sans-serif); }
+
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(button.primary-btn,button.btn-primary,button.orange-btn,[data-integro-ui-component="button"][data-variant="primary"]):not(.btn-cobrar-clean):not(.btn-danger):not(.btn-success):not(.danger-btn):not(.success-btn):not(:disabled):not([aria-disabled="true"]) {
+  background:var(--ds01-accent)!important;
+  color:var(--ds01-navy)!important;
+  border-color:transparent!important;
+  border-radius:var(--ds01-radius-field)!important;
+  box-shadow:0 3px 10px rgba(255,138,0,.13)!important;
+  min-height:var(--ds01-control);
+  font-weight:700;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(button.primary-btn,button.btn-primary,button.orange-btn,[data-integro-ui-component="button"][data-variant="primary"]):not(.btn-cobrar-clean) :is(.material-symbols-rounded,.material-symbols-outlined,svg) {color:inherit!important;}
+
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(button.secondary-btn,[data-integro-ui-component="button"][data-variant="secondary"]):not(:disabled):not([aria-disabled="true"]) {
+  background:#eef2f7!important;color:var(--ds01-navy-soft)!important;
+  border:1px solid var(--ds01-border)!important;border-radius:var(--ds01-radius-field)!important;
+  min-height:var(--ds01-control);box-shadow:none!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(button.ghost-btn,button.outline-btn,[data-integro-ui-component="button"][data-variant="ghost"]):not(:disabled):not([aria-disabled="true"]) {
+  background:#fff!important;color:#334862!important;
+  border:1px solid var(--ds01-border)!important;border-radius:var(--ds01-radius-field)!important;
+  min-height:var(--ds01-control);box-shadow:none!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(button.success-btn,[data-integro-ui-component="button"][data-variant="success"]):not(:disabled):not([aria-disabled="true"]) {
+  background:var(--ds01-success-bg)!important;color:var(--ds01-success)!important;
+  border:1px solid #a4d9b7!important;border-radius:var(--ds01-radius-field)!important;min-height:var(--ds01-control);
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(button.danger-btn,[data-integro-ui-component="button"][data-variant="danger"]):not(:disabled):not([aria-disabled="true"]) {
+  background:#fff0ef!important;color:var(--ds01-danger)!important;
+  border:1px solid #f0b8bc!important;border-radius:var(--ds01-radius-field)!important;min-height:var(--ds01-control);
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(button.primary-btn,button.btn-primary,button.orange-btn,button.secondary-btn,button.ghost-btn,button.outline-btn,button.success-btn,button.danger-btn,[data-integro-ui-component="button"]):is(:disabled,[aria-disabled="true"]):not(.btn-cobrar-clean) {
+  background:#eff2f5!important;color:#617083!important;border:1px solid #dce4ee!important;
+  box-shadow:none!important;cursor:not-allowed;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(main,#drawer,.drawer-side,.modal-content,.modal-card,[role="dialog"])
+ :is(button.primary-btn,button.btn-primary,button.orange-btn,button.secondary-btn,button.ghost-btn,button.outline-btn,button.success-btn,button.danger-btn,[data-integro-ui-component="button"]):focus-visible {
+  outline:2px solid var(--ds01-orange)!important;outline-offset:2px!important;
+}
+
+/* Fields: do not style native checkboxes, radio, file/hidden inputs or ranges.
+   Geometry remains constant on focus, validation and readonly. */
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.form-group,.form-grid,.field-grid,.unified-form,.unified-filterbar,.config-form-grid,.cx-filters,.cx-searchbar,.clientes-master-searchbar,.drawer-side-body,[data-integro-ui-component="filters"])
+ :is(input:not([type]),input:is([type="text"],[type="email"],[type="password"],[type="number"],[type="search"],[type="tel"],[type="url"],[type="date"],[type="time"],[type="datetime-local"],[type="month"],[type="week"]),select,textarea),
+html body[data-integro-page]:not([data-integro-page="login"]) [data-integro-ui-component="field"] {
+  box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--ds01-control);
+  border:1px solid var(--ds01-border)!important;border-radius:var(--ds01-radius-field)!important;
+  color:var(--ds01-navy);background:#fff;line-height:1.35;font-size:14px;
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.form-group,.form-grid,.field-grid,.unified-form,.unified-filterbar,.config-form-grid,.cx-filters,.cx-searchbar,.clientes-master-searchbar,.drawer-side-body,[data-integro-ui-component="filters"])
+ :is(input:not([type]),input:is([type="text"],[type="email"],[type="password"],[type="number"],[type="search"],[type="tel"],[type="url"],[type="date"],[type="time"]),select,textarea):is(:disabled,[readonly]),
+html body[data-integro-page]:not([data-integro-page="login"]) [data-integro-ui-component="field"]:is(:disabled,[readonly]) {
+  background:#f1f4f7!important;color:#607087!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.form-group,.form-grid,.field-grid,.unified-form,.unified-filterbar,.config-form-grid,.cx-filters,.cx-searchbar,.clientes-master-searchbar,.drawer-side-body,[data-integro-ui-component="filters"])
+ :is(input:not([type]),input:is([type="text"],[type="email"],[type="password"],[type="number"],[type="search"],[type="tel"],[type="url"],[type="date"],[type="time"],[type="datetime-local"],[type="month"],[type="week"]),select,textarea):focus:not([aria-invalid="true"]):not(:user-invalid):not(:disabled):not([readonly]),
+html body[data-integro-page]:not([data-integro-page="login"]) [data-integro-ui-component="field"]:focus:not([aria-invalid="true"]):not(:user-invalid):not(:disabled):not([readonly]) {
+  border-color:var(--ds01-orange)!important;outline:2px solid var(--ds01-orange)!important;
+  outline-offset:1px!important;box-shadow:var(--ds01-focus)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.form-group,.form-grid,.field-grid,.unified-form,.unified-filterbar,.config-form-grid,.cx-filters,.cx-searchbar,.clientes-master-searchbar,.drawer-side-body,[data-integro-ui-component="filters"])
+ :is(input,select,textarea):is([aria-invalid="true"],:user-invalid):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+html body[data-integro-page]:not([data-integro-page="login"]) [data-integro-ui-component="field"]:is([aria-invalid="true"],:user-invalid) {
+  border-color:var(--ds01-danger)!important;box-shadow:0 0 0 2px rgba(177,42,64,.12)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-form,.config-form-grid,.form-group,.field-grid) label {
+  font-size:12px;font-weight:750;color:#334862;line-height:1.4;
+}
+
+/* Surface / list / KPI: preserve status stripe and authored content/visibility. */
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.unified-panel,.config-block,.unified-profile-module > .card:not(.card-gradient):not(.kpi-card),[data-integro-ui-component="surface"]) {
+  border-color:var(--ds01-border);border-radius:var(--ds01-radius-panel);box-shadow:var(--ds01-shadow);
+}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-record-card,.detail-card) {
+  background:#fff;border-block-color:var(--ds01-border);border-inline-end-color:var(--ds01-border);border-radius:var(--ds01-radius-card);
+  box-shadow:0 2px 8px rgba(17,35,61,.035);min-width:0;max-width:100%;
+}
+/* Somente cards de aprovação inequivocamente identificados.
+   Não deduz cor por valor monetário nem troca a faixa da equipe ao selecionar. */
+html body[data-integro-page]:not([data-integro-page="login"]) .unified-approval-card:has(.unified-record-meta > .unified-badge:first-child.ok){border-inline-start:4px solid var(--ds01-success);}
+html body[data-integro-page]:not([data-integro-page="login"]) .unified-approval-card:has(.unified-record-meta > .unified-badge:first-child.aviso){border-inline-start:4px solid var(--ds01-attention);}
+html body[data-integro-page]:not([data-integro-page="login"]) .unified-approval-card:has(.unified-record-meta > .unified-badge:first-child.erro){border-inline-start:4px solid var(--ds01-danger);}
+
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card]:not(#dashboardRecuperacaoCard) {
+  background:var(--ds01-gradient)!important;color:#fff!important;
+  border-radius:var(--ds01-radius-card)!important;box-shadow:var(--ds01-shadow)!important;
+}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card]:not(#dashboardRecuperacaoCard)
+ :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-breakdown small,.kpi-breakdown strong,.progress-head span,.progress-head strong){color:#fff!important;}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-dashboard-card] {
+  background:var(--ds01-accent)!important;color:var(--ds01-navy)!important;
+  border-radius:var(--ds01-radius-card)!important;box-shadow:var(--ds01-shadow)!important;
+}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-dashboard-card]
+ :is(.kpi-label,.kpi-value,.kpi-sub,.dashboard-recuperacao-atalho,.kpi-icon,svg){color:var(--ds01-navy)!important;}
+/* Don't set display on KPI: Recovery remains hidden without authorization. */
+@media(max-width:760px) {
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card] {
+    padding:12px 14px 25px!important;
+  }
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary .kpi-content {
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;width:100%;min-width:0;
+  }
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary .kpi-content .kpi-label {
+    padding-inline-end:0!important;min-width:0;white-space:normal;
+  }
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary .kpi-content .kpi-value {
+    text-align:right;overflow-wrap:anywhere;min-width:0;font-size:clamp(16px,4.2vw,21px)!important;
+  }
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary .kpi-content > :is(.kpi-sub,.kpi-progress,.kpi-breakdown,.dashboard-recuperacao-atalho,.kpi-sparkline) {grid-column:1/-1;}
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary .kpi-icon {inset:auto 9px 4px auto!important;width:20px!important;height:20px!important;min-width:20px!important;min-height:20px!important;opacity:.85;}
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary .kpi-icon :is(.material-symbols-rounded,.material-symbols-outlined,svg) {font-size:15px!important;width:15px;height:15px;}
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary .kpi-sparkline {inset-inline-end:36px!important;width:calc(100% - 48px)!important;}
+}
+
+/* Status chips: retain the state declared by the existing module. */
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge,[data-integro-ui-component="badge"],.cx-state) {border-radius:999px;font-size:11px;font-weight:750;line-height:1.25;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.ok,.unified-badge.credito,.cx-state.open,[data-integro-ui-component="badge"][data-variant="success"]) {background:var(--ds01-success-bg)!important;color:var(--ds01-success)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.aviso,.cx-state.divergent,[data-integro-ui-component="badge"][data-variant="warning"]) {background:var(--ds01-attention-bg)!important;color:var(--ds01-attention)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.erro,.unified-badge.debito,[data-integro-ui-component="badge"][data-variant="danger"]) {background:var(--ds01-danger-bg)!important;color:var(--ds01-danger)!important;}
+
+/* Dialog headers: no visibility/z-index/scroll changes. Keep close control readable. */
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,.drawer-side .drawer-side-header) {
+  background:var(--ds01-gradient)!important;color:#fff!important;
+  border-bottom:3px solid var(--ds01-orange)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,.drawer-side .drawer-side-header) :is(h1,h2,h3,strong) {color:#fff!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,.drawer-side .drawer-side-header) :is(p,small) {color:#d2deef!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,.drawer-side .drawer-side-header) :is(.drawer-close,.close-btn,button[aria-label="Fechar"]) {
+  color:#fff!important;background:rgba(255,255,255,.12)!important;border-color:rgba(255,255,255,.18)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-actions,.drawer-side .drawer-actions,.modal-content .modal-actions,.modal-card .modal-actions) {gap:8px;border-color:var(--ds01-border);}
+
+/* Existing branded global bar and chat maintain geometry; only brand treatment.
+   Generic .topbar in other panels is a light page header, not the app bar. */
+html body[data-integro-page]:not([data-integro-page="login"]) .integro-global-header {
+  background:var(--ds01-gradient)!important;border-bottom-color:var(--ds01-orange)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) .integro-chat-unified .integro-chat-thread-head {
+  background:var(--ds01-gradient)!important;color:white!important;border-bottom:3px solid var(--ds01-orange)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) .integro-chat-unified .integro-chat-thread-head :is(h3,p,.integro-chat-back) {color:#fff!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) .integro-chat-unified .integro-chat-thread-head .integro-chat-thread-identidade :is(h3,p) {color:#fff!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) .integro-chat-unified .integro-chat-thread-head .integro-chat-back {
+  background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.20)!important;
+}
+html body[data-integro-page]:not([data-integro-page="login"]) .integro-chat-unified .integro-chat-send {background:var(--ds01-accent)!important;color:var(--ds01-navy)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) .integro-chat-unified .integro-chat-send :is(svg,.material-symbols-rounded,.material-symbols-outlined){color:inherit!important;}
+
+/* Table header, numeric alignment, neutral empty state, semantic feedback. */
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap,[data-integro-ui-component="table-region"]) {border-color:var(--ds01-border);border-radius:var(--ds01-radius-field);}
+html body[data-integro-page]:not([data-integro-page="login"])
+ :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap,[data-integro-ui-component="table-region"]) th {background:#eff3f8;color:#526780;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-empty,[data-integro-ui-component="empty"]) {
+  border:1px dashed #a7b4c6;border-radius:var(--ds01-radius-field);background:#f8fafc;color:var(--ds01-muted);
+}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-status.info,[data-integro-ui-component="alert"][data-variant="info"]) {background:var(--ds01-info-bg);color:#22476e;border-color:#cddff1;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-status.ok,[data-integro-ui-component="alert"][data-variant="success"]) {background:var(--ds01-success-bg);color:var(--ds01-success);border-color:#b7e1c8;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-status.err,[data-integro-ui-component="alert"][data-variant="danger"]) {background:#fff0ef;color:var(--ds01-danger);border-color:#f2c1c7;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-status.aviso,[data-integro-ui-component="alert"][data-variant="warning"]) {background:#fff2df;color:#8a4800;border-color:#ffd399;}
+
+@media(max-width:760px) {
+  html body[data-integro-page]:not([data-integro-page="login"])
+   :is(.form-group,.form-grid,.field-grid,.unified-form,.unified-filterbar,.config-form-grid,.cx-filters,.cx-searchbar,.clientes-master-searchbar,.drawer-side-body,[data-integro-ui-component="filters"])
+   :is(input:not([type]),input:is([type="text"],[type="email"],[type="password"],[type="number"],[type="search"],[type="tel"],[type="url"],[type="date"],[type="time"],[type="datetime-local"],[type="month"],[type="week"]),select,textarea),
+  html body[data-integro-page]:not([data-integro-page="login"]) [data-integro-ui-component="field"] {font-size:16px!important;}
+  html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-form,.config-form-grid,.form-grid,.field-grid)>* {min-width:0;}
+  html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-record-card,.detail-card) {border-radius:var(--ds01-radius-card);}
+  html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-panel,.config-block) {border-radius:var(--ds01-radius-card);}
+}
+@media(prefers-reduced-motion:reduce){
+  html body[data-integro-page]:not([data-integro-page="login"]) :is(input,select,textarea){transition:none!important;}
+}
