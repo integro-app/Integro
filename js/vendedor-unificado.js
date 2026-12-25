@@ -489,6 +489,10 @@
       venda.excluido !== true && !["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(texto(venda.statusVenda || venda.status).toUpperCase()));
   }
 
+  function rotuloAcaoVendaCliente(cliente = {}, emLead = false) {
+    return clienteTemHistoricoVenda(cliente) ? "Renovar crédito" : emLead ? "Converter em venda" : "Vender";
+  }
+
   function clienteCriadoPeloVendedor(cliente = {}) {
     const ids = idsUsuario(usuarioAtual || State.getUsuario?.() || {});
     return [cliente.criadoPor, cliente.criadoPorId, cliente.criadoPorUid, cliente.usuarioCriacaoId, cliente.vendedorCriadorId].filter(Boolean).some(valor => ids.has(String(valor)));
@@ -848,7 +852,7 @@
       <td>${esc(origemClienteVendedor(cliente))}</td>
       <td>${dataCadastroCliente(cliente)}</td>
       <td>${dataAtualizacaoCliente(cliente)}</td>
-      <td><div class="vendedor-table-actions"><button type="button" class="icon-action whatsapp" title="WhatsApp" ${whatsapp ? "" : "disabled"} onclick="event.stopPropagation();abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span></button><button type="button" class="icon-action primary" title="Vender" ${clientePodeIniciarNovaVenda(cliente) ? "" : "disabled"} onclick="event.stopPropagation();selecionarClienteNovaVendaVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span></button></div></td>
+      <td><div class="vendedor-table-actions"><button type="button" class="icon-action whatsapp" title="WhatsApp" ${whatsapp ? "" : "disabled"} onclick="event.stopPropagation();abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span></button><button type="button" class="icon-action primary" title="${esc(rotuloAcaoVendaCliente(cliente))}" ${clientePodeIniciarNovaVenda(cliente) ? "" : "disabled"} onclick="event.stopPropagation();selecionarClienteNovaVendaVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span></button></div></td>
     </tr>`;
   }
 
@@ -862,7 +866,7 @@
     return `<article class="vendedor-cliente-mobile-card status-${meta.classe} situacao-${situacao.classe}" tabindex="0" title="Abrir opções do cliente" onclick="abrirDrawerClienteVendedor('${esc(clienteId)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirDrawerClienteVendedor('${esc(clienteId)}')}">
       <div class="vendedor-cliente-mobile-top"><div><span class="vendedor-tipo-badge ${clienteEmFluxoLead(cliente) ? "lead" : "cliente"}">${tipoRegistroClienteVendedor(cliente)}</span><h3>${esc(nome)}</h3><p>${esc(cliente.documento || cliente.cpfCnpj || "Sem documento")}</p></div><span class="vendedor-score-badge">${scoreCliente(cliente)}</span></div>
       <div class="vendedor-cliente-mobile-meta">${badgeStatusCliente(status)}<span>${esc(origemClienteVendedor(cliente))}</span><span>Cadastro: ${dataCadastroCliente(cliente)}</span><span>Atualização: ${dataAtualizacaoCliente(cliente)}</span></div>
-      <div class="vendedor-cliente-mobile-actions"><button type="button" class="ghost-btn vendedor-cliente-btn-whatsapp" ${whatsapp ? "" : "disabled"} onclick="event.stopPropagation();abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span>WhatsApp</button><button type="button" class="primary-btn vendedor-cliente-btn-vender" ${clientePodeIniciarNovaVenda(cliente) ? "" : "disabled"} onclick="event.stopPropagation();selecionarClienteNovaVendaVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span>Vender</button></div>
+      <div class="vendedor-cliente-mobile-actions"><button type="button" class="ghost-btn vendedor-cliente-btn-whatsapp" ${whatsapp ? "" : "disabled"} onclick="event.stopPropagation();abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span>WhatsApp</button><button type="button" class="primary-btn vendedor-cliente-btn-vender" ${clientePodeIniciarNovaVenda(cliente) ? "" : "disabled"} onclick="event.stopPropagation();selecionarClienteNovaVendaVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span>${esc(rotuloAcaoVendaCliente(cliente))}</button></div>
     </article>`;
   }
 
@@ -1696,7 +1700,7 @@
       <div class="vendedor-cliente-drawer-actions">
         <button class="ghost-btn" type="button" ${whatsapp ? "" : "disabled"} onclick="abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span>WhatsApp</button>
         <button class="ghost-btn" type="button" onclick="editarCadastroCompletoClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">edit</span>Editar cadastro</button>
-        <button class="primary-btn" type="button" ${ativo ? 'disabled title="Cliente com venda ativa"' : ""} onclick="venderClienteDrawerVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span>${emLead ? "Converter em venda" : "Vender"}</button>
+        <button class="primary-btn" type="button" ${ativo ? 'disabled title="Cliente com venda ativa"' : ""} onclick="venderClienteDrawerVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">shopping_cart</span>${esc(rotuloAcaoVendaCliente(cliente, emLead))}</button>
       </div>
     </div>`;
   }

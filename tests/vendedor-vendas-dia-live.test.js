@@ -436,3 +436,17 @@ test("confirmação bloqueia duplo clique antes de rede e usa snapshot sem GET p
   assert.equal(fechou,1);assert.equal(visivel,1);assert.equal(lidos,0);assert.equal(refresh,1);
   assert.equal(processando,false);assert.match(avisos[0],/Venda registrada/);
 });
+
+test("venda anterior quitada troca a ação para Renovar crédito, mesmo sem marcador histórico na ficha",()=>{
+  const cliente={id:"cli",clientePlataformaId:"tenant-a"};
+  let vendas=[{id:"anterior",clienteId:"cli",clientePlataformaId:"tenant-a",statusVenda:"QUITADO"}];
+  const ctx={State:{getTenantId:()=>"tenant-a",getVendas:()=>vendas},texto:v=>String(v??"").trim(),numero:v=>Number(v??0)||0};
+  const rotulo=vm.runInNewContext(bloco("  function clienteTemHistoricoVenda(", "\n  function clienteCriadoPeloVendedor(")+";rotuloAcaoVendaCliente",ctx);
+  assert.equal(rotulo(cliente),"Renovar crédito");
+  assert.equal(rotulo(cliente,true),"Renovar crédito");
+  assert.match(vendedor,/rotuloAcaoVendaCliente\(cliente, emLead\)/);
+  assert.match(vendedor,/shopping_cart<\/span>\$\{esc\(rotuloAcaoVendaCliente\(cliente\)\)\}/);
+  vendas=[];
+  assert.equal(rotulo(cliente),"Vender");
+  assert.equal(rotulo(cliente,true),"Converter em venda");
+});
