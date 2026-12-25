@@ -3073,7 +3073,8 @@
       vendaOperacaoPendente = {assinatura, id:"venda_" + idSeguro,
         tipoVenda: clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA"};
     }
-    const {id: operacaoId, tipoVenda} = vendaOperacaoPendente;
+    const operacaoId = vendaOperacaoPendente.id;
+    const tipoVenda = vendaOperacaoPendente.tipoVenda;
     try {
       const resultadoVenda = await executarOperacaoAssincrona({
         id: operacaoId,
