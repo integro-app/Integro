@@ -861,7 +861,7 @@ test("Equipe abre jornada consolidada antes dos subcaixas individuais",()=>{
   const end=source.indexOf("  function renderDetail(",start);
   assert.ok(start>0&&end>start);
   const detail=source.slice(start,end);
-  assert.match(source,/if\s*\(ui\.detail\) \{if\(!ui\.box&&!ui\.loading\)renderTeamDay\(host\);else renderDetail\(host\)/);
+  assert.match(source,/if\s*\(ui\.detail\) \{if\(!ui\.box&&!ui\.error\)renderTeamDay\(host\);else renderDetail\(host\)/);
   assert.match(detail,/rows\(true\)\.find/);
   assert.match(detail,/Data da jornada/);
   assert.match(detail,/Caixa inicial/);
@@ -884,7 +884,7 @@ test("Equipe abre jornada consolidada antes dos subcaixas individuais",()=>{
   assert.match(detail,/data-cx-team-close/);
   assert.match(detail,/const confirmado=estrutura\.caixasChecked&&items\.every/);
   assert.match(detail,/if\(estrutura\.caixasChecked\)boxes\.forEach\(box=>loadOverview\(box,true\)\)/);
-  assert.match(source,/const podeAbrir=row\.ativa&&podeGerir\('abrir'\)/);
+  assert.match(source,/const podeAbrir=!ui\.loading&&row\.ativa&&podeGerir\('abrir'\)/);
 });
 
 
@@ -1108,8 +1108,9 @@ test("M12: detalhe da jornada atualiza quando consultas dos caixas terminam no s
   const fetches=[];
   const ctx={
     overview,pending,caixasInexistentesServidor:missing,caixasFalhaConferencia:errors,
+    assinaturaCaixa:box=>JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos,box.ativo,box.revisaoAtiva,box.equipeId,box.vendedorAuthUid,box.vendedorId]),
     ui,id:box=>box.id,text:v=>String(v??"").trim(),render:()=>{renders++},
-    fetchBox:async(box,overviewOnly)=>{fetches.push(overviewOnly);return {fresh:{id:box.id},data:{sales:[],payments:[],moves:[]}};}
+    fetchBox:async(box,overviewOnly)=>{fetches.push(overviewOnly);return {fresh:{...box},data:{sales:[],payments:[],moves:[]}};}
   };
   const fn=vm.runInNewContext("let overviewLoads=0;\n"+source.slice(start,end)+"\nloadOverview",ctx);
   const box={id:"cx-1",status:"ABERTO",saldoAtualCentavos:12500};
@@ -1151,7 +1152,7 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
   const overview=new Map(),verifiedBoxes=new Map();
   for(const box of ui.history){
     verifiedBoxes.set(box.id,box);
-    overview.set(box.id,{fingerprint:JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos]),comRegistros:true,
+    overview.set(box.id,{fingerprint:JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos,box.ativo,box.revisaoAtiva,box.equipeId,box.vendedorAuthUid,box.vendedorId]),comRegistros:true,
       data:{sales:[],payments:[],moves:[]}});
   }
   const handlers={};
@@ -1167,10 +1168,11 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
   let captured=null,opened=null;
   const ctx={
     Intl,Date,ui,overview,verifiedBoxes,estrutura:{caixasChecked:true,caixasError:""},
+    assinaturaCaixa:box=>JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos,box.ativo,box.revisaoAtiva,box.equipeId,box.vendedorAuthUid,box.vendedorId]),
     diaSaoPaulo:new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}),
     estadoCaixasDoDia:()=>"ABERTO",rotulosSituacaoCaixa,caixaFechado,
     rows:()=>[{id:"equipe-1",nome:"Equipe 1",ativa:true,vendedores:[]}],
-    teamBoxes:(row,list)=>list,boxDay:box=>box.dataOperacional,dateBR:x=>x,
+    teamBoxes:(row,list)=>list.length?list:[prior,selected],boxDay:box=>box.dataOperacional,dateBR:x=>x,
     text:x=>String(x??"").trim(),id:box=>box.id,esc:x=>String(x??""),
     openBox:box=>box.status==="ABERTO",upper:x=>String(x??"").toUpperCase(),
     model:box=>({current:500,initial:100,wallet:1200,loans:0,received:0,income:0,expenses:0,withdrawals:0,collected:0,
@@ -1193,6 +1195,12 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
   fn(host);
   assert.match(host.innerHTML,/class="cx-team-day-status is-open">Aberto</);
   assert.match(host.innerHTML,/<progress max="100" value="40"/);
+  for(const cache of overview.values())cache.confirmadoEm=Date.now();
+  ui.loading=true;fn(host);
+  assert.match(host.innerHTML,/Conferindo histórico no servidor/);
+  assert.doesNotMatch(host.innerHTML,/data-cx-team-close|data-cx-team-revisao|data-cx-team-calendar/);
+  assert.match(host.innerHTML,/data-cx-journey-seller="selecionado" disabled/);
+  ui.loading=false;fn(host);
   assert.match(host.innerHTML,/Não pagamentos \(1\)/);
   assert.match(host.innerHTML,/Cliente da venda selecionado/);
   assert.match(host.innerHTML,/Caixa de 2025-01-03/);
@@ -1661,4 +1669,111 @@ test("Detalhe individual agrupa KPIs, preserva informações e filtra movimentos
   assert.match(filtered,/Cliente C/);assert.doesNotMatch(filtered,/Cliente A|Cliente B/);
   assert.equal(api.normalizarBuscaDetalhe("JOÃO"),"joao");
   assert.match(api.summary({...m,current:null},{nome:"Equipe Teste"}),/Não registrado/);
+});
+
+test("M12: leitura de detalhe antecipada, deduplicada e protegida por sessão", async()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const assinatura=source.slice(source.indexOf("  const assinaturaCaixa ="),source.indexOf("  let overviewLoads"));
+  const query=source.slice(source.indexOf("  async function query("),source.indexOf("  async function open(",source.indexOf("  async function query(")));
+  const fetch=source.slice(source.indexOf("  async function fetchBox("),source.indexOf("  async function loadOverview("));
+  const box={id:"c1",clientePlataformaId:"t1",equipeId:"e1",vendedorId:"v1",vendedorAuthUid:"u1",status:"ABERTO",saldoAtualCentavos:25000,atualizadoEm:10,ativo:true};
+  const docs=[{id:"s1",clientePlataformaId:"t1",equipeId:"e1",caixaId:"c1",vendedorId:"v1",vendedorAuthUid:"u1"}];
+  const verifiedBoxes=new Map([[box.id,box]]),leiturasCaixaEmCurso=new Map();
+  const reads=[];
+  let scope="t1|master",perfil="supervisor",docResolver;
+  let documentData=box;
+  const db={collection:name=>{
+    const builder=(filters=[])=>({
+      where:(field,op,value)=>builder([...filters,[field,op,value]]),
+      limit:n=>({get:async({source})=>{
+        assert.equal(source,"server");reads.push({name,filters,n});
+        return {docs:docs.filter(v=>filters.every(([k,op,value])=>v[k]===value)).map(v=>({id:v.id,data:()=>v}))};
+      }})
+    });
+    return {...builder(),doc:key=>({get:({source})=>{
+      assert.equal(source,"server");reads.push({name,key});
+      return new Promise(resolve=>{docResolver=()=>resolve({id:key,exists:true,data:()=>documentData});});
+    }})};
+  }};
+  const ctx={global:{db},ui:{context:scope},estrutura:{},contextoCaixas:()=>scope,allowed:()=>true,
+    access:()=>({perfil}),tenant:()=>"t1",tenantOf:v=>v.clientePlataformaId,
+    id:v=>v.id,text:v=>String(v??""),openBox:v=>v.status==="ABERTO",
+    unique:ls=>[...new Map(ls.map(x=>[x.id,x])).values()],verifiedBoxes,leiturasCaixaEmCurso,
+    rememberServerBox:v=>{verifiedBoxes.set(v.id,v);return v;}};
+  const get=vm.runInNewContext(assinatura+query+fetch+"\nfetchBox",ctx);
+  const p1=get(box,true),p2=get(box,false);
+  assert.equal(reads.filter(r=>r.key).length,1,"Resumo e detalhe abertos compartilham a leitura em curso");
+  assert.equal(reads.filter(r=>r.filters).length,5,"Consultas de movimentos e carteira começaram antes da resposta do documento, sem repetir a varredura da equipe");
+  for(const read of reads.filter(r=>r.filters)){
+    assert.equal(read.filters[0][2],"t1");
+    assert.equal(read.filters[1][0],"equipeId");
+    assert.equal(read.filters[1][2],"e1");
+  }
+  docResolver();
+  const [a,b]=await Promise.all([p1,p2]);
+  assert.equal(a,b);
+  assert.equal(a.data.sales[0].id,"s1");
+  assert.equal(a.data.registrosCompletos,true);
+  assert.equal(leiturasCaixaEmCurso.size,0);
+  reads.length=0;
+  // Fechamento durante a leitura: não reutilizar a carteira aberta.
+  documentData={...box,status:"FECHADO",ativo:false,atualizadoEm:11};
+  const p3=get(box,false);
+  docResolver();
+  const closed=await p3;
+  assert.equal(closed.fresh.status,"FECHADO");
+  assert.equal(closed.data.portfolioReady,false);
+  assert.equal(closed.data.portfolio.length,0);
+  assert.ok(reads.some(r=>r.name==="fechamentos_caixa"));
+  // Mesmo tenant, usuário trocado: descartar resultado, inclusive antes de
+  // armazenar a confirmação em memória.
+  const p4=get(closed.fresh,false);
+  scope="t1|outro";
+  docResolver();
+  await assert.rejects(p4,/sessão mudou/);
+  assert.equal(leiturasCaixaEmCurso.size,0);
+});
+
+test("M12: detalhe reaproveita somente fotografia completa recente, marcada em atualização",async()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const assinatura=source.slice(source.indexOf("  const assinaturaCaixa ="),source.indexOf("  let overviewLoads"));
+  const select=source.slice(source.indexOf("  async function selectBox("),source.indexOf("  const metric ="));
+  const box={id:"c1",equipeId:"e1",status:"ABERTO",saldoAtualCentavos:25000};
+  const data={sales:[{id:"s1"}],payments:[]};
+  const ui={history:[box],box:"",detail:"e1",context:"t1|master",revision:0};
+  const overview=new Map(),verifiedBoxes=new Map([[box.id,box]]);
+  const frames=[];
+  let resolve,reject;
+  const ctx={global:{},ui,overview,verifiedBoxes,contextoCaixas:()=>ui.context,allowed:()=>true,
+    id:v=>v.id,text:v=>String(v??""),render:()=>frames.push({loading:ui.loading,data:ui.data,error:ui.error}),
+    fetchBox:()=>new Promise((ok,fail)=>{resolve=ok;reject=fail;})};
+  const selectBox=vm.runInNewContext(assinatura+select+"\nselectBox",ctx);
+  const fingerprint=vm.runInNewContext(assinatura+"\nassinaturaCaixa",{})(box);
+  overview.set(box.id,{fresh:box,data,fingerprint,comRegistros:true,confirmadoEm:Date.now()});
+  const warming=selectBox(box.id);
+  assert.equal(frames.at(-1).loading,true);
+  assert.equal(frames.at(-1).data,data,"Sem aguardar a rede, mostrar a última fotografia completa");
+  const novo={sales:[{id:"s2"}],payments:[]};
+  resolve({fresh:box,data:novo});await warming;
+  assert.equal(frames.at(-1).data,novo);
+  assert.equal(frames.at(-1).loading,false);
+  assert.equal(overview.get(box.id).data,novo);
+  // Falha no servidor não exibe a fotografia como se fosse atual.
+  const failing=selectBox(box.id);reject(Error("Servidor indisponível"));await failing;
+  assert.equal(frames.at(-1).data,null);
+  assert.equal(frames.at(-1).error,"Servidor indisponível");
+  overview.get(box.id).confirmadoEm=Date.now()-31000;
+  const old=selectBox(box.id);assert.equal(frames.at(-1).data,null);
+  resolve({fresh:box,data:novo});await old;
+  overview.get(box.id).comRegistros=false;
+  const incomplete=selectBox(box.id);assert.equal(frames.at(-1).data,null);
+  resolve({fresh:box,data:novo});await incomplete;
+  const strict=selectBox(box.id,true);assert.equal(frames.at(-1).data,null);
+  resolve({fresh:box,data:novo});await strict;
+  const render=source.slice(source.indexOf("  function renderDetail("),source.indexOf("  function confirmClosure("));
+  assert.match(render,/Última consulta confirmada · atualizando no servidor/);
+  assert.match(render,/acoesRevisao&&m&&!ui.loading/);
+  assert.match(render,/!ui.loading&&listaAcoes.trim\(\)/);
 });
