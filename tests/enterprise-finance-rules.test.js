@@ -228,3 +228,79 @@ test("fila empresarial restringe consultas ao tenant e ao vínculo de quem não 
   await assertFails(list(profiles.finance, "tenant_b", "solicitanteAuthUid"));
   await assertFails(list(profiles.blocked, "tenant_a", "solicitanteAuthUid"));
 });
+
+// Interface compatível com o SDK usado na tela, mantendo as Rules reais do emulador.
+// Assim os testes atravessam os serviços de produção, não só o formato dos documentos.
+function browserFinance(profile) {
+  const vm=require("node:vm");
+  const sdk=require("firebase/firestore");
+  const database=ctx(profile).firestore();
+  function wrapRef(native){
+    return {native,id:native.id,async get(opts={}){
+      const snap=opts.source==="server"?await sdk.getDocFromServer(native):await sdk.getDoc(native);
+      return {id:snap.id,ref:wrapRef(snap.ref),exists:snap.exists(),data:()=>snap.data()};
+    }};
+  }
+  const window={
+    usuarioLogado:{...userData(profile),nome:"QA",id:profile.uid},
+    firebase:{auth:()=>({currentUser:{uid:profile.uid}}),firestore:{FieldValue:{serverTimestamp:sdk.serverTimestamp}}},
+    db:{
+      collection(name){const ref=sdk.collection(database,name);return {doc:id=>wrapRef(id?sdk.doc(ref,id):sdk.doc(ref))};},
+      batch(){const b=sdk.writeBatch(database);return {set:(r,d)=>b.set(r.native,d),commit:()=>b.commit()};},
+      runTransaction:callback=>sdk.runTransaction(database,tx=>callback({
+        get:async r=>{const s=await tx.get(r.native);return {id:s.id,exists:s.exists(),data:()=>s.data()};},
+        set:(r,d)=>tx.set(r.native,d),update:(r,d)=>tx.update(r.native,d)
+      }))
+    }
+  };
+  vm.runInThisContext("(function(window){"+fs.readFileSync(path.join(__dirname,"..","js/services/enterprise-finance-service.js"),"utf8")+"\n})")(window);
+  return window.IntegroControleFinanceiro;
+}
+
+test("M13 fluxo empresarial: criação + trilha única, duas naturezas e retry sob Rules reais",async()=>{
+  const svc=browserFinance(profiles.master);
+  const payload={descricao:"Aluguel QA",categoriaId:"categoria",valorCentavos:10000,vencimento:"2026-12-26",tipoMovimento:"PAGAR"};
+  const a=await svc.criarConta(payload,{id:"cfe-criacao-a"});
+  const retry=await svc.criarConta(payload,{id:"cfe-criacao-a"});
+  assert.equal(a.id,retry.id);assert.equal(retry.saldoCentavos,10000);
+  await assert.rejects(svc.criarConta({...payload,valorCentavos:20000},{id:"cfe-criacao-a"}),/outros dados/);
+  const b=await svc.criarConta({...payload,descricao:"Receita QA",tipoMovimento:"RECEBER",valorCentavos:8000},{id:"cfe-criacao-b"});
+  const db=ctx(profiles.master).firestore();
+  const log=await getDoc(doc(db,"financeiro_auditoria","criacao_"+a.id));
+  assert.equal(log.data().depois.valorCentavos,10000);
+  assert.equal((await getDoc(doc(db,"financeiro_contas",b.id))).data().tipoMovimento,"RECEBER");
+  assert.equal((await getDoc(doc(db,"financeiro_contas",a.id))).data().valorCentavos,10000);
+  await assert.rejects(browserFinance(profiles.viewer).criarConta(payload,{id:"bloqueada"}));
+  await assert.rejects(browserFinance(profiles.financeB).criarConta(payload,{id:a.id}));
+  await assert.rejects(svc.criarConta({...payload,vencimento:"2026-02-30"}),/Vencimento inválido/);
+  const exported=await svc.registrarExportacao("PDF",{},2);
+  const exports=await getDoc(doc(db,"financeiro_exportacoes",exported.id));
+  assert.equal(exports.data().quantidade,2);
+  const audits=await getDocs(query(collection(db,"financeiro_auditoria"),where("clientePlataformaId","==","tenant_a")));
+  assert.equal(audits.docs.filter(d=>d.data().entidadeId===exported.id&&d.data().acao==="EXPORTAR_RELATORIO").length,1);
+});
+
+test("M13 parcelamento e recorrência: centavos exatos, grupo indivisível e datas nominais sob Rules",async()=>{
+  const svc=browserFinance(profiles.master);
+  const data={descricao:"Obrigações",categoriaId:"categoria",valorCentavos:10001,vencimento:"2026-01-31",tipoMovimento:"PAGAR"};
+  const rows=await svc.criarParcelamento({...data,parcelas:3},{id:"grupo-qa"});
+  assert.deepEqual(Array.from(rows,r=>r.valorCentavos),[3334,3334,3333]);
+  assert.deepEqual(Array.from(rows,r=>r.vencimento),["2026-01-31","2026-02-28","2026-03-31"]);
+  const repeated=await svc.criarParcelamento({...data,parcelas:3},{id:"grupo-qa"});
+  assert.deepEqual(Array.from(repeated,r=>r.id),Array.from(rows,r=>r.id));
+  await assert.rejects(svc.criarParcelamento({...data,parcelas:3,valorCentavos:9000},{id:"grupo-qa"}));
+  const recurring={...data,descricao:"Receita fim de semana",tipoMovimento:"RECEBER",vencimento:"2026-12-26",
+      dataInicio:"2026-12-26",unidade:"DIA",intervalo:1,ajusteFimSemana:"POSTERGAR",limiteOcorrencias:3};
+  const rec=await svc.criarRecorrencia(recurring,{id:"rec-qa"});
+  assert.equal((await svc.criarRecorrencia(recurring,{id:"rec-qa"})).id,rec.id);
+  const generated=await svc.gerarOcorrenciasRecorrencia(rec.id,{ate:"2026-12-31",max:3,operacaoId:"op-qa"});
+  assert.equal(generated.length,3);assert.equal(new Set(generated.map(x=>x.id)).size,3);
+  assert.deepEqual(Array.from(generated,r=>r.vencimento),["2026-12-28","2026-12-28","2026-12-28"]);
+  const retried=await svc.gerarOcorrenciasRecorrencia(rec.id,{ate:"2026-12-31",max:3,operacaoId:"op-qa"});
+  assert.deepEqual(Array.from(retried,r=>r.id),Array.from(generated,r=>r.id));
+  const db=ctx(profiles.master).firestore();
+  assert.equal((await getDoc(doc(db,"financeiro_recorrencias",rec.id))).data().ocorrenciasGeradas,3);
+  const month=await svc.criarRecorrencia({...data,dataInicio:data.vencimento,unidade:"MES",limiteOcorrencias:3,ajusteFimSemana:"MANTER"},{id:"rec-mensal"});
+  const months=await svc.gerarOcorrenciasRecorrencia(month.id,{ate:"2026-04-30",max:3,operacaoId:"op-mensal"});
+  assert.deepEqual(Array.from(months,r=>r.vencimento),["2026-01-31","2026-02-28","2026-03-31"]);
+});

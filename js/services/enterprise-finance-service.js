@@ -167,14 +167,62 @@
     };
   }
 
-  async function criarConta(input = {}, options = {}) {
-    assertBase(); const data = accountPayload(input);
-    if (!data.descricao || !data.valorCentavos || !data.vencimento) throw new Error("Descrição, valor e vencimento são obrigatórios.");
+  // A chave estável identifica uma tentativa do formulário; conta e auditoria
+  // são criadas juntas. Em caso de resposta perdida, a auditoria imutável
+  // prova os parâmetros originais mesmo se a conta já recebeu uma baixa.
+  const creationFields = ["clientePlataformaId","criadoPorAuthUid","descricao","tipoMovimento","empresaId","empresaNome",
+    "fornecedorId","fornecedorNome","categoriaId","categoriaNome","centroCustoId","centroCustoNome",
+    "responsavelAuthUid","responsavelNome","valorCentavos","vencimento","competencia","formaPagamentoPrevista",
+    "bancoContaId","linhaDigitavel","chavePix","observacao","recorrenciaId","recorrente","parcelamentoId","parcelaNumero","parcelasTotal"];
+  function sameCreation(a,b){
+    return creationFields.every(k => (a?.[k] ?? "") === (b?.[k] ?? ""));
+  }
+  function readContext(tenant,uid){
+    if(tenantId()!==tenant||authUid()!==uid)throw new Error("A sessão ou empresa mudou. Confira o lançamento antes de tentar novamente.");
+  }
+  function validateCreation(data){
+    if (!data.descricao || !Number.isSafeInteger(data.valorCentavos) || data.valorCentavos<=0 || !data.vencimento)
+      throw new Error("Descrição, valor e vencimento são obrigatórios.");
     if (!data.categoriaId && !data.categoriaNome) throw new Error("Categoria é obrigatória para o lançamento financeiro.");
-    const ref = options.id ? db().collection(COLLECTIONS.contas).doc(options.id) : db().collection(COLLECTIONS.contas).doc();
-    if (options.id) { const existing = await ref.get(); if (existing.exists) return { id: ref.id, ...existing.data() }; }
-    await ref.set(data); await audit("CRIAR_CONTA", "CONTA", ref.id, null, data, options.auditExtra || {});
-    return { id: ref.id, ...data, statusV27: normalizeStatusV27(data), statusCalculado: normalizeStatus(data) };
+    const due=dateAtNoon(data.vencimento);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(data.vencimento)||!Number.isFinite(due.getTime())||isoDate(due)!==data.vencimento)
+      throw new Error("Vencimento inválido.");
+  }
+  function accountAuditData(data,ref,a,extra={}){
+    return {clientePlataformaId:data.clientePlataformaId,acao:"CRIAR_CONTA",entidadeTipo:"CONTA",entidadeId:ref.id,
+      antes:null,depois:data,metadados:extra,usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
+      criadoEmTexto:data.criadoEmTexto,criadoEm:data.criadoEm};
+  }
+  function creationResult(ref,data){
+    return {...data,id:ref.id,statusV27:normalizeStatusV27(data),statusCalculado:normalizeStatus(data)};
+  }
+  async function confirmarCriacao(ref,auditRef,data,originalError){
+    readContext(data.clientePlataformaId,data.criadoPorAuthUid);
+    let saved,log;
+    try{[saved,log]=await Promise.all([ref.get({source:"server"}),auditRef.get({source:"server"})]);}
+    catch(_){throw originalError;}
+    readContext(data.clientePlataformaId,data.criadoPorAuthUid);
+    const record=saved.exists?saved.data():null,entry=log.exists?log.data():null;
+    if(!record||!entry)throw originalError;
+    if(record.clientePlataformaId!==data.clientePlataformaId||record.criadoPorAuthUid!==data.criadoPorAuthUid||
+      entry.acao!=="CRIAR_CONTA"||entry.entidadeId!==ref.id||entry.usuarioAuthUid!==data.criadoPorAuthUid||
+      !sameCreation(entry.depois,data))throw new Error("Esta chave de lançamento já existe com outros dados. Confira o histórico.");
+    return creationResult(ref,record);
+  }
+
+  async function criarConta(input = {}, options = {}) {
+    assertBase(); const data = accountPayload(input),a=actor();
+    validateCreation(data);
+    const database=db(),ref = options.id ? database.collection(COLLECTIONS.contas).doc(options.id) : database.collection(COLLECTIONS.contas).doc();
+    const auditRef=database.collection(COLLECTIONS.auditoria).doc("criacao_"+ref.id);
+    const batch=database.batch();
+    batch.set(ref,data);
+    batch.set(auditRef,accountAuditData(data,ref,a,options.auditExtra||{}));
+    readContext(data.clientePlataformaId,data.criadoPorAuthUid);
+    try{await batch.commit();}
+    catch(error){return confirmarCriacao(ref,auditRef,data,error);}
+    readContext(data.clientePlataformaId,data.criadoPorAuthUid);
+    return creationResult(ref,data);
   }
 
   async function atualizarConta(id, patch = {}) {
@@ -285,17 +333,46 @@
     const create={...data,criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),criadoEm:serverTimestamp()}; const ref=await db().collection(COLLECTIONS.fornecedores).add(create); await audit("CRIAR_FORNECEDOR","FORNECEDOR",ref.id,null,create); return {id:ref.id,...create};
   }
 
-  async function criarParcelamento(input = {}) {
-    assertBase(); const total = Math.abs(cents(input.valorCentavos ?? input.valor)); const count = Math.max(2, Math.min(120, Number(input.parcelas || input.parcelasTotal || 0)));
-    const firstDue = text(input.vencimento); if (!total || !firstDue || !Number.isInteger(count)) throw new Error("Valor, primeiro vencimento e quantidade de parcelas são obrigatórios.");
-    const groupId = `parc_${Date.now()}_${Math.random().toString(36).slice(2,8)}`; const base = Math.floor(total / count); let remainder = total - base * count; const created = [];
-    for (let i=1;i<=count;i++) {
-      const value = base + (remainder > 0 ? 1 : 0); if (remainder > 0) remainder--;
-      const due = addMonths(firstDue, i - 1); const description = `${text(input.descricao)} ${i}/${count}`;
-      created.push(await criarConta({ ...input, descricao: description, valorCentavos: value, vencimento: due, parcelamentoId: groupId, parcelaNumero: i, parcelasTotal: count }, { id: `${groupId}_${String(i).padStart(3,"0")}`, auditExtra: { parcelamentoId: groupId, parcelaNumero: i, parcelasTotal: count } }));
+  async function criarParcelamento(input = {}, options = {}) {
+    assertBase();
+    const total=Math.abs(cents(input.valorCentavos ?? input.valor)),count=Number(input.parcelas||input.parcelasTotal||0);
+    const firstDue=text(input.vencimento);
+    if(!Number.isSafeInteger(total)||total<count||!Number.isInteger(count)||count<2||count>120||!firstDue)
+      throw new Error("Valor e quantidade de parcelas inválidos (2 a 120, ao menos R$ 0,01 por parcela).");
+    const original=accountPayload(input);validateCreation(original);
+    const database=db(),a=actor(),groupId=options.id||`parc_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+    const base=Math.floor(total/count);let remainder=total-base*count;
+    const records=[];
+    const batch=database.batch();
+    for(let i=1;i<=count;i++){
+      const value=base+(remainder>0?1:0);if(remainder>0)remainder--;
+      const data=accountPayload({...input,descricao:`${text(input.descricao)} ${i}/${count}`,valorCentavos:value,
+        vencimento:addMonths(firstDue,i-1),parcelamentoId:groupId,parcelaNumero:i,parcelasTotal:count});
+      validateCreation(data);
+      const ref=database.collection(COLLECTIONS.contas).doc(`${groupId}_${String(i).padStart(3,"0")}`);
+      const auditRef=database.collection(COLLECTIONS.auditoria).doc("criacao_"+ref.id);
+      const extra={parcelamentoId:groupId,parcelaNumero:i,parcelasTotal:count};
+      batch.set(ref,data);batch.set(auditRef,accountAuditData(data,ref,a,extra));records.push({ref,auditRef,data});
     }
-    await audit("CRIAR_PARCELAMENTO", "PARCELAMENTO", groupId, null, { descricao: text(input.descricao), valorCentavos: total, parcelasTotal: count, primeiroVencimento: firstDue }, { contasIds: created.map(c=>c.id) });
-    return created;
+    const groupRef=database.collection(COLLECTIONS.auditoria).doc("parcelamento_"+groupId);
+    batch.set(groupRef,{clientePlataformaId:original.clientePlataformaId,acao:"CRIAR_PARCELAMENTO",entidadeTipo:"PARCELAMENTO",
+      entidadeId:groupId,antes:null,depois:{descricao:text(input.descricao),valorCentavos:total,parcelasTotal:count,primeiroVencimento:firstDue},
+      metadados:{contasIds:records.map(r=>r.ref.id)},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
+      criadoEmTexto:original.criadoEmTexto,criadoEm:original.criadoEm});
+    readContext(original.clientePlataformaId,a.authUid);
+    try{await batch.commit();}
+    catch(error){
+      // Apenas grupos inteiramente confirmados podem ser reutilizados.
+      const group=await groupRef.get({source:"server"}).catch(()=>null);
+      const marker=group?.exists?group.data():null;
+      if(!marker||marker.clientePlataformaId!==original.clientePlataformaId||marker.usuarioAuthUid!==a.authUid||
+         marker.entidadeId!==groupId||marker.acao!=="CRIAR_PARCELAMENTO"||
+         marker.metadados?.contasIds?.length!==records.length||
+         records.some((r,i)=>marker.metadados.contasIds[i]!==r.ref.id))throw error;
+      return Promise.all(records.map(r=>confirmarCriacao(r.ref,r.auditRef,r.data,error)));
+    }
+    readContext(original.clientePlataformaId,a.authUid);
+    return records.map(r=>creationResult(r.ref,r.data));
   }
 
   function isBusinessDay(iso, holidays = []) {
@@ -335,26 +412,125 @@
     return addMonths(date, amount);
   }
 
-  async function criarRecorrencia(input = {}) {
+  async function criarRecorrencia(input = {},options={}) {
     assertBase(); const a=actor(); const start=text(input.dataInicio || input.vencimento); if(!start)throw new Error("Data inicial da recorrência é obrigatória.");
     const data={
       clientePlataformaId:tenantId(), descricao:text(input.descricao), empresaId:text(input.empresaId), empresaNome:text(input.empresaNome), fornecedorId:text(input.fornecedorId), fornecedorNome:text(input.fornecedorNome), categoriaId:text(input.categoriaId), categoriaNome:text(input.categoriaNome), centroCustoId:text(input.centroCustoId), centroCustoNome:text(input.centroCustoNome),
       valorCentavos:Math.abs(cents(input.valorCentavos ?? input.valor)), tipoMovimento:["PAGAR","RECEBER"].includes(text(input.tipoMovimento).toUpperCase())?text(input.tipoMovimento).toUpperCase():"PAGAR", unidade:text(input.unidade || "MES").toUpperCase(), intervalo:Math.max(1,Number(input.intervalo||1)), dataInicio:start, dataFim:text(input.dataFim), limiteOcorrencias:Math.max(0,Number(input.limiteOcorrencias||0)), ocorrenciasGeradas:0, proximaGeracao:start, ativo:true,
       regraDia:["FIXO","NESIMO_DIA_UTIL","ULTIMO_DIA_UTIL"].includes(text(input.regraDia).toUpperCase())?text(input.regraDia).toUpperCase():"FIXO", nDiaUtil:Math.max(1,Math.min(23,Number(input.nDiaUtil||1))), ajusteFimSemana:["POSTERGAR","ANTECIPAR","MANTER"].includes(text(input.ajusteFimSemana).toUpperCase())?text(input.ajusteFimSemana).toUpperCase():"POSTERGAR", feriados:Array.isArray(input.feriados)?input.feriados.map(text).filter(Boolean).slice(0,100):[],
-      formaPagamentoPrevista:text(input.formaPagamentoPrevista), bancoContaId:text(input.bancoContaId), observacao:text(input.observacao), criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),atualizadoEmTexto:nowIso(),criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()
+      formaPagamentoPrevista:text(input.formaPagamentoPrevista), bancoContaId:text(input.bancoContaId), observacao:text(input.observacao), versaoOcorrenciaId:2, criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),atualizadoEmTexto:nowIso(),criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()
     };
-    if(!data.descricao||!data.valorCentavos)throw new Error("Descrição e valor da recorrência são obrigatórios."); const ref=await db().collection(COLLECTIONS.recorrencias).add(data); await audit("CRIAR_RECORRENCIA","RECORRENCIA",ref.id,null,data); return {id:ref.id,...data};
+    validateCreation(accountPayload({...input,vencimento:start}));
+    if(!["DIA","SEMANA","QUINZENA","MES","ANO"].includes(data.unidade)||
+      !Number.isSafeInteger(data.intervalo)||data.intervalo<1||!Number.isSafeInteger(data.limiteOcorrencias)||
+      data.limiteOcorrencias<0)throw new Error("Frequência ou limite de ocorrências inválido.");
+    if(data.dataFim&&(!/^\d{4}-\d{2}-\d{2}$/.test(data.dataFim)||
+       !Number.isFinite(dateAtNoon(data.dataFim).getTime())||isoDate(dateAtNoon(data.dataFim))!==data.dataFim||data.dataFim<start))
+      throw new Error("Data final inválida para recorrência.");
+    const database=db(),ref=options.id?database.collection(COLLECTIONS.recorrencias).doc(options.id):database.collection(COLLECTIONS.recorrencias).doc();
+    const auditRef=database.collection(COLLECTIONS.auditoria).doc("recorrencia_"+ref.id),batch=database.batch();
+    batch.set(ref,data);batch.set(auditRef,{clientePlataformaId:data.clientePlataformaId,acao:"CRIAR_RECORRENCIA",
+      entidadeTipo:"RECORRENCIA",entidadeId:ref.id,antes:null,depois:data,metadados:{},usuarioAuthUid:a.authUid,
+      usuarioId:a.usuarioId,usuarioNome:a.nome,criadoEmTexto:data.criadoEmTexto,criadoEm:data.criadoEm});
+    readContext(data.clientePlataformaId,a.authUid);
+    try{await batch.commit();}
+    catch(error){
+      const [existing,log]=await Promise.all([ref.get({source:"server"}),auditRef.get({source:"server"})]).catch(()=>[null,null]);
+      readContext(data.clientePlataformaId,a.authUid);
+      if(!existing?.exists||!log?.exists)throw error;
+      const saved=existing.data(),entry=log.data();
+      const immutable=Object.keys(data).filter(k=>!["criadoEm","atualizadoEm","criadoEmTexto","atualizadoEmTexto"].includes(k));
+      if(saved.clientePlataformaId!==data.clientePlataformaId||saved.criadoPorAuthUid!==a.authUid||
+        entry.acao!=="CRIAR_RECORRENCIA"||entry.entidadeId!==ref.id||entry.usuarioAuthUid!==a.authUid||
+        immutable.some(k=>JSON.stringify(data[k])!==JSON.stringify(entry.depois?.[k])))
+        throw new Error("Esta recorrência já existe com outros dados. Confira o histórico.");
+      return {...saved,id:ref.id};
+    }
+    readContext(data.clientePlataformaId,a.authUid);
+    return {...data,id:ref.id};
   }
 
+  function nextNominalDate(rec,generated,due){
+    if(rec.versaoOcorrenciaId===2&&["MES","ANO"].includes(rec.unidade))
+      return addMonths(rec.dataInicio,generated*Number(rec.intervalo)*(rec.unidade==="ANO"?12:1));
+    return recurrenceNext(due,rec.unidade,rec.intervalo);
+  }
   async function gerarOcorrenciasRecorrencia(recorrenciaId, options = {}) {
-    assertBase(); const ref=db().collection(COLLECTIONS.recorrencias).doc(recorrenciaId); const snap=await ref.get(); if(!snap.exists)throw new Error("Recorrência não encontrada."); const rec=snap.data(); if(rec.clientePlataformaId!==tenantId()||rec.ativo===false)throw new Error("Recorrência indisponível.");
-    const horizon=text(options.ate) || addMonths(todayIso(), 12); const max=Math.max(1,Math.min(120,Number(options.max||36))); let due=text(rec.proximaGeracao||rec.dataInicio); let generated=Number(rec.ocorrenciasGeradas||0); const created=[];
-    while(due && due<=horizon && created.length<max) {
-      if(rec.dataFim && due>rec.dataFim) break; if(rec.limiteOcorrencias && generated>=Number(rec.limiteOcorrencias)) break;
-      const occurrence=generated+1; const adjustedDue=recurrenceDate(due, rec); const accountId=`rec_${recorrenciaId}_${adjustedDue.replace(/-/g,"")}`;
-      const account=await criarConta({ ...rec, vencimento:adjustedDue, recorrenciaId, recorrente:true }, { id:accountId, auditExtra:{recorrenciaId,ocorrencia:occurrence} }); created.push(account); generated++; due=recurrenceNext(due,rec.unidade,rec.intervalo);
+    assertBase();
+    const database=db(),a=actor(),tenant=tenantId(),ref=database.collection(COLLECTIONS.recorrencias).doc(recorrenciaId);
+    const horizon=text(options.ate)||addMonths(todayIso(),12),max=Math.max(1,Math.min(120,Number(options.max||36)));
+    if(!Number.isInteger(max)||!/^\d{4}-\d{2}-\d{2}$/.test(horizon)||!Number.isFinite(dateAtNoon(horizon).getTime())||isoDate(dateAtNoon(horizon))!==horizon)
+      throw new Error("Horizonte de geração inválido.");
+    const key=text(options.operacaoId)||`ger_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+    const auditRef=database.collection(COLLECTIONS.auditoria).doc("geracao_"+recorrenciaId+"_"+key);
+    if(options.operacaoId){
+      const previous=await auditRef.get({source:"server"}).catch(()=>null);
+      if(previous?.exists)return recuperarGeracaoRecorrencia(auditRef,{database,tenant,a,recorrenciaId,horizon,max,error:null});
     }
-    await ref.update({ocorrenciasGeradas:generated,proximaGeracao:due,atualizadoEmTexto:nowIso(),atualizadoEm:serverTimestamp()}); if(created.length)await audit("GERAR_RECORRENCIAS","RECORRENCIA",recorrenciaId,rec,{...rec,ocorrenciasGeradas:generated,proximaGeracao:due},{contasIds:created.map(c=>c.id)}); return created;
+    let records=[];
+    try{
+      await database.runTransaction(async tx=>{
+        readContext(tenant,a.authUid);
+        const snap=await tx.get(ref);if(!snap.exists)throw new Error("Recorrência não encontrada.");
+        const rec=snap.data();if(rec.clientePlataformaId!==tenant||rec.ativo===false)throw new Error("Recorrência indisponível.");
+        records=[];
+        if(rec.ultimaGeracao?.chave===key)return;
+        const before=Number(rec.ocorrenciasGeradas||0);
+        let due=text(rec.proximaGeracao||rec.dataInicio),generated=before;
+        if(!Number.isSafeInteger(generated)||generated<0)throw new Error("Contador da recorrência inválido.");
+        while(due&&due<=horizon&&records.length<max){
+          if(rec.dataFim&&due>rec.dataFim)break;
+          if(rec.limiteOcorrencias&&generated>=Number(rec.limiteOcorrencias))break;
+          const occurrence=generated+1,adjustedDue=recurrenceDate(due,rec);
+          // Identidade nominal para novas recorrências: sábado e domingo
+          // postergados a segunda-feira continuam obrigações distintas.
+          const identity=rec.versaoOcorrenciaId===2?due:adjustedDue;
+          const accountId=`rec_${recorrenciaId}_${identity.replace(/-/g,"")}`;
+          const data=accountPayload({...rec,vencimento:adjustedDue,recorrenciaId,recorrente:true});
+          validateCreation(data);
+          if(records.some(r=>r.ref.id===accountId))throw new Error("Recorrência legada contém datas duplicadas; revise antes de gerar.");
+          const accountRef=database.collection(COLLECTIONS.contas).doc(accountId);
+          const creationRef=database.collection(COLLECTIONS.auditoria).doc("criacao_"+accountId);
+          records.push({ref:accountRef,data});
+          tx.set(accountRef,data);
+          tx.set(creationRef,accountAuditData(data,accountRef,a,{recorrenciaId,ocorrencia:occurrence,dataNominal:due}));
+          generated++;
+          const next=nextNominalDate(rec,generated,due);
+          if(!next||next<=due)throw new Error("Frequência da recorrência não avançou.");
+          due=next;
+        }
+        if(!records.length)return;
+        const patch={ocorrenciasGeradas:generated,proximaGeracao:due,ultimaGeracao:{chave:key,horizon,max},atualizadoEmTexto:nowIso(),atualizadoEm:serverTimestamp()};
+        tx.update(ref,patch);
+        tx.set(auditRef,{clientePlataformaId:tenant,acao:"GERAR_RECORRENCIAS",entidadeTipo:"RECORRENCIA",entidadeId:recorrenciaId,
+          antes:rec,depois:{...rec,...patch},metadados:{contasIds:records.map(r=>r.ref.id),horizon,max},
+          usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,criadoEmTexto:patch.atualizadoEmTexto,criadoEm:patch.atualizadoEm});
+      });
+    }catch(error){
+      return recuperarGeracaoRecorrencia(auditRef,{database,tenant,a,recorrenciaId,horizon,max,error});
+    }
+    readContext(tenant,a.authUid);
+    if(!records.length&&options.operacaoId){
+      return recuperarGeracaoRecorrencia(auditRef,{database,tenant,a,recorrenciaId,horizon,max,error:null});
+    }
+    return records.map(r=>creationResult(r.ref,r.data));
+  }
+  async function recuperarGeracaoRecorrencia(auditRef,{database,tenant,a,recorrenciaId,horizon,max,error}){
+    readContext(tenant,a.authUid);
+    const log=await auditRef.get({source:"server"}).catch(()=>null);
+    if(!log?.exists){if(error)throw error;return [];}
+    const marker=log.data(),ids=marker.metadados?.contasIds;
+    if(marker.clientePlataformaId!==tenant||marker.entidadeId!==recorrenciaId||marker.acao!=="GERAR_RECORRENCIAS"||
+      marker.usuarioAuthUid!==a.authUid||marker.metadados.horizon!==horizon||marker.metadados.max!==max||!Array.isArray(ids)||ids.length>max)
+      throw new Error("A chave de geração da recorrência já foi usada com outros dados.");
+    const snaps=await Promise.all(ids.map(id=>database.collection(COLLECTIONS.contas).doc(id).get({source:"server"})));
+    readContext(tenant,a.authUid);
+    return snaps.map(snapshot=>{
+      const data=snapshot.data();
+      if(!snapshot.exists||data.clientePlataformaId!==tenant||data.recorrenciaId!==recorrenciaId)
+        throw new Error("Não foi possível confirmar todas as ocorrências da recorrência.");
+      return creationResult(snapshot.ref,data);
+    });
   }
 
   async function salvarLembretes(contaId, diasAntes = [7,3,1,0], responsavelAuthUid = "") {
