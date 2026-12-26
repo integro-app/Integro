@@ -5,7 +5,6 @@
 
   const state={mounted:false,forceAccess:false,tab:"dashboard",calendarOffset:0,accounts:[],payments:[],suppliers:[],categories:[],costCenters:[],companies:[],bankAccounts:[],recurrences:[],reminders:[],audit:[],requests:[],budgets:[],responsibles:[],filters:{status:"",type:"",company:"",supplier:"",category:"",costCenter:"",start:"",end:"",search:""},report:{chart:"bars"}};
   let pendingApproval=null;
-  const generationDrafts=new Map();
   const S=()=>global.IntegroControleFinanceiro, U=()=>global.IntegroModuloUtils, W=()=>global.IntegroV27FinanceWorkflows;
   const currentUser=()=>global.State?.getUsuario?.()||global.usuarioLogado||global.currentUserData||{};
   const authUid=()=>global.firebase?.auth?.().currentUser?.uid||currentUser().authUid||"";
@@ -31,6 +30,7 @@
   function setStatus(message="",type="info"){const el=document.getElementById("cfeStatus");if(!el)return;el.textContent=message;el.className=`unified-status${message?` show ${type}`:""}`;}
   async function ensureWorkflow(){if(global.IntegroV27FinanceWorkflows)return true;await new Promise((resolve,reject)=>{const existing=document.querySelector('script[data-cfe-workflow="1"]');if(existing){existing.addEventListener("load",resolve,{once:true});setTimeout(resolve,0);return;}const script=document.createElement("script");script.src="js/services/v27-finance-workflows.js?v=20260817-v27-2";script.dataset.cfeWorkflow="1";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});return Boolean(global.IntegroV27FinanceWorkflows);}
   let loadScope="",currentLoad=null,reportConfirmation=null;
+  const generationDrafts=new Map();
   function loadContext(){
     const user=currentUser(),uid=authUid();
     const tenant=global.State?.getTenantId?.()||user.clientePlataformaId||user.tenantId||user.empresaId||"";
