@@ -1,6 +1,11 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
 
+### 25/12/2026 — M12: indicador luminoso do status de caixa (em homologação)
+- A lista de caixas, jornada e estados da tabela passam a exibir texto com ponto luminoso, sem fundo de mini card. Aberto em verde, fechado em vermelho e parcial/em conferência em laranja ÍNTEGRO. Animação suave apenas no halo; respeita a preferência por movimento reduzido.
+- Estado operacional, seleção, cor lateral, consultas e valores preservados. 86 testes focados aprovados; homologação visual no aparelho e publicação pendentes.
+
+
 ### 25/12/2026 — M03: confirmação de saída transversal (em homologação)
 - Os oito painéis carregam o diálogo de logout compartilhado. O botão Sair pergunta “Deseja encerrar a sessão?”; Não cancela sem alterar a sessão, Sim exibe loading antes do encerramento, impede reentrância e redireciona após o logout confirmado.
 - Limpeza local e encerramento remoto existentes preservados; expiração e bloqueio operacional continuam autônomos. Se houver falha após confirmação, permite repetir a saída, sem retornar à sessão potencialmente revogada.

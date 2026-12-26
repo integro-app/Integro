@@ -1471,3 +1471,20 @@ test("Foco ao expandir indicadores preserva a faixa de situação do caixa",()=>
   assert.match(css,/\.cx-approved-team\.is-open\{border-left-color:#09b66d\}/);
   assert.match(css,/\.cx-approved-team\.is-warning\{border-left-color:#ff8a00\}/);
 });
+
+test("Status de caixa usa texto e ponto luminoso, sem mini card e sem alteração de estado",()=>{
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const statusStyle=css.slice(css.indexOf("/* Status de caixa: o mesmo sinal luminoso"));
+  assert.match(statusStyle,/background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important/);
+  assert.match(statusStyle,/\.cx-team-day-status\.is-open,\.cx-state\.open\)\{\s*--cx-status-dot-color:#2a9e70/);
+  assert.match(statusStyle,/\.cx-team-day-status\.is-closed,\.cx-state\.closed\)\{\s*--cx-status-dot-color:#d94850/);
+  assert.match(statusStyle,/\.cx-team-day-status\.is-warning,\.cx-state\.divergent\)\{\s*--cx-status-dot-color:#ff8a00/);
+  assert.match(statusStyle,/\.cx-team-day-status>\.cx-status-dot/);
+  assert.match(statusStyle,/\.cx-team-toolbar \.cx-team-day-status::before/);
+  assert.match(statusStyle,/animation:cx-status-luz 2\.8s ease-in-out infinite/);
+  assert.match(statusStyle,/@media\(prefers-reduced-motion:reduce\)[\s\S]*animation:none!important/);
+  assert.doesNotMatch(statusStyle,/opacity:0|visibility:hidden|display:none/);
+  assert.match(source,/\['CONFERENCIA','PARCIAL'\]\.includes\(status\)\?'is-warning':status==='ABERTO'\?'is-open':status==='FECHADO'\?'is-closed'/);
+  assert.match(html,/caixas-layout-aprovado\.css[^"]*&luz=20261226/);
+});
