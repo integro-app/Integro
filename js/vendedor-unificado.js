@@ -1066,7 +1066,7 @@
     if (!document.getElementById("integro-dashboard-vendedor-pro-script")) {
       const proScript = document.createElement("script");
       proScript.id = "integro-dashboard-vendedor-pro-script";
-      proScript.src = "js/dashboard-vendedor-pro.js?v=20261120-m06-referencia-aprovada4&compacto=20261222";
+      proScript.src = "js/dashboard-vendedor-pro.js?v=20261120-m06-referencia-aprovada4&compacto=20261222&recolhido=20261226";
       proScript.async = true;
       document.head.appendChild(proScript);
     }
@@ -1234,7 +1234,7 @@
       const label = document.getElementById("recebidoProgressLabel");
       if (label) label.textContent = "Recolhimento pretendido: " + dinheiro(previsto);
       const sub = document.getElementById("recebidoProgressSub");
-      if (sub) sub.textContent = "Recebido " + dinheiro(pago) + " de " + dinheiro(previsto);
+      if (sub) sub.textContent = "Recolhido " + dinheiro(pago) + " de " + dinheiro(previsto);
     }
     atualizar("kpiDespesasValor", snapshot.totalGastosCentavos);
     if (Number.isSafeInteger(snapshot.totalRetiradasCentavos) &&
@@ -3196,7 +3196,7 @@
   function abrirPagamento(vendaId) {
     const registro = item(vendaId);
     if (!registro) return UIHelpers?.alerta?.("Cobrança não encontrada.");
-    modalBase("Registrar pagamento", `<p class="vendedor-modal-cliente">${registro.clienteApelido || registro.clienteNome}</p><small>${registro.clienteNome}</small><label>Valor recebido</label><input id="vendedorPagamentoValor" inputmode="decimal" value="${numero(registro.valorParcela).toFixed(2).replace(".", ",")}"><small>Saldo devedor: ${moeda(registro.saldoDevedor)}</small>`, `<button class="ghost-btn" type="button" onclick="fecharModalVendedorOperacao()">Cancelar</button><button id="vendedorPagamentoConfirmar" class="primary-btn" type="button" onclick="confirmarPagamentoVendedorUnificado('${registro.vendaId}')">Confirmar pagamento</button>`);
+    modalBase("Registrar pagamento", `<p class="vendedor-modal-cliente">${registro.clienteApelido || registro.clienteNome}</p><small>${registro.clienteNome}</small><label>Valor recolhido</label><input id="vendedorPagamentoValor" inputmode="decimal" value="${numero(registro.valorParcela).toFixed(2).replace(".", ",")}"><small>Saldo devedor: ${moeda(registro.saldoDevedor)}</small>`, `<button class="ghost-btn" type="button" onclick="fecharModalVendedorOperacao()">Cancelar</button><button id="vendedorPagamentoConfirmar" class="primary-btn" type="button" onclick="confirmarPagamentoVendedorUnificado('${registro.vendaId}')">Confirmar pagamento</button>`);
   }
 
   function pagamentoIdDeterministico(registro = {}, parcela = {}, caixa = {}, valor = 0) {

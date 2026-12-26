@@ -223,7 +223,7 @@
         money(p.valorCentavos)+" · "+(p.pagoCentavos===p.valorCentavos?"Paga":"Falta "+money(p.valorCentavos-p.pagoCentavos)))));
       output.append(rows);
       if(recebimentos?.length){
-        output.append(create("h5","Recebimentos e comprovantes"));
+        output.append(create("h5","Recolhido e comprovantes"));
         const receiptList=create("div","","rc-receipts");
         const seen=new Set();
         const appendReceipts=items=>{
@@ -231,7 +231,7 @@
           if(seen.has(receipt.id))continue;
           seen.add(receipt.id);
           const group=create("details","","rc-receipt");
-          group.append(create("summary",money(receipt.valorCentavos)+" · Parcela "+receipt.parcela+" · "+(receipt.estornado?"Estornado":"Recebido")));
+          group.append(create("summary",money(receipt.valorCentavos)+" · Parcela "+receipt.parcela+" · "+(receipt.estornado?"Estornado":"Recolhido")));
           group.append(create("p","Comprovante interno: "+receipt.id),create("p",brDate(receipt.dia)+" · "+receipt.meio+" · "+(destinations[receipt.destino]||"Destino não identificado")));
           if(receipt.estornado)group.append(create("p","Motivo: "+receipt.motivoEstorno));
           else{

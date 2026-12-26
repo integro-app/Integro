@@ -272,7 +272,7 @@
         <div class="integro-fechamento-grid">
           <div class="integro-fechamento-card destaque" data-ds01-finance="caixa" data-ds01-finance-mode="full"><small>Caixa atual</small><strong class="integro-fechamento-aguardando">Atualizando…</strong></div>
           <div class="integro-fechamento-card" data-ds01-finance="caixa" data-ds01-finance-mode="compact"><small>Caixa inicial</small><strong class="integro-fechamento-aguardando">—</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recebimentos</small><strong class="integro-fechamento-aguardando">—</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recolhido</small><strong class="integro-fechamento-aguardando">—</strong></div>
           <div class="integro-fechamento-card"><small>Visitas com baixa</small><strong class="integro-fechamento-aguardando">—</strong></div>
         </div>
         <p class="integro-fechamento-painel-info">A consulta não fecha o caixa. Você pode voltar para Cobranças ou Vendas a qualquer momento.</p>
@@ -585,12 +585,11 @@
           <div class="integro-fechamento-card" data-ds01-finance="vendas" data-ds01-finance-mode="compact"><small>Renovação</small><strong>${moedaCentavos(resumo.renovacoesCentavos)}</strong></div>
           <div class="integro-fechamento-card" data-ds01-finance="ingressos" data-ds01-finance-mode="compact"><small>Ingressos</small><strong>${moedaCentavos(resumo.ingressosCentavos)}</strong></div>
           <div class="integro-fechamento-card" data-ds01-finance="gastos" data-ds01-finance-mode="compact"><small>Gastos</small><strong>${moedaCentavos(resumo.gastosCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="retiros" data-ds01-finance-mode="compact"><small>Retiros</small><strong>${moedaCentavos(resumo.retiradasCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recebimentos</small><strong>${moedaCentavos(resumo.pagamentosCentavos)}</strong></div>
+          <div class="integro-fechamento-card" data-ds01-finance="retiros" data-ds01-finance-mode="compact"><small>Retiros</small><strong>${moedaCentavos(resumo.retiradasCentavos + resumo.recolhimentosCentavos)}</strong>${resumo.recolhimentosCentavos ? `<small>Inclui recolhimento do caixa: ${moedaCentavos(resumo.recolhimentosCentavos)}</small>` : ""}</div>
+          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recolhido</small><strong>${moedaCentavos(resumo.pagamentosCentavos)}</strong></div>
           <div class="integro-fechamento-card" data-ds01-finance="carteira" data-ds01-finance-mode="compact"><small>Carteira final</small><strong>${moedaCentavos(resumo.carteiraFinalCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recolhido</small><strong>${moedaCentavos(resumo.recolhimentosCentavos)}</strong></div>
         </div>
-        ${inline ? "" : `<div class="integro-fechamento-equacao"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span><p><strong>Conciliação automática:</strong> caixa inicial + recebimentos + ingressos − vendas − gastos − retiradas − recolhimentos, considerando os ajustes oficiais. O valor esperado acima é calculado pelo servidor.</p></div>`}
+        ${inline ? "" : `<div class="integro-fechamento-equacao"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span><p><strong>Conciliação automática:</strong> caixa inicial + recolhido de clientes + ingressos − vendas − gastos − retiros (incluindo recolhimentos do caixa), considerando os ajustes oficiais. O valor esperado acima é calculado pelo servidor.</p></div>`}
         <div class="integro-fechamento-visitas" aria-label="Resumo das visitas">
           <div class="integro-fechamento-secao-cabeca"><h3>Visitas e baixas</h3><small>Controle de produtividade</small></div>
           <div class="integro-fechamento-progresso"><div><strong>${visitadas} de ${totalVisitas} visitas com baixa</strong><span>${progressoPercentual}%</span></div><progress max="100" value="${progressoPercentual}" aria-label="Progresso das visitas com baixa"></progress></div>

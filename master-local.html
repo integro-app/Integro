@@ -2719,7 +2719,7 @@ body.integro-data-refreshing .section-card{
 
   <link rel="stylesheet" href="css/master-local-auditoria.css?v=20261120-v1">
   <link rel="stylesheet" href="css/master-local-conciliacao-v2.css?v=20261121-v4">
-  <link rel="stylesheet" href="css/caixas-layout-aprovado.css?v=20261127-caixas-status-nome-v5&mobile=20261224&compacto=2&barra=3&selecao=4&cabecalho=6&luz=20261226">
+  <link rel="stylesheet" href="css/caixas-layout-aprovado.css?v=20261127-caixas-status-nome-v5&mobile=20261224&compacto=2&barra=3&selecao=4&cabecalho=6&luz=20261226&jornada=20261226">
   <link rel="stylesheet" href="css/dashboard-master-local.css?v=20261225-kpi-refino-1">
   <link rel="stylesheet" href="css/equipes-master-local.css?v=20261124-v1">
   <link rel="stylesheet" href="css/integro-sidebar-notifications.css?v=20261126-topo">
@@ -2731,7 +2731,7 @@ body.integro-data-refreshing .section-card{
   <link rel="stylesheet" href="css/cliente-gaveta-recebimento.css?v=20261221-1">
   <link rel="stylesheet" href="css/integro-ds01.css?v=20261225-ds01-v1&menu=20261225">
   <link rel="stylesheet" href="css/integro-financial-colors.css?v=20261225-ds01-2">
-  <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1"></script>
+  <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/logout-flow.css?v=20261225-logout-v2">
   <script src="js/logout-flow.js?v=20261225-logout-v2"></script>
 </head>
@@ -2860,7 +2860,7 @@ body.integro-data-refreshing .section-card{
           <div class="kpi-card dashboard-tone-green" data-dashboard-views="visao-geral,comercial,operacao" data-dashboard-card="recebido-hoje" data-ds01-finance="recebido" data-ds01-finance-mode="full" title="Clique para comparar o recolhimento pretendido com o recolhido real">
             <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m-5-5 5 5 5-5M4 18v3h16v-3"/></svg></div>
             <div class="kpi-content">
-              <div class="kpi-label">Recebido</div>
+              <div class="kpi-label">Recolhido</div>
               <div class="kpi-value" id="kpiRecebidoHoje">—</div>
               <div class="kpi-progress" id="recebidoProgressBox">
                 <div class="progress-head"><span id="recebidoProgressLabel">Recolhimento pretendido</span><strong id="recebidoProgressPct">—</strong></div>
@@ -2930,7 +2930,7 @@ body.integro-data-refreshing .section-card{
             <div class="dashboard-chart-legend" aria-label="Legenda do gráfico">
               <span data-serie="novas"><i></i>Vendas novas</span>
               <span data-serie="renovadas"><i></i>Vendas renovadas</span>
-              <span data-serie="recebido"><i></i>Recebido</span>
+              <span data-serie="recebido"><i></i>Recolhido</span>
               <span data-serie="gastos"><i></i>Gastos</span>
               <span data-serie="retiros"><i></i>Retiros</span>
             </div>
@@ -3466,7 +3466,7 @@ body.integro-data-refreshing .section-card{
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
 
-  <script src="js/firebase-config.js?v=20261104-caixa-retry-pagamento-v2&chat=20261104-permissoes-v1&seller=20261126-baixas-mobile&caixa=20261112-rota-real-v1&emp=20261213-comparativo1&aprov=20261214-confirmacao3&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222&layout-20261224&aprovacoes=20261224-v2&sync=20261225&dashboard-confirmado=20261226"></script>
+  <script src="js/firebase-config.js?v=20261104-caixa-retry-pagamento-v2&chat=20261104-permissoes-v1&seller=20261126-baixas-mobile&caixa=20261112-rota-real-v1&emp=20261213-comparativo1&aprov=20261214-confirmacao3&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222&layout-20261224&aprovacoes=20261224-v2&sync=20261225&dashboard-confirmado=20261226&recolhido=20261226"></script>
   <script src="js/config.js"></script>
   <script src="js/utils/operational.js?v=20260803-console1"></script>
   <script src="js/services/access-control.js?v=20261122-caixas-admin-mobile-hierarchy-v3&acessos=20261216-1"></script>
@@ -3497,7 +3497,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213&pendencias=20261225"></script>
   <script src="js/services/master-local-reconciliation.js?v=20261121-v4"></script>
   <script src="js/modules/master-local-reconciliation-ui.js?v=20261121-v6"></script>
-  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2"></script>
+  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2&recolhido=20261226"></script>
   <script src="js/painel-unificado.js?v=20261123-visibilidade-permissoes&separacao=20261213-caixa-v1"></script>
   <script src="js/supervisor-unificado.js?v=20260801-1"></script>
   <script src="js/perfis-unificados.js?v=20261112-vendas-dia-sync-v1&build=20261101-ui-october-safe2&screen=20261123-visibilidade-telas&baixa-transferida=20261221&ledger-scope=20261222&request-scope=20261222"></script>
@@ -3572,7 +3572,7 @@ function abrirDetalheUnidadeCaixa(unidade){
         <div><h3>Caixa atual aberto</h3><div class="valor">${moedaBR(atual.calculado || 0)}</div><p style="margin-top:10px;font-weight:800;opacity:.9;">${atual.vendedor || '-'} • ${atual.data || '-'}</p></div>
         <div class="caixa-mov-list">
           <div class="caixa-mov-row"><span>Caixa inicial</span><strong>${moedaBR(atual.inicial || 0)}</strong></div>
-          <div class="caixa-mov-row"><span>Recebimentos</span><strong>${moedaBR(atual.receb || 0)}</strong></div>
+          <div class="caixa-mov-row"><span>Recolhido</span><strong>${moedaBR(atual.receb || 0)}</strong></div>
           <div class="caixa-mov-row"><span>Vendas</span><strong>${moedaBR(atual.vendas || 0)}</strong></div>
           <div class="caixa-mov-row"><span>Saídas</span><strong>${moedaBR(Number(atual.retiradas||0)+Number(atual.despesas||0))}</strong></div>
         </div>
@@ -3591,7 +3591,7 @@ function abrirDetalheUnidadeCaixa(unidade){
     </div>
     <div class="mini-operacao-grid">
       <div class="mini-operacao-card grad-petrol" onclick="abrirDetalheMiniCaixa('Caixa Inicial','${unidade}')"><small>Caixa inicial</small><strong>${moedaBR(soma('inicial'))}</strong></div>
-      <div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Recebimentos','${unidade}')"><small>Recebimentos</small><strong>${moedaBR(soma('receb'))}</strong></div>
+      <div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Recolhido','${unidade}')"><small>Recolhido</small><strong>${moedaBR(soma('receb'))}</strong></div>
       <div class="mini-operacao-card grad-purple" onclick="abrirDetalheMiniCaixa('Ingressos','${unidade}')"><small>Ingressos</small><strong>${moedaBR(soma('ingressos'))}</strong></div>
       <div class="mini-operacao-card grad-orange" onclick="abrirDetalheMiniCaixa('Vendas','${unidade}')"><small>Vendas</small><strong>${moedaBR(soma('vendas'))}</strong></div>
       <div class="mini-operacao-card grad-red" onclick="abrirDetalheMiniCaixa('Retiradas','${unidade}')"><small>Retiradas</small><strong>${moedaBR(soma('retiradas'))}</strong></div>
@@ -3599,7 +3599,7 @@ function abrirDetalheUnidadeCaixa(unidade){
       <div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Caixa Atual','${unidade}')"><small>Caixa atual</small><strong>${moedaBR(soma('calculado'))}</strong></div>
     </div>
     <div class="panel" style="margin-bottom:18px;" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Vendedores da unidade</h3></div>
-      <table><thead><tr><th>Vendedor</th><th>Caixa atual</th><th>Vendas</th><th>Recebimentos</th><th>Progresso</th></tr></thead><tbody>
+      <table><thead><tr><th>Vendedor</th><th>Caixa atual</th><th>Vendas</th><th>Recolhido</th><th>Progresso</th></tr></thead><tbody>
       ${vendedores.map(v=>{const ds=dados.filter(d=>d.vendedor===v);return `<tr><td>${v}</td><td>${moedaBR(ds.reduce((s,d)=>s+Number(d.calculado||0),0))}</td><td>${moedaBR(ds.reduce((s,d)=>s+Number(d.vendas||0),0))}</td><td>${moedaBR(ds.reduce((s,d)=>s+Number(d.receb||0),0))}</td><td>${Math.round(ds.reduce((s,d)=>s+Number(d.progresso||0),0)/(ds.length||1))}%</td></tr>`}).join('') || '<tr><td colspan="5">Nenhum vendedor vinculado.</td></tr>'}
       </tbody></table></div>
     <div class="panel" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Caixas anteriores</h3></div>
@@ -3985,7 +3985,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <div class="info-tile"><small>Abertura</small><strong>${esc(d.abertura || "-")}</strong></div>
         <div class="info-tile"><small>Fechamento</small><strong>${esc(d.fechamento || "-")}</strong></div>
         <div class="info-tile"><small>Caixa inicial</small><strong>${moedaBR(d.inicial)}</strong></div>
-        <div class="info-tile"><small>Recebimentos</small><strong>${moedaBR(d.receb)}</strong></div>
+        <div class="info-tile"><small>Recolhido</small><strong>${moedaBR(d.receb)}</strong></div>
         <div class="info-tile"><small>Ingressos</small><strong>${moedaBR(d.ingressos)}</strong></div>
         <div class="info-tile"><small>Vendas</small><strong>${moedaBR(d.vendas)}</strong></div>
         <div class="info-tile"><small>Retiradas</small><strong>${moedaBR(d.retiradas)}</strong></div>
@@ -4054,7 +4054,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
           <div class="caixa-mov-list">
             <div class="caixa-mov-row"><span>Abertura</span><strong>${esc(atual?.abertura || "-")}</strong></div>
             <div class="caixa-mov-row"><span>Última atualização</span><strong>${esc(atual?.atualizado || "-")}</strong></div>
-            <div class="caixa-mov-row"><span>Total recebido</span><strong>${moedaBR(atual?.receb || 0)}</strong></div>
+            <div class="caixa-mov-row"><span>Total recolhido</span><strong>${moedaBR(atual?.receb || 0)}</strong></div>
             <div class="caixa-mov-row"><span>Vendas realizadas</span><strong>${moedaBR(atual?.vendas || 0)}</strong></div>
             <div class="caixa-mov-row"><span>Clientes visitados</span><strong>${esc(atual?.visitados || 0)}</strong></div>
             <div class="caixa-mov-row"><span>Clientes pendentes</span><strong>${esc(atual?.pendentes || 0)}</strong></div>
@@ -4075,7 +4075,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
       <div class="mini-operacao-grid">
         <div class="mini-operacao-card grad-petrol" onclick="abrirDetalheMiniCaixa('Caixa inicial','${esc(unidade)}','inicial')"><small>Caixa inicial</small><strong>${moedaBR(soma("inicial"))}</strong></div>
-        <div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Recebido','${esc(unidade)}','receb')"><small>Recebido</small><strong>${moedaBR(soma("receb"))}</strong></div>
+        <div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Recolhido','${esc(unidade)}','receb')"><small>Recolhido</small><strong>${moedaBR(soma("receb"))}</strong></div>
         <div class="mini-operacao-card grad-orange" onclick="abrirDetalheMiniCaixa('Vendas novas','${esc(unidade)}','vendasNovas')"><small>Vendas novas</small><strong>${moedaBR(soma("vendas"))}</strong></div>
         <div class="mini-operacao-card grad-orange" onclick="abrirDetalheMiniCaixa('Renovações','${esc(unidade)}','renovacoes')"><small>Renovações</small><strong>${moedaBR(0)}</strong></div>
         <div class="mini-operacao-card grad-purple" onclick="abrirDetalheMiniCaixa('Ingressos','${esc(unidade)}','ingressos')"><small>Ingressos</small><strong>${moedaBR(soma("ingressos"))}</strong></div>
@@ -4087,7 +4087,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <div class="panel" style="margin-bottom:18px;" data-integro-ui-component="surface">
         <div class="panel-head" data-integro-ui-component="panel-header"><h3>Vendedores da unidade</h3></div>
         <table>
-          <thead><tr><th>Vendedor</th><th>Caixa atual</th><th>Carteira</th><th>Clientes ativos</th><th>Vendas hoje</th><th>Recebido hoje</th><th>Eficiência</th><th>Status</th></tr></thead>
+          <thead><tr><th>Vendedor</th><th>Caixa atual</th><th>Carteira</th><th>Clientes ativos</th><th>Vendas hoje</th><th>Recolhido hoje</th><th>Eficiência</th><th>Status</th></tr></thead>
           <tbody>${vendedores.map(v => {
             const ds = dados.filter(d => d.vendedor === v);
             const vendedorId = vendedorIdPeloNome(v, dados);
@@ -4395,7 +4395,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <div class="detail-list"><div class="detail-card"><strong>Dados gerais</strong><small>Status: ${d.status}<br>Data: ${d.data || '-'}<br>Abertura: ${d.abertura}<br>Fechamento: ${d.fechamento}<br>Observação: ${esc(d.observacao)}</small></div></div>
       <div class="subnav-tabs"><button class="active">Movimentações</button></div>
       <div class="detail-list">
-        <div class="detail-card"><strong>Recebimentos</strong><small>${pags.length?pags.map(p=>`${moeda(num(p.valor||p.valorPago))} • ${dateTime(p.criadoEm||p.criadoEmTexto||p.data)}`).join('<br>'):'Nenhum recebimento vinculado.'}</small></div>
+        <div class="detail-card"><strong>Recolhido</strong><small>${pags.length?pags.map(p=>`${moeda(num(p.valor||p.valorPago))} • ${dateTime(p.criadoEm||p.criadoEmTexto||p.data)}`).join('<br>'):'Nenhum recebimento vinculado.'}</small></div>
         <div class="detail-card"><strong>Vendas vinculadas</strong><small>${vend.length?vend.map(v=>`${esc(v.clienteNome||v.nomeCliente||'Cliente')} • ${moeda(vendaValor(v))} • ${esc(v.tipoVenda||v.tipo||'NOVA')}`).join('<br>'):'Nenhuma venda vinculada.'}</small></div>
         <div class="detail-card"><strong>Solicitações vinculadas</strong><small>${sols.length?sols.map(s=>`${esc(s.tipo||'Solicitação')} • ${esc(s.status||'-')} • ${moeda(num(s.valor))}`).join('<br>'):'Nenhuma solicitação vinculada.'}</small></div>
         <div class="detail-card"><strong>Auditoria / logs</strong><small>${logs.length?logs.map(l=>`${esc(l.tipoAcao||l.acao||'Log')} • ${dateTime(l.criadoEm||l.criadoEmTexto||l.data)}`).join('<br>'):'Nenhum log vinculado.'}</small></div>
@@ -4418,9 +4418,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const soma=k=>dados.reduce((s,d)=>s+num(d[k]),0);
     lista.style.display="none"; detail.style.display="block";
     detail.innerHTML = `<div class="caixa-detail-header"><div><div class="breadcrumb-caixa">Caixas • ${esc(unidade)}</div><h2>${esc(unidade)}</h2><p style="color:var(--muted);font-weight:700;margin-top:6px;">Caixa aberto atual, desempenho da unidade e histórico de caixas fechados.</p></div><button class="ghost-btn" onclick="voltarListaCaixas()">Voltar para caixas</button></div>
-      <div class="caixa-detail-grid"><div class="caixa-hero"><div><h3>Caixa atual da unidade</h3><div class="valor">${moeda(atual?.calculado||0)}</div><p style="margin-top:10px;font-weight:800;opacity:.9;">${esc(atual?.vendedor||'-')} • ${esc(atual?.data||'-')}</p></div><div class="caixa-mov-list"><div class="caixa-mov-row"><span>Abertura</span><strong>${esc(atual?.abertura||'-')}</strong></div><div class="caixa-mov-row"><span>Recebido</span><strong>${moeda(atual?.receb||0)}</strong></div><div class="caixa-mov-row"><span>Vendas</span><strong>${moeda(atual?.vendas||0)}</strong></div><div class="caixa-mov-row"><span>Progresso da rota</span><strong>${esc(atual?.progresso||0)}%</strong></div></div></div><div class="caixa-info-panel" data-integro-ui-component="surface"><h3>Indicadores da unidade</h3><div class="caixa-info-grid"><div class="info-tile"><small>Carteira final</small><strong>${moeda(soma('calculado'))}</strong></div><div class="info-tile"><small>Clientes ativos</small><strong>${ativos}</strong></div><div class="info-tile"><small>Inadimplentes</small><strong>${inad}</strong></div><div class="info-tile"><small>Eficiência</small><strong>${Math.round(dados.reduce((s,d)=>s+d.progresso,0)/(dados.length||1))}%</strong></div><div class="info-tile"><small>Vendedores</small><strong>${vendedores.length}</strong></div><div class="info-tile"><small>Caixas fechados</small><strong>${dados.filter(d=>d.status==='FECHADO').length}</strong></div></div></div></div>
-      <div class="mini-operacao-grid"><div class="mini-operacao-card grad-petrol" onclick="abrirDetalheMiniCaixa('Caixa inicial','${esc(unidade)}')"><small>Caixa inicial</small><strong>${moeda(soma('inicial'))}</strong></div><div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Recebido','${esc(unidade)}')"><small>Recebido</small><strong>${moeda(soma('receb'))}</strong></div><div class="mini-operacao-card grad-orange" onclick="abrirDetalheMiniCaixa('Vendas novas','${esc(unidade)}')"><small>Vendas novas</small><strong>${moeda(soma('vendas'))}</strong></div><div class="mini-operacao-card grad-orange" onclick="abrirDetalheMiniCaixa('Renovações','${esc(unidade)}')"><small>Renovações</small><strong>${moeda(0)}</strong></div><div class="mini-operacao-card grad-purple" onclick="abrirDetalheMiniCaixa('Ingressos','${esc(unidade)}')"><small>Ingressos</small><strong>${moeda(soma('ingressos'))}</strong></div><div class="mini-operacao-card grad-red" onclick="abrirDetalheMiniCaixa('Retiradas','${esc(unidade)}')"><small>Retiradas</small><strong>${moeda(soma('retiradas'))}</strong></div><div class="mini-operacao-card grad-red" onclick="abrirDetalheMiniCaixa('Despesas','${esc(unidade)}')"><small>Despesas</small><strong>${moeda(soma('despesas'))}</strong></div><div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Caixa atual','${esc(unidade)}')"><small>Caixa atual</small><strong>${moeda(soma('calculado'))}</strong></div></div>
-      <div class="panel" style="margin-bottom:18px;" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Vendedores da unidade</h3></div><table><thead><tr><th>Vendedor</th><th>Caixa atual</th><th>Carteira</th><th>Clientes ativos</th><th>Vendas hoje</th><th>Recebido hoje</th><th>Eficiência</th><th>Status</th></tr></thead><tbody>${vendedores.map(v=>{const ds=dados.filter(d=>d.vendedor===v); const cx=ds[0]||{}; return `<tr><td>${esc(v)}</td><td>${moeda(ds.reduce((s,d)=>s+d.calculado,0))}</td><td>${moeda(ds.reduce((s,d)=>s+d.calculado,0))}</td><td>${ativos}</td><td>${moeda(ds.reduce((s,d)=>s+d.vendas,0))}</td><td>${moeda(ds.reduce((s,d)=>s+d.receb,0))}</td><td>${Math.round(ds.reduce((s,d)=>s+d.progresso,0)/(ds.length||1))}%</td><td>${badge(cx.status||'-')}</td></tr>`}).join('') || '<tr><td colspan="8">Nenhum vendedor vinculado.</td></tr>'}</tbody></table></div>
+      <div class="caixa-detail-grid"><div class="caixa-hero"><div><h3>Caixa atual da unidade</h3><div class="valor">${moeda(atual?.calculado||0)}</div><p style="margin-top:10px;font-weight:800;opacity:.9;">${esc(atual?.vendedor||'-')} • ${esc(atual?.data||'-')}</p></div><div class="caixa-mov-list"><div class="caixa-mov-row"><span>Abertura</span><strong>${esc(atual?.abertura||'-')}</strong></div><div class="caixa-mov-row"><span>Recolhido</span><strong>${moeda(atual?.receb||0)}</strong></div><div class="caixa-mov-row"><span>Vendas</span><strong>${moeda(atual?.vendas||0)}</strong></div><div class="caixa-mov-row"><span>Progresso da rota</span><strong>${esc(atual?.progresso||0)}%</strong></div></div></div><div class="caixa-info-panel" data-integro-ui-component="surface"><h3>Indicadores da unidade</h3><div class="caixa-info-grid"><div class="info-tile"><small>Carteira final</small><strong>${moeda(soma('calculado'))}</strong></div><div class="info-tile"><small>Clientes ativos</small><strong>${ativos}</strong></div><div class="info-tile"><small>Inadimplentes</small><strong>${inad}</strong></div><div class="info-tile"><small>Eficiência</small><strong>${Math.round(dados.reduce((s,d)=>s+d.progresso,0)/(dados.length||1))}%</strong></div><div class="info-tile"><small>Vendedores</small><strong>${vendedores.length}</strong></div><div class="info-tile"><small>Caixas fechados</small><strong>${dados.filter(d=>d.status==='FECHADO').length}</strong></div></div></div></div>
+      <div class="mini-operacao-grid"><div class="mini-operacao-card grad-petrol" onclick="abrirDetalheMiniCaixa('Caixa inicial','${esc(unidade)}')"><small>Caixa inicial</small><strong>${moeda(soma('inicial'))}</strong></div><div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Recolhido','${esc(unidade)}')"><small>Recolhido</small><strong>${moeda(soma('receb'))}</strong></div><div class="mini-operacao-card grad-orange" onclick="abrirDetalheMiniCaixa('Vendas novas','${esc(unidade)}')"><small>Vendas novas</small><strong>${moeda(soma('vendas'))}</strong></div><div class="mini-operacao-card grad-orange" onclick="abrirDetalheMiniCaixa('Renovações','${esc(unidade)}')"><small>Renovações</small><strong>${moeda(0)}</strong></div><div class="mini-operacao-card grad-purple" onclick="abrirDetalheMiniCaixa('Ingressos','${esc(unidade)}')"><small>Ingressos</small><strong>${moeda(soma('ingressos'))}</strong></div><div class="mini-operacao-card grad-red" onclick="abrirDetalheMiniCaixa('Retiradas','${esc(unidade)}')"><small>Retiradas</small><strong>${moeda(soma('retiradas'))}</strong></div><div class="mini-operacao-card grad-red" onclick="abrirDetalheMiniCaixa('Despesas','${esc(unidade)}')"><small>Despesas</small><strong>${moeda(soma('despesas'))}</strong></div><div class="mini-operacao-card grad-green" onclick="abrirDetalheMiniCaixa('Caixa atual','${esc(unidade)}')"><small>Caixa atual</small><strong>${moeda(soma('calculado'))}</strong></div></div>
+      <div class="panel" style="margin-bottom:18px;" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Vendedores da unidade</h3></div><table><thead><tr><th>Vendedor</th><th>Caixa atual</th><th>Carteira</th><th>Clientes ativos</th><th>Vendas hoje</th><th>Recolhido hoje</th><th>Eficiência</th><th>Status</th></tr></thead><tbody>${vendedores.map(v=>{const ds=dados.filter(d=>d.vendedor===v); const cx=ds[0]||{}; return `<tr><td>${esc(v)}</td><td>${moeda(ds.reduce((s,d)=>s+d.calculado,0))}</td><td>${moeda(ds.reduce((s,d)=>s+d.calculado,0))}</td><td>${ativos}</td><td>${moeda(ds.reduce((s,d)=>s+d.vendas,0))}</td><td>${moeda(ds.reduce((s,d)=>s+d.receb,0))}</td><td>${Math.round(ds.reduce((s,d)=>s+d.progresso,0)/(ds.length||1))}%</td><td>${badge(cx.status||'-')}</td></tr>`}).join('') || '<tr><td colspan="8">Nenhum vendedor vinculado.</td></tr>'}</tbody></table></div>
       <div class="panel" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Caixas anteriores</h3></div><table><thead><tr><th>Data</th><th>Status</th><th>Caixa inicial</th><th>Caixa final</th><th>Valor informado</th><th>Diferença</th><th>Vendedor</th><th>Ações</th></tr></thead><tbody>${dados.map(d=>`<tr><td>${esc(d.data||'-')}</td><td>${badge(d.status)}</td><td>${moeda(d.inicial)}</td><td>${moeda(d.calculado)}</td><td>${d.informado===null?'-':moeda(d.informado)}</td><td class="${Math.abs(d.diferenca)>0.01?'negative':'positive'}">${moeda(d.diferenca)}</td><td>${esc(d.vendedor)}</td><td><button class="ghost-btn" onclick="abrirDetalheCaixaDrawer('${esc(d.id)}')">Ver</button></td></tr>`).join('') || '<tr><td colspan="8">Nenhum histórico encontrado.</td></tr>'}</tbody></table></div>`;
   };
 
@@ -4431,7 +4431,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   };
   window.abrirDetalheMiniCaixa = function(tipo, unidade){
     const dados=getDadosCaixasBase().filter(d=>d.unidade===unidade);
-    abrirDrawerMaster(tipo, unidade, `<div class="detail-list">${dados.length?dados.map(d=>`<div class="detail-card"><strong>${esc(d.vendedor)} • ${esc(d.data||'-')}</strong><small>Status: ${esc(d.status)}<br>Caixa: ${moeda(d.calculado)}<br>Recebido: ${moeda(d.receb)}<br>Vendas: ${moeda(d.vendas)}<br>Ingressos: ${moeda(d.ingressos)}<br>Retiradas: ${moeda(d.retiradas)}<br>Despesas: ${moeda(d.despesas)}</small></div>`).join(''):'<div class="placeholder-dev">Sem dados para esta categoria.</div>'}</div>`);
+    abrirDrawerMaster(tipo, unidade, `<div class="detail-list">${dados.length?dados.map(d=>`<div class="detail-card"><strong>${esc(d.vendedor)} • ${esc(d.data||'-')}</strong><small>Status: ${esc(d.status)}<br>Caixa: ${moeda(d.calculado)}<br>Recolhido: ${moeda(d.receb)}<br>Vendas: ${moeda(d.vendas)}<br>Ingressos: ${moeda(d.ingressos)}<br>Retiradas: ${moeda(d.retiradas)}<br>Despesas: ${moeda(d.despesas)}</small></div>`).join(''):'<div class="placeholder-dev">Sem dados para esta categoria.</div>'}</div>`);
   };
   window.abrirDrawerMaster = function(titulo, subtitulo, body){
     const drawer=document.getElementById("drawer"); if(!drawer) return;
@@ -4638,7 +4638,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
                   <th class="resizable-th">Status</th>
                   <th class="resizable-th">Data</th>
                   <th class="resizable-th">Inicial</th>
-                  <th class="resizable-th">Recebimentos</th>
+                  <th class="resizable-th">Recolhido</th>
                   <th class="resizable-th">Ingressos</th>
                   <th class="resizable-th">Vendas</th>
                   <th class="resizable-th">Retiradas</th>
@@ -5062,7 +5062,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
                   <th class="resizable-th">Status</th>
                   <th class="resizable-th">Data</th>
                   <th class="resizable-th">Inicial</th>
-                  <th class="resizable-th">Recebimentos</th>
+                  <th class="resizable-th">Recolhido</th>
                   <th class="resizable-th">Ingressos</th>
                   <th class="resizable-th">Vendas</th>
                   <th class="resizable-th">Retiradas</th>
@@ -5593,7 +5593,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
             <table class="caixas-table caixas-table-equipes caixas-table-v2">
               <thead><tr>
                 <th class="select-col"><input type="checkbox" id="checkTodasEquipes" onchange="selecionarTodasEquipesCaixa(this.checked)"></th>
-                <th class="resizable-th">Unidade / Equipe</th><th class="resizable-th">Vendedores</th><th class="resizable-th">Status</th><th class="resizable-th">Data</th><th class="resizable-th">Inicial</th><th class="resizable-th">Recebimentos</th><th class="resizable-th">Ingressos</th><th class="resizable-th">Vendas</th><th class="resizable-th">Retiradas</th><th class="resizable-th">Despesas</th><th class="resizable-th">Calculado</th><th class="resizable-th">Informado</th><th class="resizable-th">Diferença</th><th class="resizable-th">Progresso</th><th class="resizable-th">Atualização</th><th class="acoes-col">Ações</th>
+                <th class="resizable-th">Unidade / Equipe</th><th class="resizable-th">Vendedores</th><th class="resizable-th">Status</th><th class="resizable-th">Data</th><th class="resizable-th">Inicial</th><th class="resizable-th">Recolhido</th><th class="resizable-th">Ingressos</th><th class="resizable-th">Vendas</th><th class="resizable-th">Retiradas</th><th class="resizable-th">Despesas</th><th class="resizable-th">Calculado</th><th class="resizable-th">Informado</th><th class="resizable-th">Diferença</th><th class="resizable-th">Progresso</th><th class="resizable-th">Atualização</th><th class="acoes-col">Ações</th>
               </tr></thead>
               <tbody id="tbodyCaixasPremium"><tr><td colspan="17">Carregando equipes do Firebase...</td></tr></tbody>
             </table>
@@ -5746,9 +5746,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     lista.style.display = "none"; detail.style.display = "block";
     const soma = k => r.caixas.reduce((s,c)=>s+num(calcCaixa(c)[k]||0),0);
     detail.innerHTML = `<div class="caixa-detail-header"><div><div class="breadcrumb-caixa">Caixas • ${esc(r.unidade)}</div><h2>${esc(r.unidade)}</h2><p style="color:var(--muted);font-weight:700;margin-top:6px;">Equipe, vendedores vinculados, caixa atual e histórico.</p></div><button class="ghost-btn" onclick="voltarListaCaixas()">Voltar</button></div>
-      <div class="caixa-detail-grid"><div class="caixa-hero"><div><h3>Caixa atual</h3><div class="valor">${money(r.calculado)}</div><p style="margin-top:10px;font-weight:800;opacity:.9;">${esc(r.vendedorTexto)} • ${esc(r.data)}</p></div><div class="caixa-mov-list"><div class="caixa-mov-row"><span>Caixa inicial</span><strong>${money(r.inicial)}</strong></div><div class="caixa-mov-row"><span>Recebimentos</span><strong>${money(r.receb)}</strong></div><div class="caixa-mov-row"><span>Vendas</span><strong>${money(r.venda)}</strong></div><div class="caixa-mov-row"><span>Saídas</span><strong>${money(r.retirada + r.despesa)}</strong></div></div></div>
+      <div class="caixa-detail-grid"><div class="caixa-hero"><div><h3>Caixa atual</h3><div class="valor">${money(r.calculado)}</div><p style="margin-top:10px;font-weight:800;opacity:.9;">${esc(r.vendedorTexto)} • ${esc(r.data)}</p></div><div class="caixa-mov-list"><div class="caixa-mov-row"><span>Caixa inicial</span><strong>${money(r.inicial)}</strong></div><div class="caixa-mov-row"><span>Recolhido</span><strong>${money(r.receb)}</strong></div><div class="caixa-mov-row"><span>Vendas</span><strong>${money(r.venda)}</strong></div><div class="caixa-mov-row"><span>Saídas</span><strong>${money(r.retirada + r.despesa)}</strong></div></div></div>
       <div class="caixa-info-panel" data-integro-ui-component="surface"><h3>Informações da equipe</h3><div class="caixa-info-grid"><div class="info-tile"><small>Status</small><strong>${statusCaixa(r.status)}</strong></div><div class="info-tile"><small>Vendedores</small><strong>${r.vendedores.length}</strong></div><div class="info-tile"><small>Caixas encontrados</small><strong>${r.caixas.length}</strong></div><div class="info-tile"><small>Progresso</small><strong>${Number(r.progresso||0).toFixed(0)}%</strong></div><div class="info-tile"><small>Atualização</small><strong style="font-size:13px;">${esc(r.atualizado)}</strong></div><div class="info-tile"><small>Diferença</small><strong>${money(r.dif)}</strong></div></div></div></div>
-      <div class="mini-operacao-grid"><div class="mini-operacao-card grad-petrol"><small>Inicial</small><strong>${money(soma("inicial"))}</strong></div><div class="mini-operacao-card grad-green"><small>Recebimentos</small><strong>${money(soma("receb"))}</strong></div><div class="mini-operacao-card grad-purple"><small>Ingressos</small><strong>${money(soma("ingresso"))}</strong></div><div class="mini-operacao-card grad-orange"><small>Vendas</small><strong>${money(soma("venda"))}</strong></div><div class="mini-operacao-card grad-red"><small>Retiradas</small><strong>${money(soma("retirada"))}</strong></div><div class="mini-operacao-card grad-red"><small>Despesas</small><strong>${money(soma("despesa"))}</strong></div><div class="mini-operacao-card grad-green"><small>Caixa atual</small><strong>${money(r.calculado)}</strong></div></div>
+      <div class="mini-operacao-grid"><div class="mini-operacao-card grad-petrol"><small>Inicial</small><strong>${money(soma("inicial"))}</strong></div><div class="mini-operacao-card grad-green"><small>Recolhido</small><strong>${money(soma("receb"))}</strong></div><div class="mini-operacao-card grad-purple"><small>Ingressos</small><strong>${money(soma("ingresso"))}</strong></div><div class="mini-operacao-card grad-orange"><small>Vendas</small><strong>${money(soma("venda"))}</strong></div><div class="mini-operacao-card grad-red"><small>Retiradas</small><strong>${money(soma("retirada"))}</strong></div><div class="mini-operacao-card grad-red"><small>Despesas</small><strong>${money(soma("despesa"))}</strong></div><div class="mini-operacao-card grad-green"><small>Caixa atual</small><strong>${money(r.calculado)}</strong></div></div>
       <div class="panel" style="margin-bottom:18px;" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Vendedores vinculados</h3></div><table><thead><tr><th>Vendedor</th><th>Cargo</th><th>Status</th><th>Email</th></tr></thead><tbody>${r.vendedores.map(v=>`<tr><td>${esc(v.nome || v.nomeCompleto || "Vendedor")}</td><td>${esc(v.cargoNome || v.tipoUsuario || "-")}</td><td>${esc(v.status || "-")}</td><td>${esc(v.email || "-")}</td></tr>`).join("") || '<tr><td colspan="4">Nenhum vendedor vinculado.</td></tr>'}</tbody></table></div>
       <div class="panel" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Caixas anteriores</h3></div><table><thead><tr><th>Data</th><th>Status</th><th>Inicial</th><th>Final</th><th>Informado</th><th>Diferença</th><th>Vendedor</th><th>Ações</th></tr></thead><tbody>${r.caixas.map(c=>{const cc=calcCaixa(c);return `<tr><td>${esc(dataCaixa(c)||"-")}</td><td>${badge(cc.status)}</td><td>${money(cc.inicial)}</td><td>${money(cc.calculado)}</td><td>${cc.informado==null?"-":money(cc.informado)}</td><td class="${Math.abs(cc.dif)>0.01?"negative":"positive"}">${money(cc.dif)}</td><td>${esc(c.vendedorNome||"-")}</td><td><button class="ghost-btn" onclick="abrirDetalheCaixaDrawer('${esc(caixaId(c))}')">Ver</button></td></tr>`}).join("") || '<tr><td colspan="8">Nenhum caixa encontrado.</td></tr>'}</tbody></table></div>`;
   };
@@ -5764,7 +5764,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const c = arr("caixasCache").find(x => eq(caixaId(x), caixaIdAtual));
     if(!c) return notificarIntegro("Caixa não encontrado.");
     const cc = calcCaixa(c);
-    abrirDrawerMaster("Detalhe do caixa", `${c.equipeNome || "Equipe"} • ${c.vendedorNome || "Vendedor"}`, `<div class="detail-list"><div class="detail-card"><strong>Status: ${statusCaixa(cc.status)}</strong><small>Data: ${dataCaixa(c)||"-"}<br>Caixa inicial: ${money(cc.inicial)}<br>Recebimentos: ${money(cc.receb)}<br>Ingressos: ${money(cc.ingresso)}<br>Vendas: ${money(cc.venda)}<br>Retiradas: ${money(cc.retirada)}<br>Despesas: ${money(cc.despesa)}<br>Calculado: ${money(cc.calculado)}<br>Informado: ${cc.informado==null?"-":money(cc.informado)}<br>Diferença: ${money(cc.dif)}</small></div></div>`);
+    abrirDrawerMaster("Detalhe do caixa", `${c.equipeNome || "Equipe"} • ${c.vendedorNome || "Vendedor"}`, `<div class="detail-list"><div class="detail-card"><strong>Status: ${statusCaixa(cc.status)}</strong><small>Data: ${dataCaixa(c)||"-"}<br>Caixa inicial: ${money(cc.inicial)}<br>Recolhido: ${money(cc.receb)}<br>Ingressos: ${money(cc.ingresso)}<br>Vendas: ${money(cc.venda)}<br>Retiradas: ${money(cc.retirada)}<br>Despesas: ${money(cc.despesa)}<br>Calculado: ${money(cc.calculado)}<br>Informado: ${cc.informado==null?"-":money(cc.informado)}<br>Diferença: ${money(cc.dif)}</small></div></div>`);
   };
 
   window.abrirDrawerMaster = window.abrirDrawerMaster || function(titulo, subtitulo, body){
@@ -7095,7 +7095,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <div class="consolidado-kpis">
         <div class="consolidado-kpi"><small>Carteira Final</small><strong>${money(total.carteiraFinal)}</strong></div>
         <div class="consolidado-kpi"><small>Caixa Atual</small><strong>${money(total.caixaAtual)}</strong></div>
-        <div class="consolidado-kpi"><small>Recebido</small><strong>${money(total.recebido)}</strong></div>
+        <div class="consolidado-kpi"><small>Recolhido</small><strong>${money(total.recebido)}</strong></div>
         <div class="consolidado-kpi"><small>Vendas</small><strong>${money(total.vendas)}</strong></div>
         <div class="consolidado-kpi"><small>Ingressos</small><strong>${money(total.ingressos)}</strong></div>
         <div class="consolidado-kpi"><small>Despesas</small><strong class="negative">${money(total.despesas)}</strong></div>
@@ -7105,7 +7105,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <div class="consolidado-summary-grid">
         <div class="analytics-panel" data-integro-ui-component="surface"><h3>Melhor equipe</h3><p class="big-score">${melhor ? melhor.score : 0}</p><strong>${esc(melhor?.nome || '-')}</strong><small>Maior saúde operacional no período.</small></div>
         <div class="analytics-panel" data-integro-ui-component="surface"><h3>Maior atenção</h3><p class="big-score danger">${pior ? pior.score : 0}</p><strong>${esc(pior?.nome || '-')}</strong><small>Equipe com mais pontos para correção.</small></div>
-        <div class="analytics-panel" data-integro-ui-component="surface"><h3>Resultado operacional</h3><p class="big-money">${money(total.recebido + total.ingressos - total.despesas)}</p><small>Recebido + ingressos - despesas.</small></div>
+        <div class="analytics-panel" data-integro-ui-component="surface"><h3>Resultado operacional</h3><p class="big-money">${money(total.recebido + total.ingressos - total.despesas)}</p><small>Recolhido + ingressos - despesas.</small></div>
       </div>
 
       <div class="analytics-panel saude-equipes-panel" data-integro-ui-component="surface">
@@ -7172,7 +7172,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <div class="summary-tile money"><small>Caixa atual</small><strong>${money(resumo.caixaAtual)}</strong><span>Total das equipes</span></div>
         <div class="summary-tile money"><small>Carteira final</small><strong>${money(resumo.carteiraFinal)}</strong><span>Saldo em carteira</span></div>
         <div class="summary-tile money"><small>Vendas</small><strong>${money(resumo.vendas)}</strong><span>Movimento do caixa</span></div>
-        <div class="summary-tile money"><small>Recolhido</small><strong>${money(resumo.recolhido)}</strong><span>Recebido informado</span></div>
+        <div class="summary-tile money"><small>Recolhido</small><strong>${money(resumo.recolhido)}</strong><span>Pagamentos de clientes</span></div>
       </div>
 
       <div class="caixas-table-wrap">
@@ -7540,7 +7540,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
         <div class="analytics-kpi-grid">
           <div class="analytics-kpi"><div class="kpi-badge blue">$</div><small>Caixa final no período</small><strong>${money(caixaFinal)}</strong><span class="${caixaFinal >= caixaInicial ? "up" : "down"}">${caixaInicial ? (caixaFinal >= caixaInicial ? "?" : "?") + " " + Math.abs(crescimento(caixaFinal, caixaInicial)).toFixed(2).replace(".",",") + "%" : "Sem comparação"}</span></div>
-          <div class="analytics-kpi"><div class="kpi-badge green">?</div><small>Recebido no período</small><strong>${money(recebido)}</strong><span class="${cresRecebido >= 0 ? "up" : "down"}">${comparacao==="sem_comparacao" ? "Sem comparação" : `${cresRecebido >= 0 ? "?" : "?"} ${Math.abs(cresRecebido).toFixed(2).replace(".",",")}% vs anterior`}</span></div>
+          <div class="analytics-kpi"><div class="kpi-badge green">?</div><small>Recolhido no período</small><strong>${money(recebido)}</strong><span class="${cresRecebido >= 0 ? "up" : "down"}">${comparacao==="sem_comparacao" ? "Sem comparação" : `${cresRecebido >= 0 ? "?" : "?"} ${Math.abs(cresRecebido).toFixed(2).replace(".",",")}% vs anterior`}</span></div>
           <div class="analytics-kpi"><div class="kpi-badge purple">▥</div><small>Vendas no período</small><strong>${money(vendas)}</strong><span class="${cresVendas >= 0 ? "up" : "down"}">${comparacao==="sem_comparacao" ? "Sem comparação" : `${cresVendas >= 0 ? "?" : "?"} ${Math.abs(cresVendas).toFixed(2).replace(".",",")}% vs anterior`}</span></div>
           <div class="analytics-kpi"><div class="kpi-badge orange">groups</div><small>Clientes ativos</small><strong>${clientesAtivos}</strong><span class="muted">Base da equipe</span></div>
           <div class="analytics-kpi"><div class="kpi-badge red">⚠</div><small>Inadimplentes</small><strong>${inadimplentes}</strong><span class="${inadimplentes ? "down" : "up"}">${inadimplentes ? "Exige atenção" : "Carteira saud?vel"}</span></div>
@@ -7550,10 +7550,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <div class="analytics-grid-main">
           <div class="analytics-panel wide" data-integro-ui-component="surface">
             <div class="panel-head" data-integro-ui-component="panel-header">
-              <div><h3>Evolução financeira</h3><p>Recebido, vendas e gastos no período.</p></div>
+              <div><h3>Evolução financeira</h3><p>Recolhido, vendas e gastos no período.</p></div>
               <button class="ghost-btn" type="button" onclick="notificarIntegro('Exportação será conectada depois.')">Exportar</button>
             </div>
-            <div class="legend"><span class="dot green"></span>Recebido <span class="dot purple"></span>Vendas <span class="dot red"></span>Gastos</div>
+            <div class="legend"><span class="dot green"></span>Recolhido <span class="dot purple"></span>Vendas <span class="dot red"></span>Gastos</div>
             ${lineChartSVG(serie)}
           </div>
 
@@ -7644,10 +7644,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
                   <th>Estado</th>
                   <th>Caixa inicial</th>
                   <th>Caixa final</th>
-                  <th>Recebido</th>
+                  <th>Recolhido</th>
                   <th>Vendas</th>
                   <th>Gastos</th>
-                  <th>Recolhido</th>
+                  <th>Recolhimento do caixa (saída)</th>
                   <th>Variação</th>
                   <th>Adimplência</th>
                   <th>Ações</th>
@@ -8367,7 +8367,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
     const dict = {
       caixa:{t:"Caixa atual/final", s:"Composição dos caixas do período.", l:caixas},
-      recebido:{t:"Recebido no período", s:"Pagamentos e recebimentos registrados.", l:d.pagamentos.map(mapPagamento)},
+      recebido:{t:"Recolhido no período", s:"Pagamentos e recebimentos registrados.", l:d.pagamentos.map(mapPagamento)},
       vendas:{t:"Vendas no período", s:"Vendas novas e renovações registradas.", l:d.vendas.map(mapVenda)},
       ingressos:{t:"Ingressos", s:"Entradas adicionais e solicitações de ingresso.", l:d.solicitacoes.filter(s=>upper(s.tipo).includes("INGRESS")).map(mapSol)},
       despesas:{t:"Despesas", s:"Gastos/despesas lançados no período.", l:d.solicitacoes.filter(s=>upper(s.tipo).includes("GAST") || upper(s.tipo).includes("DESP")).map(mapSol)},
@@ -8494,7 +8494,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
         <div class="analytics-kpi-grid operation-kpis">
           ${kpi("caixa","$","Caixa atual/final",money(s.caixaAtual),"Saldo dos caixas no período","blue")}
-          ${kpi("recebido","?","Recebido",money(s.recebido),sa?cres(s.recebido,sa.recebido):"Recebimentos confirmados","green")}
+          ${kpi("recebido","?","Recolhido",money(s.recebido),sa?cres(s.recebido,sa.recebido):"Recolhido confirmados","green")}
           ${kpi("vendas","▥","Vendas",money(s.vendas),sa?cres(s.vendas,sa.vendas):"Novas e renovações","purple")}
           ${kpi("ingressos","ï¼‹","Ingressos",money(s.ingressos),"Entradas adicionais","cyan")}
           ${kpi("despesas","−","Despesas",money(s.despesas),"Gastos aprovados/lançados","red")}
@@ -8508,11 +8508,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <div class="analytics-grid-main analytics-grid-main-fixed">
           <div class="analytics-panel wide" data-integro-ui-component="surface">
             <div class="panel-head" data-integro-ui-component="panel-header">
-              <div><h3>Evolução financeira</h3><p>Recebido, vendas, ingressos, despesas e retiradas.</p></div>
+              <div><h3>Evolução financeira</h3><p>Recolhido, vendas, ingressos, despesas e retiradas.</p></div>
               <button class="ghost-btn" type="button" onclick="notificarIntegro('Exportação será conectada depois.')">Exportar</button>
             </div>
             <div class="legend">
-              <span class="dot green"></span>Recebido
+              <span class="dot green"></span>Recolhido
               <span class="dot purple"></span>Vendas
               <span class="dot blue"></span>Ingressos
               <span class="dot red"></span>Despesas
@@ -8525,11 +8525,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
             <div class="panel-head" data-integro-ui-component="panel-header"><div><h3>Resultado operacional</h3><p>Leitura prática do caixa da equipe.</p></div></div>
             <div class="big-number ${s.resultado >= 0 ? "up" : "down"}">${money(s.resultado)}</div>
             <div class="metric-list">
-              <div><span>Recebido</span><strong class="up">${money(s.recebido)}</strong></div>
+              <div><span>Recolhido</span><strong class="up">${money(s.recebido)}</strong></div>
               <div><span>Ingressos</span><strong>${money(s.ingressos)}</strong></div>
               <div><span>Despesas</span><strong class="down">${money(s.despesas)}</strong></div>
               <div><span>Retiradas</span><strong class="down">${money(s.retiradas)}</strong></div>
-              <div><span>Recolhido</span><strong>${money(s.recolhido)}</strong></div>
+              <div><span>Recolhimento do caixa (saída)</span><strong>${money(s.recolhido)}</strong></div>
             </div>
           </div>
 
@@ -8538,7 +8538,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
             <div class="progress-title"><span>Meta mensal</span><strong>${Math.round(percMeta)}%</strong></div>
             <div class="progress"><span style="width:${percMeta}%"></span></div>
             <div class="metric-list">
-              <div><span>Recebido no período</span><strong>${money(s.recebido)}</strong></div>
+              <div><span>Recolhido no período</span><strong>${money(s.recebido)}</strong></div>
               <div><span>Mídia diária recebida</span><strong>${money(s.recebido / dias)}</strong></div>
               <div><span>Projeção 30 dias</span><strong>${money(projecao)}</strong></div>
               <div><span>Faltam para meta</span><strong>${money(Math.max(0,metaMes-s.recebido))}</strong></div>
@@ -8596,7 +8596,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
           </div>
           <div class="caixas-table-wrap analytics-table-wrap">
             <table class="caixas-table analytics-table">
-              <thead><tr><th>Data</th><th>Estado</th><th>Caixa inicial</th><th>Caixa final</th><th>Recebido</th><th>Vendas</th><th>Ingressos</th><th>Despesas</th><th>Retiradas</th><th>Resultado</th><th>Ações</th></tr></thead>
+              <thead><tr><th>Data</th><th>Estado</th><th>Caixa inicial</th><th>Caixa final</th><th>Recolhido</th><th>Vendas</th><th>Ingressos</th><th>Despesas</th><th>Retiradas</th><th>Resultado</th><th>Ações</th></tr></thead>
               <tbody>
                 ${d.caixas.length ? d.caixas.map(c=>{
                   const iniC=num(c.valorInicial || c.saldoInicial);
@@ -8830,8 +8830,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   function detalheCard(tipo, nome, ini, fim){
     const d=getEquipeData(nome, ini, fim);
     const linhas={
-      caixa:[ ["Caixa inicial", d.total.inicial], ["Recebido", d.total.receb], ["Ingressos", d.total.ingresso], ["Vendas", -d.total.venda], ["Despesas", -d.total.despesa], ["Retiradas", -d.total.retirada], ["Recolhido", -d.total.recolhido], ["Caixa final", d.total.calculado] ],
-      recebido:[["Total recebido", d.total.receb], ["Pagamentos localizados", arr("pagamentosCache").length]],
+      caixa:[ ["Caixa inicial", d.total.inicial], ["Recolhido", d.total.receb], ["Ingressos", d.total.ingresso], ["Vendas", -d.total.venda], ["Despesas", -d.total.despesa], ["Retiradas", -d.total.retirada], ["Recolhimento do caixa (saída)", -d.total.recolhido], ["Caixa final", d.total.calculado] ],
+      recebido:[["Total recolhido", d.total.receb], ["Pagamentos localizados", arr("pagamentosCache").length]],
       vendas:[["Total vendido", d.total.venda], ["Vendas localizadas", arr("vendasCache").length]],
       ingressos:[["Ingressos aprovados", d.total.ingresso], ["Solicitações de ingresso", d.sol.filter(s=>norm(s.tipo||s.tipoSolicitacao).includes("INGRESSO")).length]],
       despesas:[["Despesas/Gastos", d.total.despesa], ["Retiradas", d.total.retirada]],
@@ -8886,22 +8886,22 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         </div>
         <div class="analise-kpis-grid">
           ${miniCard('caixa','$','Caixa atual',money(d.total.calculado),'Saldo do período','blue')}
-          ${miniCard('recebido','?','Recebido',money(d.total.receb),'Pagamentos recebidos','green')}
+          ${miniCard('recebido','?','Recolhido',money(d.total.receb),'Pagamentos recebidos','green')}
           ${miniCard('vendas','▥','Vendas',money(d.total.venda),'Vendas realizadas','purple')}
           ${miniCard('ingressos','ï¼‹','Ingressos',money(d.total.ingresso),'Entradas adicionais','cyan')}
           ${miniCard('despesas','▲','Despesas/retiradas',money(d.total.despesa+d.total.retirada),'Saídas do caixa','red')}
           ${miniCard('carteira','shield','Adimplência',d.adimp.toFixed(2)+'%','Qualidade da carteira','teal')}
           ${miniCard('solicitacoes','✉','Solicitações',pend,'Pendentes de aprovação','orange')}
-          ${miniCard('caixa','ï¼','Resultado operacional',money(resultado),'Recebido + ingressos - saídas','dark')}
+          ${miniCard('caixa','ï¼','Resultado operacional',money(resultado),'Recolhido + ingressos - saídas','dark')}
         </div>
         <div class="analytics-grid-main">
-          <section class="analytics-panel span-2" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><div><h3>Evolução financeira</h3><p>Recebido, vendas, ingressos e saídas no período.</p></div><button class="ghost-btn" onclick="notificarIntegro('Exportação será ligada ao relatório da equipe.')">Exportar</button></div><div class="legend"><b class="dot rec"></b>Recebido <b class="dot ven"></b>Vendas <b class="dot sai"></b>Saídas</div>${grafico(d)}</section>
-          <section class="analytics-panel" data-integro-ui-component="surface"><h3>Resultado operacional</h3><div class="metric-list"><p><span>Recebido</span><strong>${money(d.total.receb)}</strong></p><p><span>Ingressos</span><strong>${money(d.total.ingresso)}</strong></p><p><span>Despesas</span><strong class="negative">${money(d.total.despesa)}</strong></p><p><span>Retiradas</span><strong class="negative">${money(d.total.retirada)}</strong></p><p><span>Recolhido</span><strong>${money(d.total.recolhido)}</strong></p><p class="total"><span>Resultado</span><strong>${money(resultado)}</strong></p></div></section>
+          <section class="analytics-panel span-2" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><div><h3>Evolução financeira</h3><p>Recolhido, vendas, ingressos e saídas no período.</p></div><button class="ghost-btn" onclick="notificarIntegro('Exportação será ligada ao relatório da equipe.')">Exportar</button></div><div class="legend"><b class="dot rec"></b>Recolhido <b class="dot ven"></b>Vendas <b class="dot sai"></b>Saídas</div>${grafico(d)}</section>
+          <section class="analytics-panel" data-integro-ui-component="surface"><h3>Resultado operacional</h3><div class="metric-list"><p><span>Recolhido</span><strong>${money(d.total.receb)}</strong></p><p><span>Ingressos</span><strong>${money(d.total.ingresso)}</strong></p><p><span>Despesas</span><strong class="negative">${money(d.total.despesa)}</strong></p><p><span>Retiradas</span><strong class="negative">${money(d.total.retirada)}</strong></p><p><span>Recolhimento do caixa (saída)</span><strong>${money(d.total.recolhido)}</strong></p><p class="total"><span>Resultado</span><strong>${money(resultado)}</strong></p></div></section>
           <section class="analytics-panel" data-integro-ui-component="surface"><h3>Qualidade da carteira</h3><div class="donut-text">${d.adimp.toFixed(0)}%</div><p><b class="positive">Adimplentes:</b> ${Math.max(0,(d.clientes.length || d.ativo.length+d.inad.length+d.quit.length)-d.inad.length)} cliente(s)</p><p><b class="negative">Inadimplentes:</b> ${d.inad.length} cliente(s)</p><p><b>Ativos:</b> ${d.ativo.length} cliente(s)</p></section>
           <section class="analytics-panel" data-integro-ui-component="surface"><h3>Aprovações do período</h3><div class="metric-list"><p><span>Solicitações pendentes</span><strong>${pend}</strong></p><p><span>Aprovadas</span><strong>${d.sol.filter(s=>norm(s.status)==='APROVADA').length}</strong></p><p><span>Recusadas</span><strong>${d.sol.filter(s=>norm(s.status)==='RECUSADA').length}</strong></p><p><span>Ingressos solicitados</span><strong>${d.sol.filter(s=>norm(s.tipo||s.tipoSolicitacao).includes('INGRESSO')).length}</strong></p></div></section>
           <section class="analytics-panel" data-integro-ui-component="surface"><h3>Responsável da equipe</h3><div class="detail-list">${d.vendedores.map(v=>`<div class="detail-card"><strong>${esc(v.nome||v.nomeCompleto||'Vendedor')}</strong><small>${esc(v.email||'')}<br>${esc(v.cargoNome||v.tipoUsuario||'')}</small></div>`).join('') || '<div class="placeholder-dev">Nenhum vendedor vinculado.</div>'}</div></section>
         </div>
-        <section class="analytics-panel caixa-table-panel" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Histórico de caixas</h3></div><table><thead><tr><th>Data</th><th>Status</th><th>Inicial</th><th>Recebido</th><th>Ingressos</th><th>Vendas</th><th>Despesas</th><th>Retiradas</th><th>Final</th><th>Ações</th></tr></thead><tbody>${d.caixas.map(c=>{const cc=calcCaixa(c);return `<tr><td>${dataBR(cc.data)}</td><td><span class="status-badge ${cc.status==='ABERTO'?'status-aberto':cc.status==='FECHADO'?'status-fechado':'status-cancelado'}">${cc.status}</span></td><td>${money(cc.inicial)}</td><td>${money(cc.receb)}</td><td>${money(cc.ingresso)}</td><td>${money(cc.venda)}</td><td>${money(cc.despesa)}</td><td>${money(cc.retirada)}</td><td><strong>${money(cc.calculado)}</strong></td><td><button class="ghost-btn" onclick="window.abrirDetalheCaixaDrawer ? abrirDetalheCaixaDrawer('${esc(caixaId(c))}') : notificarIntegro('Detalhe do caixa indisponível')">Ver</button></td></tr>`}).join('') || '<tr><td colspan="10">Nenhum caixa encontrado no período.</td></tr>'}</tbody></table></section>
+        <section class="analytics-panel caixa-table-panel" data-integro-ui-component="surface"><div class="panel-head" data-integro-ui-component="panel-header"><h3>Histórico de caixas</h3></div><table><thead><tr><th>Data</th><th>Status</th><th>Inicial</th><th>Recolhido</th><th>Ingressos</th><th>Vendas</th><th>Despesas</th><th>Retiradas</th><th>Final</th><th>Ações</th></tr></thead><tbody>${d.caixas.map(c=>{const cc=calcCaixa(c);return `<tr><td>${dataBR(cc.data)}</td><td><span class="status-badge ${cc.status==='ABERTO'?'status-aberto':cc.status==='FECHADO'?'status-fechado':'status-cancelado'}">${cc.status}</span></td><td>${money(cc.inicial)}</td><td>${money(cc.receb)}</td><td>${money(cc.ingresso)}</td><td>${money(cc.venda)}</td><td>${money(cc.despesa)}</td><td>${money(cc.retirada)}</td><td><strong>${money(cc.calculado)}</strong></td><td><button class="ghost-btn" onclick="window.abrirDetalheCaixaDrawer ? abrirDetalheCaixaDrawer('${esc(caixaId(c))}') : notificarIntegro('Detalhe do caixa indisponível')">Ver</button></td></tr>`}).join('') || '<tr><td colspan="10">Nenhum caixa encontrado no período.</td></tr>'}</tbody></table></section>
       </div>`;
   }
 
@@ -9123,7 +9123,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 <script>
 /* =========================================================
    ÍNTEGRO - DETALHE DA EQUIPE / CAIXAS - AJUSTE OPERACIONAL
-   - Cards oficiais: Carteira Final, Caixa Atual, Recebido,
+   - Cards oficiais: Carteira Final, Caixa Atual, Recolhido,
      Vendas, Ingressos, Despesas e Inadimplência.
    - Comparativo automático apenas quando Data Inicial != Data Final.
    - Cards clicáveis com gavetas de detalhes.
@@ -9411,7 +9411,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     return `<div class="grafico-bars">${serie.map(s=>`
       <div class="bar-dia">
         <div class="bars">
-          <span class="b-rec" title="Recebido ${money(s.recebido)}" style="height:${Math.max(4, s.recebido/max*135)}px"></span>
+          <span class="b-rec" title="Recolhido ${money(s.recebido)}" style="height:${Math.max(4, s.recebido/max*135)}px"></span>
           <span class="b-ven" title="Vendas ${money(s.vendas)}" style="height:${Math.max(4, s.vendas/max*135)}px"></span>
           <span class="b-ing" title="Ingressos ${money(s.ingressos)}" style="height:${Math.max(4, s.ingressos/max*135)}px"></span>
           <span class="b-sai" title="Despesas ${money(s.despesas)}" style="height:${Math.max(4, s.despesas/max*135)}px"></span>
@@ -9474,7 +9474,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <div class="analise-kpis-grid cards-oficiais">
           ${card("carteira","wallet","Carteira Final", money(atual.total.carteiraFinal), "Tudo que temos a receber", "orange", atual.total.carteiraFinal, anterior.total.carteiraFinal, intervalo)}
           ${card("caixa","$","Caixa Atual", money(atual.total.caixaAtual), "Saldo do período", "blue", atual.total.caixaAtual, anterior.total.caixaAtual, intervalo)}
-          ${card("recebido","?","Recebido", money(atual.total.recebido), "Pagamentos recebidos", "green", atual.total.recebido, anterior.total.recebido, intervalo)}
+          ${card("recebido","?","Recolhido", money(atual.total.recebido), "Pagamentos recebidos", "green", atual.total.recebido, anterior.total.recebido, intervalo)}
           ${card("vendas","▥","Vendas", money(atual.total.vendas), "Vendas realizadas", "purple", atual.total.vendas, anterior.total.vendas, intervalo)}
           ${card("ingressos","ï¼‹","Ingressos", money(atual.total.ingressos), "Entradas adicionais", "cyan", atual.total.ingressos, anterior.total.ingressos, intervalo)}
           ${card("despesas","▲","Despesas", money(atual.total.despesas), "Gastos e retiradas", "red", atual.total.despesas, anterior.total.despesas, intervalo)}
@@ -9483,11 +9483,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
         <div class="analytics-grid-main">
           <section class="analytics-panel span-2" data-integro-ui-component="surface">
-            <div class="panel-head" data-integro-ui-component="panel-header"><div><h3>Evolução financeira</h3><p>Recebido, vendas, ingressos e despesas no período.</p></div><button class="ghost-btn" onclick="notificarIntegro('Exportação será ligada ao relatório da equipe.')">Exportar</button></div>
-            <div class="legend"><b class="dot rec"></b>Recebido <b class="dot ven"></b>Vendas <b class="dot ing"></b>Ingressos <b class="dot sai"></b>Despesas</div>
+            <div class="panel-head" data-integro-ui-component="panel-header"><div><h3>Evolução financeira</h3><p>Recolhido, vendas, ingressos e despesas no período.</p></div><button class="ghost-btn" onclick="notificarIntegro('Exportação será ligada ao relatório da equipe.')">Exportar</button></div>
+            <div class="legend"><b class="dot rec"></b>Recolhido <b class="dot ven"></b>Vendas <b class="dot ing"></b>Ingressos <b class="dot sai"></b>Despesas</div>
             ${serieGrafico(atual, dataIni, dataFim)}
           </section>
-          <section class="analytics-panel" data-integro-ui-component="surface"><h3>Resultado operacional</h3><div class="metric-list"><p><span>Recebido</span><strong>${money(atual.total.recebido)}</strong></p><p><span>Ingressos</span><strong>${money(atual.total.ingressos)}</strong></p><p><span>Despesas</span><strong class="negative">${money(atual.total.despesas)}</strong></p><p class="total"><span>Resultado</span><strong>${money(atual.total.resultado)}</strong></p></div></section>
+          <section class="analytics-panel" data-integro-ui-component="surface"><h3>Resultado operacional</h3><div class="metric-list"><p><span>Recolhido</span><strong>${money(atual.total.recebido)}</strong></p><p><span>Ingressos</span><strong>${money(atual.total.ingressos)}</strong></p><p><span>Despesas</span><strong class="negative">${money(atual.total.despesas)}</strong></p><p class="total"><span>Resultado</span><strong>${money(atual.total.resultado)}</strong></p></div></section>
           <section class="analytics-panel" data-integro-ui-component="surface"><h3>Qualidade da carteira</h3><div class="metric-list"><p><span>Carteira final</span><strong>${money(atual.total.carteiraFinal)}</strong></p><p><span>Inadimplência</span><strong class="negative">${money(atual.total.inadimplencia)}</strong></p><p><span>Clientes ativos</span><strong>${atual.clientes.filter(c=>Math.max(0,c.saldo)>0).length}</strong></p><p><span>Clientes inadimplentes</span><strong>${atual.inadimplentes.length}</strong></p></div></section>
           <section class="analytics-panel" data-integro-ui-component="surface"><h3>Aprovações do período</h3><div class="metric-list"><p><span>Vendas pendentes</span><strong>${atual.solicitacoes.filter(s=>isVendaAprovacao(s)&&isPendente(s)).length}</strong></p><p><span>Ingressos pendentes</span><strong>${atual.solicitacoes.filter(s=>isIngresso(s)&&isPendente(s)).length}</strong></p><p><span>Despesas pendentes</span><strong>${atual.solicitacoes.filter(s=>isDespesa(s)&&isPendente(s)).length}</strong></p><p><span>Aprovadas</span><strong>${atual.solicitacoes.filter(isAprovada).length}</strong></p></div></section>
           <section class="analytics-panel" data-integro-ui-component="surface"><h3>Responsável da equipe</h3><div class="detail-list">${atual.vendedores.length ? atual.vendedores.map(v=>`<div class="detail-card"><strong>${esc(vendedorNome(v))}</strong><small>${esc(v.email || "")}<br>${esc(v.cargoNome || v.tipoUsuario || "")}</small></div>`).join("") : `<div class="placeholder-dev">Nenhum vendedor vinculado.</div>`}</div></section>
@@ -9495,7 +9495,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
         <section class="analytics-panel caixa-table-panel" data-integro-ui-component="surface">
           <div class="panel-head" data-integro-ui-component="panel-header"><h3>Histórico de caixas</h3></div>
-          <table><thead><tr><th>Data</th><th>Status</th><th>Inicial</th><th>Recebido</th><th>Ingressos</th><th>Vendas</th><th>Despesas</th><th>Retiradas</th><th>Final</th></tr></thead><tbody>
+          <table><thead><tr><th>Data</th><th>Status</th><th>Inicial</th><th>Recolhido</th><th>Ingressos</th><th>Vendas</th><th>Despesas</th><th>Retiradas</th><th>Final</th></tr></thead><tbody>
             ${atual.caixas.length ? atual.caixas.map(c=>{const cc=calcCaixa(c);return `<tr><td>${dataBR(cc.data)}</td><td><span class="status-badge ${cc.status==='ABERTO'?'status-aberto':cc.status==='FECHADO'?'status-fechado':'status-cancelado'}">${cc.status}</span></td><td>${money(cc.inicial)}</td><td>${money(cc.recebido)}</td><td>${money(cc.ingressos)}</td><td>${money(cc.vendas)}</td><td>${money(cc.despesas)}</td><td>${money(cc.retiradas)}</td><td><strong>${money(cc.calculado)}</strong></td></tr>`}).join("") : `<tr><td colspan="9">Nenhum caixa encontrado no período.</td></tr>`}
           </tbody></table>
         </section>
@@ -9528,11 +9528,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       html = lista.map(c=>linhaDetalhe(c.nome || c.nomeCompleto || c.razaoSocial || "Cliente", `Status: ${esc(c.statusCliente || c.status || "-")}<br>Score: ${esc(c.score ?? "-")}`, money(c.saldo))).join("");
       abrirDrawer("Carteira Final", "Clientes e valores que a equipe ainda tem a receber.", html);
     } else if(tipo === "caixa"){
-      html = d.caixas.map(c=>{const cc=calcCaixa(c); return linhaDetalhe(`Caixa ${cc.status}`, `Data: ${dataBR(cc.data)}<br>Recebido: ${money(cc.recebido)}<br>Ingressos: ${money(cc.ingressos)}<br>Despesas: ${money(cc.despesas + cc.retiradas)}`, money(cc.calculado));}).join("");
+      html = d.caixas.map(c=>{const cc=calcCaixa(c); return linhaDetalhe(`Caixa ${cc.status}`, `Data: ${dataBR(cc.data)}<br>Recolhido: ${money(cc.recebido)}<br>Ingressos: ${money(cc.ingressos)}<br>Despesas: ${money(cc.despesas + cc.retiradas)}`, money(cc.calculado));}).join("");
       abrirDrawer("Caixa Atual", "Caixas vinculados à equipe no período.", html);
     } else if(tipo === "recebido"){
       html = d.pagamentos.map(p=>linhaDetalhe(p.clienteNome || p.nomeCliente || "Pagamento", `Data: ${dataBR(isoData(p))}<br>Forma: ${esc(p.forma || p.formaPagamento || "-")}<br>Vendedor: ${esc(p.vendedorNome || "-")}`, money(num(p.valor || p.valorPago || p.totalPago)))).join("");
-      abrirDrawer("Recebido", "Pagamentos recebidos no período.", html);
+      abrirDrawer("Recolhido", "Pagamentos recebidos no período.", html);
     } else if(tipo === "vendas"){
       const pend = d.solicitacoes.filter(s=>isVendaAprovacao(s));
       html = [
@@ -11985,7 +11985,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         window.IntegroRecuperacaoCredito?.abrirModulo();
         notificarIntegro("Encaminhado para Acordos. O caixa não foi alterado.");
       }else{
-        notificarIntegro("Recebimento confirmado: "+moeda(result.valorRecebidoCentavos/100)+" no caixa do vendedor.");
+        notificarIntegro("Recolhido confirmado: "+moeda(result.valorRecebidoCentavos/100)+" no caixa do vendedor.");
       }
       void window.buscarClientesEmpresaMaster?.(true);
     });
@@ -15712,7 +15712,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         if(!vigente())return;
         if(r?.ok!==true||r.vendaId!==venda._id||!r.caixaId||!Number.isSafeInteger(r.valorAusenteCentavos))throw Error("Conferência não confirmada.");
         if(r.valorAusenteCentavos===0){status.textContent="Nenhum lançamento ausente neste caixa.";return;}
-        alvo.innerHTML=`<h3>Recomposição auditada do extrato</h3><p>Caixa de ${esc(r.dataOperacional.split("-").reverse().join("/"))}. Saldo registrado: <strong>${dinheiro(r.saldoCaixaCentavos/100)}</strong>. Recebido: <strong>${dinheiro(r.recebidoCentavos/100)}</strong>.</p><p><strong>${r.quantidade} lançamento(s) ausente(s): ${dinheiro(r.valorAusenteCentavos/100)}</strong>. Somente os registros contábeis serão reconstituídos. Caixa, carteira, venda e pagamentos permanecem intactos.</p><label><input type="checkbox" data-ledger-confirmacao> Confirmo a recomposição dos lançamentos já pagos.</label><button type="button" class="primary-btn" data-ledger-aplicar>Recompor extrato sem movimentar dinheiro</button><p role="status" data-ledger-status></p>`;
+        alvo.innerHTML=`<h3>Recomposição auditada do extrato</h3><p>Caixa de ${esc(r.dataOperacional.split("-").reverse().join("/"))}. Saldo registrado: <strong>${dinheiro(r.saldoCaixaCentavos/100)}</strong>. Recolhido: <strong>${dinheiro(r.recebidoCentavos/100)}</strong>.</p><p><strong>${r.quantidade} lançamento(s) ausente(s): ${dinheiro(r.valorAusenteCentavos/100)}</strong>. Somente os registros contábeis serão reconstituídos. Caixa, carteira, venda e pagamentos permanecem intactos.</p><label><input type="checkbox" data-ledger-confirmacao> Confirmo a recomposição dos lançamentos já pagos.</label><button type="button" class="primary-btn" data-ledger-aplicar>Recompor extrato sem movimentar dinheiro</button><p role="status" data-ledger-status></p>`;
         const apply=alvo.querySelector('[data-ledger-aplicar]');
         apply.addEventListener('click',async()=>{
           if(!vigente()||apply.disabled)return;
@@ -17275,7 +17275,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       <div class="insight-summary-item"><small>Recolhimento pretendido</small><strong>${money(previsto)}</strong></div>
       <div class="insight-summary-item"><small>Progresso</small><strong>${pctText(pct)}</strong></div>
     </div>`;
-    abrirDrawer("Recebido Hoje", "Progresso do valor recebido contra o valor pretendido pelas equipes para o dia atual.", `${resumo}<div class="insight-list-card"><h4>Leitura</h4><div class="empty-insight">A barra do card considera cobranças/parcelas previstas para hoje. Quando não houver previsão, pode ser usado o campo de meta diária configurado.</div></div>`);
+    abrirDrawer("Recolhido Hoje", "Progresso do valor recebido contra o valor pretendido pelas equipes para o dia atual.", `${resumo}<div class="insight-list-card"><h4>Leitura</h4><div class="empty-insight">A barra do card considera cobranças/parcelas previstas para hoje. Quando não houver previsão, pode ser usado o campo de meta diária configurado.</div></div>`);
   }
 
   function bindCards(){
@@ -17967,7 +17967,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     text(byId("dashboardPeriodoResumo"), rotuloPeriodo(periodo));
     const labels = {
       'vendas-hoje': 'Vendas',
-      'recebido-hoje': 'Recebido',
+      'recebido-hoje': 'Recolhido',
       'gastos-hoje': 'Saídas',
       'caixa-atual': 'Caixa'
     };
@@ -18258,7 +18258,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const max=Math.max(1,...lista.map(x=>Math.max(0,x.score)));
     host.innerHTML=lista.map((r,i)=>`<div class="dashboard-ranking-row">
       <div class="dashboard-ranking-position">${i+1}</div>
-      <div class="dashboard-ranking-copy"><strong>${r.nome}</strong><div class="dashboard-ranking-meta"><span>Vendas ${money(r.vendas)}</span><span>Recebido ${money(r.recebido)}</span></div></div>
+      <div class="dashboard-ranking-copy"><strong>${r.nome}</strong><div class="dashboard-ranking-meta"><span>Vendas ${money(r.vendas)}</span><span>Recolhido ${money(r.recebido)}</span></div></div>
       <div class="dashboard-ranking-score"><strong>${money(r.score)}</strong><small>resultado</small></div>
       <div class="dashboard-ranking-bar"><span style="width:${Math.max(4,Math.max(0,r.score)/max*100).toFixed(1)}%"></span></div>
     </div>`).join("");
@@ -19782,7 +19782,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       <div class="summary-tile money"><small>Caixa atual</small><strong>${formatMoney(total.caixaAtual)}</strong><span>Total das equipes</span></div>
       <div class="summary-tile money"><small>Carteira final</small><strong>${formatMoney(total.carteiraFinal)}</strong><span>Saldo em carteira</span></div>
       <div class="summary-tile money"><small>Vendas</small><strong>${formatMoney(total.vendas)}</strong><span>Movimento do caixa</span></div>
-      <div class="summary-tile money"><small>Recolhido</small><strong>${formatMoney(total.recolhido)}</strong><span>Recebido informado</span></div>
+      <div class="summary-tile money"><small>Recolhido</small><strong>${formatMoney(total.recolhido)}</strong><span>Pagamentos de clientes</span></div>
     `;
   }
 
@@ -26275,12 +26275,12 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/unified-module-utils.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1"></script>
   <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261221-leads-1&mobile=20261224&vendas=4">
   <script src="js/modules/cliente-360.js?v=20261101-ui-october-safe2"></script>
-  <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2&fluxos=20261216-1"></script>
+  <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2&fluxos=20261216-1&recolhido=20261226"></script>
   <script src="js/modules/financeiro-unificado.js?v=20260805-producao-otimizada1&separacao=20261213-caixa-v1&fix=20261213-caixa-v2&adm=20261214-carteira1&relatorio=20261214-m18-2&detalhe=20261214&reconciliacao=20261214-historico2&fluxos=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&correcao-destino=20261223&diagnostico-visual=20261224&aprovacoes=20261224&mov-menu=20261224&aceite=20261225b"></script>
   <script src="js/modules/movimentacoes-unificadas.js?v=20261105-sync-v3&separacao=20261213-caixa-v1&correcao-ingresso=20261223&aprovacoes=20261224"></script>
   <script src="js/modules/auditoria-unificada.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1&abas=20261224"></script>
   <script src="js/modules/captador-unificado.js?v=20260803-migracao2&payload=20261224"></script>
-  <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2&desempenho=20261224"></script>
+  <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2&desempenho=20261224&recolhido=20261226"></script>
   <script src="js/minha-conta.js?v=20261105-perfil-seguro-v1&session30=20261216&avatar=20261224"></script>
   <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124&separacao=20261213-caixa-v1&cargos=20261214-menu1&cxsupervisor=20261216-1&integracao=20261216-1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&captacao=20261224&grupos=2&mov-menu=20261224"></script>
   <script src="js/usuarios-permissoes-config.js?v=20261104-permissoes-escopo-v1"></script>
@@ -26288,7 +26288,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/integro-mobile-navigation.js?v=20260818-v272-perf1&build=20261101-ui-october-safe2&scroll=20261107-directional1&desktop=20261123-padrao2&notificacoes=20261126-topo&seller=20261126-rolagem&rail=20261221-estavel1&integracao=20261216-1&titulos=20261222&fechar=20261224&grupos=2"></script>
   <script src="js/vendedor-operacao.js?v=20261107-vendedor-icone-send2&fix=20261126-baixas-mobile&transferencia=20261222&renovacao=20261225&primeira-cobranca=20261225"></script>
   <script src="js/services/seller-box-dashboard.js?v=20261101-ui-october-safe2"></script>
-  <script src="js/vendedor-unificado.js?v=20261120-m06-global-header-fix5&fix=20261126-baixas-mobile&parcelas=20261213-pos-venda&ux=20261213-operacao1&buscaclientes=20261214&posvenda=20261221&baixa-transferida=20261221&caixa-sessao=20261222&dashboard-compacto=20261222&menu-vendedor=20261222&aprovacoes=20261224&sync=20261225&renovacao=20261225&cancelamento=20261225&vencimento-desempenho=20261225&dashboard-confirmado=20261226&cadastro-venda=20261226"></script>
+  <script src="js/vendedor-unificado.js?v=20261120-m06-global-header-fix5&fix=20261126-baixas-mobile&parcelas=20261213-pos-venda&ux=20261213-operacao1&buscaclientes=20261214&posvenda=20261221&baixa-transferida=20261221&caixa-sessao=20261222&dashboard-compacto=20261222&menu-vendedor=20261222&aprovacoes=20261224&sync=20261225&renovacao=20261225&cancelamento=20261225&vencimento-desempenho=20261225&dashboard-confirmado=20261226&cadastro-venda=20261226&recolhido=20261226"></script>
 
 <script id="integro-financeiro-admin-unificado-router">
 (function(){
@@ -26369,9 +26369,9 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse&recolhido=20261226"></script>
   <script src="js/modules/cliente-gaveta-recebimento.js?v=20261221-1&aprovacoes=20261224"></script>
-  <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&fechamento=20261217&equipes=20261221&conta-ativa=20261222&compacto=2&barra=3&jornada=4&status=20261225b"></script>
+  <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&fechamento=20261217&equipes=20261221&conta-ativa=20261222&compacto=2&barra=3&jornada=4&status=20261225b&recolhido=20261226"></script>
   <script id="integro-caixas-premium-bridge">
   (function(){
     "use strict";

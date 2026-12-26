@@ -67,7 +67,7 @@ function iniciarVisaoConsolidadaMasterLocal(usuario) {
     return;
   }
   const script = document.createElement("script");
-  script.src = "js/m02-visao-consolidada.js?v=20261116-branch-m02-v1";
+  script.src = "js/m02-visao-consolidada.js?v=20261116-branch-m02-v1&recolhido=20261226";
   script.async = true;
   script.dataset.integroM02Consolidada = "1";
   script.onload = registrar;

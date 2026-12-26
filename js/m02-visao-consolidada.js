@@ -300,7 +300,7 @@
         const indicadores=[
           ["Carteira atual",moeda(metas.carteiraCentavos)],
           ["Saldo sinalizado em atraso",moeda(metas.inadimplenciaCentavos)],
-          ["Recebido hoje",moeda(metas.recebidoHojeCentavos)],
+          ["Recolhido hoje",moeda(metas.recebidoHojeCentavos)],
           ["Valor emprestado hoje",moeda(metas.vendasHojeCentavos)],
           ["Vendas hoje",String(metas.vendasHojeQuantidade)]
         ];
