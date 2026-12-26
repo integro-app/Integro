@@ -163,3 +163,9 @@ button.cfe-account-card {width:100%;box-sizing:border-box;display:grid;grid-temp
   button.cfe-account-card{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:10px}
   .cfe-account-card>.material-symbols-rounded{display:none}
 }
+
+/* A camada visual transversal usa display:flex nos botões principais.
+   O atributo hidden do módulo precisa prevalecer para não expor ações
+   de lançamentos no cadastro ou conteúdo de uma aba não selecionada. */
+html body [data-controle-financeiro-empresarial] #cfeNovaConta[hidden],
+html body [data-controle-financeiro-empresarial] > section[data-cfe-view][hidden] {display:none !important;}

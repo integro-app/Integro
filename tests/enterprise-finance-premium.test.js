@@ -61,3 +61,8 @@ test("gaveta empresarial acompanha viewport móvel e pan do teclado sem alterar 
  assert.match(viewport,/const financeDrawer = field\?\.closest\?\.\(financeDrawerSelector\)/);
  assert.match(viewport,/if \(saleModal \|\| financeDrawer\) schedule\(\)/);
 });
+
+test("ações e seções financeiras ocultas prevalecem sobre display do padrão visual",()=>{
+ const css=read("css/controle-financeiro-premium.css");
+ assert.match(css,/#cfeNovaConta\[hidden\],[\s\S]*section\[data-cfe-view\]\[hidden\]\s*\{display:none !important;\}/);
+});
