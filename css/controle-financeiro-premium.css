@@ -52,3 +52,41 @@
 [data-controle-financeiro-empresarial] .cfe-operational-disclaimer { padding:12px 14px; border:1px solid #cfe0f6; border-radius:12px; background:#f5f9ff; color:#36536f; font-size:12px; margin-bottom:14px; }
 @media (max-width:1280px){[data-controle-financeiro-empresarial] .cfe-premium-summary{grid-template-columns:repeat(3,minmax(150px,1fr));}[data-controle-financeiro-empresarial] .cfe-premium-filter-panel{grid-template-columns:repeat(2,minmax(160px,1fr));}}
 @media (max-width:760px){[data-controle-financeiro-empresarial] .cfe-premium-summary{grid-template-columns:repeat(2,minmax(0,1fr));}[data-controle-financeiro-empresarial] .cfe-premium-toolbar{grid-template-columns:1fr 1fr;}[data-controle-financeiro-empresarial] .cfe-premium-toolbar .cfe-premium-search{grid-column:1/-1;}[data-controle-financeiro-empresarial] .cfe-premium-filter-panel{grid-template-columns:1fr;}}
+
+/* Gavetas empresariais: acompanhar a área realmente visível do teclado móvel.
+   Sem tocar nas demais gavetas ou no layout normal/desktop. */
+@media (max-width:980px) and (pointer:coarse) {
+  html[data-integro-keyboard-open] body #drawer.show:has(.drawer-side-body [id^="cfe"]) {
+    position:fixed !important;
+    inset:var(--integro-keyboard-top,0px) 0 auto !important;
+    height:var(--integro-keyboard-height) !important;
+    max-height:var(--integro-keyboard-height) !important;
+  }
+  html[data-integro-keyboard-open] body #drawer.show:has(.drawer-side-body [id^="cfe"]) .drawer-side {
+    display:block !important;
+    height:100% !important;
+    max-height:100% !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain;
+    scroll-padding-block:16px;
+    box-sizing:border-box !important;
+  }
+  html[data-integro-keyboard-open] body #drawer.show:has(.drawer-side-body [id^="cfe"]) .drawer-side-body {
+    overflow:visible !important;
+    max-height:none !important;
+    min-height:0 !important;
+  }
+  html[data-integro-keyboard-open] body #drawer.show:has(.drawer-side-body [id^="cfe"]) :is(.drawer-side-header,.drawer-actions) {
+    position:static !important;
+  }
+}
+
+/* Recorrências do próprio módulo: ação compacta, sem cortar descrição ou status. */
+[data-controle-financeiro-empresarial] .cfe-recurrence { align-items:center; gap:12px; }
+[data-controle-financeiro-empresarial] .cfe-recurrence > div { min-width:0; overflow-wrap:anywhere; }
+[data-controle-financeiro-empresarial] .cfe-recurrence > button { flex:0 0 auto; }
+@media(max-width:620px) {
+  [data-controle-financeiro-empresarial] .cfe-recurrence { flex-direction:column; align-items:stretch; }
+  [data-controle-financeiro-empresarial] .cfe-recurrence > button { width:100%; }
+}

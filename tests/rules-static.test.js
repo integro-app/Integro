@@ -95,7 +95,7 @@ test("M02: deploy REST exclusivo do Firestore valida fonte e release antes de af
 test("M02: helpers especificos ficam nos matches para reduzir custo de compilacao", () => {
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
-  assert.equal(funcoesTotais, 136, "Inclui a trava de revisão e os helpers operacionais.");
+  assert.equal(funcoesTotais, 135, "A baixa empresarial não precisa mais do helper de criação pelo SDK; mantidas as travas operacionais.");
   assert.match(rules, /function validTenantProfile\(user\)/);
   assert.match(rules, /function isLocalProfile\(data\)/);
   assert.ok(funcoesGlobais <= 65, "Helpers especificos nao devem voltar ao escopo global");
@@ -107,6 +107,9 @@ test("M02: helpers especificos ficam nos matches para reduzir custo de compilaca
   };
   const caixas = trecho("/caixas/{id}", "/fechamentos_caixa/{id}");
   assert.match(caixas, /function canReadCaixa\(/);
+  const pagamentosEmpresa = trecho("/financeiro_pagamentos/{id}", "/financeiro_fornecedores/{id}");
+  assert.match(pagamentosEmpresa, /allow create: if false;/);
+  assert.doesNotMatch(pagamentosEmpresa, /validEnterprisePaymentCreate/);
   assert.match(caixas, /allow create: if false;/);
   assert.doesNotMatch(caixas, /canCreateCaixa/);
   assert.match(trecho("/lancamentos_financeiros/{id}", "/caixas/{id}"), /function canCreateLedger\(/);

@@ -206,7 +206,7 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 | M10 | Cobranças | Visita/não pagamento; testar atualização sem sumir ao navegar | A HOMOLOGAR |
 | M11 | Pagamentos | Idempotência prevista; confirmar baixa persistente e latência real | A HOMOLOGAR |
 | M12 | Caixas | Duplicidade e layout corrigidos em commits; fechar fluxos reais pendentes | A HOMOLOGAR |
-| M13 | Financeiro | Baixa empresarial: confirmação simultânea bloqueada, reenvio no mesmo formulário mantém a chave da baixa e erro do comprovante não reenvia pagamento já confirmado. Correção em homologação, sem alterar caixa, regras, provedor ou dados de produção. Exportações e aceite comercial continuam pendentes. | EM HOMOLOGAÇÃO |
+| M13 | Financeiro | Relatórios PDF/Excel confirmados; criação/parcelamento/recorrência atômicos, com chave estável e auditoria; geração continuada em Cadastros (até 120 por lote), vencimento real, status e retry sem duplicidade. Baixa/edição/cancelamento só backend, anexos sob escopo. CI pré-teclado 1.259/1.259 e 73 Rules, integrações 42+17+7. Chromium: 36/36 abas, 78/78 focos/pan e gestão de recorrência 4/4 sem corte. Ciclo continuado emulado incluído na CI. Teste físico e contratação comercial pendentes; nenhuma mudança em caixa operacional ou dados reais. | EM HOMOLOGAÇÃO |
 | M14 | Leads | Emissão segura no backend; confirmar rollout frontend e fluxo completo | A HOMOLOGAR |
 | M15 | Solicitações/transferências | Confirmar autorizações, motivo, atualização de saldo e avisos | A HOMOLOGAR |
 | M16 | Notificações | Deduplicação/sino corrigidos; testar chegada e navegação real | A HOMOLOGAR |

@@ -319,3 +319,37 @@ test("travas operacionais executam venda, gasto e quitação uma única vez apó
   await db.collection("caixas").doc(box).update({status:"ABERTO"});
   await execute(manager,"APROVAR",ml.solicitacaoId);assert.equal(await saldo(),beforeML+4000);
 });
+
+test("M13 ciclo pagar e receber: serviço cria, handler baixa/estorna e caixa operacional permanece intacto",async()=>{
+  const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+  const {ctx}=await sessaoFinanceira();
+  const uid=ctx.auth.uid;
+  const window={db,usuarioLogado:{clientePlataformaId:tenant,authUid:uid,nome:"Master QA",id:uid},
+    firebase:{auth:()=>({currentUser:{uid}}),firestore:{FieldValue:admin.firestore.FieldValue}}};
+  vm.runInThisContext("(function(window){"+fs.readFileSync(path.join(__dirname,"../js/services/enterprise-finance-service.js"),"utf8")+"\n})")(window);
+  const browser=window.IntegroControleFinanceiro;
+  const data={descricao:"QA obrigação",categoriaId:"qa-categoria",valorCentavos:10000,vencimento:core.hojeSP(),tipoMovimento:"PAGAR"};
+  const payable=await browser.criarConta(data,{id:"qa-m13-pagar"});
+  const receivable=await browser.criarConta({...data,descricao:"QA receita",tipoMovimento:"RECEBER",valorCentavos:8000},{id:"qa-m13-receber"});
+  const operational=db.collection("caixas").doc("qa-m13-caixa-preservado"),cash={clientePlataformaId:tenant,saldoAtualCentavos:45600};
+  await operational.set(cash);
+  const api=protectedApi();
+  const entrada={contaId:payable.id,operacaoId:"qa-m13-baixa-pagar",valorPagoCentavos:3333,dataPagamento:core.hojeSP()};
+  const paid=await api.pagamento(entrada,ctx);
+  const retry=await api.pagamento(entrada,ctx);
+  assert.equal(paid.pagamentoId,retry.pagamentoId);
+  assert.equal((await db.collection("financeiro_contas").doc(payable.id).get()).data().saldoCentavos,6667);
+  const received=await api.pagamento({contaId:receivable.id,operacaoId:"qa-m13-receber",valorPagoCentavos:8000,dataPagamento:core.hojeSP()},ctx);
+  assert.equal((await db.collection("financeiro_contas").doc(receivable.id).get()).data().saldoCentavos,0);
+  let result=browser.resumoRelatorios(
+    [(await db.collection("financeiro_contas").doc(payable.id).get()).data(),(await db.collection("financeiro_contas").doc(receivable.id).get()).data()],
+    [(await db.collection("financeiro_pagamentos").doc(paid.pagamentoId).get()).data(),(await db.collection("financeiro_pagamentos").doc(received.pagamentoId).get()).data()]);
+  assert.equal(result.aPagarCentavos,6667);assert.equal(result.aReceberCentavos,0);assert.equal(result.totalPagoCentavos,11333);
+  await api.estornar({pagamentoId:received.pagamentoId,motivo:"Estorno de recebimento QA"},ctx);
+  const reopened=(await db.collection("financeiro_contas").doc(receivable.id).get()).data();
+  assert.equal(reopened.saldoCentavos,8000);
+  const reversal=(await db.collection("financeiro_pagamentos").doc(received.pagamentoId).get()).data();
+  assert.equal(reversal.estornado,true);
+  assert.deepEqual((await operational.get()).data(),cash);
+  assert.equal((await db.collection("financeiro_auditoria").where("acao","==","ESTORNAR_PAGAMENTO").where("entidadeId","==",received.pagamentoId).get()).size,1);
+});

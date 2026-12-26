@@ -10,6 +10,7 @@
   let settle = 0;
   let baseline = 0;
   let baselineWidth = 0;
+  const financeDrawerSelector = '#drawer.show:has(.drawer-side-body [id^="cfe"])';
   const saleModalSelector = "#vendedorOperacaoModal.open:has(.integro-venda-simulacao)";
 
   // Na simulação da venda, o card inteiro é a única superfície rolável
@@ -128,9 +129,10 @@
     if (!root.hasAttribute("data-integro-keyboard-open")) return;
     const field = document.activeElement;
     const saleModal = field?.closest?.(saleModalSelector);
-    if (field?.closest?.("#adicionarCliente.active") || saleModal) {
+    const financeDrawer = field?.closest?.(financeDrawerSelector);
+    if (field?.closest?.("#adicionarCliente.active") || saleModal || financeDrawer) {
       root.style.setProperty("--integro-keyboard-top", viewport.offsetTop + "px");
-      if (saleModal) schedule();
+      if (saleModal || financeDrawer) schedule();
     }
   }, { passive: true });
   window.addEventListener("resize", schedule, { passive: true });

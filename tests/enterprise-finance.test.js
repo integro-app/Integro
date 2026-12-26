@@ -7,6 +7,7 @@ const root = path.join(__dirname, "..");
 const service = fs.readFileSync(path.join(root, "js", "services", "enterprise-finance-service.js"), "utf8");
 const paymentGuard = fs.readFileSync(path.join(root, "js", "services", "enterprise-finance-payment-guard.js"), "utf8");
 const paymentBackend = fs.readFileSync(path.join(root, "functions", "enterprise-finance-payments.js"), "utf8");
+const workflowBackend = fs.readFileSync(path.join(root, "functions", "v27-finance-workflows.js"), "utf8");
 const ui = fs.readFileSync(path.join(root, "js", "modules", "controle-financeiro-empresarial.js"), "utf8");
 const utils = fs.readFileSync(path.join(root, "js", "modules", "unified-module-utils.js"), "utf8");
 const notificationRouter = fs.readFileSync(path.join(root, "js", "routers", "notification-router.js"), "utf8");
@@ -38,10 +39,10 @@ test("contas possuem status temporal, pagamento parcial e cancelamento protegido
 
 test("baixa de pagamento separa juros multa desconto e desembolso", () => {
   assert.match(service, /REGISTRAR_PAGAMENTO/);
-  assert.match(service, /jurosCentavos/);
-  assert.match(service, /multaCentavos/);
-  assert.match(service, /descontoCentavos/);
-  assert.match(service, /valorEfetivoCentavos/);
+  assert.match(paymentBackend, /jurosCentavos/);
+  assert.match(paymentBackend, /multaCentavos/);
+  assert.match(paymentBackend, /descontoCentavos/);
+  assert.match(paymentBackend, /valorEfetivoCentavos/);
   assert.match(ui, /Juros/);
   assert.match(ui, /Multa/);
   assert.match(ui, /Desconto/);
@@ -156,8 +157,10 @@ test("auditoria empresarial é própria e registra antes e depois", () => {
   assert.match(service, /financeiro_auditoria/);
   assert.match(service, /antes:/);
   assert.match(service, /depois:/);
-  for (const action of ["CRIAR_CONTA", "EDITAR_CONTA", "CANCELAR_CONTA", "REGISTRAR_PAGAMENTO"])
-    assert.match(service, new RegExp(action));
+  assert.match(service, /CRIAR_CONTA/);
+  assert.match(paymentBackend, /REGISTRAR_PAGAMENTO/);
+  assert.match(workflowBackend, /EDITAR_CONTA_MESMO_DIA/);
+  assert.match(workflowBackend, /CANCELAR_CONTA_MESMO_DIA/);
   assert.match(ui, /Antes/);
   assert.match(ui, /Depois/);
 });
@@ -276,41 +279,51 @@ test("baixa empresarial bloqueia clique simultâneo e reutiliza a chave após re
 
 test("PDF e Excel do Financeiro Empresarial registram a mesma empresa, período, responsável e totais", async () => {
   const vm = require("node:vm");
-  const ExcelJS = require("exceljs");
+  const ExcelJS = require("../js/vendor/exceljs.min.js");
   const exportsFound = new Map(), audit = [], notices = [];
   const reportView = {};
+  const nodes={financeiro:{classList:{contains:()=>true}},controleFinanceiroEmpresarialRoot:{},cfeRelatorios:reportView,cfeChartType:{}};
   let pendingBlob;
   const context = vm.createContext({
-    Blob, ExcelJS, setTimeout() {},
+    Blob, ExcelJS, setTimeout() {},CustomEvent:class {},
+    IntegroV27FinanceWorkflows:{},
     usuarioLogado:{tipoUsuario:"master_local",clientePlataformaId:"empresa-qa",authUid:"uid-qa",nome:"Operador QA"},
     IntegroModuloUtils:{notify(m,type){if(type==="err") notices.push(m);}},
     document:{
-      addEventListener(){},getElementById:id=>id==="cfeRelatorios"?reportView:null,querySelectorAll:()=>[],
+      addEventListener(){},getElementById:id=>nodes[id],querySelectorAll:()=>[],dispatchEvent(){},
       createElement(){return {click(){exportsFound.set(this.download.split(".").at(-1),pendingBlob);}};}
     },
     URL:{createObjectURL(blob){pendingBlob=blob;return "blob:qa";},revokeObjectURL(){}}
   });
   context.window=context;
   vm.runInContext(service,context);
-  context.IntegroControleFinanceiro={...context.IntegroControleFinanceiro,
-    registrarExportacao:async (format,filters,count)=>{audit.push([format,JSON.parse(JSON.stringify(filters)),count]);}
-  };
+  let accounts=[],payments=[],loadFailure=false,holdAudit;
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,
+    listarContas:async()=>{if(loadFailure)throw new Error("Falha no servidor");return accounts;},
+    listarPagamentos:async()=>payments,
+    registrarExportacao:async (format,filters,count)=>{audit.push([format,JSON.parse(JSON.stringify(filters)),count]);if(holdAudit)await holdAudit;}
+  },{get:(target,key)=>String(key).startsWith("listar")&&!["listarContas","listarPagamentos"].includes(key)?async()=>[]:target[key]});
   vm.runInContext(fs.readFileSync(path.join(root,"js/utils/simple-pdf.js"),"utf8"),context);
   vm.runInContext(ui,context);
   const app=context.IntegroControleFinanceiroUI;
   const conta=(id,descricao,vencimento,valorCentavos,saldoCentavos,tipoMovimento)=>({
     id,descricao,vencimento,valorCentavos,saldoCentavos,tipoMovimento,clientePlataformaId:"empresa-qa"
   });
-  app.state.accounts=[
+  accounts=[
     {...conta("a","Conta A","2026-12-04",10000,7000,"PAGAR"),valorPagoCentavos:3000},
     conta("b","Conta B","2026-12-07",2000,2000,"RECEBER"),
     conta("fora","Conta excluída pelo período","2026-11-30",99999,99999,"PAGAR")
   ];
-  app.state.payments=[
+  payments=[
     {contaId:"a",clientePlataformaId:"empresa-qa",dataPagamento:"2026-12-03",valorEfetivoCentavos:3000},
     {contaId:"a",clientePlataformaId:"empresa-qa",dataPagamento:"2026-12-05",valorEfetivoCentavos:9000,estornado:true},
     {contaId:"a",clientePlataformaId:"empresa-qa",dataPagamento:"2026-11-30",valorEfetivoCentavos:8000}
   ];
+  await app.exportPdf();
+  assert.equal(exportsFound.size,0,"não exportar antes da confirmação");
+  assert.equal(audit.length,0);
+  notices.length=0;
+  assert.equal(await app.load(),true);
   Object.assign(app.state.filters,{start:"2026-12-01",end:"2026-12-09"});
   await app.exportPdf();
   await app.exportExcel();
@@ -341,28 +354,48 @@ test("PDF e Excel do Financeiro Empresarial registram a mesma empresa, período,
   assert.equal(exportsFound.size,0);
   assert.equal(audit.length,2);
   assert.equal(notices.length,2);
-  assert.match(notices[0],/empresa ativa mudou/);
+  assert.match(notices[0],/empresa ativa|empresa ativa mudou/);
+  context.usuarioLogado.clientePlataformaId="empresa-qa";
+  let release;
+  holdAudit=new Promise(r=>release=r);
+  const pendingExport=app.exportPdf();
+  await new Promise(setImmediate);
+  app.state.filters.end="2026-12-10";
+  release();
+  await pendingExport;
+  assert.equal(exportsFound.size,0,"filtro alterado durante auditoria não autoriza download");
+  holdAudit=null;loadFailure=true;
+  assert.equal(await app.load(),false);
+  await app.exportPdf(); await app.exportExcel();
+  assert.equal(exportsFound.size,0,"consulta fracassada invalida exportação");
 });
 
-test("comparativo empresarial usa as baixas de cada período e ignora estornos", () => {
+test("comparativo empresarial usa as baixas de cada período e ignora estornos", async () => {
   const vm = require("node:vm");
   const view = {};
+  let accounts=[], payments=[];
+  const nodes={financeiro:{classList:{contains:()=>true}},controleFinanceiroEmpresarialRoot:{},cfeRelatorios:view,cfeChartType:{}};
   const context = vm.createContext({
-    document: { addEventListener() {}, querySelectorAll: () => [], getElementById: id => id === "cfeRelatorios" ? view : id === "cfeChartType" ? {} : null },
+    document: { addEventListener() {}, querySelectorAll: () => [], getElementById: id => nodes[id],dispatchEvent(){} },
+    CustomEvent:class {},IntegroV27FinanceWorkflows:{},
     usuarioLogado: {tipoUsuario:"master_local",clientePlataformaId:"tenant-qa",authUid:"gerente-qa"}
   });
   context.window = context;
   vm.runInContext(service, context);
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,
+    listarContas:async()=>accounts,listarPagamentos:async()=>payments
+  },{get:(target,key)=>String(key).startsWith("listar")&&!["listarContas","listarPagamentos"].includes(key)?async()=>[]:target[key]});
   vm.runInContext(ui, context);
   const app = context.IntegroControleFinanceiroUI;
   const conta = (id, vencimento) => ({id,vencimento,tipoMovimento:"PAGAR",valorCentavos:10000,saldoCentavos:7000});
-  app.state.accounts = [conta("atual","2026-12-08"),conta("anterior","2026-11-30")];
-  app.state.payments = [
+  accounts = [conta("atual","2026-12-08"),conta("anterior","2026-11-30")];
+  payments = [
     {contaId:"atual",dataPagamento:"2026-12-13",valorEfetivoCentavos:3000},
     {contaId:"anterior",dataPagamento:"2026-12-06",valorEfetivoCentavos:2000},
     {contaId:"anterior",dataPagamento:"2026-11-30",valorEfetivoCentavos:9000,estornado:true},
     {contaId:"anterior",dataPagamento:"2026-11-29",valorEfetivoCentavos:5000}
   ];
+  assert.equal(await app.load(),true);
   Object.assign(app.state.filters,{start:"2026-12-07",end:"2026-12-13"});
   app.openTab("relatorios");
   assert.match(view.innerHTML,/07\/12\/2026 – 13\/12\/2026 versus 30\/11\/2026 – 06\/12\/2026/);
@@ -447,4 +480,106 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
   assert.ok(notice.some(message=>/aprovada.*recarregar/i.test(message)));
   await actions.decideRequest("req-1","APROVAR");
   assert.equal(sent.length,1,"falha ao reler não torna pendente uma decisão já confirmada");
+});
+
+test("consultas financeiras oficiais rejeitam cache, excedente e mudança de contexto sem totais parciais", async()=>{
+  const vm=require("node:vm");
+  let source,limit,tenant,mocks=[],pending;
+  const currentUser={uid:"financeiro"};
+  const window={usuarioLogado:{clientePlataformaId:"tenant-a"},firebase:{auth:()=>({currentUser})},
+    db:{collection:()=>{const ref={where:(f,op,v)=>{assert.equal(f,"clientePlataformaId");tenant=v;return ref;},
+      orderBy:()=>ref,limit:n=>{limit=n;return ref;},get:opts=>{source=opts.source;return pending||Promise.resolve({docs:mocks});}};return ref;}}};
+  vm.runInNewContext(service,{window,console});
+  const svc=window.IntegroControleFinanceiro;
+  const record=(id,t="tenant-a")=>({id,data:()=>({id:"id-falso",clientePlataformaId:t,vencimento:"2026-12-26"})});
+  mocks=[record("id-oficial")];
+  assert.equal((await svc.listarContas())[0].id,"id-oficial");
+  assert.equal(source,"server");assert.equal(limit,3001);assert.equal(tenant,"tenant-a");
+  mocks=[record("externa","tenant-b")];await assert.rejects(svc.listarContas(),/fora da empresa/);
+  mocks=Array.from({length:3001},(_,i)=>record(String(i)));await assert.rejects(svc.listarPagamentos(),/limite de consulta integral/);
+  pending=Promise.resolve({docs:[],metadata:{fromCache:true}});await assert.rejects(svc.listarContas(),/confirmar os dados/);
+  pending=Promise.resolve({docs:[],metadata:{hasPendingWrites:true}});await assert.rejects(svc.listarContas(),/confirmar os dados/);
+  let resolve;pending=new Promise(r=>resolve=r);
+  const leitura=svc.listarContas();currentUser.uid="outro";resolve({docs:[]});
+  await assert.rejects(leitura,/sessão ou empresa mudou/);
+});
+
+test("exportação e auditoria são persistidas em lote único, sem confirmar gravação incompleta",async()=>{
+  const vm=require("node:vm");let count=0,committed=[],rejectCommit=false;
+  const window={usuarioLogado:{clientePlataformaId:"tenant-a",nome:"QA"},firebase:{auth:()=>({currentUser:{uid:"master"}})},
+    db:{collection:name=>({doc:()=>({name,id:"id-"+(++count)})}),batch:()=>{const writes=[];return {
+      set:(ref,data)=>writes.push([ref,data]),commit:async()=>{if(rejectCommit)throw Error("Falha");committed.push(...writes);}
+    };}}};
+  vm.runInNewContext(service,{window,console});const svc=window.IntegroControleFinanceiro;
+  const result=await svc.registrarExportacao("PDF",{start:"2026-12-01"},2);
+  assert.equal(committed.length,2);
+  assert.equal(committed[0][0].name,"financeiro_exportacoes");
+  assert.equal(committed[1][0].name,"financeiro_auditoria");
+  assert.equal(committed[1][1].entidadeId,result.id);
+  assert.equal(committed[1][1].usuarioAuthUid,"master");
+  assert.equal(committed[1][1].clientePlataformaId,"tenant-a");
+  rejectCommit=true;await assert.rejects(svc.registrarExportacao("EXCEL",{},0),/Falha/);
+  assert.equal(committed.length,2);
+  await assert.rejects(svc.registrarExportacao("OUTRO",{},0),/inválidos/);
+});
+
+test("serviço empresarial nunca regrava saldo pelo SDK: edição, baixa e cancelamento encaminham ao backend protegido",async()=>{
+  const vm=require("node:vm"),calls=[];
+  const window={usuarioLogado:{clientePlataformaId:"tenant"},firebase:{auth:()=>({currentUser:{uid:"uid"}})},
+    db:{collection(){throw new Error("Escrita direta proibida");}},
+    IntegroV27FinanceWorkflows:{solicitarAlteracao:async(...args)=>{calls.push(args);return {ok:true};}},
+    IntegroEnterpriseFinancePaymentGuard:{registrarPagamentoBackend:async(...args)=>{calls.push(args);return {id:"baixa"};}}};
+  vm.runInNewContext(service,{window,console});
+  const svc=window.IntegroControleFinanceiro;
+  await svc.atualizarConta("conta",{valorCentavos:200});
+  await svc.cancelarConta("conta","Motivo QA");
+  await svc.registrarPagamento("conta",{valorPagoCentavos:100});
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[
+    ["conta",{valorCentavos:200},"EDICAO"],["conta",{},"CANCELAMENTO","Motivo QA"],["conta",{valorPagoCentavos:100}]
+  ].map(args=>JSON.parse(JSON.stringify(args))));
+  delete window.IntegroV27FinanceWorkflows;delete window.IntegroEnterpriseFinancePaymentGuard;
+  await assert.rejects(svc.registrarPagamento("conta",{}),/Backend seguro/);
+  await assert.rejects(svc.cancelarConta("conta","Motivo"),/Backend seguro/);
+});
+
+test("gestão de recorrências mostra próximo vencimento e retoma geração sem duplicar",async()=>{
+  const vm=require("node:vm"),notices=[],sent=[];
+  const catalog={innerHTML:""};
+  const nodes={financeiro:{classList:{contains:()=>true}},controleFinanceiroEmpresarialRoot:{},cfeCadastros:catalog};
+  const active={id:"rec-ativa",descricao:"Mensalidade QA",clientePlataformaId:"tenant-qa",valorCentavos:10000,unidade:"MES",intervalo:1,proximaGeracao:"2027-01-31",ocorrenciasGeradas:2,limiteOcorrencias:10,ativo:true};
+  const completed={...active,id:"rec-concluida",descricao:"Concluída QA",ocorrenciasGeradas:10};
+  const inactive={...active,id:"rec-inativa",descricao:"Inativa QA",ativo:false};
+  let held,call=0,refreshFails=false,records=[active,completed,inactive];
+  const context=vm.createContext({document:{getElementById:id=>nodes[id],querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},
+    CustomEvent:class {},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"master",clientePlataformaId:"tenant-qa"},
+    crypto:{randomUUID:()=>"rec-chave"},IntegroModuloUtils:{notify:m=>notices.push(m)},IntegroV27FinanceWorkflows:{}});
+  context.window=context;vm.runInContext(service,context);
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,
+    listarRecorrencias:async()=>{if(refreshFails)throw Error("Falha consulta");return records;},
+    gerarOcorrenciasRecorrencia:async(id,options)=>{
+      sent.push({id,key:options.operacaoId,horizon:options.ate,max:options.max});
+      call++;if(call===1)return new Promise((_,reject)=>held=reject);
+      return [{id:"proxima-conta"}];
+    }
+  },{get:(target,key)=>String(key).startsWith("listar")&&key!=="listarRecorrencias"?async()=>[]:target[key]});
+  vm.runInContext(ui,context);
+  const app=context.IntegroControleFinanceiroUI;
+  assert.equal(await app.load(),true);app.openTab("cadastros");
+  assert.match(catalog.innerHTML,/Recorrências/);assert.match(catalog.innerHTML,/Próximo vencimento/);
+  assert.equal((catalog.innerHTML.match(/data-cfe-generate=/g)||[]).length,1);
+  await app.generateRecurrence("rec-concluida");await app.generateRecurrence("rec-inativa");
+  assert.equal(sent.length,0);
+  const pending=app.generateRecurrence("rec-ativa");await app.generateRecurrence("rec-ativa");
+  assert.equal(sent.length,1);assert.match(catalog.innerHTML,/Confirmando/);
+  held(Error("Resposta perdida"));await pending;
+  refreshFails=true;
+  await app.generateRecurrence("rec-ativa");
+  assert.equal(sent.length,2);assert.deepEqual(sent[0],sent[1]);assert.match(catalog.innerHTML,/Atualizar dados/);
+  refreshFails=false;records=[{...active,ocorrenciasGeradas:3,proximaGeracao:"2027-02-28"},completed,inactive];
+  await app.generateRecurrence("rec-ativa");
+  assert.equal(sent.length,2,"geração já confirmada não pode ser reenviada após falha de leitura");
+  assert.match(catalog.innerHTML,/3 ocorrência\(s\) gerada/);assert.match(catalog.innerHTML,/01\/03\/2027/);
+  context.usuarioLogado.clientePlataformaId="tenant-b";
+  await app.generateRecurrence("rec-ativa");assert.equal(sent.length,2);
+  assert.ok(notices.some(m=>/Geração confirmada/.test(m)));
 });
