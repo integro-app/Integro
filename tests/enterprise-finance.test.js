@@ -611,3 +611,41 @@ test("gestão de recorrências mostra próximo vencimento e retoma geração sem
   await app.generateRecurrence("rec-ativa");assert.equal(sent.length,2);
   assert.ok(notices.some(m=>/Geração confirmada/.test(m)));
 });
+
+test("calendário mensal exibe cada data civil, todos os registros do dia, zoom e gráfico sem misturar empresa",async()=>{
+  const vm=require("node:vm"),nodes=new Map(),drawers=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  const fakeDate=class extends Date{constructor(...args){super(...(args.length?args:["2026-12-26T20:00:00Z"]));}};
+  const base={clientePlataformaId:"tenant-a",valorCentavos:10000,saldoCentavos:10000,tipoMovimento:"PAGAR",statusV27:"AGUARDANDO_VENCIMENTO"};
+  const rows=Array.from({length:6},(_,i)=>({...base,id:"dia-"+i,descricao:"Compromisso "+i,vencimento:"2026-12-26"}));
+  rows.push({...base,id:"old",descricao:"Vencido",vencimento:"2026-12-25",saldoCentavos:3000}, {...base,id:"received",descricao:"Receita",tipoMovimento:"RECEBER",vencimento:"2026-12-31",saldoCentavos:8000},
+    {...base,id:"paid",descricao:"Pago",vencimento:"2026-12-27",saldoCentavos:0,statusV27:"PAGO"}, {...base,id:"january",descricao:"Janeiro",vencimento:"2027-01-01"});
+  let fail=false;
+  const context=vm.createContext({Date:fakeDate,document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){},createElement:()=>({})},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u-a",clientePlataformaId:"tenant-a"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(title,subtitle,html)=>drawers.push({title,subtitle,html})}});
+  context.window=context;vm.runInContext(service,context);
+  const original=context.IntegroControleFinanceiro;
+  context.IntegroControleFinanceiro=new Proxy({...original,listarContas:async()=>{if(fail)throw Error("rede");return rows;}},{get:(target,key)=>String(key).startsWith("listar")&&key!=="listarContas"?async()=>[]:target[key]});
+  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
+  assert.equal(await app.load(),true);
+  app.openTab("calendario");const cal=node("cfeCalendario");
+  assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,31);
+  assert.match(cal.innerHTML,/data-cfe-day="2026-12-01"/);assert.match(cal.innerHTML,/data-cfe-day="2026-12-31"/);
+  assert.doesNotMatch(cal.innerHTML,/data-cfe-day="2027-01/);
+  assert.match(cal.innerHTML,/cfe-tone-late/);assert.match(cal.innerHTML,/cfe-tone-today/);assert.match(cal.innerHTML,/cfe-tone-paid/);assert.match(cal.innerHTML,/>\+4</);
+  app.openCalendarDay("2026-12-26");
+  assert.equal((drawers.at(-1).html.match(/data-cfe-detail=/g)||[]).length,6);
+  assert.match(drawers.at(-1).html,/openAccount\('','2026-12-26'\)/);
+  app.openAccount("","2026-12-26");assert.match(drawers.at(-1).html,/id="cfeFormVencimento" type="date" value="2026-12-26"/);
+  app.toggleCalendarZoom();assert.match(cal.innerHTML,/cfe-calendar-grid is-zoomed/);assert.match(cal.innerHTML,/>\+2</);
+  app.moveCalendar(1);assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,31);assert.match(cal.innerHTML,/data-cfe-day="2027-01-01"/);assert.doesNotMatch(cal.innerHTML,/Compromisso 0/);
+  app.moveCalendar(1);assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,28);
+  app.moveCalendar(0,true);app.selectFinanceView("contas");assert.equal(app.state.filters.start,"2026-12-01");assert.equal(app.state.filters.end,"2026-12-31");
+  assert.equal((node("cfeContas").innerHTML.match(/data-cfe-detail=/g)||[]).length,9);
+  app.selectFinanceView("relatorios");assert.match(node("cfeRelatorios").innerHTML,/Contas a pagar × a receber/);
+  assert.match(node("cfeRelatorios").innerHTML,/R\$\s*630,00/);assert.match(node("cfeRelatorios").innerHTML,/R\$\s*80,00/);
+  context.usuarioLogado.clientePlataformaId="tenant-b";app.openTab("calendario");
+  assert.doesNotMatch(cal.innerHTML,/Compromisso 0/);assert.match(cal.innerHTML,/dados pendentes/);
+  const count=drawers.length;app.openCalendarDay("2026-12-26");assert.equal(drawers.length,count);
+  fail=true;assert.equal(await app.load(),false);
+  assert.match(cal.innerHTML,/Aguardando dados financeiros confirmados/);assert.doesNotMatch(cal.innerHTML,/Compromisso 0/);
+});
