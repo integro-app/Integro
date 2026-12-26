@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 25/12/2026 — M12: revisão gerencial com consulta do vendedor e baixa auditada (candidato)
+- Em revisão, o vendedor tem sessão válida e consulta o caixa selecionado, mas as gravações via Firestore/Storage e callables mutáveis são bloqueadas. O bloqueio é transacional no perfil canônico, uma revisão por vendedor, motivo obrigatório e histórico/log a cada início e encerramento; sem reabertura ou modificação do saldo pela mudança de modo.
+- Master Local, gerente e supervisor autorizados, restritos ao tenant/equipes, podem consultar clientes/vendas ativos do vendedor em revisão e registrar parcela, valor ou quitação confirmada no caixa vigente do vendedor. Cada ajuste informa o identificador e a data do caixa de origem, motivo, executor, parcelas e valor; fechamentos anteriores permanecem intactos. Sem caixa atual aberto, a operação é bloqueada até abertura/reabertura gerencial correspondente às regras do dia. Política de aprovação de quitação permanece aplicável.
+- Modo revisão integra o painel consolidado (rota do vendedor), painel legado e sessão; faixa lateral laranja na listagem. Testes de regressão do bloqueio, consulta, histórico, escopo, idempotência e fluxo financeiro de revisão adicionados. Publicação dependente de auditoria integrada, emuladores e autorização; sem ativar revisões ou alterar dados reais.
+
 ### 25/12/2026 — M12: nome livre e faixa lateral por situação (em homologação)
 - Título clicável diretamente no cabeçalho, sem contêiner de mini-card; status à esquerda seguido da data na segunda linha. Verde aberto, vermelho fechado, laranja conferência/parcial; faixa neutra quando indefinido, independente de foco/expansão. Metadados e quatro KPIs preservados; nenhuma mudança financeira.
 - 108 testes focados aprovados, 91 scripts inline e nove telas HTML íntegros. Chromium local indisponível; aceite visual físico pendente.

@@ -20,6 +20,7 @@
     if(grants.some(p=>p.caixas===false||p['caixas.'+acao]===false||p.caixas?.ver===false||
       p.caixas?.[acao]===false||(acao==='reabrir'&&(p.caixas?.podeReabrirCaixa===false||p.financeiro?.podeReabrirCaixa===false))))return false;
     if(['master_local','gerente','supervisor'].includes(access().perfil))return true;
+    if(acao==='revisar')return false;
     if(access().perfil!=='financeiro')return false;
     if(acao==='reabrir'&&!grants.some(p=>p.caixas?.podeReabrirCaixa===true||p.financeiro?.podeReabrirCaixa===true))return false;
     return global.IntegroAcesso?.pode?.(user(),'caixas.'+acao,{clientePlataformaId:tenant()})===true;
@@ -37,7 +38,7 @@
   const caixaFechado = caixa => ['FECHADO','FECHADA'].includes(upper(caixa.status)) ||
     (upper(caixa.status)==='DIVERGENTE'&&caixa.ativo===false&&caixa.fechado===true&&
       caixa.divergenciaAceita===true&&upper(caixa.statusTratamentoDivergencia)==='ACEITA'&&!!caixa.tratamentoDivergenciaId);
-  const rotulosSituacaoCaixa = {ABERTO:'Aberto',PARCIAL:'Parcial',FECHADO:'Fechado',CONFERENCIA:'Em conferência'};
+  const rotulosSituacaoCaixa = {ABERTO:'Aberto',PARCIAL:'Parcial',FECHADO:'Fechado',CONFERENCIA:'Em conferência',REVISAO:'Em revisão'};
   function estadoCaixasDoDia(caixas){
     if(!caixas.length)return '';
     if(caixas.some(caixa=>!openBox(caixa)&&!caixaFechado(caixa)))return 'CONFERENCIA';
@@ -345,7 +346,7 @@
   }
   function cachedData() { return {sales:global.CX?.vendas || S()?.getVendas?.() || [],payments:global.CX?.pagamentos || S()?.getPagamentos?.() || [],moves:global.CX?.solicitacoes || S()?.getSolicitacoes?.() || []}; }
   function card() { return global.document.getElementById('caixas')?.querySelector('.section-card'); }
-  const badge = estado => `<span class="cx-state ${estado==='ABERTO'?'open':['CONFERENCIA','PARCIAL'].includes(estado)?'divergent':'closed'}">${rotulosSituacaoCaixa[estado]}</span>`;
+  const badge = estado => `<span class="cx-state ${estado==='ABERTO'?'open':['CONFERENCIA','PARCIAL','REVISAO'].includes(estado)?'divergent':'closed'}">${rotulosSituacaoCaixa[estado]}</span>`;
   // Status do documento e autorização de login são verificações diferentes.
   // Avisar o gestor quando o caixa parece aberto, mas o UID cadastrado não
   // corresponde ao vendedor ou a flag de atividade está desligada.
@@ -819,6 +820,132 @@
     }
   }
 
+  async function alterarRevisaoCaixa(caixa){
+    if(!podeGerir('reabrir')||!podeGerir('revisar')||!estrutura.caixasChecked||ui.actionBusy||
+      tenantOf(caixa)!==tenant()||!verifiedBoxes.has(id(caixa)))throw Error('Confirme o caixa e a permissão de revisão.');
+    const ctx=ui.context, empresa=tenant(), iniciar=caixa.revisaoAtiva!==true;
+    const reason=await new Promise(resolve=>{
+      const dialog=global.document.createElement('dialog');dialog.className='cx-close-dialog';
+      dialog.innerHTML=`<form><h2>${iniciar?'Iniciar revisão':'Encerrar revisão'}</h2>
+        <p>${iniciar?'O vendedor continuará acessando apenas para consulta. Não haverá reabertura nem alteração de saldo.':'A revisão será encerrada. O acesso seguirá a situação real do caixa.'}</p>
+        <p>${esc(caixa.vendedorNome||caixa.vendedorId)} · ${dateBR(boxDay(caixa))}</p>
+        <label>Justificativa obrigatória<textarea name="reason" rows="3" required></textarea></label>
+        <div class="cx-close-actions"><button type="button" class="ghost-btn" data-revisao-cancel>Cancelar</button><button type="submit" class="primary-btn">Confirmar</button></div></form>`;
+      const finish=value=>{dialog.close();dialog.remove();resolve(value);};
+      dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});
+      dialog.querySelector('[data-revisao-cancel]').onclick=()=>finish(null);
+      dialog.querySelector('form').onsubmit=e=>{e.preventDefault();const r=text(dialog.querySelector('[name="reason"]').value);if(r)finish(r)};
+      global.document.body.appendChild(dialog);dialog.showModal();dialog.querySelector('textarea').focus();
+    });
+    if(!reason)return;
+    validarContextoOperacao(ctx,empresa);
+    if(!podeGerir('reabrir')||!podeGerir('revisar'))throw Error('Permissão alterada.');
+    ui.actionBusy=true;
+    try{
+      const callable=global.firebase.app().functions('southamerica-east1').httpsCallable('tratarDivergenciaCaixaOperacional');
+      const result=(await callable({entrada:{caixaId:id(caixa),operacaoId:global.crypto.randomUUID(),decisao:iniciar?'INICIAR_REVISAO':'ENCERRAR_REVISAO',motivo:reason}})).data;
+      validarContextoOperacao(ctx,empresa);
+      const db=global.db&&typeof global.db!=='function'?global.db:global.firebase.firestore();
+      const doc=await db.collection('caixas').doc(id(caixa)).get({source:'server'});
+      validarContextoOperacao(ctx,empresa);
+      const fresh=doc.exists?{...doc.data(),id:doc.id}:null;
+      if(!fresh||tenantOf(fresh)!==empresa||fresh.revisaoAtiva!==iniciar||!result?.auditoriaId)
+        throw Error('Revisão ainda não confirmada pelo servidor.');
+      incorporarCaixaFechado(fresh);
+      actionFeedback(iniciar?'Revisão iniciada. Vendedor somente consulta.':'Revisão encerrada com auditoria.');
+    }finally{
+      ui.actionBusy=false;
+      if(ui.context===ctx&&tenant()===empresa){if(ui.detail)await open(ui.detail,ui.box||'');else render();}
+    }
+  }
+
+  async function abrirBaixaRevisao(caixa){
+    if(!podeGerir('revisar')||!podeGerir('reabrir')||caixa?.revisaoAtiva!==true||tenantOf(caixa)!==tenant())
+      throw Error('Caixa não confirmado em revisão.');
+    const ctx=ui.context,empresa=tenant(),vendedor=text(caixa.vendedorAuthUid||caixa.vendedorId);
+    const clientes=(await query('clientes_operacionais','vendedorAuthUid',vendedor,text(caixa.equipeId||ui.detail)))
+      .filter(c=>tenantOf(c)===empresa&&c.ativo!==false&&!c.excluido&&!c.recuperacaoCreditoId&&c.vendaAtivaId&&Number.isSafeInteger(c.saldoDevedorCentavos)&&c.saldoDevedorCentavos>0)
+      .sort((a,b)=>text(a.nome||a.nomeCompleto).localeCompare(text(b.nome||b.nomeCompleto),'pt-BR'));
+    validarContextoOperacao(ctx,empresa);
+    const dialog=global.document.createElement('dialog');dialog.className='cx-close-dialog';
+    dialog.innerHTML=`<form><h2>Registrar baixa em revisão</h2>
+      <p>Origem: caixa de ${dateBR(boxDay(caixa))}. O recebimento será lançado no caixa atual do vendedor, com vínculo de auditoria à origem.</p>
+      <label>Buscar cliente<input type="search" data-rv-search placeholder="Nome do cliente"></label>
+      <label>Cliente<select data-rv-client required><option value="">Selecione</option></select></label>
+      <p data-rv-preview role="status">Selecione um cliente com venda ativa.</p>
+      <label>Forma<select data-rv-mode disabled><option value="PARCELA">Parcela específica</option><option value="VALOR">Valor específico</option><option value="TOTAL">Quitação total</option></select></label>
+      <label data-rv-part-field>Parcela<select data-rv-part disabled></select></label>
+      <label data-rv-value-field hidden>Valor R$<input inputmode="decimal" data-rv-value disabled></label>
+      <label>Comprovante ou motivo do ajuste<textarea name="motivo" rows="3" maxlength="500" required></textarea></label>
+      <p role="alert" data-rv-error></p><div class="cx-close-actions"><button type="button" class="ghost-btn" data-rv-cancel>Cancelar</button><button type="submit" class="primary-btn" disabled>Confirmar baixa</button></div></form>`;
+    const $=selector=>dialog.querySelector(selector),clientSelect=$('[data-rv-client]'),mode=$('[data-rv-mode]'),part=$('[data-rv-part]'),value=$('[data-rv-value]'),submit=$('button[type="submit"]'),error=$('[data-rv-error]');
+    let preview=null,client=null,version=0,busy=false,attempt=null;
+    const status=msg=>$('[data-rv-preview]').textContent=msg;
+    const callable=global.firebase.app().functions('southamerica-east1').httpsCallable('corrigirBaixaCobrancaOperacional');
+    const invoke=entrada=>callable({__integroRota:'RECEBIMENTO_MASTER_LOCAL_V27',entrada}).then(r=>r.data);
+    const populate=()=>{
+      const search=text($('[data-rv-search]').value).toLowerCase(),selected=clientSelect.value;
+      const lista=clientes.filter(c=>text(c.nome||c.nomeCompleto).toLowerCase().includes(search));
+      clientSelect.innerHTML='<option value="">Selecione</option>'+lista.map(c=>option(id(c),text(c.nome||c.nomeCompleto||'Cliente')+' · '+cash(c.saldoDevedorCentavos),selected)).join('');
+      if(selected&&!lista.some(c=>id(c)===selected)){client=null;preview=null;submit.disabled=true;}
+    };
+    function atualizarModo(){
+      $('[data-rv-part-field]').hidden=mode.value!=='PARCELA';
+      $('[data-rv-value-field]').hidden=mode.value!=='VALOR';
+      part.disabled=!preview||mode.value!=='PARCELA'||!!attempt;
+      value.disabled=!preview||mode.value!=='VALOR'||!!attempt;
+    }
+    populate();$('[data-rv-search]').oninput=populate;
+    clientSelect.onchange=async()=>{
+      const v=++version;preview=null;submit.disabled=true;mode.disabled=true;part.disabled=true;value.disabled=true;error.textContent='';
+      client=clientes.find(c=>id(c)===clientSelect.value);const selected=client;
+      if(!selected){status('Selecione um cliente com venda ativa.');return;}
+      status('Confirmando saldo e parcelas no servidor…');
+      try{
+        const result=await invoke({acao:'CONSULTAR',clienteId:id(selected),vendaId:selected.vendaAtivaId,revisaoCaixaOrigemId:id(caixa)});
+        if(v!==version||!dialog.open)return;
+        validarContextoOperacao(ctx,empresa);
+        if(!result?.caixaId){status('Nenhum caixa atual aberto. Abra ou reabra o caixa do dia por um gestor antes da baixa.');return;}
+        if(!result?.revisao||!result?.parcelas?.length)throw Error('Parcelas ou revisão não confirmadas.');
+        preview=result;part.innerHTML=result.parcelas.map(p=>option(p.id,'Parcela '+p.numero+' · '+dateBR(p.dia)+' · '+cash(p.restante),'')).join('');
+        status('Saldo atual: '+cash(result.saldoCentavos)+' · recebimento no caixa atual.');mode.disabled=false;submit.disabled=false;atualizarModo();
+      }catch(e){if(v===version&&dialog.open){error.textContent=text(e.message);status('Consulta não confirmada.');}}
+    };
+    mode.onchange=atualizarModo;
+    const close=()=>{if(busy)return;dialog.close();dialog.remove();};
+    $('[data-rv-cancel]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
+    $('form').onsubmit=async e=>{
+      e.preventDefault();if(busy||!preview||!client)return;
+      if(!attempt){
+        const motivo=text($('[name=motivo]').value);
+        if(!motivo){error.textContent='Informe o comprovante ou motivo.';return;}
+        const tipo=mode.value;
+        let valorCentavos=null;
+        if(tipo==='VALOR'){
+          const raw=text(value.value).replace(',','.');
+          if(!/^\d+(?:\.\d{1,2})?$/.test(raw)){error.textContent='Valor inválido.';return;}
+          const [real,cent='']=raw.split('.');
+          valorCentavos=Number(real)*100+Number(cent.padEnd(2,'0'));
+          if(!Number.isSafeInteger(valorCentavos)||valorCentavos<=0||valorCentavos>preview.saldoCentavos){error.textContent='Confira o valor.';return;}
+        }
+        if(!global.confirm('Confirmar recebimento efetivo no caixa atual? A jornada anterior ficará intacta.'))return;
+        attempt={acao:'RECEBER',clienteId:id(client),vendaId:client.vendaAtivaId,modo:tipo,parcelaId:tipo==='PARCELA'?part.value:'',valorCentavos,saldoEsperadoCentavos:preview.saldoCentavos,caixaEsperadoId:preview.caixaId,revisaoCaixaOrigemId:id(caixa),operacaoId:global.crypto.randomUUID(),observacao:motivo};
+        clientSelect.disabled=true;mode.disabled=true;part.disabled=true;value.disabled=true;$('[data-rv-search]').disabled=true;$('[name=motivo]').readOnly=true;
+      }
+      busy=true;submit.disabled=true;error.textContent='';
+      try{
+        validarContextoOperacao(ctx,empresa);const result=await invoke(attempt);validarContextoOperacao(ctx,empresa);
+        if(result?.pendente){actionFeedback('Quitação enviada para aprovação. Nenhum recebimento executado ainda.');}
+        else if(result?.ok&&result.caixaId===preview.caixaId&&Number.isSafeInteger(result.valorRecebidoCentavos)){
+          actionFeedback('Baixa confirmada: '+cash(result.valorRecebidoCentavos)+' no caixa atual, com auditoria.');
+        }else throw Error('Baixa sem confirmação. Repita a mesma operação.');
+        busy=false;close();await open(ui.detail,ui.box||'');
+      }catch(e){error.textContent=text(e.message)+' Confira o retorno; tente novamente com a mesma operação, sem duplicar.';}
+      finally{busy=false;if(dialog.open)submit.disabled=false;}
+    };
+    global.document.body.appendChild(dialog);dialog.showModal();
+  }
+
   function totalFalhasFechamento(result = {}) {
     // "erros" e "bloqueados" já estão incluídos em "falhas"; nunca
     // duplicar a contagem na mensagem apresentada ao Master Local.
@@ -863,8 +990,9 @@
         }
         return `<strong>${cash(itens.reduce((n,m)=>n+num(m[key]),0))}</strong>`;
       }
-      const rotulo=rotulosSituacaoCaixa[status];
-      const classeStatus=['CONFERENCIA','PARCIAL'].includes(status)?'is-warning':status==='ABERTO'?'is-open':status==='FECHADO'?'is-closed':'';
+      const revisao=history.some(b=>b.revisaoAtiva===true);
+      const rotulo=revisao?'Em revisão':rotulosSituacaoCaixa[status];
+      const classeStatus=revisao?'is-warning':['CONFERENCIA','PARCIAL'].includes(status)?'is-warning':status==='ABERTO'?'is-open':status==='FECHADO'?'is-closed':'';
       const podeSelecionar=row.ativa&&estrutura.caixasChecked&&!ui.actionBusy&&
         (podeGerir('abrir')||podeGerir('fechar')||podeGerir('reabrir'));
       const membros=models.length?`
@@ -934,6 +1062,7 @@
               title="Mais ações"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></summary>
             <div class="cx-team-card-menu-panel">
               <button type="button" data-cx-open="${esc(row.id)}">Abrir equipe</button>
+              ${podeGerir('reabrir')&&podeGerir('revisar')&&models.length?`<button type="button" data-cx-menu-revisao="${esc(row.id)}">Revisão de caixa</button>`:''}
               ${models.length?`<button type="button" data-cx-toggle-members="${esc(row.id)}">
                 ${ui.expandedTeams.has(text(row.id))?'Ocultar caixas dos vendedores':'Ver caixas dos vendedores'}</button>`:''}
               ${podeSelecionar?`<button type="button" data-cx-menu-select-team="${esc(row.id)}">
@@ -1240,6 +1369,16 @@
         if(ui.selected.has(teamId))ui.selected.delete(teamId);
         else ui.selected.add(teamId);
         render();
+      };
+    });
+    host.querySelectorAll('[data-cx-menu-revisao]').forEach(button=>{
+      button.onclick=async()=>{
+        const entry=entries.find(v=>text(v.row.id)===text(button.dataset.cxMenuRevisao));
+        if(!entry||ui.actionBusy)return;
+        const ativos=entry.history.filter(b=>b.revisaoAtiva===true);
+        const candidates=ativos.length?ativos:entry.models.map(m=>m.box);
+        try{if(candidates.length===1)await alterarRevisaoCaixa(candidates[0]);else await open(entry.row.id);}
+        catch(error){actionFeedback(error.message||'Falha ao consultar revisão.',true);}
       };
     });
     host.querySelectorAll('[data-cx-menu-reopen]').forEach(button=>{
@@ -2146,7 +2285,7 @@
     const elegibilidade=elegibilidadeAberturaEquipe(row,ui.history,diaSaoPaulo.format(new Date()));
     const canClose=podeGerir('fechar');
     const canReopen=podeGerir('reabrir');
-    host.innerHTML=`<div data-caixas-supervisao><header class="cx-head cx-detail-header"><div><button class="cx-detail-back ghost-btn" data-cx-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Voltar à equipe</button><span class="cx-eyebrow">MASTER LOCAL · OPERAÇÃO</span><h2>Detalhamento do caixa</h2><p>${esc(row.nome)}${box?' · '+esc(box.vendedorNome||box.vendedorId||'Vendedor'):''}</p></div><button class="cx-detail-refresh ghost-btn" data-cx-refresh ${ui.loading?'disabled':''} title="Conferir novamente no servidor"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Atualizar</button></header><div class="cx-filters cx-detail-filters"><label>Equipe<select data-cx-team>${rows(true).map(r=>option(r.id,r.nome,ui.detail)).join('')}</select></label><label>Caixa<select data-cx-box ${ui.loading?'disabled':''}>${ui.history.map(b=>option(id(b),`${dateBR(boxDay(b))} · ${rotulosSituacaoCaixa[estadoCaixasDoDia([b])]} · ${b.vendedorNome || b.vendedorId || 'Vendedor'}`,ui.box)).join('')||option('','Nenhum caixa registrado','')}</select></label></div><nav class="cx-tabs" aria-label="Consulta do caixa"><button data-cx-tab="resumo" class="${ui.tab==='resumo'?'active':''}" aria-pressed="${ui.tab==='resumo'}">Resumo</button><button data-cx-tab="detalhes" class="${ui.tab==='detalhes'?'active':''}" aria-pressed="${ui.tab==='detalhes'}">Detalhes</button></nav>${ui.loading?'<p class="cx-loading" role="status">Consultando o caixa selecionado…</p>':ui.error?`<p class="cx-error" role="alert">${esc(ui.error)} <button class="ghost-btn" data-cx-retry>Tentar novamente</button></p>`:!box?`<section class="cx-empty-state"><span class="cx-empty-illustration" aria-hidden="true">▦</span><h3>Nenhum caixa registrado para esta equipe</h3><p>Confira os vendedores vinculados e inicie a abertura com a data validada pelo servidor.</p>${!row.vendedores.length?'<p class="cx-empty-warning">Esta equipe não possui vendedores elegíveis. Verifique os vínculos no cadastro de Equipes.</p>':''}${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário de caixas da equipe" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>Abrir caixas por data</button>`:''}</section>`:m?`<footer class="cx-footer"><span>${badge(estadoCaixasDoDia([box]))} · ${dateBR(boxDay(box))}</span><div>${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário para caixas elegíveis da equipe" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>Abrir por data</button>`:''}${canClose&&openBox(box)?`<button class="danger-btn" data-cx-close ${ui.actionBusy?'disabled':''}>Fechar caixa</button>`:canReopen&&estrutura.caixasChecked&&elegibilidade.reabriveis.some(c=>id(c)===id(box))?`<button class="ghost-btn" data-cx-reopen ${ui.actionBusy?'disabled':''}>Reabrir caixa</button>`:''}</div></footer>${ui.tab==='resumo'?summary(m,row):details(m)}`:''}</div>`;
+    host.innerHTML=`<div data-caixas-supervisao><header class="cx-head cx-detail-header"><div><button class="cx-detail-back ghost-btn" data-cx-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Voltar à equipe</button><span class="cx-eyebrow">MASTER LOCAL · OPERAÇÃO</span><h2>Detalhamento do caixa</h2><p>${esc(row.nome)}${box?' · '+esc(box.vendedorNome||box.vendedorId||'Vendedor'):''}</p></div><button class="cx-detail-refresh ghost-btn" data-cx-refresh ${ui.loading?'disabled':''} title="Conferir novamente no servidor"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Atualizar</button></header><div class="cx-filters cx-detail-filters"><label>Equipe<select data-cx-team>${rows(true).map(r=>option(r.id,r.nome,ui.detail)).join('')}</select></label><label>Caixa<select data-cx-box ${ui.loading?'disabled':''}>${ui.history.map(b=>option(id(b),`${dateBR(boxDay(b))} · ${rotulosSituacaoCaixa[b.revisaoAtiva===true?'REVISAO':estadoCaixasDoDia([b])]} · ${b.vendedorNome || b.vendedorId || 'Vendedor'}`,ui.box)).join('')||option('','Nenhum caixa registrado','')}</select></label></div><nav class="cx-tabs" aria-label="Consulta do caixa"><button data-cx-tab="resumo" class="${ui.tab==='resumo'?'active':''}" aria-pressed="${ui.tab==='resumo'}">Resumo</button><button data-cx-tab="detalhes" class="${ui.tab==='detalhes'?'active':''}" aria-pressed="${ui.tab==='detalhes'}">Detalhes</button></nav>${ui.loading?'<p class="cx-loading" role="status">Consultando o caixa selecionado…</p>':ui.error?`<p class="cx-error" role="alert">${esc(ui.error)} <button class="ghost-btn" data-cx-retry>Tentar novamente</button></p>`:!box?`<section class="cx-empty-state"><span class="cx-empty-illustration" aria-hidden="true">▦</span><h3>Nenhum caixa registrado para esta equipe</h3><p>Confira os vendedores vinculados e inicie a abertura com a data validada pelo servidor.</p>${!row.vendedores.length?'<p class="cx-empty-warning">Esta equipe não possui vendedores elegíveis. Verifique os vínculos no cadastro de Equipes.</p>':''}${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário de caixas da equipe" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>Abrir caixas por data</button>`:''}</section>`:m?`<footer class="cx-footer"><span>${badge(box.revisaoAtiva===true?'REVISAO':estadoCaixasDoDia([box]))} · ${dateBR(boxDay(box))}</span><div>${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário para caixas elegíveis da equipe" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>Abrir por data</button>`:''}${canClose&&openBox(box)?`<button class="danger-btn" data-cx-close ${ui.actionBusy?'disabled':''}>Fechar caixa</button>`:canReopen&&estrutura.caixasChecked&&elegibilidade.reabriveis.some(c=>id(c)===id(box))?`<button class="ghost-btn" data-cx-reopen ${ui.actionBusy?'disabled':''}>Reabrir caixa</button>`:''}${podeGerir('reabrir')&&podeGerir('revisar')&&estrutura.caixasChecked?`<button class="ghost-btn" data-cx-revisao ${ui.actionBusy?'disabled':''}>${box.revisaoAtiva===true?'Encerrar revisão':'Iniciar revisão'}</button>${box.revisaoAtiva===true?`<button class="primary-btn" data-cx-baixa-revisao>Registrar baixa em revisão</button>`:''}`:''}</div></footer>${ui.tab==='resumo'?summary(m,row):details(m)}`:''}</div>`;
     if (ui.actionMessage) actionFeedback(ui.actionMessage, ui.actionError);
     host.querySelector('[data-cx-back]').onclick=()=>{ui.revision++;ui.box='';ui.data=null;ui.tab='resumo';render();};host.querySelector('[data-cx-team]').onchange=e=>open(e.target.value);
     host.querySelector('[data-cx-box]').onchange=e=>selectBox(e.target.value);
@@ -2161,6 +2300,13 @@
         return;
       }
       global.IntegroCaixaDatas.abrir({equipeId:ui.detail});
+    });
+    host.querySelector('[data-cx-baixa-revisao]')?.addEventListener('click',async()=>{
+      try{await abrirBaixaRevisao(box);}catch(e){actionFeedback(e.message||'Não foi possível consultar clientes da revisão.',true);}
+    });
+    host.querySelector('[data-cx-revisao]')?.addEventListener('click',async event=>{
+      if(event.currentTarget.disabled)return;
+      try{await alterarRevisaoCaixa(box);}catch(error){actionFeedback(error.message||'Não foi possível alterar a revisão.',true)}
     });
     host.querySelector('[data-cx-reopen]')?.addEventListener('click',async event=>{
       if(event.currentTarget.disabled||ui.actionBusy)return;

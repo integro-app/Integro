@@ -19,7 +19,7 @@ function garantirServicoSessaoV27() {
     script.addEventListener("load", concluir, { once: true });
     script.addEventListener("error", falhar, { once: true });
     if (!existente) {
-      script.src = "js/services/v27-session-service.js?v=20261105-login-caixa-v2&revoke=20261213&acessos=20261216-1&session30=20261216";
+      script.src = "js/services/v27-session-service.js?v=20261105-login-caixa-v2&revoke=20261213&acessos=20261216-1&session30=20261216&revisao=20261226";
       script.async = false;
       script.dataset.integroV27Session = "1";
       document.head.appendChild(script);

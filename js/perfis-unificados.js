@@ -256,7 +256,15 @@
     const db = dbAtual();
     const escopo = acesso();
     if (!db || !escopo.tenantId) return [];
-
+    if(window.IntegroV27Session?.emRevisao?.()){
+      const caixaId=window.IntegroV27Session.caixaId();
+      const snap=await db.collection(CONFIG.COLECOES.CAIXAS).doc(caixaId).get({source:"server"});
+      const caixa=snap.exists?docData(snap):null;
+      if(!caixa||caixa.revisaoAtiva!==true||caixa.excluido===true||
+        caixa.clientePlataformaId!==escopo.tenantId||!caixaPertenceAoVendedor(caixa))return [];
+      window.caixaAtual=caixa;
+      return [caixa];
+    }
     const limite = Math.min(CONFIG.LIMITS?.CAIXAS || 300, 80);
     const usuario = usuarioAtual || State.getUsuario?.() || {};
     const dataOperacional = window.IntegroOperacional?.hojeSP?.() || new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });

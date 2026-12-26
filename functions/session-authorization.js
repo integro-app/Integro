@@ -10,7 +10,7 @@ const stable = value => JSON.stringify(value, (_, item) => item && typeof item =
 const accessVersion = user => stable(Object.fromEntries([
   "authUid", "clientePlataformaId", "tipoUsuario", "tipoUsuarioOficial", "perfil", "cargoId", "cargoChave", "cargoNome", "cargo",
   "equipeId", "equipesIds", "equipeIds", "permissoes", "permissoesCargo", "permissoesUsuario",
-  "responsavelFinanceiro", "departamento", "status", "acessoLiberado", "ativo", "excluido", "empresaBloqueada", "acessoEmpresaLiberado"
+  "responsavelFinanceiro", "departamento", "revisaoCaixaId", "status", "acessoLiberado", "ativo", "excluido", "empresaBloqueada", "acessoEmpresaLiberado"
 ].map(key => [key, user[key] ?? null])));
 
 function criarProtecaoSessao({ db, functions }) {
@@ -40,9 +40,11 @@ function criarProtecaoSessao({ db, functions }) {
     if (version && fingerprint !== version) deny("Permissões ou vínculos alterados; tente novamente.");
     return fingerprint;
   }
-  function protect(handler) {
+  function protect(handler, { leituraEmRevisao = false } = {}) {
     return async (data, context) => {
       const version = await validate(context);
+      if (!leituraEmRevisao && JSON.parse(version).revisaoCaixaId)
+        throw new functions.https.HttpsError("failed-precondition", "Caixa em revisão: acesso somente para consulta.", { code: "CAIXA_EM_REVISAO" });
       return requests.run({ context, version }, () => handler(data, context));
     };
   }

@@ -12,6 +12,7 @@
   let functionLoader = null;
   let localActivity = Date.now();
   let caixaIdValidado = "";
+  let modoRevisaoValidado = false;
 
   function text(value) { return String(value ?? "").trim(); }
   function randomId() {
@@ -94,6 +95,7 @@
     if (currentUser()?.uid !== expectedUid) throw new Error("Autenticação alterada durante a criação da sessão.");
     persistStartedSession(serverId);
     caixaIdValidado = text(result?.caixaId);
+    modoRevisaoValidado = result?.modoRevisao === true;
     return { ...result, sessionId: serverId };
   }
 
@@ -127,7 +129,7 @@
       throw error;
     }
     if (currentUser()?.uid !== uid || sessionId() !== id) return null;
-    if (result?.ok === true) caixaIdValidado = text(result.caixaId);
+    if (result?.ok === true) { caixaIdValidado = text(result.caixaId); modoRevisaoValidado = result.modoRevisao === true; }
     return result?.ok === true;
   }
 
@@ -142,6 +144,7 @@
       if (currentUser()?.uid === uid && sessionId() === id) {
         setSessionId("");
         caixaIdValidado = "";
+        modoRevisaoValidado = false;
         global.localStorage?.removeItem(LAST_ACTIVITY_KEY);
         clearTimers();
       }
@@ -203,6 +206,14 @@
         return;
       }
       previousAccess = access;
+      const reviewId=text(user.revisaoCaixaId);
+      if (Boolean(reviewId)!==modoRevisaoValidado || (reviewId&&reviewId!==caixaIdValidado)) {
+        modoRevisaoValidado=Boolean(reviewId);
+        if(reviewId) caixaIdValidado=reviewId;
+        // Perfil confirmado pelo servidor; permissões e dados da escrita
+        // continuam controlados pelas Rules e pelo backend.
+        if(typeof global.CustomEvent==="function") global.dispatchEvent(new global.CustomEvent("integro-caixa-revisao",{detail:{ativo:modoRevisaoValidado}}));
+      }
       // Perfis ainda não vinculados continuam sob a validação periódica.
       if (sessao && (sessao.encerrada === true || (sessao.id && sessao.id !== id))) {
         expireNow({ localOnly: true }).catch(console.warn);
@@ -277,7 +288,7 @@
   // Resultado do backend, nunca salvo em localStorage e nunca utilizado como
   // autorização de transações: o servidor valida novamente cada ação.
   const caixaId = () => caixaIdValidado;
-  const api = Object.freeze({ start, heartbeat, end, resume, expireNow, resetPassword, blockUser, unblockUser, invalidateUserSessions, sessionId, caixaId, device, inactivityMinutes, install });
+  const api = Object.freeze({ start, heartbeat, end, resume, expireNow, resetPassword, blockUser, unblockUser, invalidateUserSessions, sessionId, caixaId, emRevisao: () => modoRevisaoValidado, device, inactivityMinutes, install });
   global.IntegroV27Session = api;
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true }); else install();
 })(window);

@@ -36,6 +36,10 @@ service firebase.storage {
             sessao.get("expiresAtMs", 0) > request.time.toMillis()));
     }
 
+    function revisaoPermiteEscrita() {
+      return !hasUserDoc() || userDoc().get("revisaoCaixaId", "") == "";
+    }
+
     function userTenantId() {
       return userDoc().get("clientePlataformaId", "");
     }
@@ -132,10 +136,10 @@ service firebase.storage {
       allow get: if clientDocumentReader(tenantId, clienteId);
       // Lista apenas a pasta do cliente autorizado. Nunca permite listar outros clientes.
       allow list: if clientDocumentReader(tenantId, clienteId);
-      allow create: if clientDocumentReader(tenantId, clienteId) &&
+      allow create: if revisaoPermiteEscrita() && (clientDocumentReader(tenantId, clienteId) &&
         allowedUpload() &&
         request.resource.contentType in ["application/pdf", "image/jpeg", "image/png", "image/webp"] &&
-        request.resource.size <= 8 * 1024 * 1024;
+        request.resource.size <= 8 * 1024 * 1024);
       allow update, delete: if false;
     }
 
@@ -143,7 +147,7 @@ service firebase.storage {
       allow read: if categoria != "clientes-documentos" && (isMasterGlobal() ||
         (categoria == "financeiro" ? canReadEnterpriseFinance(tenantId) : isSameTenant(tenantId)));
       allow list: if false;
-      allow create: if categoria != "clientes-documentos" && (
+      allow create: if revisaoPermiteEscrita() && (categoria != "clientes-documentos" && (
           isMasterGlobal() ||
           (categoria == "financeiro" ? canWriteEnterpriseFinance(tenantId) : isSameTenant(tenantId))
         ) &&
@@ -152,9 +156,9 @@ service firebase.storage {
           request.resource != null &&
           request.resource.size > 0 && request.resource.size <= 8 * 1024 * 1024 &&
           request.resource.contentType.matches("image/.*")
-        ));
+        )));
       allow update: if false;
-      allow delete: if categoria == "financeiro" && canWriteEnterpriseFinance(tenantId);
+      allow delete: if revisaoPermiteEscrita() && (categoria == "financeiro" && canWriteEnterpriseFinance(tenantId));
     }
 
     match /{allPaths=**} {

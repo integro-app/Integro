@@ -1942,6 +1942,7 @@
   <link rel="stylesheet" href="css/integro-financial-colors.css?v=20261225-ds01-2">
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/logout-flow.css?v=20261225-logout-v2">
+  <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
   <script src="js/logout-flow.js?v=20261225-logout-v2"></script>
 </head>
 <body class="integro-booting integro-topnav-pattern integro-shell-pending" data-integro-page="vendedor">
@@ -6321,7 +6322,8 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>\n<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
-<script src="js/firebase-config.js?v=20261104-caixa-retry-pagamento-v2&chat=20261104-permissoes-v1&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222&aprovacoes=20261224-v2&sync=20261225&recolhido=20261226"></script>
+<script src="js/firebase-config.js?v=20261104-caixa-retry-pagamento-v2&chat=20261104-permissoes-v1&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222&aprovacoes=20261224-v2&sync=20261225&recolhido=20261226&revisao=20261226"></script>
+<script src="js/services/v27-session-service.js?v=20261226-modo-revisao"></script>
 <script src="js/utils/operational.js"></script>
 <script src="js/services/financial-operations.js?v=20260812-v24-4&caixa=20261216-1&aprovacoes=20261224-v2&ledger-identidade=20261226"></script>
 <script src="js/services/clientes-service.js?v=20260812-clientes-v24-4"></script>
@@ -6510,6 +6512,10 @@
               /* Pré-validação obrigatória: nenhuma informação operacional é carregada
                  antes de confirmar que o vendedor possui caixa aberto e válido. */
               await executarEtapaLoading("Verificando se o sistema do vendedor está aberto...", 25, 43, async () => {
+                const sessao=window.IntegroV27Session;
+                if(sessao&&!sessao.caixaId()&&!(await sessao.resume())){
+                  bloquearERedirecionar("Sessão do vendedor não confirmada. Faça login novamente.");
+                }
                 const acessoCaixa = await verificarAcessoCaixaAberto();
                 if (!acessoCaixa || !caixaAbertoValido(window.caixaAtual)) {
                   const bloqueio = new Error("VENDEDOR_SEM_CAIXA_ABERTO");
@@ -17448,6 +17454,8 @@ async function verificarCaixaAbertoDiaAnterior() {
   }
 
   function caixaAbertoValido(caixa) {
+    if (window.IntegroV27Session?.emRevisao?.() && caixa?.revisaoAtiva===true &&
+        caixa.id===window.IntegroV27Session.caixaId()) return true;
     return !!caixa && !!caixa.id && caixa.excluido !== true && ["ABERTO", "REABERTO"].includes(statusCaixa(caixa));
   }
 
@@ -17604,7 +17612,25 @@ async function verificarCaixaAbertoDiaAnterior() {
     return Array.from(unicos.values()).sort((a, b) => tempoCaixa(b) - tempoCaixa(a))[0] || null;
   }
 
+  window.sincronizarCaixaEmRevisao=async function sincronizarCaixaEmRevisao() {
+    const session=window.IntegroV27Session,uid=window.firebase?.auth?.()?.currentUser?.uid;
+    const id=session?.caixaId?.();
+    if(!session?.emRevisao?.()||!uid||!id) return false;
+    const banco=getBanco();
+    const doc=await banco.collection("caixas").doc(id).get({source:"server"});
+    const caixa=doc.exists?{...doc.data(),id:doc.id}:null;
+    const perfil=getUsuarioAtual();
+    if(!caixa||caixa.revisaoAtiva!==true||caixa.excluido===true||
+      caixa.clientePlataformaId!==perfil?.clientePlataformaId||
+      (caixa.vendedorAuthUid?caixa.vendedorAuthUid!==uid:![uid,perfil?.id,perfil?.vendedorId].includes(caixa.vendedorId))) return false;
+    window.caixaAtual=caixa;
+    try{caixaAtual=caixa;}catch(_){}
+    document.body.classList.add("integro-caixa-em-revisao");
+    return true;
+  };
+
   async function verificarAcessoCaixaAberto() {
+    if(window.IntegroV27Session?.emRevisao?.()) return window.sincronizarCaixaEmRevisao();
     if (caixaAbertoValido(window.caixaAtual)) return true;
 
     const caixaAberto = await buscarCaixaAbertoDoVendedor();
@@ -17625,6 +17651,7 @@ async function verificarCaixaAbertoDiaAnterior() {
   }
 
   async function verificarStatusDocumentoCaixaAtual() {
+    if(window.IntegroV27Session?.emRevisao?.())return window.sincronizarCaixaEmRevisao();
     const banco = getBanco();
     const caixaId = window.caixaAtual?.id;
 
@@ -17658,6 +17685,7 @@ async function verificarCaixaAbertoDiaAnterior() {
 
   const carregarCaixaAtualAnterior = window.carregarCaixaAtual;
   window.carregarCaixaAtual = async function carregarCaixaAtualComControleDeAcesso() {
+    if(window.IntegroV27Session?.emRevisao?.())return await window.sincronizarCaixaEmRevisao()?window.caixaAtual:null;
     const acessoLiberado = await verificarAcessoCaixaAberto();
     if (!acessoLiberado) return null;
 
@@ -18012,6 +18040,7 @@ async function verificarCaixaAbertoDiaAnterior() {
   };
 
   function caixaBloqueadaParaAcao() {
+    if(window.IntegroV27Session?.emRevisao?.())return true;
     return !!window.__integroCaixaEmVerificacao || caixaFechadoResolvido();
   }
 
@@ -18590,6 +18619,7 @@ async function verificarCaixaAbertoDiaAnterior() {
   }
 
   async function validarCaixaOperacionalAtual() {
+    if(window.IntegroV27Session?.emRevisao?.())return window.sincronizarCaixaEmRevisao();
     if (validacaoCaixaEmAndamento) {
       return caixaAberto(window.caixaAtual);
     }
@@ -18681,6 +18711,7 @@ async function verificarCaixaAbertoDiaAnterior() {
   }
 
   async function verificarDocumentoCaixaOperacional() {
+    if(window.IntegroV27Session?.emRevisao?.())return window.sincronizarCaixaEmRevisao();
     const dbRef = banco();
     const caixaId = window.caixaAtual?.id;
     if (!dbRef || !caixaId) return validarCaixaOperacionalAtual();
@@ -21171,5 +21202,6 @@ async function verificarCaixaAbertoDiaAnterior() {
   <script src="js/routers/notification-router.js?v=20260813-v25&build=20261101-operacao3&fix=20261104-route-v1"></script>
   <script src="js/services/notification-service.js?v=20260813-v25&build=20261101-operacao3"></script>
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-operacao3&fix=20261104-drawer-v1&triagem=20261126&topo=20261126"></script>
+<script src="js/services/caixa-revisao-ui.js?v=20261226"></script>
 </body>
 </html>

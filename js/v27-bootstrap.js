@@ -86,7 +86,7 @@
   async function ensureSellerCloseout() {
     if (!page.endsWith("/master-local.html") && !page.endsWith("/vendedor.html")) return false;
     try {
-      await loadIfMissing(() => Boolean(global.IntegroVendedorFechamentoCaixa), "js/services/vendedor-fechamento-caixa.js", "seller-closeout", "20261112-caixa-rota-real-v1&compacto=20261222&dashboard-confirmado=20261226&recolhido=20261226");
+      await loadIfMissing(() => Boolean(global.IntegroVendedorFechamentoCaixa), "js/services/vendedor-fechamento-caixa.js", "seller-closeout", "20261112-caixa-rota-real-v1&compacto=20261222&dashboard-confirmado=20261226&revisao=20261226&recolhido=20261226");
       global.IntegroVendedorFechamentoCaixa?.install?.();
       return true;
     } catch (error) {

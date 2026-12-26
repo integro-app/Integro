@@ -194,3 +194,37 @@ test("gasto aprovado não pode ser conciliado com crédito em vez de débito", (
   input.box.saldoAtualCentavos += 100;
   assert.ok(calcularConferencia(input).inconsistencias.includes("MOVIMENTO_LEDGER:expense"));
 });
+
+test("Revisão bloqueia o vendedor sem reabrir nem mutar saldo; encerramento auditado e idempotente", async () => {
+  const app=ambiente();
+  app.put("caixas/box",{...app.rows.get("caixas/box"),status:"FECHADO",ativo:false,fechado:true});
+  const before=app.rows.get("caixas/box");
+  const start={caixaId:"box",decisao:"INICIAR_REVISAO",operacaoId:"review-1",motivo:"Conferir extrato"};
+  await assert.rejects(app.boxes.tratar(start,app.ctx),{code:"permission-denied"});
+  const opened=await app.boxes.tratar(start,app.master);
+  assert.equal(opened.revisaoAtiva,true);
+  assert.equal(app.rows.get("usuarios/seller").revisaoCaixaId,"box");
+  assert.equal(app.rows.get("caixas/box").status,"FECHADO");
+  assert.equal(app.rows.get("caixas/box").saldoAtualCentavos,before.saldoAtualCentavos);
+  const audit=app.rows.get("historico_estados_caixa/"+opened.auditoriaId);
+  assert.equal(audit.motivo,"Conferir extrato");
+  assert.equal(audit.autorId,"master");
+  assert.equal((await app.boxes.tratar(start,app.master)).modo,"IDEMPOTENTE");
+  assert.equal(app.list("lancamentos_financeiros").length,0);
+  await assert.rejects(app.boxes.tratar({...start,operacaoId:"review-2"},app.master),{code:"failed-precondition"});
+  const end={...start,decisao:"ENCERRAR_REVISAO",operacaoId:"review-end",motivo:"Conferência concluída"};
+  const closed=await app.boxes.tratar(end,app.master);
+  assert.equal(closed.revisaoAtiva,false);
+  assert.equal(app.rows.get("usuarios/seller").revisaoCaixaId,"");
+  assert.equal(app.rows.get("caixas/box").status,"FECHADO");
+  assert.equal(app.list("logs").length,2);
+});
+test("Revisão não admite caixa de outra empresa ou supervisor fora da equipe",async()=>{
+  const app=ambiente();
+  app.put("usuarios/sup",{clientePlataformaId:"tenant",authUid:"sup",cargoChave:"SUPERVISOR",status:"ATIVO",acessoLiberado:true,equipeId:"outra"});
+  const start={caixaId:"box",decisao:"INICIAR_REVISAO",operacaoId:"review-3",motivo:"Conferir"};
+  await assert.rejects(app.boxes.tratar(start,{auth:{uid:"sup"}}),{code:"permission-denied"});
+  app.put("caixas/box",{...app.rows.get("caixas/box"),clientePlataformaId:"other"});
+  await assert.rejects(app.boxes.tratar(start,app.master),{code:"permission-denied"});
+  assert.equal(app.list("logs").length,0);
+});

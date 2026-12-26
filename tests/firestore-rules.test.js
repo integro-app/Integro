@@ -1159,7 +1159,7 @@ test('rules: criação de lead respeita matriz indicacoes.criar e mantém invari
   assert.match(rules, /data\.get\("statusCliente", ""\) == "LEAD"/);
   assert.match(rules, /data\.get\("possuiVendaAtiva", false\) == false/);
   assert.match(rules, /data\.get\("saldoDevedorCentavos", 0\) == 0/);
-  assert.match(rules, /allow create: if approvalSafeNewClient\(request\.resource\.data\) && \(canCreateClienteLead\(request\.resource\.data\)/);
+  assert.match(rules, /allow create: if revisaoPermiteEscrita\(\) && \(approvalSafeNewClient\(request\.resource\.data\) && \(canCreateClienteLead\(request\.resource\.data\)/);
 });
 
 test('rules: criação de indicação aceita operador autorizado e continua bloqueando vendedor', () => {
@@ -1407,4 +1407,25 @@ test("Política operacional ativa impede bypass de vendas, pagamentos, gastos e 
  await assertFails(updateDoc(doc(v,"caixas","caixa_a_1"),{saldoAtualCentavos:50}));
  await assertFails(setDoc(doc(m,"aprovacoes_operacionais","solic-falsa"),{clientePlataformaId:"tenant_a",status:"APROVADA"}));
  await assertSucceeds(updateDoc(doc(appDb(profiles.masterB),"caixas","caixa_b_1"),{saldoAtualCentavos:9000}));
+});
+
+test("Revisão permite leitura própria e impede escrita por SDK, inclusive perfil e Storage",async()=>{
+ const perfil=profiles.vendedor1, db=appDb(perfil), root="tenants/tenant_a/clientes-documentos/cliente_a_1";
+ const storage=testEnv.authenticatedContext(perfil.uid).storage();
+ await assertSucceeds(uploadBytes(ref(storage,root+"/antes-revisao.pdf"),new Uint8Array([37,80,68,70]),{contentType:"application/pdf"}));
+ await testEnv.withSecurityRulesDisabled(async ctx=>{
+   await updateDoc(doc(ctx.firestore(),"usuarios",perfil.uid),{revisaoCaixaId:"caixa_fechado"});
+ });
+ await assertSucceeds(getDoc(doc(db,"caixas","caixa_fechado")));
+ await assertSucceeds(getDoc(doc(db,"vendas","venda_a_1")));
+ await assertSucceeds(listAll(ref(storage,root)));
+ await assertFails(uploadBytes(ref(storage,root+"/bloqueado.pdf"),new Uint8Array([37,80,68,70]),{contentType:"application/pdf"}));
+ await assertFails(setDoc(doc(db,"vendas","venda_bloqueada_revisao"),venda({operacaoId:"rev"})));
+ await assertFails(setDoc(doc(db,"pagamentos","pagamento_bloqueado_revisao"),pagamento()));
+ await assertFails(updateDoc(doc(db,"usuarios",perfil.uid),{nome:"Alteração proibida"}));
+ await assertFails(updateDoc(doc(appDb(profiles.masterA),"usuarios",perfil.uid),{revisaoCaixaId:""}));
+ await testEnv.withSecurityRulesDisabled(async ctx=>{
+   await updateDoc(doc(ctx.firestore(),"usuarios",perfil.uid),{revisaoCaixaId:""});
+ });
+ await assertSucceeds(updateDoc(doc(db,"usuarios",perfil.uid),{nome:"Depois da revisão"}));
 });

@@ -128,7 +128,7 @@ test("Dashboard espelha somente o caixa e o dia conferidos, mantendo pesquisa hi
     Date
   };
   const fn=vm.runInNewContext(bloco(vendedor,
-    "  function sincronizarCardsDashboardComFechamento() {",
+    "  function sincronizarCardsDashboardComFechamento(resumoHistorico=null) {",
     "  function recalcularDashboardVendedor(")+"\nsincronizarCardsDashboardComFechamento",ctx);
   assert.equal(fn(),true);
   assert.match(elements.kpiCaixaAtual.textContent,/125,00/);
@@ -145,6 +145,8 @@ test("Dashboard espelha somente o caixa e o dia conferidos, mantendo pesquisa hi
   elements.dashboardDataInicio.value="2026-11-20";
   compartilhado={...compartilhado,desatualizado:true};
   assert.equal(fn(),false,"não sobrepor movimentações em processamento com snapshot antigo");
+  assert.equal(fn({snapshot:{...snapshot,caixa:{id:"outro"}}}),false,"não mostrar fechamento de outro caixa");
+  assert.equal(fn({snapshot}),true,"fechamento histórico confirmado pode ser exibido sem reabrir");
 });
 
 test("confirmar fechamento continua consultando novamente o servidor e exigindo dupla validação",()=>{

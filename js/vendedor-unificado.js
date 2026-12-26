@@ -1093,6 +1093,7 @@
 
   let dashboardCaixaConfirmadoChave = "";
   let dashboardConsultaCaixa = null;
+  let dashboardRevisaoHistorica = null;
   function renderizarDashboardVendedorConfirmado({ inicio, fim, manual = false } = {}) {
     const dashboard = document.getElementById("dashboard");
     if (!dashboard || perfil(State.getUsuario?.() || usuarioAtual) !== "vendedor") return false;
@@ -1108,6 +1109,35 @@
     const id = texto(caixa?.id || caixa?.caixaId || caixa?.docId);
     const sessao = texto(window.IntegroV27Session?.sessionId?.());
     const chave = tenant && uid && id ? JSON.stringify([tenant,uid,sessao,id,dia]) : "";
+    const revisaoFechada=caixa?.revisaoAtiva===true&&window.IntegroV27Session?.emRevisao?.()===true&&
+      !["ABERTO","REABERTO"].includes(texto(caixa.status).toUpperCase());
+    if(revisaoFechada&&chave){
+      const registro=dashboardRevisaoHistorica;
+      if(registro?.chave===chave&&registro.snapshot){
+        if(!manual){for(const campo of ["dashboardDataInicio","dashboardDataFim"]){const el=document.getElementById(campo);if(el)el.value=dia;}}
+        const ok=sincronizarCardsDashboardComFechamento({snapshot:registro.snapshot});
+        if(ok){dashboard.dataset.caixaConferencia="confirmado";dashboardCaixaConfirmadoChave=chave;
+          const sub=document.getElementById("kpiCaixaAtualSub");if(sub)sub.textContent="Caixa encerrado em revisão · "+dia;}
+        return true;
+      }
+      dashboard.dataset.caixaConferencia="pendente";
+      for(const campo of ["kpiCaixaAtual","kpiCarteira","kpiVendasHoje","kpiVendasNovas","kpiVendasRenovadas","kpiRecebidoHoje","kpiGastosHoje","kpiDespesasValor","kpiRetiradasValor"]){
+        const el=document.getElementById(campo);if(el)el.textContent="—";
+      }
+      if(registro?.chave!==chave){
+        const pendente={chave};dashboardRevisaoHistorica=pendente;
+        const db=window.db||window.firebase?.firestore?.();
+        void db.collection("fechamentos_caixa").doc("fechamento_"+id).get({source:"server"}).then(doc=>{
+          const d=doc.exists?doc.data():null;
+          if(dashboardRevisaoHistorica!==pendente||texto(State.getTenantId?.())!==tenant||texto(window.firebase?.auth?.()?.currentUser?.uid)!==uid||
+            texto(window.IntegroV27Session?.caixaId?.())!==id||texto(window.IntegroV27Session?.sessionId?.())!==sessao)return;
+          if(!d||d.clientePlataformaId!==tenant||d.vendedorAuthUid!==uid||d.caixaId!==id||d.dataOperacional!==dia||!d.snapshotAuditoria)throw Error("Fechamento histórico não confirmado.");
+          pendente.snapshot={...d.snapshotAuditoria,caixaId:id,dataOperacional:dia};
+          renderizarDashboardVendedorConfirmado({inicio:dia,fim:dia,manual:false});
+        }).catch(()=>{if(dashboardRevisaoHistorica===pendente){dashboardRevisaoHistorica=null;const sub=document.getElementById("kpiCaixaAtualSub");if(sub)sub.textContent="Fechamento histórico indisponível · consulte a jornada."; }});
+      }
+      return true;
+    }
     const servico = window.IntegroVendedorFechamentoCaixa;
     const resumo = chave ? servico?.obterResumoCompartilhado?.(caixa) : null;
     const snapshot = resumo?.snapshot;
@@ -1169,9 +1199,9 @@
     return true;
   }
 
-  function sincronizarCardsDashboardComFechamento() {
+  function sincronizarCardsDashboardComFechamento(resumoHistorico=null) {
     const caixa = caixaAberto();
-    const compartilhar = window.IntegroVendedorFechamentoCaixa?.obterResumoCompartilhado?.(caixa);
+    const compartilhar = resumoHistorico || window.IntegroVendedorFechamentoCaixa?.obterResumoCompartilhado?.(caixa);
     if (!compartilhar || compartilhar.desatualizado || !caixa) return false;
     const dashboard = document.getElementById("dashboard");
     if (!dashboard || perfil(usuarioAtual || State.getUsuario?.()) !== "vendedor") return false;
@@ -1493,7 +1523,7 @@
     const principal = valorVendaCentavos(venda,"valorEmprestadoCentavos","valorEmprestado");
     const saldo = valorVendaCentavos(venda,"saldoDevedorCentavos","saldoDevedor");
     const registro = item(id);
-    const podeReceber = Boolean(uid && tenant && caixaAberto() && registro?.podeOperar && saldo > 0 &&
+    const podeReceber = Boolean(!window.IntegroV27Session?.emRevisao?.() && uid && tenant && caixaAberto() && registro?.podeOperar && saldo > 0 &&
       texto(venda.clientePlataformaId) === tenant &&
       !["QUITADO", "QUITADA", "CANCELADO", "CANCELADA", "INATIVO", "INATIVA"].includes(texto(venda.statusVenda || venda.status).toUpperCase()) &&
       venda.excluido !== true && venda.ativo !== false && !venda.recuperacaoCreditoId);
@@ -2404,10 +2434,12 @@
     return window.IntegroVendedorOperacao?.montarCarteira?.({ clientes: window.clientesCache, vendas: window.vendasCache, parcelas: window.parcelasCache, pagamentosHoje: window.pagamentosHojeCache, historico: window.historicoCobrancasCache, usuario: usuarioAtual || State.getUsuario?.(), hoje: dataCaixa() }).find(registro => texto(registro.vendaId) === texto(vendaId));
   }
 
-  function caixaPertenceSessaoVendedor(caixa, usuario, tenantId) {
+  function caixaPertenceSessaoVendedor(caixa, usuario, tenantId, consultaRevisao=false) {
     if (!caixa || !tenantId || texto(caixa.clientePlataformaId || caixa.tenantId || caixa.empresaId) !== tenantId) return false;
-    if (!["ABERTO","REABERTO"].includes(texto(caixa.status || caixa.situacao || caixa.estado).toUpperCase()) ||
-        caixa.ativo === false || caixa.excluido === true) return false;
+    const revisaoConfirmada=consultaRevisao&&window.IntegroV27Session?.emRevisao?.()===true&&
+      texto(caixa.id)===texto(window.IntegroV27Session.caixaId())&&caixa.revisaoAtiva===true;
+    if ((!revisaoConfirmada&&(!["ABERTO","REABERTO"].includes(texto(caixa.status || caixa.situacao || caixa.estado).toUpperCase()) ||
+        caixa.ativo === false)) || caixa.excluido === true) return false;
     const uid=texto(window.firebase?.auth?.()?.currentUser?.uid || usuario.authUid || usuario.uid);
     const owner=texto(caixa.vendedorAuthUid || caixa.vendedorUid);
     if (!uid) return false;
@@ -2436,7 +2468,7 @@
 
     const candidatos = [...mapa.values()].filter(caixa =>
       (!caixaSessao || texto(caixa.id)===caixaSessao) &&
-      caixaPertenceSessaoVendedor(caixa,usuario,tenantId)
+      caixaPertenceSessaoVendedor(caixa,usuario,tenantId,true)
     ).sort((a, b) => dataRegistro(b).localeCompare(dataRegistro(a)) || texto(b.id).localeCompare(texto(a.id)));
 
     const caixa = candidatos[0] || null;
@@ -2449,7 +2481,8 @@
     return caixa;
   }
 
-  async function garantirCaixaAberto() {
+  async function garantirCaixaAberto({somenteConsulta=false}={}) {
+    if(window.IntegroV27Session?.emRevisao?.()&&!somenteConsulta)return null;
     const usuario=usuarioAtual || State.getUsuario?.() || {};
     const tenantId=texto(State.getTenantId?.() || usuario.clientePlataformaId);
     const uid=texto(window.firebase?.auth?.()?.currentUser?.uid || usuario.authUid);
@@ -2466,7 +2499,7 @@
           texto(State.getTenantId?.() || State.getUsuario?.()?.clientePlataformaId)!==tenantId;
         if(mudou || !snap.exists)return null;
         const caixa={...snap.data(),id:snap.id};
-        if(!caixaPertenceSessaoVendedor(caixa,usuario,tenantId))return null;
+        if(!caixaPertenceSessaoVendedor(caixa,usuario,tenantId,somenteConsulta))return null;
         const atuais=State.getCaixas?.()||[];
         const confirmados=[caixa,...atuais.filter(c=>texto(c.id)!==caixaSessao)];
         State.setCaixas?.(confirmados);
@@ -3267,6 +3300,7 @@
   }
 
   async function caixaParaNovaVenda() {
+    if(window.IntegroV27Session?.emRevisao?.())return null;
     const caixaSessao = texto(window.IntegroV27Session?.caixaId?.());
     const sessao = texto(window.IntegroV27Session?.sessionId?.());
     const caixa = caixaAberto();
@@ -3696,7 +3730,7 @@
   window.renderizarDashboardVendedorConfirmado = renderizarDashboardVendedorConfirmado;
   window.obterDataCaixaVendedor = dataCaixa;
   window.obterCaixaAbertoVendedor = caixaAberto;
-  window.atualizarCaixaAbertoVendedor = garantirCaixaAberto;
+  window.atualizarCaixaAbertoVendedor = () => garantirCaixaAberto({somenteConsulta:true});
   window.abrirOperacaoVendedor = abrirOperacao;
   window.abrirAbaVendasCobrancas = abrirAba;
   window.renderVendasDia = renderVendasDia;

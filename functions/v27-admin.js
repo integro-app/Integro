@@ -132,6 +132,18 @@ function criarAdministracaoV27({ admin, functions, db }) {
     if (!uid || !tenantId || text(actor.authUid) !== uid)
       error("permission-denied", "Identidade do vendedor ou empresa não confirmada.");
 
+    if (actor.revisaoCaixaId) {
+      const revisaoId=text(actor.revisaoCaixaId);
+      if(revisaoId.includes("/")) error("failed-precondition","Vínculo de revisão inválido.");
+      const snap=await db.collection("caixas").doc(revisaoId).get();
+      const caixa=snap.exists?snap.data():null;
+      const aliases=[uid,actor.id,actor.usuarioId,actor.vendedorId].map(text);
+      if(!caixa||tenant(caixa)!==tenantId||caixa.excluido===true||caixa.revisaoAtiva!==true||
+        (caixa.vendedorAuthUid ? text(caixa.vendedorAuthUid)!==uid : !aliases.includes(text(caixa.vendedorId))))
+        error("failed-precondition","Não foi possível confirmar a revisão. Solicite conferência ao supervisor.");
+      return {caixaId:revisaoId,modoRevisao:true};
+    }
+
     const statusAbertos = ["ABERTO", "REABERTO", "aberto", "reaberto"];
     const consultas = [["vendedorAuthUid", uid]];
     const aliases = [...new Set([actor.id, actor.usuarioId, actor.vendedorId].map(text).filter(Boolean))];
@@ -293,7 +305,7 @@ function criarAdministracaoV27({ admin, functions, db }) {
         atualizadoEm: serverTimestamp()
       }, { merge: true });
     });
-    return { ok: true, customToken, sessionId, caixaId: caixaAcesso?.caixaId || null, inactivityMinutes: inactivity, expiresAtMs, substituiuSessaoAnterior: Boolean(data?.forceReplace) };
+    return { ok: true, customToken, sessionId, caixaId: caixaAcesso?.caixaId || null, modoRevisao:caixaAcesso?.modoRevisao===true, inactivityMinutes: inactivity, expiresAtMs, substituiuSessaoAnterior: Boolean(data?.forceReplace) };
   }
 
   async function validarSessao(data, context) {
@@ -319,7 +331,7 @@ function criarAdministracaoV27({ admin, functions, db }) {
       tx.set(ref, { ultimaAtividadeEmTexto: new Date(now).toISOString(), inactivityMinutes: inactivity, expiresAtMs, atualizadoEm: serverTimestamp() }, { merge: true });
       return { ok: true, expiresAtMs, inactivityMinutes: inactivity };
     });
-    return { ...sessao, caixaId: caixaAcesso?.caixaId || null };
+    return { ...sessao, caixaId: caixaAcesso?.caixaId || null, modoRevisao:caixaAcesso?.modoRevisao===true };
   }
 
   async function encerrarSessao(data, context) {

@@ -808,6 +808,8 @@
   }
 
   async function abrirResumoFechamento({ inline = false } = {}) {
+    if(global.IntegroV27Session?.emRevisao?.()){notificar("Caixa em revisão. Acesso somente para consulta.");return;}
+
     if (!ehVendedor()) return notificar("Este fechamento é exclusivo do perfil vendedor.");
     if (fechamentoEmAndamento || preparandoFechamento) return;
     preparandoFechamento = true;
@@ -884,7 +886,7 @@
     // Esta opção também é uma aba de navegação: carregar o resumo não pode
     // deixar a aba cinza/inativa. Só o fechamento transacional bloqueia a ação.
     // As travas financeiras continuam no botão de confirmação e no backend.
-    const bloqueado = fechamentoEmAndamento;
+    const bloqueado = fechamentoEmAndamento || global.IntegroV27Session?.emRevisao?.()===true;
     if (botao.disabled !== bloqueado) botao.disabled = bloqueado;
     if (botao.dataset.integroFechamentoVendedor !== "conferencia-servidor")
       botao.dataset.integroFechamentoVendedor = "conferencia-servidor";
@@ -932,7 +934,8 @@
         (uidPrincipal === uid || uidLegado === uid || idsUsuario.has(texto(caixa.vendedorId)));
       const aberto = ["ABERTO", "REABERTO"].includes(normalizar(caixa.status)) &&
         caixa.ativo !== false && caixa.excluido !== true;
-      if (tenantCaixa !== tenant || !vinculado || !aberto)
+      const revisao=global.IntegroV27Session?.emRevisao?.()===true&&caixa.revisaoAtiva===true&&caixa.excluido!==true;
+      if (tenantCaixa !== tenant || !vinculado || (!aberto&&!revisao))
         return { permitido: false, caixa: null, motivo: "caixa-invalido" };
       return { permitido: true, caixa, motivo: "sessao-servidor" };
     } catch (erro) {

@@ -101,3 +101,36 @@ test("bloqueia acesso externo, caixa arbitrário, saldo desatualizado e caixa fe
  assert.deepEqual((await a.caixa.get()).data(),before);
  assert.equal((await db.collection("pagamentos").where("vendaId","==",a.input.vendaId).get()).size,0);
 });
+
+test("revisão: supervisor recebe parcela antiga no caixa atual, auditoria e saldo histórico intacto",async()=>{
+ const a=await f("ml-rec-revisao");
+ const old=r("caixas","ml-rec-revisao-anterior"),sup="sup-revisao",bad="sup-outro";
+ await Promise.all([
+  old.update({revisaoAtiva:true,ultimaRevisaoId:"auditoria-inicio",equipeId:"equipe-x"}),
+  a.caixa.update({equipeId:"equipe-x"}),
+  r("usuarios",a.seller).update({revisaoCaixaId:old.id,equipeId:"equipe-x"}),
+  r("usuarios",sup).set({authUid:sup,clientePlataformaId:a.tenant,cargoChave:"supervisor",status:"ATIVO",acessoLiberado:true,ativo:true,equipeId:"equipe-x"}),
+  r("usuarios",bad).set({authUid:bad,clientePlataformaId:a.tenant,cargoChave:"supervisor",status:"ATIVO",acessoLiberado:true,ativo:true,equipeId:"equipe-y"})
+ ]);
+ const before=(await old.get()).data();
+ const preview=await receber({...a.input,acao:"CONSULTAR",revisaoCaixaOrigemId:old.id},actor(sup));
+ assert.equal(preview.caixaId,a.caixaId);
+ assert.equal(preview.revisao.dataOrigem,"2026-12-20");
+ const request=a.payload({parcelaId:a.left,revisaoCaixaOrigemId:old.id,observacao:"Pagamento confirmado em extrato da jornada anterior"});
+ await assert.rejects(receber(request,actor(bad)),erro("permission-denied"));
+ await assert.rejects(receber({...request,observacao:""},actor(sup)),erro("invalid-argument"));
+ await assert.rejects(receber({...request,revisaoCaixaOrigemId:a.caixaId},actor(sup)),erro("failed-precondition"));
+ await assert.rejects(receber({...request,revisaoCaixaOrigemId:""},actor(sup)),erro("permission-denied"));
+ const result=await Promise.all([receber(request,actor(sup)),receber(request,actor(sup))]);
+ assert.deepEqual(result.map(v=>v.repetido).sort(),[false,true]);
+ assert.equal((await a.caixa.get()).get("saldoAtualCentavos"),60000);
+ assert.equal((await a.cliente.get()).get("saldoDevedorCentavos"),36000);
+ assert.deepEqual((await old.get()).data(),before);
+ const log=await db.collection("logs").where("usuarioAuthUid","==",sup).get();
+ assert.equal(log.size,1);
+ assert.equal(log.docs[0].get("tipoAcao"),"PAGAMENTO_REVISAO_REGISTRADO");
+ assert.equal(log.docs[0].get("revisao.caixaOrigemId"),old.id);
+ assert.equal(log.docs[0].get("revisao.dataOrigem"),"2026-12-20");
+ assert.equal(log.docs[0].get("caixaId"),a.caixaId);
+ assert.equal(log.docs[0].get("valorCentavos"),20000);
+});
