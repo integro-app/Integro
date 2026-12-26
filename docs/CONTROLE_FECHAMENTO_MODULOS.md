@@ -1427,3 +1427,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Alternância Lista/Calendário/Gráficos; lista em cartões com saldo, valor previsto e status e gráfico de saldos a pagar × receber. Lista/calendário preservam filtros não temporais; seleção do mês é aplicada à lista e aos gráficos. Dados sem confirmação não são apresentados como zero nas novas visualizações.
 - Menu empresarial agrupado em seis destinos; Calendário/Relatórios permanecem dentro de Lançamentos e Fornecedores em Cadastros. Sem alterações em dados, permissões, regras financeiras ou backend.
 - Validação: testes de regressão com dados fictícios, grade e ações em Chromium 320/390/412/1440. Acesso real e publicação aguardam autorização/homologação.
+
+### 26/12/2026 — M13: Visão geral, Cadastros e Relatórios (em homologação)
+- Visão geral reúne Resumo, Lista e Calendário; Novo lançamento fica disponível nessas três visualizações, conforme permissão. Relatórios permanece destino próprio com cards, gráficos, comparativos e filtros, incluindo baixas discriminadas entre pagamentos e recebimentos.
+- Cadastros exibe fornecedores, categorias, centros, empresas, bancos, recorrências e orçamento; abertura direta preserva a aba selecionada mesmo no primeiro carregamento. Sem alterações financeiras ou de permissões.
+- Regressão direcionada: 97 testes passaram, incluindo abertura inicial retardada, navegação e visibilidade do botão. Publicação aguarda autorização.
