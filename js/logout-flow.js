@@ -5,21 +5,27 @@
   function solicitar(encerrar, opcoes = {}) {
     if (pending) return pending;
     const focusAnterior = document.activeElement;
+    let executando = false;
+    let confirmado = false;
     const dialog = document.createElement("dialog");
     dialog.className = "integro-logout-dialog";
     dialog.setAttribute("aria-labelledby", "logoutTitulo");
-    dialog.innerHTML = '<h2 id="logoutTitulo">Deseja sair do sistema?</h2><div class="integro-logout-actions"><button type="button" data-logout-no autofocus>Não</button><button type="button" data-logout-yes>Sim</button></div>';
+    dialog.innerHTML = '<h2 id="logoutTitulo">Deseja encerrar a sessão?</h2><div class="integro-logout-actions"><button type="button" data-logout-no autofocus>Não</button><button type="button" data-logout-yes>Sim</button></div>';
     pending = new Promise(resolve => {
       function cancelar() {
+        if (confirmado) return;
         dialog.close();
         dialog.remove();
         pending = null;
         focusAnterior?.focus?.();
         resolve(false);
       }
-      dialog.addEventListener("cancel", event => { event.preventDefault(); if (!opcoes.automatico && !global.__integroLogoutEmAndamento) cancelar(); });
+      dialog.addEventListener("cancel", event => { event.preventDefault(); if (!opcoes.automatico && !confirmado) cancelar(); });
       dialog.querySelector("[data-logout-no]").onclick = cancelar;
       const executar = async () => {
+        if (executando) return;
+        executando = true;
+        confirmado = true;
         global.__integroLogoutEmAndamento = true;
         dialog.innerHTML = '<div class="integro-logout-spinner" aria-hidden="true"></div><h2 id="logoutTitulo">Encerrando sua sessão…</h2><p role="status" aria-live="polite">Aguarde. Você será direcionado à tela de login.</p>';
         dialog.classList.add("is-loading");
@@ -30,14 +36,11 @@
           global.location.replace(opcoes.destino || "index.html");
           resolve(true);
         } catch (error) {
-          global.__integroLogoutEmAndamento = false;
+          executando = false;
           dialog.removeAttribute("aria-busy");
           dialog.classList.remove("is-loading");
-          dialog.innerHTML = '<h2 id="logoutTitulo">Não foi possível encerrar a sessão</h2><p>Verifique sua conexão e tente novamente.</p><div class="integro-logout-actions"><button type="button">Voltar</button></div>';
-          if (opcoes.automatico) {
-            dialog.querySelector("button").textContent = "Tentar sair novamente";
-            dialog.querySelector("button").onclick = executar;
-          } else dialog.querySelector("button").onclick = cancelar;
+          dialog.innerHTML = '<h2 id="logoutTitulo">Não foi possível encerrar a sessão</h2><p>Verifique sua conexão e tente novamente.</p><div class="integro-logout-actions"><button type="button">Tentar sair novamente</button></div>';
+          dialog.querySelector("button").onclick = executar;
           dialog.querySelector("button").focus();
           console.error("Falha ao sair do sistema", error);
         }

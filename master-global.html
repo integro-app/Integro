@@ -371,6 +371,8 @@
   <link rel="stylesheet" href="css/integro-ds01.css?v=20261225-ds01-v1&menu=20261225">
   <link rel="stylesheet" href="css/integro-financial-colors.css?v=20261225-ds01-2">
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1"></script>
+  <link rel="stylesheet" href="css/logout-flow.css?v=20261225-logout-v2">
+  <script src="js/logout-flow.js?v=20261225-logout-v2"></script>
 </head>
 <body class="integro-booting integro-topnav-pattern integro-shell-pending" data-integro-page="master-global">
 
@@ -2035,7 +2037,7 @@
       byId('btnReenviarEdicaoMaster').onclick=()=>enviarAcessoMasterLocal(u.email);
       byId('btnRecuperarSenhaEdicaoMaster').onclick=()=>abrirRecuperacaoSenhaMasterLocal(id);
     }
- async function logout(){const usuarioSaindo=usuarioLogado;try{if(mgAuth)await mgAuth.signOut()}catch(e){}window.IntegroOperacional?.limparSessaoLocal?.({usuario:usuarioSaindo,limparFila:true});location.href='index.html'}
+ function logout(){return window.IntegroLogout.solicitar(async()=>{const usuarioSaindo=usuarioLogado;try{await window.IntegroV27Session?.end?.({silent:true})}catch(e){}await (mgAuth||firebase.auth()).signOut();window.IntegroOperacional?.limparSessaoLocal?.({usuario:usuarioSaindo,limparFila:true})})}
     function abrirResumoKpi(tipo){
       const cliente=(c)=>({
         id:c.id||'',nome:c.nome||c.razaoSocial||c.email||'Cliente ÍNTEGRO',

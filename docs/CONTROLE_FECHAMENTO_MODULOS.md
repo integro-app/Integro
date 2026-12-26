@@ -1,5 +1,11 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+
+### 25/12/2026 — M03: confirmação de saída transversal (em homologação)
+- Os oito painéis carregam o diálogo de logout compartilhado. O botão Sair pergunta “Deseja encerrar a sessão?”; Não cancela sem alterar a sessão, Sim exibe loading antes do encerramento, impede reentrância e redireciona após o logout confirmado.
+- Limpeza local e encerramento remoto existentes preservados; expiração e bloqueio operacional continuam autônomos. Se houver falha após confirmação, permite repetir a saída, sem retornar à sessão potencialmente revogada.
+- 127 regressões focadas aprovadas, incluindo quatro novos cenários de contrato/fluxo; integridade das nove telas e sintaxe dos 91 scripts inline aprovadas. A validação visual em Chromium ficou indisponível nesta execução; aceite físico e publicação pendentes.
+
 ### 25/12/2026 — M02/M12: saldo e vendas do Dashboard pelo caixa operacional (em homologação)
 - Corrige fotografia congelada dos caixas abertos: observação autenticada por tenant e status enquanto Dashboard está ativo, com descarte ao sair/trocar sessão. Resposta de servidor atualiza saldo sem escritas; falha de conferência não é apresentada como zero definitivo.
 - Venda/movimento vinculados a caixa pertencem à sua data operacional, não à data de registro/edição. Total, composição, ranking e gaveta respeitam a seleção. Teste sintético: dois caixas abertos, R$ 0 e R$ 1.300, e vendas de R$ 3.300 vinculadas a jornada anterior, zeradas no período atual. Publicação e aceite físico pendentes.

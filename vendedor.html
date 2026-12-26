@@ -1941,6 +1941,8 @@
   <link rel="stylesheet" href="css/integro-ds01.css?v=20261225-ds01-v1&menu=20261225">
   <link rel="stylesheet" href="css/integro-financial-colors.css?v=20261225-ds01-2">
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1"></script>
+  <link rel="stylesheet" href="css/logout-flow.css?v=20261225-logout-v2">
+  <script src="js/logout-flow.js?v=20261225-logout-v2"></script>
 </head>
 <body class="integro-booting integro-topnav-pattern integro-shell-pending" data-integro-page="vendedor">
 <div aria-live="polite" class="integro-boot-loader" id="integroBootLoader" role="status">
@@ -6461,6 +6463,7 @@
           iniciarLoadingPremiumVendedor();
 
           firebase.auth().onAuthStateChanged(async (authUser) => {
+            if (!authUser && window.__integroLogoutEmAndamento) return;
             try {
               await executarEtapaLoading("Validando sessão...", 3, 14, async () => {
                 if (!authUser) {
@@ -10120,21 +10123,17 @@ async function verificarCaixaAbertoDiaAnterior() {
           // =========================
 
           function logout(){
-
-            const usuarioSaindo = usuarioLogado;
-            firebase.auth().signOut().finally(() => {
-
+            return window.IntegroLogout.solicitar(async () => {
+              const usuarioSaindo = usuarioLogado;
+              try { await window.IntegroV27Session?.end?.({ silent: true }); } catch (_) {}
+              await firebase.auth().signOut();
               if (window.IntegroOperacional?.limparSessaoLocal) {
                 window.IntegroOperacional.limparSessaoLocal({ usuario: usuarioSaindo, limparFila: true });
               } else {
                 ["usuario", "usuarioLogado", "usuarioAtual", "integroUsuario", "caixaAtual"].forEach(chave => localStorage.removeItem(chave));
               }
-
-              window.location.href = "index.html";
-
             });
-
-        }
+          }
 
           // =========================
           // DEBUG / ERROS
