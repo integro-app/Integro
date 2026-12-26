@@ -1034,13 +1034,13 @@
       function valorIndicador(key) {
         if (!validado) return '<strong class="cx-metric-state">Conferindo…</strong>';
         if (!models.length) return '<strong>—</strong>';
-        const campoFechamento=camposFechamento[key];
+        const chaves=key==='saidas'?['expenses','withdrawals']:[key];
         const itens=key==='current'&&status==='PARCIAL'?models.filter(m=>openBox(m.box)):models;
-        if (itens.some(m=>m[key]==null||
-          (!openBox(m.box)&&campoFechamento&&m.fechamento?.[campoFechamento]==null))) {
+        if (itens.some(m=>chaves.some(campo=>m[campo]==null||
+          (!openBox(m.box)&&camposFechamento[campo]&&m.fechamento?.[camposFechamento[campo]]==null)))) {
           return '<strong class="cx-metric-state">Não registrado</strong>';
         }
-        return `<strong>${cash(itens.reduce((n,m)=>n+num(m[key]),0))}</strong>`;
+        return `<strong>${cash(itens.reduce((n,m)=>n+chaves.reduce((subtotal,campo)=>subtotal+num(m[campo]),0),0))}</strong>`;
       }
       const revisao=history.some(b=>b.revisaoAtiva===true);
       const rotulo=revisao?'Em revisão':rotulosSituacaoCaixa[status];
@@ -1082,8 +1082,8 @@
             <span class="material-symbols-rounded" aria-hidden="true">check</span>
           </label>
 
-          <button class="cx-team-name-link" type="button" data-cx-open="${esc(row.id)}"
-            aria-label="Abrir jornada da equipe ${esc(row.nome)}">${esc(row.nome)}</button>
+          <a class="cx-team-name-link" href="#caixas" data-cx-open="${esc(row.id)}"
+            aria-label="Abrir jornada da equipe ${esc(row.nome)}">${esc(row.nome)}</a>
           <div class="cx-team-status-date" aria-label="Situação e data do caixa">
           ${rotulo?`<span class="cx-team-day-status ${classeStatus}" aria-label="${rotulo}">
             <span class="cx-status-dot" aria-hidden="true"></span>
@@ -1093,16 +1093,10 @@
               <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>
               <span><small>Data do caixa</small><strong>${esc(dataJornada)}</strong></span>
             </span>
-          </div>
-          <div class="cx-team-head-meta" aria-label="Informações da jornada da equipe">
-              <span class="cx-team-head-meta-item">
-                <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
-                <span><small>Caixas no histórico</small><strong>${totalCaixas}</strong></span>
-              </span>
-              <span class="cx-team-head-meta-item cx-team-sync">
-                <span class="material-symbols-rounded" aria-hidden="true">sync</span>
-                <span><small>Última sincronização</small><strong>${esc(ultimaSincronizacao)}</strong></span>
-              </span>
+            <span class="cx-team-head-meta-item cx-team-sync">
+              <span class="material-symbols-rounded" aria-hidden="true">sync</span>
+              <span><small>Última sincronização</small><strong>${esc(ultimaSincronizacao)}</strong></span>
+            </span>
           </div>
 
           <button type="button" class="cx-team-detail-action" data-cx-open="${esc(row.id)}"
@@ -1134,7 +1128,8 @@
                 <small>${jornadaFechada?'Caixa final':'Caixa Atual'}</small>
                 ${valorIndicador(jornadaFechada?'final':'current')}
                 <div class="cx-balance-breakdown">
-                  <div><small>Caixa inicial</small>${valorIndicador('initial')}</div>
+                  <span class="cx-card-breakdown-row"><small>Caixa inicial</small>${valorIndicador('initial')}</span>
+                  <span class="cx-card-breakdown-row"><small>Caixas no histórico</small><strong>${totalCaixas}</strong></span>
                 </div>
               </div>
             </div>
@@ -1144,7 +1139,7 @@
                 <small>${jornadaFechada?'Carteira final':'Carteira atual'}</small>
                 ${valorIndicador('wallet')}
                 <div class="cx-balance-breakdown">
-                  <div><small>Carteira inicial</small>${valorIndicador('walletInitial')}</div>
+                  <span class="cx-card-breakdown-row"><small>Carteira inicial</small>${valorIndicador('walletInitial')}</span>
                 </div>
               </div>
             </div>
@@ -1154,8 +1149,8 @@
                 <small>Vendas</small>
                 ${valorIndicador('loans')}
                 <div class="cx-sales-breakdown">
-                  <div><small>Novas</small>${valorIndicador('newSales')}</div>
-                  <div><small>Renovações</small>${valorIndicador('renewedSales')}</div>
+                  <span class="cx-card-breakdown-row"><small>Novas</small>${valorIndicador('newSales')}</span>
+                  <span class="cx-card-breakdown-row"><small>Renovações</small>${valorIndicador('renewedSales')}</span>
                 </div>
               </div>
             </div>
@@ -1165,12 +1160,16 @@
               ${[
                 ['received','Recolhido','payments','cx-approved-inflow'],
                 ['income','Ingressos','add_card','cx-approved-income'],
-                ['expenses','Gastos','receipt_long','cx-approved-expenses'],
-                ['withdrawals','Retiros','outbox','cx-approved-withdrawals']
+                ['saidas','Gastos e retiros','receipt_long','cx-approved-expenses cx-approved-saidas']
               ].map(([key,label,icon,classe])=>`<div class="cx-approved-metric ${classe}">
                 <span class="cx-approved-icon material-symbols-rounded" aria-hidden="true">${icon}</span>
                 <span class="cx-approved-value"><small>${label}</small>
-                  ${valorIndicador(key)}</span>
+                  ${valorIndicador(key)}
+                  ${key==='received'?`<span class="cx-card-movement-breakdown"><span class="cx-card-breakdown-row"><small>Pretendido</small>${valorIndicador('expected')}</span></span>`:
+                    key==='saidas'?`<span class="cx-card-movement-breakdown">
+                      <span class="cx-card-breakdown-row"><small>Gastos</small>${valorIndicador('expenses')}</span>
+                      <span class="cx-card-breakdown-row"><small>Retiros</small>${valorIndicador('withdrawals')}</span>
+                    </span>`:''}</span>
               </div>`).join('')}
             </div>
           </div>
@@ -1389,7 +1388,7 @@
         actionFeedback('Não foi possível atualizar os caixas: '+text(error.message),true);
       }finally{ui.actionBusy=false;if(button.isConnected)button.disabled=false;render();}
     };
-    host.querySelectorAll('[data-cx-open]').forEach(b=>b.onclick=()=>open(b.dataset.cxOpen));
+    host.querySelectorAll('[data-cx-open]').forEach(b=>b.onclick=event=>{event.preventDefault();open(b.dataset.cxOpen);});
     host.querySelectorAll('[data-cx-open-box]').forEach(button=>{
       button.onclick=()=>open(button.dataset.cxTeam,button.dataset.cxOpenBox);
     });

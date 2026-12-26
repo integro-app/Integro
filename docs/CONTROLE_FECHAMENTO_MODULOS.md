@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 26/12/2026 — M12: acabamento dos cards expandidos (em homologação)
+- Nome da equipe como link textual direto, sem aparência de botão ou grupo cinza, preservando navegação por clique/teclado. Situação, data e última sincronização dividem a mesma linha; detalhes e menu ficam junto ao nome. Contagem de caixas no histórico dentro do indicador de caixa.
+- Subtotais de caixa inicial, carteira inicial e vendas não são mais mini-cards coloridos (evita classificador DS-01 em elementos div filhos). Recolhido inclui Pretendido, com base no indicador previsto do modelo confirmado; falta de dado é explicitada. Gastos e retiros compartilham um único card, com soma e composição separada; se qualquer componente faltar, a soma não é exibida como zero. Nenhuma mudança de cálculo de saldo ou regra financeira.
+- 92 testes locais focados, 91 scripts inline e nove telas HTML; Chromium com renderização real, CSS e classificador DS-01 aplicados, dados fictícios em 320/390/412/1440 px. Sem overflow interno, sublinhas transparentes e card de saídas único. Publicação e teste físico pendentes.
+
 ### 26/12/2026 — M12: abertura rápida de jornada e detalhe individual (em homologação)
 - A jornada exibe a estrutura imediatamente enquanto o histórico é reconfirmado; antecipa os registros dos caixas já verificados do dia conhecido. Consultas independentes de carteira e vendas vinculadas executam em paralelo. A ficha individual reaproveita fotografia integral confirmada há menos de 30 segundos, no mesmo contexto e caixa, identificada como última consulta enquanto revalida no servidor. Nenhum valor parcial é tratado como zero; ações financeiras ficam indisponíveis até a confirmação.
 - Leituras simultâneas do mesmo detalhe compartilham a requisição; consultas físicas idênticas do supervisor são deduplicadas dentro da requisição. Para caixa autenticado e conhecido, registro e documento do caixa são consultados em paralelo; se situação, vínculo ou versão mudar, descarta a antecipação. Atualização estrita após fechamento não reaproveita leitura anterior. Troca de usuário/empresa invalida a resposta.
