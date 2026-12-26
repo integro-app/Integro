@@ -245,6 +245,7 @@ function protegerPagina(tipoObrigatorio = null) {
   window.__INTEGRO_AUTH_GUARD_INSTALADO__ = true;
 
   auth.onAuthStateChanged(async (authUser) => {
+    if (!authUser && window.__integroLogoutEmAndamento) return;
     try {
       if (!authUser) {
         State.limparSessao();
@@ -333,16 +334,14 @@ function protegerPaginaAtual() {
 // LOGOUT
 // ===============================
 
-async function logout() {
-  const usuarioAtual = State?.getUsuario?.() || null;
-  try {
+function logout() {
+  return window.IntegroLogout.solicitar(async () => {
+    const usuarioAtual = State?.getUsuario?.() || null;
     await garantirServicoSessaoV27().then(servico => servico?.end?.({ silent: true })).catch(() => {});
     await auth.signOut();
-  } finally {
     if (State?.limparSessao) State.limparSessao();
     else if (window.IntegroOperacional?.limparSessaoLocal) window.IntegroOperacional.limparSessaoLocal({ usuario: usuarioAtual, limparFila: true });
-    window.location.href = "index.html";
-  }
+  });
 }
 
 // ===============================
