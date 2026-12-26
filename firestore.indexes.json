@@ -568,6 +568,20 @@
       ]
     },
     {
+      "collectionGroup": "financeiro_orcamentos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "periodoInicio",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "financeiro_auditoria",
       "queryScope": "COLLECTION",
       "fields": [
