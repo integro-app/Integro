@@ -1,5 +1,11 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 26/12/2026 — M12: abertura rápida de jornada e detalhe individual (em homologação)
+- A jornada exibe a estrutura imediatamente enquanto o histórico é reconfirmado; antecipa os registros dos caixas já verificados do dia conhecido. Consultas independentes de carteira e vendas vinculadas executam em paralelo. A ficha individual reaproveita fotografia integral confirmada há menos de 30 segundos, no mesmo contexto e caixa, identificada como última consulta enquanto revalida no servidor. Nenhum valor parcial é tratado como zero; ações financeiras ficam indisponíveis até a confirmação.
+- Leituras simultâneas do mesmo detalhe compartilham a requisição; consultas físicas idênticas do supervisor são deduplicadas dentro da requisição. Para caixa autenticado e conhecido, registro e documento do caixa são consultados em paralelo; se situação, vínculo ou versão mudar, descarta a antecipação. Atualização estrita após fechamento não reaproveita leitura anterior. Troca de usuário/empresa invalida a resposta.
+- Padrão para próximos refinamentos: entrada visual imediata, dados oficiais em prioridade, consultas independentes paralelas, sem duplicação, distinção clara de atualização e confirmação, falha explícita em vez de zero e escopo de sessão obrigatório; medir cada fluxo antes de alegar tempo real.
+- Regressões de jornada e detalhe, troca de sessão, fechamento durante leitura e deduplicação em base simulada; nenhuma alteração de saldos, dados, regras ou layout aprovado. Latência da rede física ainda não aferida; CI, publicação específica e aceite físico pendentes.
+
 ### 26/12/2026 — M12: refino da ficha individual de caixa (em homologação)
 - Identificação com equipe, responsável, situação e data, seleção de caixas anteriores, quatro KPIs em paleta DS-01.1, desempenho de cobranças e seções de composição, carteira e auditoria. Ações de abertura/fechamento/reabertura/revisão agrupadas em Opções do caixa; baixa em revisão em destaque. Valores e regras preservados.
 - Aba Movimentações com pesquisa local, classificação, contagens por tipo, ordem recente, estados, datas da jornada/registro e cartões no celular; tabela no desktop. Cada registro continua vinculado ao caixa confirmado. Nenhum dado ou regra alterado.

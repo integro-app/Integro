@@ -126,6 +126,14 @@
       progress:clients ? Math.round(visited/clients*100) : clients === 0 ? 0 : null};
   }
   const overview = new Map(), pending = new Set();
+  const leiturasCaixaEmCurso = new Map();
+  const contextoCaixas = () => {
+    const a=access();
+    return [tenant(),a.authUid || user().authUid,a.perfil,(a.equipeIds || []).join(','),
+      global.firebase?.auth?.()?.currentUser?.uid || ''].join('|');
+  };
+  const assinaturaCaixa = box => JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos,
+    box.ativo,box.revisaoAtiva,box.equipeId,box.vendedorAuthUid,box.vendedorId]);
   let overviewLoads = 0;
   let clientesJornada = null;
   let viradaScoreJornada = null;
@@ -134,9 +142,9 @@
   ];
   const ui = {context:'',team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',tab:'resumo',records:'todos',recordsSearch:'',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,recoveryMetricsExpanded:false,history:[],data:null,loading:false,error:'',revision:0,actionBusy:false,actionMessage:'',actionError:false};
   function syncContext() {
-    const a = access(), key = [tenant(),a.authUid || user().authUid,a.perfil,(a.equipeIds || []).join(',')].join('|');
+    const key = contextoCaixas();
     if(key!==ui.context){clientesJornada=null;pararObservacaoCaixas();}
-    if (key !== ui.context) { estrutura={context:key,loaded:false,loading:false,error:'',caixasAttempted:false,caixasLoading:false,caixasChecked:false,caixasError:'',caixasIds:new Set(),equipes:[],usuarios:[]}; Object.assign(ui,{context:key,team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,recoveryMetricsExpanded:false,history:[],data:null,error:'',loading:false,actionBusy:false,actionMessage:'',actionError:false});ui.revision++;overview.clear();verifiedBoxes.clear();caixasInexistentesServidor.clear();caixasFalhaConferencia.clear(); }
+    if (key !== ui.context) { estrutura={context:key,loaded:false,loading:false,error:'',caixasAttempted:false,caixasLoading:false,caixasChecked:false,caixasError:'',caixasIds:new Set(),equipes:[],usuarios:[]}; Object.assign(ui,{context:key,team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,recoveryMetricsExpanded:false,history:[],data:null,error:'',loading:false,actionBusy:false,actionMessage:'',actionError:false});ui.revision++;overview.clear();leiturasCaixaEmCurso.clear();verifiedBoxes.clear();caixasInexistentesServidor.clear();caixasFalhaConferencia.clear(); }
   }
   // A lista de equipes vem do Firestore via caixas.js, não de um global
   // opcional que pode não existir na rota Master Local.
@@ -1188,7 +1196,7 @@
       const idsPermitidos=new Set(rows().map(row=>text(row.id)));
       for(const selectedId of ui.selected)if(!idsPermitidos.has(selectedId))ui.selected.delete(selectedId);
     }
-    if (ui.detail) {if(!ui.box&&!ui.loading)renderTeamDay(host);else renderDetail(host);return true; }
+    if (ui.detail) {if(!ui.box&&!ui.error)renderTeamDay(host);else renderDetail(host);return true; }
     const todasEquipes=rows(true);
     const totalAtivas=todasEquipes.filter(row=>row.ativa).length;
     const totalInativas=todasEquipes.length-totalAtivas;
@@ -1204,7 +1212,7 @@
         boxes=latest?history.filter(b=>boxDay(b)===boxDay(latest)):[];
       const models=boxes.map(b=>{
         const cache=overview.get(id(b));
-        const current=JSON.stringify([b.status,b.atualizadoEm,b.saldoAtualCentavos]);
+        const current=assinaturaCaixa(b);
         return model(b,cache?.fingerprint===current?cache.data:cachedData());
       });
       const status=estrutura.caixasChecked&&boxes.every(b=>verifiedBoxes.has(id(b)))?estadoCaixasDoDia(boxes):'';
@@ -1259,7 +1267,7 @@
     const modelosNaTela=entries.flatMap(v=>v.models);
     const overviewConferido=m=>{
       const caixa=m.box,registro=overview.get(id(caixa));
-      const fingerprint=JSON.stringify([caixa.status,caixa.atualizadoEm,caixa.saldoAtualCentavos]);
+      const fingerprint=assinaturaCaixa(caixa);
       return verifiedBoxes.has(id(caixa))&&!!registro?.data&&!registro.error&&registro.fingerprint===fingerprint;
     };
     const valorLinha=(models,k,status)=>{
@@ -1548,12 +1556,19 @@
     else if(ui.actionMessage)actionFeedback(ui.actionMessage,ui.actionError);
     if(estrutura.caixasChecked)unique(entries.flatMap(v=>[...v.models.map(m=>m.box),...v.history.filter(openBox)])).forEach(box=>loadOverview(box));return true;
   }
-  async function query(collection, field, value, teamId = ui.detail) {
+  async function query(collection, field, value, teamId = ui.detail, pool = null) {
     if (!value) return [];
     const db = global.db && typeof global.db !== 'function' ? global.db : global.firebase.firestore();
     const scopedTeam = access().perfil === 'supervisor' && field !== 'equipeId';
     if (scopedTeam && !teamId) throw new Error('Equipe não identificada para esta consulta.');
-    const snap = await db.collection(collection).where('clientePlataformaId','==',tenant()).where(scopedTeam?'equipeId':field,'==',scopedTeam?teamId:value).limit(5000).get({source:'server'});
+    const empresa=tenant(), campo=scopedTeam?'equipeId':field, alvo=scopedTeam?teamId:value;
+    const chave=JSON.stringify([empresa,collection,campo,alvo]);
+    let leitura=pool?.get(chave);
+    if(!leitura){
+      leitura=db.collection(collection).where('clientePlataformaId','==',empresa).where(campo,'==',alvo).limit(5000).get({source:'server'});
+      pool?.set(chave,leitura);
+    }
+    const snap=await leitura;
     if (snap.docs.length>=5000) throw new Error('Há muitos registros para exibir integralmente. Refine a consulta.');
     return snap.docs.map(d=>({...d.data(),id:d.id})).filter(v=>!scopedTeam || text(v[field])===text(value));
   }
@@ -1561,43 +1576,89 @@
     syncContext();const row=rows(true).find(r=>text(r.id)===text(teamId));if(!row)return;
     clientesJornada=null;
     if(ui.detail!==text(row.id)||ui.box!==text(boxId)){ui.records='todos';ui.recordsSearch='';}
-    const revision=++ui.revision;ui.detail=text(row.id);ui.box='';ui.teamDay='';ui.teamRecords='';ui.teamClientFilter='';ui.data=null;ui.tab='resumo';ui.error='';ui.loading=true;ui.history=teamBoxes(row);render();
+    const revision=++ui.revision,escopo=contextoCaixas();ui.detail=text(row.id);ui.box=text(boxId);ui.teamDay='';ui.teamRecords='';ui.teamClientFilter='';ui.data=null;ui.tab='resumo';ui.error='';ui.loading=true;ui.history=teamBoxes(row);render();
     try {
-      const lists=await Promise.all([query('caixas','equipeId',text(row.id)),...(row.vendedores||[]).map(v=>query('caixas','vendedorId',id(v)))]);
-      if(revision!==ui.revision||!allowed())return;
+      // Enquanto a lista histórica é reconfirmada, já consultar os registros
+      // dos caixas da data conhecida. Não exibir/autorizar com dados parciais.
+      const conhecidos=ui.history.filter(b=>verifiedBoxes.has(id(b)));
+      const diaConhecido=boxDay(conhecidos.find(openBox)||conhecidos[0]);
+      if(estrutura.caixasChecked)conhecidos.filter(b=>boxId?id(b)===text(boxId):boxDay(b)===diaConhecido)
+        .forEach(b=>void loadOverview(b,true));
+      const poolHistorico=new Map();
+      const lists=await Promise.all([query('caixas','equipeId',text(row.id),text(row.id),poolHistorico),
+        ...(row.vendedores||[]).map(v=>query('caixas','vendedorId',id(v),text(row.id),poolHistorico))]);
+      if(revision!==ui.revision||escopo!==contextoCaixas()||!allowed())return;
       ui.history=teamBoxes(row,lists.flat());
       const solicitado=text(boxId);
-      if(solicitado&&!ui.history.some(b=>id(b)===solicitado))
-        throw Error('Este caixa não foi confirmado para a equipe selecionada.');
+      if(solicitado&&!ui.history.some(b=>id(b)===solicitado)){ui.box='';
+        throw Error('Este caixa não foi confirmado para a equipe selecionada.');}
       ui.teamDay=boxDay(ui.history.find(openBox)||ui.history[0]);
       if(!solicitado){ui.box='';ui.loading=false;render();return;}
       ui.box=solicitado;
       await selectBox(ui.box);
-    }catch(error){if(revision===ui.revision){ui.loading=false;ui.error=error.message||'Não foi possível consultar o histórico.';render();}}
+    }catch(error){if(revision===ui.revision&&escopo===contextoCaixas()){ui.loading=false;ui.error=error.message||'Não foi possível consultar o histórico.';render();}}
   }
-  async function fetchBox(box, overviewOnly = false) {
-    const db=global.db && typeof global.db!=='function'?global.db:global.firebase.firestore();
-    // Ler o documento ANTES de decidir quais coleções buscar: o status do
-    // objeto recebido da tabela pode ser anterior ao fechamento.
-    const boxSnap=await db.collection('caixas').doc(id(box)).get({source:'server'});
-    if (!boxSnap.exists) throw new Error('Caixa não encontrado.');
-    const fresh=rememberServerBox({...boxSnap.data(),id:boxSnap.id});
-    if(tenantOf(fresh)!==tenant())throw new Error('Caixa fora da empresa atual.');
-    if (box.equipeId && text(fresh.equipeId)!==text(box.equipeId)) throw new Error('A equipe deste caixa mudou. Atualize a consulta.');
-    const ownQuery=async collection=>unique((await Promise.all([fresh.vendedorAuthUid?query(collection,'vendedorAuthUid',text(fresh.vendedorAuthUid),text(fresh.equipeId)):[],fresh.vendedorId?query(collection,'vendedorId',text(fresh.vendedorId),text(fresh.equipeId)):[]])).flat());
-    const [sales,payments,moves,visits,closureSnap,portfolio,installments]=await Promise.all([
-      overviewOnly&&!openBox(fresh)?[]:query('vendas','caixaId',id(fresh),text(fresh.equipeId)),
-      overviewOnly&&!openBox(fresh)?[]:query('pagamentos','caixaId',id(fresh),text(fresh.equipeId)),
-      overviewOnly&&!openBox(fresh)?[]:query('solicitacoes','caixaId',id(fresh),text(fresh.equipeId)),
-      overviewOnly&&!openBox(fresh)?[]:query('historicoCobrancas','caixaId',id(fresh),text(fresh.equipeId)),
-      openBox(fresh)?Promise.resolve({exists:false}):query('fechamentos_caixa','caixaId',id(fresh),text(fresh.equipeId)).then(list=>({exists:!!list.length,data:()=>list[0]})),
-      openBox(fresh)?ownQuery('vendas'):[],
-      openBox(fresh)?ownQuery('parcelas'):[]
-    ]);
-    return {fresh,data:{sales,payments,moves,visits,closure:closureSnap.exists?closureSnap.data():null,portfolio,installments,portfolioReady:openBox(fresh)}};
+  async function fetchBox(box, overviewOnly = false, forcar = false) {
+    overviewOnly=overviewOnly&&!openBox(box);
+    const ctx=ui.context, escopo=contextoCaixas(), estruturaAtual=estrutura, empresa=tenant();
+    const vigente=()=>ctx===ui.context&&estruturaAtual===estrutura&&escopo===contextoCaixas()&&allowed();
+    const chave=JSON.stringify([ctx,id(box),assinaturaCaixa(box),overviewOnly]);
+    const emCurso=leiturasCaixaEmCurso.get(chave);
+    if(!forcar&&emCurso)return emCurso;
+    const executar=async()=>{
+      const db=global.db && typeof global.db!=='function'?global.db:global.firebase.firestore();
+      const pool=new Map();
+      const consultar=(colecao,campo,valor,equipe)=>query(colecao,campo,valor,equipe,pool);
+      const buscarDados=async fresh=>{
+        const ownQuery=async collection=>unique((await Promise.all([fresh.vendedorAuthUid?consultar(collection,'vendedorAuthUid',text(fresh.vendedorAuthUid),text(fresh.equipeId)):[],fresh.vendedorId?consultar(collection,'vendedorId',text(fresh.vendedorId),text(fresh.equipeId)):[]])).flat());
+        const [sales,payments,moves,visits,closureSnap,portfolio,installments]=await Promise.all([
+          overviewOnly&&!openBox(fresh)?[]:consultar('vendas','caixaId',id(fresh),text(fresh.equipeId)),
+          overviewOnly&&!openBox(fresh)?[]:consultar('pagamentos','caixaId',id(fresh),text(fresh.equipeId)),
+          overviewOnly&&!openBox(fresh)?[]:consultar('solicitacoes','caixaId',id(fresh),text(fresh.equipeId)),
+          overviewOnly&&!openBox(fresh)?[]:consultar('historicoCobrancas','caixaId',id(fresh),text(fresh.equipeId)),
+          openBox(fresh)?Promise.resolve({exists:false}):consultar('fechamentos_caixa','caixaId',id(fresh),text(fresh.equipeId)).then(list=>({exists:!!list.length,data:()=>list[0]})),
+          openBox(fresh)?ownQuery('vendas'):[],
+          openBox(fresh)?ownQuery('parcelas'):[]
+        ]);
+        return {sales,payments,moves,visits,closure:closureSnap.exists?closureSnap.data():null,portfolio,installments,portfolioReady:openBox(fresh),registrosCompletos:!overviewOnly||openBox(fresh)};
+      };
+      // Apenas caixas já confirmados no mesmo escopo podem antecipar as
+      // consultas. A resposta ainda depende da conferência do documento.
+      const conhecido=verifiedBoxes.get(id(box));
+      const antecipar=!forcar&&vigente()&&conhecido&&tenantOf(conhecido)===empresa&&
+        assinaturaCaixa(conhecido)===assinaturaCaixa(box);
+      const boxRead=db.collection('caixas').doc(id(box)).get({source:'server'});
+      const antecipada=antecipar?buscarDados(conhecido).then(data=>({data}),error=>({error})):null;
+      const boxSnap=await boxRead;
+      if(!vigente())throw Error('A sessão mudou durante a consulta.');
+      if (!boxSnap.exists) throw new Error('Caixa não encontrado.');
+      const confirmado={...boxSnap.data(),id:boxSnap.id};
+      if(tenantOf(confirmado)!==empresa)throw new Error('Caixa fora da empresa atual.');
+      if(box.equipeId&&text(confirmado.equipeId)!==text(box.equipeId))throw new Error('A equipe deste caixa mudou. Atualize a consulta.');
+      const fresh=rememberServerBox(confirmado);
+      let data;
+      if(antecipada&&assinaturaCaixa(conhecido)===assinaturaCaixa(fresh)&&fresh===confirmado){
+        const result=await antecipada;
+        if(result.error)throw result.error;
+        data=result.data;
+      }else{
+        // Caixa atualizado, fechado ou com vínculo alterado durante a
+        // antecipação: descartar todas as leituras anteriores.
+        pool.clear();
+        data=await buscarDados(fresh);
+      }
+      if(!vigente())throw Error('A sessão mudou durante a consulta.');
+      if(assinaturaCaixa(verifiedBoxes.get(id(fresh))||{})!==assinaturaCaixa(fresh))
+        throw Error('O caixa mudou durante a consulta. Atualize para conferir os dados.');
+      return {fresh,data};
+    };
+    const leitura=executar();
+    if(!forcar)leiturasCaixaEmCurso.set(chave,leitura);
+    try{return await leitura;}
+    finally{if(leiturasCaixaEmCurso.get(chave)===leitura)leiturasCaixaEmCurso.delete(chave);}
   }
   async function loadOverview(box, detalhe=false) {
-    const ctx=ui.context,key=id(box),fingerprint=JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos]);
+    const ctx=ui.context,key=id(box),fingerprint=assinaturaCaixa(box);
     const cache=overview.get(key);
     if(overviewLoads>=2||pending.has(key)||
       (cache?.fingerprint===fingerprint&&(!detalhe||cache.comRegistros||cache.error)))return;
@@ -1605,7 +1666,11 @@
     try {
       const result=await fetchBox(box,!detalhe);
       if(ctx!==ui.context)return;
-      overview.set(key,{...result,fingerprint,comRegistros:detalhe||result.data.portfolioReady===true});
+      const assinatura=assinaturaCaixa(result.fresh);
+      const completo=detalhe||result.data.registrosCompletos===true||result.data.portfolioReady===true;
+      const anterior=overview.get(key);
+      if(completo||!anterior?.comRegistros||anterior.fingerprint!==assinatura)
+        overview.set(key,{...result,fingerprint:assinatura,confirmadoEm:Date.now(),comRegistros:completo});
     }
     catch(error){
       if(ctx===ui.context) {
@@ -1625,17 +1690,22 @@
     const box=ui.history.find(b=>id(b)===text(boxId));
     if(!box){if(strict)throw Error('Caixa não encontrado para atualização.');return null;}
     if(ui.box!==id(box)){ui.records='todos';ui.recordsSearch='';}
-    const revision=++ui.revision,ctx=ui.context;ui.box=id(box);ui.data=null;ui.loading=true;ui.error='';render();
+    const revision=++ui.revision,ctx=ui.context,escopo=contextoCaixas();
+    const cache=overview.get(id(box));
+    const previa=!strict&&verifiedBoxes.has(id(box))&&cache?.comRegistros&&cache?.data&&!cache.error&&
+      cache.fingerprint===assinaturaCaixa(box)&&Date.now()-cache.confirmadoEm<30000?cache:null;
+    ui.box=id(box);ui.data=previa?.data||null;ui.loading=true;ui.error='';render();
     try {
-      const {fresh,data}=await fetchBox(box);
-      if(revision!==ui.revision||ctx!==ui.context||!allowed())return;
+      const {fresh,data}=await fetchBox(box,false,strict);
+      if(revision!==ui.revision||ctx!==ui.context||escopo!==contextoCaixas()||!allowed())return;
       if(text(fresh.equipeId)&&text(fresh.equipeId)!==ui.detail)throw new Error('Caixa fora da equipe selecionada.');
       ui.history=ui.history.map(b=>id(b)===id(fresh)?fresh:b);ui.data=data;
+      overview.set(id(fresh),{fresh,data,fingerprint:assinaturaCaixa(fresh),confirmadoEm:Date.now(),comRegistros:true});
       global.IntegroAberturaCaixa?.incorporar({caixaId:id(fresh),caixa:fresh});
       ui.loading=false;render();
       return fresh;
     }catch(error){
-      if(revision===ui.revision){ui.loading=false;ui.error=error.message||'Não foi possível consultar o caixa.';render();}
+      if(revision===ui.revision&&ctx===ui.context&&escopo===contextoCaixas()){ui.data=null;ui.loading=false;ui.error=error.message||'Não foi possível consultar o caixa.';render();}
       if(strict) throw error;
       return null;
     }
@@ -1858,14 +1928,17 @@
     const registros=registrosDeClientes(items);
     const abertos=items.filter(({box})=>openBox(box));
     const vendedores=[...new Set(abertos.map(({box})=>text(box.vendedorId)).filter(Boolean))];
-    const carteiraEquipe=abertos.length?unique((await Promise.all([query('clientes_operacionais','equipeId',equipeId),
-      ...vendedores.map(vendedor=>query('clientes_operacionais','vendedorId',vendedor,equipeId))])).flat())
-      .filter(v=>tenantOf(v)===tenant()&&v.excluido!==true&&(!v.equipeId||text(v.equipeId)===equipeId)):[];
+    const poolCarteira=new Map();
+    const carteiraEmCurso=abertos.length?Promise.all([query('clientes_operacionais','equipeId',equipeId,equipeId,poolCarteira),
+      ...vendedores.map(vendedor=>query('clientes_operacionais','vendedorId',vendedor,equipeId,poolCarteira))]):Promise.resolve([]);
     const eventos=registros.map(({v})=>v);
     const conhecidas=unique(items.flatMap(({m})=>m.sales));
     const refs=new Set(conhecidas.map(id));
     const idsContrato=[...new Set(eventos.map(vendaRef).filter(v=>v&&!v.includes('/')&&!refs.has(v)))];
-    const vinculadas=idsContrato.length?await buscarRegistrosJornada('vendas',[campoDocumento()],idsContrato,equipeId):[];
+    const [carteiraListas,vinculadas]=await Promise.all([carteiraEmCurso,
+      idsContrato.length?buscarRegistrosJornada('vendas',[campoDocumento()],idsContrato,equipeId):[]]);
+    const carteiraEquipe=unique(carteiraListas.flat())
+      .filter(v=>tenantOf(v)===tenant()&&v.excluido!==true&&(!v.equipeId||text(v.equipeId)===equipeId));
     const chaves=[...eventos.flatMap(clienteRefs),...conhecidas.flatMap(clienteRefs),...vinculadas.flatMap(clienteRefs)];
     const clientesDaCarteira=new Set(carteiraEquipe.flatMap(c=>[id(c),...clienteRefs(c)]));
     const outrosIds=chaves.filter(chave=>!chave.includes('/')&&!clientesDaCarteira.has(chave));
@@ -2031,22 +2104,24 @@
     if(!row){ui.detail='';ui.box='';render();return;}
     // Relê a fotografia autenticada mais recente sem trocar de empresa/equipe.
     // Isso atualiza o status depois de abertura/fechamento mesmo com o detalhe aberto.
-    ui.history=teamBoxes(row,ui.history);
+    ui.history=teamBoxes(row,ui.loading?[]:ui.history);
     const dates=[...new Set(ui.history.map(boxDay).filter(Boolean))].sort().reverse();
     const selectedDay=dates.includes(ui.teamDay)?ui.teamDay:dates[0]||'';
     ui.teamDay=selectedDay;
     const boxes=ui.history.filter(box=>boxDay(box)===selectedDay);
     const items=boxes.map(box=>{
-      const fingerprint=JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos]);
+      const fingerprint=assinaturaCaixa(box);
       const cache=overview.get(id(box));
-      const verified=verifiedBoxes.has(id(box))&&cache?.data&&!cache.error&&cache.fingerprint===fingerprint;
+      const verified=verifiedBoxes.has(id(box))&&cache?.data&&!cache.error&&cache.fingerprint===fingerprint&&
+        (!ui.loading||Date.now()-cache.confirmadoEm<30000);
       const m=model(box,verified?cache.data:cachedData());
       return {box,m,verified,comRegistros:verified&&cache.comRegistros};
     });
     const falhasConferencia=items.filter(item=>!!overview.get(id(item.box))?.error);
     const confirmado=estrutura.caixasChecked&&items.every(item=>item.verified);
-    const registrosConferidos=confirmado&&items.every(item=>item.comRegistros);
+    const registrosConferidos=confirmado&&items.every(item=>item.comRegistros)&&(!ui.loading||items.length>0);
     const soma=key=>{
+      if(ui.loading&&!registrosConferidos)return 'Conferindo…';
       const itens=key==='current'&&boxes.some(openBox)?items.filter(item=>openBox(item.box)):items;
       return !itens.length?'—':falhasConferencia.length||estrutura.caixasError?'Não confirmado':
         !registrosConferidos?'Conferindo…':
@@ -2055,11 +2130,11 @@
     };
     const aberto=boxes.some(openBox);
     const diaAtual=diaSaoPaulo.format(new Date());
-    const estado=registrosConferidos?estadoClientesJornada(items,selectedDay,diaAtual,host):null;
-    const podeAbrir=row.ativa&&podeGerir('abrir');
+    const estado=registrosConferidos&&!ui.loading?estadoClientesJornada(items,selectedDay,diaAtual,host):null;
+    const podeAbrir=!ui.loading&&row.ativa&&podeGerir('abrir');
     const elegibilidade=elegibilidadeAberturaEquipe(row,ui.history,diaAtual);
-    const podeReabrir=row.ativa&&podeGerir('reabrir');
-    const podeFechar=aberto&&podeGerir('fechar');
+    const podeReabrir=!ui.loading&&row.ativa&&podeGerir('reabrir');
+    const podeFechar=!ui.loading&&aberto&&podeGerir('fechar');
     const situacaoJornada=estrutura.caixasChecked&&boxes.every(b=>verifiedBoxes.has(id(b)))?estadoCaixasDoDia(boxes):'';
     const emRevisao=boxes.some(b=>b.revisaoAtiva===true);
     const rotuloSituacao=emRevisao?'Em revisão':rotulosSituacaoCaixa[situacaoJornada];
@@ -2071,10 +2146,10 @@
     const totalCobrancas=resumoCobrancas?desempenho.reduce((total,m)=>total+m.clients,0):0;
     const tratadas=resumoCobrancas?desempenho.reduce((total,m)=>total+m.visited,0):0;
     const progresso=totalCobrancas?Math.round(100*tratadas/totalCobrancas):null;
-    const acompanhamento=progresso!==null?`${tratadas} de ${totalCobrancas} tratadas`:
+    const acompanhamento=ui.loading?'Conferindo cobranças…':progresso!==null?`${tratadas} de ${totalCobrancas} tratadas`:
       resumoCobrancas?'Sem cobranças previstas nesta jornada':estado?.loading?'Consultando cobranças…':
       items.length?'Progresso não confirmado':'Sem caixas nesta data';
-    const previsto=estado?.loading&&aberto?'Conferindo…':registrosConferidos&&desempenho.length&&desempenho.every(m=>m.expected!=null)?
+    const previsto=ui.loading||estado?.loading&&aberto?'Conferindo…':registrosConferidos&&desempenho.length&&desempenho.every(m=>m.expected!=null)?
       cash(desempenho.reduce((total,m)=>total+num(m.expected),0)):'Não registrado';
     const categorias=[
       ['vendas','Vendas','amber'],['pagamentos','Recolhido','green'],
@@ -2121,11 +2196,11 @@
         <h2>${esc(row.nome)}</h2>
         <p>${row.ativa?'Equipe ativa':'Equipe inativa'}</p>
       </div><button type="button" class="ghost-btn cx-detail-refresh" data-cx-team-reload
-        aria-label="Atualizar jornada no servidor"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Atualizar</button></header>
+        ${ui.loading?'disabled':''} aria-label="Atualizar jornada no servidor"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Atualizar</button></header>
       <div class="cx-team-toolbar">
-        <label>Data da jornada<select data-cx-team-day>${dates.map(date=>option(date,dateBR(date),selectedDay)).join('')||
+        <label>Data da jornada<select data-cx-team-day ${ui.loading?'disabled':''}>${dates.map(date=>option(date,dateBR(date),selectedDay)).join('')||
           option('','Nenhuma data registrada','')}</select></label>
-        ${rotuloSituacao?`<span class="cx-team-day-status ${corSituacao}">${rotuloSituacao}</span>`:
+        ${ui.loading?'<small class="cx-team-status-note">Conferindo situação…</small>':rotuloSituacao?`<span class="cx-team-day-status ${corSituacao}">${rotuloSituacao}</span>`:
           `<small class="cx-team-status-note">${!estrutura.caixasChecked||items.length?'Situação a confirmar':'Sem caixa nesta data'}</small>`}
         <div class="cx-team-actions">
           ${podeAbrir?`<button type="button" class="success-btn" data-cx-team-calendar ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>
@@ -2137,7 +2212,8 @@
             <span class="material-symbols-rounded" aria-hidden="true">lock</span> Conferir e fechar jornada</button>`:''}
         </div>
       </div>
-      ${items.length?`<div class="cx-journey-sellers"><span>Caixas da data</span>${items.map(({box,verified})=>`<button type="button" class="ghost-btn" data-cx-journey-seller="${esc(id(box))}" ${verified?'':'disabled'}>
+      ${ui.loading?'<p class="cx-team-status-note" role="status">Conferindo histórico no servidor · dados previamente confirmados, quando disponíveis</p>':''}
+      ${items.length?`<div class="cx-journey-sellers"><span>Caixas da data</span>${items.map(({box,verified})=>`<button type="button" class="ghost-btn" data-cx-journey-seller="${esc(id(box))}" ${verified&&!ui.loading?'':'disabled'}>
         <span class="material-symbols-rounded" aria-hidden="true">person</span>${esc(box.vendedorNome||box.vendedorId||'Vendedor')}
         <small>${verified?rotulosSituacaoCaixa[estadoCaixasDoDia([box])]:'Conferindo…'}</small>
         <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></button>`).join('')}</div>`:''}
@@ -2149,7 +2225,7 @@
           <strong class="cx-journey-balance-value">${soma(encerrada?'final':'current')}</strong>
           <div class="cx-journey-figures">
             <div><small>Caixa inicial</small><strong>${soma('initial')}</strong></div>
-            <div><small>Caixas na jornada</small><strong>${items.length}</strong></div>
+            <div><small>Caixas na jornada</small><strong>${ui.loading?'Conferindo…':items.length}</strong></div>
           </div>
         </article>
         <article class="cx-journey-portfolio">
@@ -2189,7 +2265,7 @@
         <summary><span class="material-symbols-rounded" aria-hidden="true">person_off</span> Encaminhados à recuperação
           ${Array.isArray(estado?.recuperacao?.itens)?`<span class="cx-journey-recovery-count">${estado.recuperacao.itens.length}</span>`:''}
           <span class="material-symbols-rounded cx-members-chevron" aria-hidden="true">expand_more</span></summary>
-        ${!items.length?'<p class="cx-team-empty">Sem caixa na data selecionada.</p>':falhasConferencia.length||estrutura.caixasError?
+        ${ui.loading?'<p class="cx-loading" role="status">Conferindo histórico…</p>':!items.length?'<p class="cx-team-empty">Sem caixa na data selecionada.</p>':falhasConferencia.length||estrutura.caixasError?
           '<p class="cx-team-empty">Aguardando confirmação do caixa no servidor.</p>':painelRecuperacaoJornada(estado?.recuperacao)}</details>`:''}
       <div class="cx-journey-lower">
         <section class="cx-team-detail-section cx-journey-customers" data-cx-jornada-clientes tabindex="-1"><div class="cx-list-heading">
@@ -2223,7 +2299,7 @@
       </div>`;
     if(ui.actionMessage)actionFeedback(ui.actionMessage,ui.actionError);
     host.querySelector('[data-cx-back-all]').onclick=()=>{
-      clientesJornada=null;ui.revision++;ui.detail='';ui.box='';ui.teamDay='';ui.data=null;render();
+      clientesJornada=null;ui.revision++;ui.detail='';ui.box='';ui.teamDay='';ui.data=null;ui.loading=false;render();
     };
     host.querySelector('[data-cx-team-day]').onchange=event=>{
       clientesJornada=null;ui.teamDay=event.target.value;ui.teamRecords='';ui.teamClientFilter='';render();
@@ -2249,6 +2325,7 @@
       art.onclick=event=>{if(!event.target.closest('button,a,input,select,textarea,summary'))art.querySelector('[data-cx-indicator]')?.click();};
     });
     host.querySelectorAll('[data-cx-indicator]').forEach(button=>button.onclick=()=>{
+      if(ui.loading)return;
       const destino=button.dataset.cxIndicator;
       if(destino==='cobrancas')return focarPainel('[data-cx-jornada-clientes]');
       if(destino==='carteira'){
@@ -2301,7 +2378,7 @@
       else actionFeedback('Calendário de abertura indisponível.',true);
     });
     host.querySelector('[data-cx-team-reload]').onclick=async()=>{
-      if(ui.actionBusy)return;
+      if(ui.actionBusy||ui.loading)return;
       ui.actionBusy=true;
       try {
         // Uma falha na consulta inicial requer nova conferência das equipes,
@@ -2370,18 +2447,19 @@
         <label>Caixa / jornada<select data-cx-box ${ui.loading?'disabled':''}>${ui.history.map(b=>option(id(b),`${dateBR(boxDay(b))} · ${rotulosSituacaoCaixa[b.revisaoAtiva===true?'REVISAO':estadoCaixasDoDia([b])]} · ${b.vendedorNome||b.vendedorId||'Vendedor'}`,ui.box)).join('')||option('','Nenhum caixa registrado','')}</select></label>
       </div>
       ${box?.revisaoAtiva===true?`<section class="cx-individual-review"><span class="material-symbols-rounded" aria-hidden="true">fact_check</span><div><strong>Caixa em revisão</strong><small>Vendedor com acesso somente para consulta.</small></div>
-        ${acoesRevisao&&m?`<button class="primary-btn" data-cx-baixa-revisao ${ui.actionBusy?'disabled':''}>Registrar baixa</button>`:''}</section>`:''}
-      ${m&&!ui.loading?`<footer class="cx-footer">
+        ${acoesRevisao&&m&&!ui.loading?`<button class="primary-btn" data-cx-baixa-revisao ${ui.actionBusy?'disabled':''}>Registrar baixa</button>`:''}</section>`:''}
+      ${m?`<footer class="cx-footer">
         <nav class="cx-tabs cx-individual-tabs" aria-label="Consulta do caixa">
           <button data-cx-tab="resumo" class="${ui.tab==='resumo'?'active':''}" aria-pressed="${ui.tab==='resumo'}">Resumo</button>
           <button data-cx-tab="detalhes" class="${ui.tab==='detalhes'?'active':''}" aria-pressed="${ui.tab==='detalhes'}">Movimentações</button>
         </nav>
-        ${listaAcoes.trim()?`<details class="cx-individual-options"><summary><span class="material-symbols-rounded" aria-hidden="true">more_horiz</span>Opções do caixa</summary><div class="cx-individual-option-list">${listaAcoes}</div></details>`:''}
+        ${!ui.loading&&listaAcoes.trim()?`<details class="cx-individual-options"><summary><span class="material-symbols-rounded" aria-hidden="true">more_horiz</span>Opções do caixa</summary><div class="cx-individual-option-list">${listaAcoes}</div></details>`:''}
       </footer>`:''}
-      ${ui.loading?'<p class="cx-loading" role="status">Consultando o caixa selecionado…</p>':ui.error?`<p class="cx-error" role="alert">${esc(ui.error)} <button class="ghost-btn" data-cx-retry>Tentar novamente</button></p>`:!box?`<section class="cx-empty-state"><span class="cx-empty-illustration" aria-hidden="true">▦</span><h3>Nenhum caixa registrado para esta equipe</h3><p>Confira os vendedores vinculados e inicie a abertura com a data validada pelo servidor.</p>${!row.vendedores.length?'<p class="cx-empty-warning">Esta equipe não possui vendedores elegíveis. Verifique os vínculos no cadastro de Equipes.</p>':''}${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário de caixas da equipe" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>Abrir caixas por data</button>`:''}</section>`:m?`${ui.tab==='resumo'?summary(m,row):details(m)}`:''}
+      ${ui.loading&&m?'<p class="cx-team-status-note" role="status">Última consulta confirmada · atualizando no servidor…</p>':''}
+      ${ui.loading&&!m?'<p class="cx-loading" role="status">Consultando o caixa selecionado…</p>':ui.error?`<p class="cx-error" role="alert">${esc(ui.error)} <button class="ghost-btn" data-cx-retry>Tentar novamente</button></p>`:!box?`<section class="cx-empty-state"><span class="cx-empty-illustration" aria-hidden="true">▦</span><h3>Nenhum caixa registrado para esta equipe</h3><p>Confira os vendedores vinculados e inicie a abertura com a data validada pelo servidor.</p>${!row.vendedores.length?'<p class="cx-empty-warning">Esta equipe não possui vendedores elegíveis. Verifique os vínculos no cadastro de Equipes.</p>':''}${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário de caixas da equipe" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>Abrir caixas por data</button>`:''}</section>`:m?`${ui.tab==='resumo'?summary(m,row):details(m)}`:''}
       </div>`;
     if (ui.actionMessage) actionFeedback(ui.actionMessage, ui.actionError);
-    host.querySelector('[data-cx-back]').onclick=()=>{ui.revision++;ui.box='';ui.data=null;ui.tab='resumo';render();};host.querySelector('[data-cx-team]').onchange=e=>open(e.target.value);
+    host.querySelector('[data-cx-back]').onclick=()=>{ui.revision++;ui.box='';ui.data=null;ui.loading=false;ui.error='';ui.tab='resumo';render();};host.querySelector('[data-cx-team]').onchange=e=>open(e.target.value);
     host.querySelector('[data-cx-box]').onchange=e=>selectBox(e.target.value);
     host.querySelector('[data-cx-refresh]').onclick=()=>ui.box?selectBox(ui.box):open(ui.detail);
     host.querySelector('[data-cx-retry]')?.addEventListener('click',()=>ui.box?selectBox(ui.box):open(ui.detail));
