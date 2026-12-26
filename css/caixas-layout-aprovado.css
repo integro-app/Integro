@@ -830,7 +830,7 @@
 #caixas [data-caixas-supervisao].cx-team-detail .cx-team-primary-metrics h3 .material-symbols-rounded{
   flex:none;font-size:19px
 }
-#caixas [data-caixas-supervisao].cx-team-detail .cx-team-primary-metrics > .cx-journey-balance{
+html body[data-integro-page] #caixas [data-caixas-supervisao].cx-team-detail .cx-team-primary-metrics > .cx-journey-balance{
   background:linear-gradient(120deg,#143658,#0a233e)!important;border-color:#102d4a!important
 }
 #caixas [data-caixas-supervisao].cx-team-detail .cx-journey-balance h3{
@@ -936,8 +936,8 @@
 #caixas .cx-team-detail .cx-team-primary-metrics h3{padding-right:22px}
 #caixas .cx-team-detail .cx-journey-kpi > div{padding-right:14px;min-width:0}
 #caixas .cx-team-detail .cx-journey-indicator-link{
-  position:absolute;inset:0;z-index:1;display:flex;justify-content:flex-end;align-items:flex-start;
-  width:100%;height:100%;padding:12px;border:0;border-radius:inherit;box-shadow:none;background:transparent;
+  position:absolute;top:5px;right:5px;bottom:auto;left:auto;z-index:1;display:grid;place-items:center;
+  width:36px;height:36px;padding:0;border:0;border-radius:8px;box-shadow:none;background:transparent;
   color:var(--cx-tone,#315b84);cursor:pointer
 }
 #caixas .cx-team-detail .cx-journey-indicator-link:is(:hover,:focus-visible){background:#386f9b09}
@@ -2250,8 +2250,19 @@
 /* Jornada: ações transparentes sobre KPIs, sem a superfície opaca dos botões globais. */
 html body[data-integro-page] #caixas .cx-team-detail .cx-journey-indicator-link{
   background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;
-  min-height:0!important;color:var(--cx-tone,#315b84)!important;
+  /* Nunca cobrir valores com a superfície de um botão global, mesmo se um
+     tema externo reaplicar fundo, sombra, tamanho mínimo ou dimensões. */
+  position:absolute!important;inset:4px 4px auto auto!important;display:grid!important;place-items:center!important;
+  width:36px!important;height:36px!important;min-width:0!important;max-width:36px!important;
+  min-height:0!important;max-height:36px!important;margin:0!important;padding:0!important;
+  border-radius:8px!important;color:var(--cx-tone,#315b84)!important;
 }
+#caixas [data-caixas-supervisao].cx-team-detail .cx-team-primary-metrics h3{padding-right:38px!important}
+#caixas [data-caixas-supervisao].cx-team-detail .cx-journey-kpi > div{padding-right:38px!important}
+#caixas [data-caixas-supervisao].cx-team-detail :is(.cx-team-primary-metrics>article,.cx-journey-kpi){cursor:pointer}
+#caixas [data-caixas-supervisao].cx-team-detail .cx-journey-records .cx-record-posted{display:block;color:#5b728c;font-size:11px;line-height:1.3}
+#caixas [data-caixas-supervisao].cx-team-detail .cx-journey-records .cx-record-date-warning{display:block;color:#985100;font-weight:700;font-size:11px;line-height:1.3}
+
 html body[data-integro-page] #caixas .cx-team-detail .cx-journey-balance .cx-journey-indicator-link{
   color:#d8e9fc!important;
 }
@@ -2386,3 +2397,8 @@ html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team 
   opacity:.42!important;cursor:not-allowed!important;pointer-events:none!important;
 }
 #caixas [data-caixas-supervisao] .cx-close-dialog ul{margin:12px 0;padding-left:20px;display:grid;gap:6px;overflow-wrap:anywhere}
+
+/* Botão isolado: reserva espaço para o chevron sem encobrir o conteúdo. */
+html body[data-integro-page] #caixas [data-caixas-supervisao].cx-team-detail .cx-team-primary-metrics h3{
+  padding-right:38px!important;
+}

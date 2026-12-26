@@ -58,6 +58,17 @@
     const date = value.toDate?.() || (value.seconds || value._seconds ? new Date((value.seconds || value._seconds)*1000) : new Date(value));
     return Number.isFinite(date.getTime()) ? date.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}) : '—';
   }
+  function dataRegistroJornada(v,caixa){
+    const operacao=day(v.dataOperacional||v.dataCaixa);
+    const registro= v.criadoEm||v.dataHora||v.dataPagamento||v.dataOperacional;
+    return {data:registro,operacao,caixa:boxDay(caixa),diaRegistro:day(registro)};
+  }
+  function dataRegistroJornadaHtml(info){
+    const hora=typeof info.data==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(info.data)?dateBR(info.data):dateTime(info.data);
+    return `<span>Caixa de ${esc(dateBR(info.caixa))}</span>`+
+      (hora!=='—'?`<small class="cx-record-posted">Registrado em ${esc(hora)}</small>`:'')+
+      (info.operacao&&info.operacao!==info.caixa?`<small class="cx-record-date-warning">Data operacional informada: ${esc(dateBR(info.operacao))} · conferir.</small>`:'');
+  }
   const identities = b => new Set([b.vendedorAuthUid,b.vendedorUid,b.vendedorId,b.usuarioId].filter(Boolean).map(text));
   function owned(record, box) {
     const canonical = text(record.vendedorAuthUid || record.vendedorUid);
@@ -820,6 +831,39 @@
     }
   }
 
+  function alvosRevisaoEquipe(entry){
+    const ativos=(entry.history||[]).filter(b=>b.revisaoAtiva===true);
+    const selecionados=ativos.length?ativos:(entry.models||[]).map(m=>m.box);
+    return unique(selecionados).filter(b=>tenantOf(b)===tenant()&&verifiedBoxes.has(id(b))&&b.excluido!==true&&
+      ['ABERTO','REABERTO','FECHADO','FECHADA','DIVERGENTE'].includes(upper(b.status)));
+  }
+
+  async function escolherCaixaRevisao(candidatos){
+    if(!podeGerir('reabrir')||!podeGerir('revisar')||!estrutura.caixasChecked||ui.actionBusy)
+      throw Error('Confirme os caixas e a permissão de revisão.');
+    const ctx=ui.context,empresa=tenant();
+    const alvos=unique(candidatos).filter(c=>tenantOf(c)===empresa&&verifiedBoxes.has(id(c))&&c.excluido!==true&&
+      ['ABERTO','REABERTO','FECHADO','FECHADA','DIVERGENTE'].includes(upper(c.status)));
+    if(!alvos.length)throw Error('Nenhum caixa confirmado disponível para revisão.');
+    if(alvos.length===1)return alterarRevisaoCaixa(alvos[0]);
+    const caixaId=await new Promise(resolve=>{
+      const dialog=global.document.createElement('dialog');dialog.className='cx-close-dialog';
+      dialog.innerHTML=`<form><h2>Revisão de caixa</h2><p>Selecione o caixa exato que deseja revisar.</p>
+        <label>Caixa<select name="caixa" required><option value="">Selecione</option>${alvos.map(b=>option(id(b),text(b.equipeNome||'Equipe')+' · '+text(b.vendedorNome||b.vendedorId)+' · '+dateBR(boxDay(b))+(b.revisaoAtiva===true?' · Em revisão':''),'')).join('')}</select></label>
+        <div class="cx-close-actions"><button type="button" class="ghost-btn" data-rv-cancel>Cancelar</button><button type="submit" class="primary-btn">Continuar</button></div></form>`;
+      const finish=v=>{dialog.close();dialog.remove();resolve(v);};
+      dialog.addEventListener('cancel',e=>{e.preventDefault();finish('');});
+      dialog.querySelector('[data-rv-cancel]').onclick=()=>finish('');
+      dialog.querySelector('form').onsubmit=e=>{e.preventDefault();finish(dialog.querySelector('select').value);};
+      global.document.body.appendChild(dialog);dialog.showModal();
+    });
+    if(!caixaId)return;
+    validarContextoOperacao(ctx,empresa);
+    const caixa=alvos.find(b=>id(b)===caixaId);
+    if(!caixa)throw Error('Caixa não confirmado.');
+    return alterarRevisaoCaixa(caixa);
+  }
+
   async function alterarRevisaoCaixa(caixa){
     if(!podeGerir('reabrir')||!podeGerir('revisar')||!estrutura.caixasChecked||ui.actionBusy||
       tenantOf(caixa)!==tenant()||!verifiedBoxes.has(id(caixa)))throw Error('Confirme o caixa e a permissão de revisão.');
@@ -1253,6 +1297,8 @@
     <div class="cx-actions-panel" role="group" aria-label="Ações de caixas">
       <button id="btnAbrirCaixasSelecionadas" type="button" class="cx-action-positive" ${acoes.podeAbrir?'':'disabled'}>
         <span class="material-symbols-rounded" aria-hidden="true">lock_open</span>Abrir caixas selecionados</button>
+      ${podeGerir('reabrir')&&podeGerir('revisar')?`<button type="button" data-cx-revisao-from-actions class="cx-action-warning" ${estrutura.caixasChecked&&!ui.actionBusy?'':'disabled'}>
+        <span class="material-symbols-rounded" aria-hidden="true">fact_check</span>Revisão de caixa</button>`:''}
       <button id="btnReabrirCaixasSelecionadas" type="button" class="cx-action-positive" ${acoes.podeReabrir?'':'disabled'}>
         <span class="material-symbols-rounded" aria-hidden="true">lock_reset</span>Reabrir últimos caixas fechados</button>
       <button id="btnFecharCaixasSelecionadas" type="button" class="cx-action-warning" ${acoes.podeFechar?'':'disabled'}>
@@ -1375,9 +1421,7 @@
       button.onclick=async()=>{
         const entry=entries.find(v=>text(v.row.id)===text(button.dataset.cxMenuRevisao));
         if(!entry||ui.actionBusy)return;
-        const ativos=entry.history.filter(b=>b.revisaoAtiva===true);
-        const candidates=ativos.length?ativos:entry.models.map(m=>m.box);
-        try{if(candidates.length===1)await alterarRevisaoCaixa(candidates[0]);else await open(entry.row.id);}
+        try{await escolherCaixaRevisao(alvosRevisaoEquipe(entry));}
         catch(error){actionFeedback(error.message||'Falha ao consultar revisão.',true);}
       };
     });
@@ -1464,6 +1508,12 @@
       catch(error){actionFeedback(error.message||'Não foi possível abrir os caixas.',true);}
       finally{ui.actionBusy=false;render();}
     };
+    host.querySelector('[data-cx-revisao-from-actions]')?.addEventListener('click',async event=>{
+      if(event.currentTarget.disabled)return;
+      const selecionados=ui.selectedBoxes.size?entries.flatMap(entry=>entry.history.filter(b=>ui.selectedBoxes.has(id(b)))):
+        (ui.selected.size?entries.filter(entry=>ui.selected.has(text(entry.row.id))):entries).flatMap(alvosRevisaoEquipe);
+      try{await escolherCaixaRevisao(selecionados);}catch(error){actionFeedback(error.message||'Não foi possível consultar revisão.',true);}
+    });
     host.querySelector('#btnReabrirCaixasSelecionadas')?.addEventListener('click',async()=>{
       if(!acoes.podeReabrir||ui.actionBusy)return;
       try{await reabrirCaixasConfirmados(acoes.caixasParaReabrir);}
@@ -2009,8 +2059,9 @@
     const podeReabrir=row.ativa&&podeGerir('reabrir');
     const podeFechar=aberto&&podeGerir('fechar');
     const situacaoJornada=estrutura.caixasChecked&&boxes.every(b=>verifiedBoxes.has(id(b)))?estadoCaixasDoDia(boxes):'';
-    const rotuloSituacao=rotulosSituacaoCaixa[situacaoJornada];
-    const corSituacao=situacaoJornada==='ABERTO'?'is-open':['CONFERENCIA','PARCIAL'].includes(situacaoJornada)?'is-warning':'is-closed';
+    const emRevisao=boxes.some(b=>b.revisaoAtiva===true);
+    const rotuloSituacao=emRevisao?'Em revisão':rotulosSituacaoCaixa[situacaoJornada];
+    const corSituacao=emRevisao?'is-warning':situacaoJornada==='ABERTO'?'is-open':['CONFERENCIA','PARCIAL'].includes(situacaoJornada)?'is-warning':'is-closed';
     const encerrada=situacaoJornada==='FECHADO';
     const desempenho=items.map(({box,m})=>openBox(box)?estado?.rotas.get(id(box))||{}:m);
     const resumoCobrancas=registrosConferidos&&desempenho.length>0&&desempenho.every(m=>
@@ -2029,7 +2080,7 @@
       ['gastos','Gastos','rose'],['retiradas','Retiradas','rose'],['recolhimentos','Recolhimentos do caixa','rose'],
       ['outros','Outros lançamentos','blue']
     ];
-    const historico=registrosConferidos?items.flatMap(({m})=>{
+    const historico=registrosConferidos?items.flatMap(({m,box})=>{
       const documentos=[
         ...(m.sales||[]).map(v=>({v,categoria:'vendas',tipo:'Venda',valor:amount(v,['valorEmprestado','valorLiberado','valorPrincipal','valor'],null)})),
         ...(m.payments||[]).map(v=>({v,categoria:'pagamentos',tipo:'Recolhido',valor:amount(v,['valorRecebido','valorPago','valor'],null)})),
@@ -2045,8 +2096,7 @@
             tipo:v.semBaixaGerencial===true?'Sem baixa gerencial':naoPago?'Não pagamento':'Visita',valor:null};
         })
       ];
-      return documentos.map(entry=>({...entry,
-        data:entry.v.criadoEm||entry.v.dataHora||entry.v.dataPagamento||entry.v.dataOperacional}));
+      return documentos.map(entry=>({...entry,...dataRegistroJornada(entry.v,box)}));
     }).sort((a,b)=>stampMillis(b.data)-stampMillis(a.data)):[];
     const filtro=categorias.some(([key])=>key===ui.teamRecords)?ui.teamRecords:'';
     const filtrados=filtro?historico.filter(item=>item.categoria===filtro):historico;
@@ -2079,6 +2129,8 @@
           ${podeAbrir?`<button type="button" class="success-btn" data-cx-team-calendar ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>
             <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span> Abrir por data</button>`:''}
           ${podeReabrir?`<button type="button" class="ghost-btn" data-cx-team-reopen ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.reabriveis.length?'':'disabled'}><span class="material-symbols-rounded" aria-hidden="true">lock_reset</span> Reabrir último caixa fechado</button>`:''}
+          ${podeReabrir&&podeGerir('revisar')?`<button type="button" class="ghost-btn" data-cx-team-revisao ${estrutura.caixasChecked&&!ui.actionBusy&&boxes.length?'':'disabled'}>
+            <span class="material-symbols-rounded" aria-hidden="true">fact_check</span> Revisão</button>`:''}
           ${podeFechar?`<button type="button" class="danger-btn" data-cx-team-close ${ui.actionBusy?'disabled':''}>
             <span class="material-symbols-rounded" aria-hidden="true">lock</span> Conferir e fechar jornada</button>`:''}
         </div>
@@ -2156,12 +2208,12 @@
           </p>`:
           !registrosConferidos?'<p class="cx-loading" role="status">Conferindo lançamentos no servidor…</p>':
           recentes.length?`<div class="cx-table-scroll" tabindex="0" role="region" aria-label="Lançamentos da jornada">
-            <table><thead><tr><th>Tipo</th><th>Cliente ou descrição</th><th>Valor</th><th>Data</th></tr></thead>
-            <tbody>${recentes.map(({v,categoria,tipo,valor,data})=>`<tr>
+            <table><thead><tr><th>Tipo</th><th>Cliente ou descrição</th><th>Valor</th><th>Jornada e registro</th></tr></thead>
+            <tbody>${recentes.map(({v,categoria,tipo,valor,data,operacao,caixa,diaRegistro})=>`<tr>
               <td><span class="cx-journey-record-type" data-cx-tone="${categorias.find(([key])=>key===categoria)[2]}">${esc(tipo)}</span></td>
               <td>${esc(v.clienteNome||v.nomeCliente||nomePorVenda.get(vendaRef(v))||v.descricao||v.categoriaNome||tipo)}
                 ${v.motivo?`<small>${esc(v.motivo)}</small>`:''}</td>
-              <td>${valor==null?'—':cash(valor)}</td><td>${dateTime(data)}</td></tr>`).join('')}</tbody></table></div>`:
+              <td>${valor==null?'—':cash(valor)}</td><td>${dataRegistroJornadaHtml({data,operacao,caixa,diaRegistro})}</td></tr>`).join('')}</tbody></table></div>`:
           '<p class="cx-team-empty">Nenhuma movimentação confirmada para este filtro.</p>'}
         </section>
       </div>
@@ -2191,6 +2243,9 @@
       painel?.focus?.({preventScroll:true});
       painel?.scrollIntoView?.({block:'start'});
     };
+    host.querySelectorAll('.cx-team-primary-metrics>article,.cx-journey-kpi').forEach(art=>{
+      art.onclick=event=>{if(!event.target.closest('button,a,input,select,textarea,summary'))art.querySelector('[data-cx-indicator]')?.click();};
+    });
     host.querySelectorAll('[data-cx-indicator]').forEach(button=>button.onclick=()=>{
       const destino=button.dataset.cxIndicator;
       if(destino==='cobrancas')return focarPainel('[data-cx-jornada-clientes]');
@@ -2228,6 +2283,10 @@
       if(cliente)abrirDialogoJornada(host,'Histórico de vendas',cliente.nome||'Cliente',historicoClienteJornada(cliente));
     });
     host.querySelector('[data-cx-clients-retry]')?.addEventListener('click',()=>{clientesJornada=null;render();});
+    host.querySelector('[data-cx-team-revisao]')?.addEventListener('click',async event=>{
+      if(event.currentTarget.disabled)return;
+      try{await escolherCaixaRevisao(boxes);}catch(error){actionFeedback(error.message||'Não foi possível consultar revisão.',true);}
+    });
     host.querySelector('[data-cx-team-reopen]')?.addEventListener('click',async event=>{
       if(event.currentTarget.disabled||ui.actionBusy)return;
       try{await reabrirCaixasConfirmados(elegibilidade.reabriveis);}

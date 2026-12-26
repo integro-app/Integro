@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 26/12/2026 — M12: indicadores de jornada visíveis e acesso direto à revisão (em homologação)
+- A ação de detalhe dos indicadores ocupava toda a superfície dos três cartões por posicionamento absoluto, ocultando o conteúdo com a camada global de botões. Agora chevron limitado a 36×36 px, conteúdo e contraste preservados, clique no cartão mantido e botão acessível. Chromium com renderizador e CSS reais (dados fictícios) confirmou antes sobreposição e depois títulos/valores visíveis em 320/390/412/1440 px.
+- Revisão de caixa disponível em Ações, menu do cartão e na jornada selecionada; candidatos confirmados pelo servidor, escolha individual se houver múltiplos e justificativa/auditoria existentes. Histórico mostra data do caixa, momento de registro e alerta de data operacional divergente, sem reclassificar registros nem alterar saldos.
+- 110 regressões focadas aprovadas, 91 scripts inline e 9 telas HTML válidos. Publicação e validação física pendentes.
+
 ### 25/12/2026 — M12: revisão gerencial com consulta do vendedor e baixa auditada (candidato)
 - Em revisão, o vendedor tem sessão válida e consulta o caixa selecionado, mas as gravações via Firestore/Storage e callables mutáveis são bloqueadas. O bloqueio é transacional no perfil canônico, uma revisão por vendedor, motivo obrigatório e histórico/log a cada início e encerramento; sem reabertura ou modificação do saldo pela mudança de modo.
 - Master Local, gerente e supervisor autorizados, restritos ao tenant/equipes, podem consultar clientes/vendas ativos do vendedor em revisão e registrar parcela, valor ou quitação confirmada no caixa vigente do vendedor. Cada ajuste informa o identificador e a data do caixa de origem, motivo, executor, parcelas e valor; fechamentos anteriores permanecem intactos. Sem caixa atual aberto, a operação é bloqueada até abertura/reabertura gerencial correspondente às regras do dia. Política de aprovação de quitação permanece aplicável.
