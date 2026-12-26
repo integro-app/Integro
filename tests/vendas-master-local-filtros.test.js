@@ -141,3 +141,49 @@ test("Vendas abre apenas com pesquisa, filtro e busca e preserva o reset na gave
  x.horaInicio.value="17:00";x.horaFim.value="08:00";
  await x.window.buscarVendasMasterLocal();assert.match(x.list.innerHTML,/hora inicial não pode/);assert.equal(x.list.className,"vendas-empty-state");
 });
+
+test("supervisor consulta vendas somente de suas equipes, sem ação de encaminhamento do Master Local",async()=>{
+ const x=app([sale("Norte",{equipeId:"norte"}),sale("Sul",{equipeId:"sul"}),sale("Fora",{equipeId:"norte",clientePlataformaId:"empresa-b"})]);
+ x.window.IntegroAcesso.acessoUsuario=()=>({perfil:"supervisor",tenantId:"empresa-a",equipeIds:["norte"]});
+ let listaChamadas=[];
+ x.window.firebase.app=()=>({functions:()=>({httpsCallable:()=>async req=>{listaChamadas.push(req);return {data:{ok:true,modo:"LISTA",cursor:"",vendas:[sale("Norte",{equipeId:"norte"}),sale("Sul",{equipeId:"sul"}),sale("Fora",{equipeId:"norte",clientePlataformaId:"empresa-b"})]}};}})});
+ await x.window.buscarVendasMasterLocal();
+ assert.match(x.list.innerHTML,/Norte/);
+ assert.doesNotMatch(x.list.innerHTML,/Sul|Fora|data-vendas-inadimplente/);
+ assert.equal(listaChamadas[0].acao,"LISTAR");
+ assert.ok(!x.calls.some(c=>c.name==="vendas"),"supervisor usa servidor, não consulta ampla no SDK");
+ x.window.IntegroAcesso.acessoUsuario=()=>({perfil:"supervisor",tenantId:"empresa-a",equipeIds:[]});
+ await x.window.buscarVendasMasterLocal();
+ assert.match(x.list.innerHTML,/perfil autorizado/);
+});
+test("gerência confere caixa e confirma devolução antes de pedir estorno; pagamento protege a venda",async()=>{
+ const begin=script.indexOf("  function montarEstornoGerencialVenda("),end=script.indexOf("  let detalheVendaToken=",begin);
+ const calls=[];let closed=0,refreshed=0;
+ const controls={};
+ for(const key of ["consultar","status","valor","motivo","confirma","executar"]){
+  controls[key]={disabled:false,textContent:"",value:"",checked:false,addEventListener(_,fn){this.click=fn}};
+ }
+ const alvo={innerHTML:"",querySelector:sel=>controls[sel.match(/data-estorno-(.*?)\]/)?.[1]]};
+ const dialog={isConnected:true,querySelector:()=>alvo,close(){closed++}};
+ const scope={key:"u:tenant"};
+ const window={buscarVendasMasterLocal:()=>refreshed++,firebase:{app:()=>({functions:()=>({httpsCallable:()=>async entrada=>{
+   calls.push(entrada);
+   return {data:entrada.acao==="CONSULTAR"?{ok:true,modo:"CONSULTA",vendaId:"v1",principalCentavos:9000,caixaDestinoId:"atual",originalFechado:true,dataOperacional:"2026-12-25"}:{ok:true,vendaId:"v1",caixaDestinoId:"atual"}};
+ }})})}};
+ const inicioCall=script.indexOf("  async function chamarCancelamentoGerencial("),fimCall=script.indexOf("  async function carregarPagina(",inicioCall);
+ const montar=vm.runInNewContext(script.slice(inicioCall,fimCall)+script.slice(begin,end)+";montarEstornoGerencialVenda",{window,normalStatus:v=>v.toLowerCase(),esc:v=>String(v),dinheiro:v=>"R$ "+v,scopeVendas:()=>scope,detalheVendaToken:1});
+ montar(dialog,{_id:"v1",statusVenda:"ATIVA",totalPagoCentavos:100},scope,1);
+ assert.equal(alvo.innerHTML,"");
+ montar(dialog,{_id:"v1",statusVenda:"ATIVA",totalPagoCentavos:0},scope,1);
+ assert.match(alvo.innerHTML,/Conferir estorno/);
+ await controls.consultar.click();
+ assert.equal(calls[0].acao,"CONSULTAR");
+ assert.match(alvo.innerHTML,/caixa atual do vendedor/);
+ await controls.executar.click();
+ assert.equal(calls.length,1);
+ controls.valor.value="90,00";controls.motivo.value="Devolução integral conferida";controls.confirma.checked=true;
+ await controls.executar.click();
+ assert.equal(calls[1].caixaDestinoEsperadoId,"atual");
+ assert.equal(calls[1].principalDevolvidoCentavos,9000);
+ assert.equal(closed,1);assert.equal(refreshed,1);
+});

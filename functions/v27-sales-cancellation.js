@@ -5,7 +5,8 @@ const core = require("./financial-core");
 
 // Cancellation is a real reversal only if the whole principal was physically
 // returned, the box remains open, and no installments/payments were settled.
-// A closed box or a partially paid loan must use a separate reconciliation flow.
+// A closed original box can only be reversed into the seller’s current open box
+// by authorized management. Any payment still prevents automatic cancellation.
 function criarCancelamentosVendaV27({admin,functions,db}) {
   const ts=()=>admin.firestore.FieldValue.serverTimestamp();
   const text=core.texto;
@@ -14,15 +15,30 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
   const safeId=value=>/^[a-zA-Z0-9_-]{1,900}$/.test(text(value));
   const cent=(row,key,legacy)=>core.centavosDe(row,key,legacy);
 
+  const rolesOperacionais=["MASTER_LOCAL","GERENTE","SUPERVISOR","VENDEDOR"];
+  const roleOf=u=>[u.cargoChave,u.perfil,u.tipoUsuario,u.cargo].map(up).find(r=>rolesOperacionais.includes(r))||"";
+  const owner=row=>text(row.vendedorAuthUid||row.vendedorUid);
+  const ownerMatches=(row,expected)=>owner(row)===expected&&(!row.vendedorAuthUid||!row.vendedorUid||text(row.vendedorAuthUid)===text(row.vendedorUid));
+  const teams=u=>[...(Array.isArray(u.equipeIds)?u.equipeIds:[]),...(Array.isArray(u.equipesIds)?u.equipesIds:[]),u.equipeId].map(text).filter(Boolean);
+  const active=(u,uid,tenant)=>text(u.authUid)===uid&&text(u.clientePlataformaId)===tenant&&u.acessoLiberado===true&&
+    u.ativo!==false&&u.excluido!==true&&u.trocaSenhaObrigatoria!==true&&u.empresaBloqueada!==true&&u.acessoEmpresaLiberado!==false&&
+    !["BLOQUEADO","INATIVO","SUSPENSO"].includes(up(u.status));
+  const open=b=>["ABERTO","REABERTO"].includes(up(b.status))&&b.ativo!==false&&b.excluido!==true&&b.fechado!==true;
+  function checkTeam(user,role,teamIds){
+    if(role==="SUPERVISOR"||(role==="GERENTE"&&teams(user).length)){
+      const permitted=teams(user);
+      if(!teamIds.length||teamIds.some(t=>!t||!permitted.includes(t)))fail("permission-denied","Venda ou caixa fora das equipes autorizadas.");
+    }
+  }
   async function cancelar(payload,context) {
     const uid=text(context?.auth?.uid);
     if(!uid)fail("unauthenticated","Sessão não autenticada.");
     const userSnap=await db.collection("usuarios").doc(uid).get();
     const user=userSnap.exists?userSnap.data()||{}:{};
     const tenant=text(user.clientePlataformaId);
-    const roles=[user.cargoChave,user.perfil,user.tipoUsuario].map(up);
-    const gestor=roles.some(role=>["MASTER_LOCAL","GERENTE"].includes(role));
-    const vendedor=!gestor&&roles.includes("VENDEDOR");
+    const role=roleOf(user);
+    const gestor=["MASTER_LOCAL","GERENTE","SUPERVISOR"].includes(role);
+    const vendedor=role==="VENDEDOR";
     const dono=(row)=>text(row.vendedorAuthUid||row.vendedorUid)===uid &&
       (!text(row.vendedorAuthUid)||!text(row.vendedorUid)||text(row.vendedorAuthUid)===text(row.vendedorUid));
     if(!userSnap.exists||text(user.authUid)!==uid||!tenant||
@@ -31,13 +47,43 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
        user.trocaSenhaObrigatoria===true||user.empresaBloqueada===true||(!gestor&&!vendedor))
       fail("permission-denied","Somente gestor autorizado ou vendedor ativo da própria empresa pode cancelar uma venda.");
     const entrada=payload?.entrada||payload||{};
+    if(entrada.acao==="LISTAR"){
+      if(!gestor)fail("permission-denied","Consulta gerencial restrita.");
+      const cursor=text(entrada.cursor);
+      if(cursor&&!safeId(cursor))fail("invalid-argument","Cursor inválido.");
+      // Contratos antigos não têm equipeId. A equipe é verificada pelo caixa
+      // original canônico, em vez de ampliar a consulta do supervisor no SDK.
+      return db.runTransaction(async tx=>{
+        const atual=(await tx.get(db.collection("usuarios").doc(uid))).data()||{};
+        if(!active(atual,uid,tenant)||roleOf(atual)!==role)fail("permission-denied","Perfil não está mais autorizado.");
+        const allowed=teams(atual);
+        if(role==="SUPERVISOR"&&!allowed.length)fail("permission-denied","Nenhuma equipe autorizada.");
+        let q=db.collection("vendas").where("clientePlataformaId","==",tenant).orderBy(admin.firestore.FieldPath.documentId());
+        if(cursor)q=q.startAfter(cursor);
+        const page=await tx.get(q.limit(81));
+        const docs=page.docs.slice(0,80);
+        const ids=[...new Set(docs.map(d=>text(d.data().caixaId)).filter(safeId))];
+        const caixas=new Map((await Promise.all(ids.map(id=>tx.get(db.collection("caixas").doc(id)))))
+          .filter(d=>d.exists&&text(d.data().clientePlataformaId)===tenant).map(d=>[d.id,d.data()]));
+        const rows=[];
+        for(const d of docs){
+          const v=d.data(),c=caixas.get(text(v.caixaId)),eq=text(c?.equipeId);
+          if(!c||!eq||!ownerMatches(c,owner(v))||!safeId(owner(v))||(v.equipeId&&text(v.equipeId)!==eq))continue;
+          if((role==="SUPERVISOR"||(role==="GERENTE"&&allowed.length))&&!allowed.includes(eq))continue;
+          rows.push({...v,id:d.id,equipeId:eq});
+        }
+        return {ok:true,modo:"LISTA",vendas:rows,cursor:page.size>80?docs[docs.length-1].id:""};
+      });
+    }
     const vendaId=text(entrada.vendaId);
+    const consultar=entrada.acao==="CONSULTAR";
+    if(consultar&&!gestor)fail("permission-denied","Consulta de estorno gerencial restrita.");
     const motivo=text(entrada.motivo);
     const confirmado=entrada.devolucaoIntegralConfirmada===true;
     const informado=entrada.principalDevolvidoCentavos;
     if(!safeId(vendaId))fail("invalid-argument","Venda inválida.");
-    if(motivo.length<10||motivo.length>1200)fail("invalid-argument","Informe uma justificativa de 10 a 1200 caracteres.");
-    if(!confirmado||!Number.isSafeInteger(informado)||informado<=0)
+    if(!consultar&&(motivo.length<10||motivo.length>1200))fail("invalid-argument","Informe uma justificativa de 10 a 1200 caracteres.");
+    if(!consultar&&(!confirmado||!Number.isSafeInteger(informado)||informado<=0))
       fail("invalid-argument","Confirme o recebimento integral do principal e informe o valor em centavos.");
 
     const digest=crypto.createHash("sha256").update(tenant+"/"+vendaId).digest("hex").slice(0,40);
@@ -52,20 +98,21 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       const sale=saleSnap.data()||{};
       if(text(sale.clientePlataformaId)!==tenant)
         fail("permission-denied","Venda fora da empresa atual.");
+      const perfilAtualSnap=await tx.get(db.collection("usuarios").doc(uid));
+      const perfilAtual=perfilAtualSnap.data()||{};
+      if(!perfilAtualSnap.exists||!active(perfilAtual,uid,tenant)||roleOf(perfilAtual)!==role)
+        fail("permission-denied","Perfil não está mais autorizado.");
+      const caixaOriginalId=text(sale.caixaId);
+      if(!safeId(caixaOriginalId))fail("failed-precondition","Caixa original inválido.");
+      const caixaOriginalSnap=await tx.get(db.collection("caixas").doc(caixaOriginalId));
+      const caixaOriginal=caixaOriginalSnap.data()||{};
+      if(!caixaOriginalSnap.exists||text(caixaOriginal.clientePlataformaId)!==tenant)
+        fail("permission-denied","Caixa original fora da empresa.");
+      if(sale.equipeId&&text(sale.equipeId)!==text(caixaOriginal.equipeId))
+        fail("failed-precondition","Equipe da venda não confere com o caixa original.");
+      checkTeam(perfilAtual,role,[text(caixaOriginal.equipeId)]);
       if(vendedor) {
-        const perfilAtualSnap=await tx.get(db.collection("usuarios").doc(uid));
-        const perfilAtual=perfilAtualSnap.data()||{};
-        if(!perfilAtualSnap.exists||text(perfilAtual.authUid)!==uid||
-           text(perfilAtual.clientePlataformaId)!==tenant||perfilAtual.acessoLiberado!==true||
-           perfilAtual.ativo===false||perfilAtual.excluido===true||perfilAtual.trocaSenhaObrigatoria===true||
-           perfilAtual.empresaBloqueada===true||["BLOQUEADO","INATIVO","SUSPENSO"].includes(up(perfilAtual.status))||
-           ![perfilAtual.cargoChave,perfilAtual.perfil,perfilAtual.tipoUsuario].map(up).includes("VENDEDOR"))
-          fail("permission-denied","Perfil do vendedor não está mais autorizado.");
         if(!dono(sale)||sale.excluido===true||sale.recuperacaoCreditoId)fail("permission-denied","O vendedor só pode cancelar uma venda própria.");
-        const caixaOriginalId=text(sale.caixaId);
-        if(!safeId(caixaOriginalId))fail("failed-precondition","Caixa original inválido.");
-        const caixaOriginalSnap=await tx.get(db.collection("caixas").doc(caixaOriginalId));
-        const caixaOriginal=caixaOriginalSnap.data()||{};
         if(!caixaOriginalSnap.exists||text(caixaOriginal.clientePlataformaId)!==tenant||!dono(caixaOriginal))
           fail("permission-denied","Caixa original não pertence ao vendedor autenticado.");
         if(!["ABERTO","REABERTO"].includes(up(caixaOriginal.status))||caixaOriginal.ativo===false||caixaOriginal.excluido===true||caixaOriginal.fechado===true)
@@ -73,11 +120,11 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       }
       const reversalSnap=await tx.get(reversalRef);
       if(["CANCELADA","CANCELADO"].includes(up(sale.statusVenda||sale.status))) {
-        if(reversalSnap.exists&&text(reversalSnap.data()?.origemId)===vendaId)
-          return {ok:true,modo:"IDEMPOTENTE",vendaId,lancamentoEstornoId:reversalId};
+        if(reversalSnap.exists&&text(reversalSnap.data()?.origemId)===vendaId&&text(reversalSnap.data()?.clientePlataformaId)===tenant)
+          return {ok:true,modo:"IDEMPOTENTE",vendaId,lancamentoEstornoId:reversalId,caixaDestinoId:text(reversalSnap.data()?.caixaId)};
         fail("failed-precondition","Venda cancelada sem estorno correspondente: exige auditoria.");
       }
-      if(reversalSnap.exists||!["ATIVA","ATIVO","VENCIDA"].includes(up(sale.statusVenda||sale.status)))
+      if(reversalSnap.exists||sale.excluido===true||sale.ativo===false||sale.recuperacaoCreditoId||!["ATIVA","ATIVO","VENCIDA"].includes(up(sale.statusVenda||sale.status)))
         fail("failed-precondition","Somente venda ativa e ainda não estornada pode ser cancelada.");
       if(cent(sale,"totalPagoCentavos",["totalPago"])!==0)
         fail("failed-precondition","Venda com pagamento não pode ser cancelada automaticamente.");
@@ -104,15 +151,42 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       const cliente=clienteSnap.data()||{},caixa=caixaSnap.data()||{},original=originalSnap.data()||{};
       if([cliente,caixa,original].some(row=>text(row.clientePlataformaId)!==tenant))
         fail("permission-denied","Vínculos de empresa inconsistentes.");
-      if(!["ABERTO","REABERTO"].includes(up(caixa.status))||caixa.ativo===false||caixa.excluido===true||caixa.fechado===true)
-        fail("failed-precondition","Caixa fechado: cancelamento exige conciliação financeira específica.");
+      // A devolução pertence ao vendedor que originou o lançamento.
+      // Se o cliente foi transferido, não adivinhar a titularidade do estorno.
+      const sellerUid=owner(sale);
+      if(!safeId(sellerUid)||!ownerMatches(caixa,sellerUid)||!ownerMatches(original,sellerUid)||!ownerMatches(cliente,sellerUid))
+        fail("permission-denied","Carteira, venda e caixa original possuem vínculos distintos.");
+      checkTeam(perfilAtual,role,[text(caixa.equipeId),text(cliente.equipeId||caixa.equipeId)]);
+      let destinoRef=caixaRef,destino=caixa,destinoId=caixaId;
+      const originalFechado=!open(caixa);
+      if(originalFechado){
+        if(!gestor||up(caixa.status)!=="FECHADO"||caixa.excluido===true)
+          fail("failed-precondition","Caixa original fechado ou inconsistente. Procure a gerência.");
+        const dia=core.hojeSP();
+        const [sellerSnap,boxes]=await Promise.all([
+          tx.get(db.collection("usuarios").doc(sellerUid)),
+          tx.get(db.collection("caixas").where("clientePlataformaId","==",tenant)
+            .where("vendedorAuthUid","==",sellerUid).where("dataOperacional","==",dia).limit(12))
+        ]);
+        const seller=sellerSnap.data()||{};
+        const candidates=boxes.docs.filter(d=>open(d.data()));
+        if(!sellerSnap.exists||!active(seller,sellerUid,tenant)||roleOf(seller)!=="VENDEDOR"||boxes.size>=12||candidates.length!==1)
+          fail("failed-precondition","O vendedor precisa ter exatamente um caixa atual aberto e regular.");
+        destinoRef=candidates[0].ref; destino=candidates[0].data(); destinoId=candidates[0].id;
+        if(destinoId===caixaId||!ownerMatches(destino,sellerUid)||text(destino.clientePlataformaId)!==tenant||
+           text(destino.dataOperacional)!==dia||!text(seller.equipeId)||text(destino.equipeId)!==text(seller.equipeId))
+          fail("failed-precondition","O caixa atual não confere com o vendedor.");
+        checkTeam(perfilAtual,role,[text(seller.equipeId),text(destino.equipeId)]);
+        if(!consultar&&text(entrada.caixaDestinoEsperadoId)!==destinoId)
+          fail("failed-precondition","Confira e confirme o caixa atual do vendedor antes de estornar.");
+      }
       if(vendedor&&(!dono(original)||!dono(cliente)))
         fail("permission-denied","Cliente ou lançamento original não pertence à carteira atual do vendedor.");
       if(!pagamentosSnap.empty)fail("failed-precondition","Há pagamentos vinculados à venda. Use o fluxo de estorno assistido.");
       const principal=cent(sale,"valorEmprestadoCentavos",["valorEmprestado"]);
       const total=cent(sale,"valorTotalVendaCentavos",["valorTotalVenda"]);
       const saldo=cent(sale,"saldoDevedorCentavos",["saldoDevedor"]);
-      if(principal!==informado||principal<=0||total<=0||saldo!==total)
+      if((!consultar&&principal!==informado)||principal<=0||total<=0||saldo!==total)
         fail("failed-precondition","Valores da venda e devolução integral não conferem.");
       if(up(original.tipoLancamento)!=="VENDA"||up(original.natureza)!=="DEBITO"||
         up(original.statusLancamento)!=="CONFIRMADO"||
@@ -138,33 +212,36 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       const novoSaldoCliente=saldoCliente-total;
       if(novoSaldoCliente<0||novoSaldoCliente!==saldoOutras)
         fail("failed-precondition","Saldo da carteira não confere com as outras vendas. Cancelamento bloqueado para conciliação.");
-      const atualCaixa=cent(caixa,"saldoAtualCentavos",["saldoAtual","valorAtual","caixaAtual"]);
+      const atualCaixa=cent(destino,"saldoAtualCentavos",["saldoAtual","valorAtual","caixaAtual"]);
       const novoCaixa=atualCaixa+principal;
       if(!Number.isSafeInteger(novoCaixa))
         fail("failed-precondition","Saldo do caixa fora do limite permitido.");
-      const agora=ts(),data=text(caixa.dataOperacional||caixa.dataCaixa||core.hojeSP()).slice(0,10);
+      const data=text(destino.dataOperacional||destino.dataCaixa||core.hojeSP()).slice(0,10);
+      if(consultar)return {ok:true,modo:"CONSULTA",vendaId,principalCentavos:principal,caixaOriginalId:caixaId,
+        caixaDestinoId:destinoId,originalFechado,dataOperacional:data,vendedorNome:text(sale.vendedorNome||destino.vendedorNome)};
+      const agora=ts();
       const other=outrasAbertas.sort((a,b)=>text(b.data().criadoEmTexto).localeCompare(text(a.data().criadoEmTexto)))[0];
       tx.set(reversalRef,{
-        lancamentoId:reversalId,clientePlataformaId:tenant,caixaId,
+        lancamentoId:reversalId,clientePlataformaId:tenant,caixaId:destinoId,
         vendedorId:text(sale.vendedorId),vendedorAuthUid:text(sale.vendedorAuthUid),
-        equipeId:text(caixa.equipeId),tipoLancamento:"ESTORNO",natureza:"CREDITO",
+        equipeId:text(destino.equipeId),tipoLancamento:"ESTORNO",natureza:"CREDITO",
         origem:"CANCELAMENTO_VENDA",origemId:vendaId,operacaoId:"cancelamento_"+digest,
         reversaoDeId:originalId,valorCentavos:principal,valor:core.reais(principal),
         statusLancamento:"CONFIRMADO",descricao:"Devolução integral confirmada e cancelamento de venda",
         motivo,estornadoPorId:uid,criadoPorId:uid,criadoEm:agora,dataOperacional:data,
-        versao:1,metadados:{vendaId,clienteId,confirmacaoDevolucaoIntegral:true}
+        versao:1,metadados:{vendaId,clienteId,confirmacaoDevolucaoIntegral:true,caixaOriginalId:caixaId,caixaDestinoId:destinoId,estornoEntreCaixas:originalFechado}
       },{merge:false});
       tx.update(saleRef,{
         status:"CANCELADA",statusVenda:"CANCELADA",ativo:false,
         saldoCanceladoCentavos:total,saldoDevedorCentavos:0,saldoDevedor:0,saldoAtual:0,
-        cancelamentoLancamentoId:reversalId,
+        cancelamentoLancamentoId:reversalId,cancelamentoCaixaDestinoId:destinoId,
         motivoCancelamento:motivo,canceladoPorAuthUid:uid,canceladoEm:agora,atualizadoEm:agora
       });
       for(const p of parcelas)tx.update(p.ref,{
         status:"CANCELADA",statusParcela:"CANCELADA",ativo:false,
         cancelamentoVendaId:vendaId,atualizadoEm:agora
       });
-      tx.update(caixaRef,{
+      tx.update(destinoRef,{
         saldoAtualCentavos:novoCaixa,saldoAtual:core.reais(novoCaixa),
         valorAtual:core.reais(novoCaixa),caixaAtual:core.reais(novoCaixa),
         caixaNegativo:novoCaixa<0,ultimoEstornoVendaId:vendaId,atualizadoEm:agora
@@ -178,13 +255,13 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       });
       tx.create(db.collection("logs").doc(logId),{
         tipoAcao:"VENDA_CANCELADA_ESTORNO_INTEGRAL",
-        clientePlataformaId:tenant,vendaId,clienteId,caixaId,
+        clientePlataformaId:tenant,vendaId,clienteId,caixaId:destinoId,caixaOriginalId:caixaId,caixaDestinoId:destinoId,
         lancamentoOriginalId:originalId,lancamentoEstornoId:reversalId,
         valorDevolvidoCentavos:principal,valorCanceladoCentavos:total,
         usuarioAuthUid:uid,motivo,dataOperacional:data,criadoEm:agora
       });
       return {ok:true,modo:"CANCELAMENTO",vendaId,
-        lancamentoEstornoId:reversalId,saldoCaixaCentavos:novoCaixa,
+        lancamentoEstornoId:reversalId,caixaDestinoId:destinoId,saldoCaixaCentavos:novoCaixa,
         saldoClienteCentavos:novoSaldoCliente,parcelasCanceladas:parcelas.length};
     });
   }

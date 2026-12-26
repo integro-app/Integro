@@ -229,3 +229,22 @@ test("venda com primeira cobrança amanhã mantém carteira sem pendência ou pr
  assert.equal(a.totalPagamentosCentavos,2000);
  assert.equal(a.caixaFinalEsperadoCentavos,102000);
 });
+
+test("estorno entre caixas valida débito histórico sem somá-lo ao caixa atual",()=>{
+ const tenant="tenant-a",uid="gu",old="cx-antigo",novo="cx-atual";
+ const original={id:"lf-venda",clientePlataformaId:tenant,caixaId:old,origemId:"v1",natureza:"DEBITO",tipoLancamento:"VENDA",statusLancamento:"CONFIRMADO",valorCentavos:9000,vendedorAuthUid:uid};
+ const estorno={id:"lf-estorno",clientePlataformaId:tenant,caixaId:novo,origemId:"v1",origem:"CANCELAMENTO_VENDA",natureza:"CREDITO",tipoLancamento:"ESTORNO",statusLancamento:"CONFIRMADO",valorCentavos:9000,vendedorAuthUid:uid,reversaoDeId:original.id,metadados:{estornoEntreCaixas:true,caixaOriginalId:old,caixaDestinoId:novo}};
+ const venda={...sale,clientePlataformaId:tenant,caixaId:old,status:"CANCELADA",statusVenda:"CANCELADA",saldoDevedorCentavos:0,valorEmprestadoCentavos:9000,cancelamentoLancamentoId:estorno.id,cancelamentoCaixaDestinoId:novo};
+ const base={box:{id:novo,clientePlataformaId:tenant,dataOperacional:"2026-12-25",saldoInicialCentavos:25000,saldoAtualCentavos:34000},
+   sales:[venda],clients:[],installments:[],payments:[],requests:[],visits:[],ledger:[estorno],origensEstorno:[original],ownerUid:uid,sellerIds:[uid],fail};
+ const resultado=calcularConferencia(base);
+ assert.equal(resultado.caixaFinalEsperadoCentavos,34000);
+ assert.equal(resultado.carteiraFinalCentavos,0);
+ assert.deepEqual(resultado.inconsistencias,[]);
+ for(const origem of [[],[{...original,clientePlataformaId:"outra"}],[{...original,valorCentavos:8999}],[{...original,vendedorAuthUid:"outro"}]]){
+   assert.ok(calcularConferencia({...base,origensEstorno:origem}).inconsistencias.includes("ESTORNO_ORFAO:"+estorno.id));
+ }
+ const historico=calcularConferencia({...base,box:{...base.box,id:old,saldoInicialCentavos:18000,saldoAtualCentavos:9000},ledger:[original],origensEstorno:[]});
+ assert.equal(historico.caixaFinalEsperadoCentavos,9000);
+ assert.deepEqual(historico.inconsistencias,[]);
+});

@@ -143,8 +143,12 @@
   }
 
   function caixaAbertoLocal(usuario = usuarioAtual()) {
-    const direto = global.obterCaixaAbertoVendedor?.();
-    if (direto && ["ABERTO", "REABERTO"].includes(normalizar(direto.status))) return direto;
+    if (typeof global.obterCaixaAbertoVendedor === "function") {
+      const direto = global.obterCaixaAbertoVendedor();
+      // O unificado verifica tenant, vendedor e caixa da sessão. Se ele
+      // rejeitou o caixa, não escolha outro a partir de cache legado.
+      return direto && ["ABERTO", "REABERTO"].includes(normalizar(direto.status)) ? direto : null;
+    }
     const ids = idsDoUsuario(usuario);
     const tenant = tenantUsuario(usuario);
     const caixas = global.State?.getCaixas?.() || global.caixasCache || [];
@@ -335,7 +339,8 @@
     const tenant = tenantUsuario(usuario);
     const uid = texto(global.firebase?.auth?.()?.currentUser?.uid || usuario.authUid || usuario.uid);
     const caixaId = texto(caixa?.id || caixa?.caixaId || caixa?.docId);
-    return ehVendedor(usuario) && tenant && uid && caixaId ? [tenant, uid, caixaId].join(":") : "";
+    const sessao = texto(global.IntegroV27Session?.sessionId?.());
+    return ehVendedor(usuario) && tenant && uid && caixaId ? JSON.stringify([tenant, uid, caixaId, sessao]) : "";
   }
 
   function limparCaixaCompartilhado() {
@@ -402,6 +407,9 @@
     caixaCompartilhado.ultimaConsulta = Date.now();
     const consulta = (async () => {
       const snapshot = await prepararSnapshot(caixa);
+      // Uma requisição antiga não pertence à nova sessão ou ao caixa que
+      // passou a ser ativo enquanto o servidor calculava a conferência.
+      if (caixaCompartilhado.chave !== chave || chaveCaixaCompartilhado(caixaAbertoLocal()) !== chave) return null;
       if (!publicarResumoCompartilhado(caixa, snapshot, revisao)) return null;
       return snapshot;
     })();

@@ -393,3 +393,76 @@ test("divergência de saldo bloqueia auditoria sem ajuste e permite registrar pe
   assert.equal(result.conciliacaoBasicaOk,false);
   assert.equal((await vendaRef.get()).data().saldoDevedorCentavos,999);
 });
+
+test("supervisor estorna venda de caixa fechado exclusivamente no caixa atual do vendedor",async()=>{
+  const sellerBase=await context("vendedor.1.a");
+  const manager=await context("master.local.a");
+  const supervisor=await context("supervisor.a");
+  const uidNovo="vendedor-estorno-historico-2512";
+  const userBase=(await db.collection("usuarios").doc(sellerBase.auth.uid).get()).data();
+  const owner={...userBase,authUid:uidNovo,id:uidNovo,usuarioId:uidNovo,vendedorId:uidNovo,equipeId:"equipe-a1",clientePlataformaId:"tenant-a"};
+  await db.collection("usuarios").doc(uidNovo).set(owner);
+  const seller={auth:{uid:uidNovo}};
+  const originalId="caixa-estorno-historico-2512",atualId="caixa-estorno-atual-2512",cliId="cliente-estorno-historico-2512";
+  const originalRef=db.collection("caixas").doc(originalId),atualRef=db.collection("caixas").doc(atualId);
+  const yesterday=core.hojeSP(new Date(Date.now()-86400000));
+  const baseBox={clientePlataformaId:"tenant-a",vendedorAuthUid:uidNovo,vendedorId:uidNovo,equipeId:"equipe-a1",ativo:true,excluido:false};
+  await originalRef.set({...baseBox,status:"REABERTO",dataOperacional:yesterday,saldoInicialCentavos:18000,saldoAtualCentavos:18000});
+  const clientSource=(await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data();
+  await db.collection("clientes_operacionais").doc(cliId).set({...clientSource,clientePlataformaId:"tenant-a",clienteOperacionalId:cliId,clienteId:cliId,
+    clienteLegadoId:"",vendedorAuthUid:uidNovo,vendedorUid:uidNovo,vendedorId:uidNovo,equipeId:"equipe-a1",saldoDevedorCentavos:0,saldoDevedor:0,ativo:true});
+  const v=await sales.registrarVenda(request("venda_estorno_historica_2512",{caixaId:originalId,clienteId:cliId,clienteOperacionalId:cliId}),seller);
+  const saleRef=db.collection("vendas").doc(v.vendaId);
+  assert.equal((await saleRef.get()).data().equipeId,"equipe-a1");
+  await saleRef.update({equipeId:admin.firestore.FieldValue.delete()}); // caso legado real: equipe só no caixa original
+  await originalRef.update({status:"FECHADO",ativo:false,fechado:true});
+  const antesOriginal=(await originalRef.get()).data(),ledgerRef=db.collection("lancamentos_financeiros").doc(core.lancamentoVendaId(v.vendaId));
+  const antesLedger=(await ledgerRef.get()).data();
+  const payload=cancelPayload({vendaId:v.vendaId,caixaDestinoEsperadoId:atualId});
+  await assert.rejects(()=>cancellation.cancelar(payload,seller),rejection("failed-precondition"));
+  await assert.rejects(()=>cancellation.cancelar(payload,manager),rejection("failed-precondition"),"sem caixa atual");
+  await atualRef.set({...baseBox,status:"ABERTO",dataOperacional:core.hojeSP(),saldoInicialCentavos:25000,saldoAtualCentavos:25000});
+  const list=await cancellation.cancelar({acao:"LISTAR"},supervisor);
+  assert.ok(list.vendas.some(x=>x.id===v.vendaId&&x.equipeId==="equipe-a1"));
+  assert.ok(list.vendas.every(x=>x.equipeId==="equipe-a1"&&x.clientePlataformaId==="tenant-a"));
+  const consulta=await cancellation.cancelar({acao:"CONSULTAR",vendaId:v.vendaId},supervisor);
+  assert.equal(consulta.modo,"CONSULTA");
+  assert.equal(consulta.caixaOriginalId,originalId);
+  assert.equal(consulta.caixaDestinoId,atualId);
+  assert.equal(consulta.originalFechado,true);
+  assert.equal((await atualRef.get()).data().saldoAtualCentavos,25000);
+  await assert.rejects(()=>cancellation.cancelar({...payload,caixaDestinoEsperadoId:"caixa-errado"},supervisor),rejection("failed-precondition"));
+  const supervisorFora="supervisor-estorno-fora-2512";
+  const supBase=(await db.collection("usuarios").doc(supervisor.auth.uid).get()).data();
+  await db.collection("usuarios").doc(supervisorFora).set({...supBase,authUid:supervisorFora,equipeId:"equipe-a2",equipeIds:["equipe-a2"],equipesIds:["equipe-a2"]});
+  await assert.rejects(()=>cancellation.cancelar(payload,{auth:{uid:supervisorFora}}),rejection("permission-denied"));
+  const duplicado=db.collection("caixas").doc(atualId+"-duplicado");
+  await duplicado.set({...baseBox,status:"ABERTO",dataOperacional:core.hojeSP(),saldoAtualCentavos:100});
+  await assert.rejects(()=>cancellation.cancelar(payload,supervisor),rejection("failed-precondition"));
+  await duplicado.update({status:"FECHADO",fechado:true});
+  const fakePay=db.collection("pagamentos").doc("pag-estorno-historico-2512");
+  await fakePay.set({clientePlataformaId:"tenant-a",vendaId:v.vendaId,status:"CONFIRMADO",valorCentavos:100});
+  await assert.rejects(()=>cancellation.cancelar(payload,supervisor),rejection("failed-precondition"));
+  await fakePay.delete();
+  const result=await cancellation.cancelar(payload,supervisor);
+  assert.equal(result.caixaDestinoId,atualId);
+  assert.equal(result.saldoCaixaCentavos,34000);
+  assert.equal(result.saldoClienteCentavos,0);
+  assert.deepEqual((await originalRef.get()).data(),antesOriginal);
+  assert.deepEqual((await ledgerRef.get()).data(),antesLedger);
+  const estorno=(await db.collection("lancamentos_financeiros").doc(result.lancamentoEstornoId).get()).data();
+  assert.equal(estorno.caixaId,atualId);
+  assert.equal(estorno.metadados.caixaOriginalId,originalId);
+  assert.equal(estorno.valorCentavos,9000);
+  assert.equal((await saleRef.get()).data().statusVenda,"CANCELADA");
+  assert.equal((await cancellation.cancelar(payload,supervisor)).modo,"IDEMPOTENTE");
+  assert.equal((await atualRef.get()).data().saldoAtualCentavos,34000);
+  const snapshot=require("../functions/box-reconciliation").calcularConferencia({
+    box:{id:atualId,...(await atualRef.get()).data()},sales:[{id:v.vendaId,...(await saleRef.get()).data()}],
+    clients:[],installments:[],payments:[],requests:[],visits:[],
+    ledger:[{id:result.lancamentoEstornoId,...estorno}],origensEstorno:[{id:ledgerRef.id,...antesLedger}],
+    ownerUid:uidNovo,sellerIds:[uidNovo],fail:(code,msg)=>{throw Error(code+":"+msg);}
+  });
+  assert.equal(snapshot.caixaFinalEsperadoCentavos,34000);
+  assert.deepEqual(snapshot.inconsistencias,[]);
+});

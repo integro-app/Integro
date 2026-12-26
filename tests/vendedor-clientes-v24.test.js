@@ -263,3 +263,62 @@ test('busca do vendedor encontra leads sem ficha por nome e números formatados'
     assert.doesNotMatch(ui.html(), /João da Conceição QA|João Oculto QA/);
   }
 });
+
+test("nova venda usa ficha confirmada diretamente sem esperar recarga geral e não repete criação", async () => {
+  const vm=require("node:vm");
+  const fonte=js.slice(js.indexOf("  function prazoLeituraCadastro"),js.indexOf("  async function excluirCliente("));
+  const campos={clienteVendedorNome:{value:"CLIENTE TESTE"},clienteVendedorDocumento:{value:"52998224725"},
+    clienteVendedorTelefone:{value:"11999998888"},statusConsultaDocumentoCliente:{textContent:""},
+    salvarClienteVendedorBtn:{disabled:false,isConnected:true,textContent:"Criar cliente"}};
+  let clientes=[],chamadas=0,leituras=0,recarregou=0,abriu="",falharLeitura=true;
+  const mensagens=[];
+  const u={authUid:"vend",clientePlataformaId:"tenant",equipeId:"equipe"};
+  const ctx={window:null,console:{error(){}},setTimeout,clearTimeout,
+    usuarioAtual:u,State:{getUsuario:()=>u,getTenantId:()=>"tenant",getClientes:()=>clientes,setClientes:v=>{clientes=v}},
+    document:{getElementById:id=>campos[id]||null,querySelector:()=>null},
+    texto:x=>String(x??"").trim(),documentoFiscalVendedor:s=>s.replace(/\D/g,""),
+    documentoClienteConsultado:{liberado:true,doc:"52998224725",documento:"52998224725",tenant:"tenant"},
+    cadastrosVendedorPendentes:new Map(),chaveCadastroVendedor:(t,u,d)=>JSON.stringify([t,u,"",d]),origemCadastroNovaVenda:true,referenciasFormularioCliente:()=>[],nomesArquivosInput:()=>[],
+    callableClientes:n=>async()=>{assert.equal(n,"cadastrarClienteOperacionalV27");chamadas++;return {data:{ok:true,clienteOperacionalId:"c1"}}},
+    db:{collection:n=>({doc:id=>({get:async opts=>{
+      assert.equal(n,"clientes_operacionais");assert.equal(id,"c1");assert.equal(opts.source,"server");leituras++;
+      if(falharLeitura)throw new Error("offline");
+      return {exists:true,data:()=>({clientePlataformaId:"tenant",vendedorAuthUid:"vend",nome:"CLIENTE TESTE",clienteLegadoId:"legado"})};
+    }})})},
+    UIHelpers:{alerta:m=>mensagens.push(m)},fecharModal(){},voltarGerenciarClientes(){campos.salvarClienteVendedorBtn.isConnected=false},
+    caches(){},trocarTela(){},abrirAba(){},selecionarClienteNovaVenda:id=>{abriu=id},
+    recarregarClientesVendedorDados:async()=>{recarregou++;throw new Error("não deve consultar carteira geral")}
+  };
+  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fonte+'\nwindow.salvarTeste=salvarCliente;',ctx);
+  await ctx.salvarTeste("");
+  assert.equal(chamadas,1);assert.equal(leituras,1);assert.equal(recarregou,0);
+  assert.equal(campos.salvarClienteVendedorBtn.textContent,"Continuar com cliente salvo");
+  assert.equal(campos.salvarClienteVendedorBtn.disabled,false);
+  assert.match(mensagens.at(-1),/Cadastro confirmado/);
+  falharLeitura=false;
+  await ctx.salvarTeste("");
+  assert.equal(chamadas,1);assert.equal(leituras,2);assert.equal(recarregou,0);assert.equal(abriu,"c1");
+  assert.equal(clientes[0].clienteLegadoId,"legado");
+});
+
+test("cadastro sem confirmação só pode retomar após consulta oficial do mesmo documento e sessão",()=>{
+ const vm=require("node:vm"); const start=js.indexOf("  function chaveCadastroVendedor("),end=js.indexOf("  async function consultarDocumentoCliente(",start);
+ let session="s1"; const pendentes=new Map();
+ const ctx={window:{IntegroV27Session:{sessionId:()=>session}},State:{getUsuario:()=>({authUid:"v"})},
+  texto:v=>String(v??"").trim(),cadastrosVendedorPendentes:pendentes};
+ const api=vm.runInNewContext(js.slice(start,end)+";({chaveCadastroVendedor,recuperarTentativaCadastro})",ctx);
+ const chave=api.chaveCadastroVendedor("t","v","doc");
+ const tentativa={id:"",indeterminada:false};pendentes.set(chave,tentativa);
+ api.recuperarTentativaCadastro("t","doc",{ok:true,documentoNormalizado:"doc",existe:false});
+ assert.equal(pendentes.get(chave),tentativa,"requisição em voo nunca é liberada");
+ tentativa.indeterminada=true;
+ api.recuperarTentativaCadastro("t","doc",{ok:false,documentoNormalizado:"doc",existe:false});
+ assert.equal(pendentes.get(chave),tentativa);
+ session="s2";api.recuperarTentativaCadastro("t","doc",{ok:true,documentoNormalizado:"doc",existe:false});
+ assert.equal(pendentes.get(chave),tentativa);
+ session="s1";api.recuperarTentativaCadastro("t","doc",{ok:true,documentoNormalizado:"doc",existe:true,proprio:true,clienteId:"salvo"});
+ assert.equal(tentativa.id,"salvo");
+ tentativa.indeterminada=true;
+ api.recuperarTentativaCadastro("t","doc",{ok:true,documentoNormalizado:"doc",existe:false});
+ assert.equal(pendentes.has(chave),false);
+});
