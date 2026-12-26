@@ -81,8 +81,28 @@
 
   function renderCalendar(){const h=document.getElementById("cfeCalendario");if(!h)return;const base=new Date(`${today()}T12:00:00-03:00`);base.setDate(1);base.setMonth(base.getMonth()+state.calendarOffset);const y=base.getFullYear(),m=base.getMonth(),first=new Date(y,m,1,12),start=new Date(first);start.setDate(first.getDate()-first.getDay());let html=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Calendário</h3><p>${esc(new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric"}).format(base))}</p></div><div><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.moveCalendar(-1)">‹</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.moveCalendar(0,true)">Hoje</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.moveCalendar(1)">›</button></div></div><div class="calendar">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(x=>`<div class="calendar-head">${x}</div>`).join("")}`;for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const iso=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(d),items=state.accounts.filter(a=>a.vencimento===iso&&statusOf(a)!=="CANCELADA");html+=`<div class="calendar-day${d.getMonth()!==m?" muted":""}"><div class="day-number">${d.getDate()}</div>${items.slice(0,4).map(a=>`<button class="event-pill ${badgeClass(statusOf(a))}" onclick="IntegroControleFinanceiroUI.openDetail('${esc(a.id)}')">${esc(a.descricao)} • ${money(a.saldoCentavos)}</button>`).join("")}${items.length>4?`<small>+${items.length-4}</small>`:""}</div>`;}h.innerHTML=html+"</div></div>";}
   function moveCalendar(delta,reset=false){state.calendarOffset=reset?0:state.calendarOffset+Number(delta||0);renderCalendar();}
-  function renderSuppliers(){const h=document.getElementById("cfeFornecedores");if(!h)return;h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Fornecedores</h3><p>Favorecidos e dados de pagamento.</p></div>${access().canEdit?'<button class="primary-btn" onclick="IntegroControleFinanceiroUI.openSupplier()">Novo fornecedor</button>':""}</div>${state.suppliers.length?`<div class="unified-table-wrap"><table class="unified-table"><tbody>${state.suppliers.map(s=>`<tr onclick="IntegroControleFinanceiroUI.openSupplier('${esc(s.id)}')"><td><strong>${esc(s.nome)}</strong></td><td>${esc(s.documento||"-")}</td><td>${esc(s.telefone||"-")}</td><td>${esc(s.chavePix||"-")}</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhum fornecedor.</strong></div>'}</div>`;}
-  function catalogCard(title,list,type){return`<div class="unified-panel"><div class="unified-panel-head"><div><h3>${esc(title)}</h3><p>${list.length} registro(s)</p></div>${access().canConfigure?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openCatalog('${type}')">Adicionar</button>`:""}</div>${list.length?`<div class="unified-table-wrap"><table class="unified-table"><tbody>${list.map(x=>`<tr><td><strong>${esc(x.nome)}</strong></td><td>${type==="categoria"?`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(x.cor||"#64748b")}"></span> ${esc(x.paiNome||x.descricao||"")}`:esc(x.descricao||x.documento||x.banco||"")}</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhum cadastro.</strong></div>'}</div>`;}
+  const referenceCard=(name,details,actions="",status="")=>`<article class="unified-record-card cfe-reference"><div class="cfe-reference-data"><h4>${esc(name)}</h4>${details.filter(Boolean).map(line=>`<p>${esc(line)}</p>`).join("")}${status?`<span class="unified-badge ${status==="Ativo"?"ok":""}">${esc(status)}</span>`:""}</div>${actions}</article>`;
+  const referenceEdit=(type,id)=>`<button type="button" class="ghost-btn" data-cfe-reference-edit="${esc(type)}" data-reference-id="${esc(id)}">Editar</button>`;
+  function bindReferences(host){
+    host.querySelectorAll?.("[data-cfe-reference-edit]").forEach(button=>button.onclick=()=>{
+      const type=button.dataset.cfeReferenceEdit,id=button.dataset.referenceId;
+      if(type==="fornecedor")openSupplier(id);
+      else if(type==="orcamento")openBudget(id);
+      else openCatalog(type,id);
+    });
+  }
+  function renderSuppliers(){
+    const h=document.getElementById("cfeFornecedores");if(!h)return;
+    h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Fornecedores</h3><p>Favorecidos e dados de pagamento.</p></div>${access().canEdit?'<button class="primary-btn" onclick="IntegroControleFinanceiroUI.openSupplier()">Novo fornecedor</button>':""}</div>
+      ${state.suppliers.length?`<div class="unified-card-list">${state.suppliers.map(s=>referenceCard(s.nome,[s.documento?"Documento: "+s.documento:"",s.telefone?"Telefone: "+s.telefone:"",s.email?"E-mail: "+s.email:"",s.chavePix?"PIX: "+s.chavePix:""],access().canEdit?referenceEdit("fornecedor",s.id):"")).join("")}</div>`:'<div class="unified-empty"><strong>Nenhum fornecedor.</strong></div>'}</div>`;
+    bindReferences(h);
+  }
+  const catalogTypes={empresa:{list:"companies",label:"Empresa"},categoria:{list:"categories",label:"Categoria"},centro:{list:"costCenters",label:"Centro de custo"},banco:{list:"bankAccounts",label:"Conta/Banco"}};
+  function catalogCard(title,list,type){
+    return `<div class="unified-panel"><div class="unified-panel-head"><div><h3>${esc(title)}</h3><p>${list.length} registro(s)</p></div>${access().canConfigure?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openCatalog('${type}')">Adicionar</button>`:""}</div>
+      ${list.length?`<div class="unified-card-list">${list.map(x=>referenceCard(x.nome,[x.descricao,type==="categoria"&&x.paiNome?"Categoria pai: "+x.paiNome:"",
+        type==="empresa"?x.nomeFantasia||x.documento:"",type==="banco"?x.banco:""],access().canConfigure?referenceEdit(type,x.id):"",x.ativo===false?"Inativo":"Ativo")).join("")}</div>`:'<div class="unified-empty"><strong>Nenhum cadastro.</strong></div>'}</div>`;
+  }
   function recurrenceProgress(row){
     const next=String(row.proximaGeracao||row.dataInicio||"");
     const generated=Number(row.ocorrenciasGeradas||0),limit=Number(row.limiteOcorrencias||0);
@@ -132,9 +152,19 @@
       draft.busy=false;if(current())renderCatalogs();
     }
   }
-  function renderCatalogs(){const h=document.getElementById("cfeCadastros");if(!h)return;h.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px">${catalogCard("Empresas",state.companies,"empresa")}${catalogCard("Categorias",state.categories,"categoria")}${catalogCard("Centros de custo",state.costCenters,"centro")}${catalogCard("Contas e bancos",state.bankAccounts,"banco")}</div>${renderRecurrencePanel()}${renderBudgetPanel()}`;h.querySelectorAll?.("[data-cfe-generate]").forEach(btn=>btn.onclick=()=>generateRecurrence(btn.dataset.cfeGenerate));}
+  function renderCatalogs(){const h=document.getElementById("cfeCadastros");if(!h)return;h.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px">${catalogCard("Empresas",state.companies,"empresa")}${catalogCard("Categorias",state.categories,"categoria")}${catalogCard("Centros de custo",state.costCenters,"centro")}${catalogCard("Contas e bancos",state.bankAccounts,"banco")}</div>${renderRecurrencePanel()}${renderBudgetPanel()}`;h.querySelectorAll?.("[data-cfe-generate]").forEach(btn=>btn.onclick=()=>generateRecurrence(btn.dataset.cfeGenerate));bindReferences(h);}
   function budgetUsage(b){const rows=state.accounts.filter(a=>(a.tipoMovimento||"PAGAR")!=="RECEBER"&&statusOf(a)!=="CANCELADA"&&(!b.categoriaId||a.categoriaId===b.categoriaId)&&(!b.centroCustoId||a.centroCustoId===b.centroCustoId)&&(!b.periodoInicio||a.vencimento>=b.periodoInicio)&&(!b.periodoFim||a.vencimento<=b.periodoFim));const usado=rows.reduce((n,a)=>n+Number(a.valorCentavos||0),0),limite=Math.max(0,Number(b.limiteCentavos||0)),pct=limite?Math.round(usado/limite*100):0;return{usado,limite,pct};}
-  function renderBudgetPanel(){if(!config().financeiro?.orcamento?.ativo)return"";const a1=Number(config().financeiro.orcamento.alertaPercentual1||80),a2=Number(config().financeiro.orcamento.alertaPercentual2||100);return`<div class="unified-panel" style="margin-top:16px"><div class="unified-panel-head"><div><h3>Orçamentos</h3><p>Alertas em ${a1}% e ${a2}%, sem bloqueio.</p></div>${access().canConfigure?'<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openBudget()">Novo orçamento</button>':""}</div>${state.budgets.length?`<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Escopo</th><th>Período</th><th>Usado</th><th>Limite</th><th>Consumo</th></tr></thead><tbody>${state.budgets.map(b=>{const u=budgetUsage(b),cls=u.pct>=a2?"erro":u.pct>=a1?"aviso":"ok";return`<tr><td>${esc(b.categoriaNome||b.centroCustoNome||"Geral")}</td><td>${dateLabel(b.periodoInicio)} – ${dateLabel(b.periodoFim)}</td><td>${money(u.usado)}</td><td><strong>${money(u.limite)}</strong></td><td><span class="unified-badge ${cls}">${u.pct}%</span></td></tr>`;}).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhum orçamento.</strong></div>'}</div>`;}
+  function renderBudgetPanel(){
+    const conf=config().financeiro?.orcamento;
+    if(!conf?.ativo)return"";
+    const a1=Number(conf.alertaPercentual1||80),a2=Number(conf.alertaPercentual2||100);
+    return `<div class="unified-panel" style="margin-top:16px"><div class="unified-panel-head"><div><h3>Orçamentos</h3><p>Alertas em ${a1}% e ${a2}%, sem bloqueio.</p></div>${access().canConfigure?'<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openBudget()">Novo orçamento</button>':""}</div>
+      ${state.budgets.length?`<div class="unified-card-list">${state.budgets.map(b=>{
+        const u=budgetUsage(b),w1=Number(b.alertaPercentual1||a1),w2=Number(b.alertaPercentual2||a2);
+        const cls=b.ativo===false?"":u.pct>=w2?"erro":u.pct>=w1?"aviso":"ok";
+        return `<article class="unified-record-card cfe-reference"><div class="cfe-reference-data"><h4>${esc([b.categoriaNome,b.centroCustoNome].filter(Boolean).join(" · ")||"Geral")}</h4><p>${dateLabel(b.periodoInicio)} – ${dateLabel(b.periodoFim)}</p><p>Usado: ${money(u.usado)} · Limite: ${money(u.limite)}</p><span class="unified-badge ${cls}">${b.ativo===false?"Inativo":u.pct+"% consumido"}</span></div>${access().canConfigure?referenceEdit("orcamento",b.id):""}</article>`;
+      }).join("")}</div>`:'<div class="unified-empty"><strong>Nenhum orçamento.</strong></div>'}</div>`;
+  }
   function renderReminders(){const h=document.getElementById("cfeLembretes");if(!h)return;const rows=state.reminders.filter(r=>r.status!=="CANCELADO");h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Lembretes</h3><p>Alertas de vencimento conforme configuração da empresa.</p></div></div>${rows.length?`<div class="unified-table-wrap"><table class="unified-table"><tbody>${rows.map(r=>`<tr onclick="IntegroControleFinanceiroUI.openDetail('${esc(r.contaId)}')"><td>${dateLabel(r.dataLembrete)}</td><td>${esc(r.descricao||"-")}</td><td>${money(r.valorCentavos)}</td><td>${r.diasAntes} dia(s) antes</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhum lembrete.</strong></div>'}</div>`;}
 
   function reportData(rows = filteredAccounts(), period = state.filters) {
@@ -342,12 +372,104 @@
 
   function openAttachment(id){U().openDrawer("Anexar documento","Boleto, nota fiscal, recibo ou comprovante — arquivos de até 10 MB.",`<label>Arquivo <small>até 10 MB</small><input id="cfeArqFile" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"></label><div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.uploadAttachment('${esc(id)}')">Enviar</button></div>`);}
   async function uploadAttachment(id){try{await S().anexarArquivo(id,document.getElementById("cfeArqFile")?.files?.[0],{tipo:"DOCUMENTO"});U().closeDrawer();await load(state.forceAccess);notify("Documento anexado.");}catch(e){notify(e.message,"err");}}
-  function openSupplier(id=""){if(!access().canEdit)return;const s=state.suppliers.find(x=>x.id===id)||{};U().openDrawer(id?"Editar fornecedor":"Novo fornecedor","",`<div class="unified-filterbar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label style="grid-column:1/-1">Nome<input id="cfeForNome" value="${esc(s.nome||"")}"></label><label>CPF/CNPJ<input id="cfeForDocumento" value="${esc(s.documento||"")}"></label><label>Telefone<input id="cfeForTelefone" value="${esc(s.telefone||"")}"></label><label>E-mail<input id="cfeForEmail" value="${esc(s.email||"")}"></label><label>PIX<input id="cfeForPix" value="${esc(s.chavePix||"")}"></label><label>Banco<input id="cfeForBanco" value="${esc(s.banco||"")}"></label></div><div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.saveSupplier('${esc(id)}')">Salvar</button></div>`);}
-  async function saveSupplier(id=""){try{await S().salvarFornecedor({nome:document.getElementById("cfeForNome")?.value,documento:document.getElementById("cfeForDocumento")?.value,telefone:document.getElementById("cfeForTelefone")?.value,email:document.getElementById("cfeForEmail")?.value,chavePix:document.getElementById("cfeForPix")?.value,banco:document.getElementById("cfeForBanco")?.value},id);U().closeDrawer();await load(state.forceAccess);notify("Fornecedor salvo.");}catch(e){notify(e.message,"err");}}
-  function openCatalog(type){if(!access().canConfigure)return;let extra="";if(type==="categoria")extra=`<label>Categoria pai<select id="cfeCatPai"><option value="">Sem categoria pai</option>${optionList(state.categories)}</select></label><label>Cor<input id="cfeCatCor" type="color" value="#64748b"></label>`;if(type==="empresa")extra='<label>CPF/CNPJ<input id="cfeCatDocumento"></label><label>Nome fantasia<input id="cfeCatFantasia"></label>';if(type==="banco")extra='<label>Banco<input id="cfeCatBanco"></label><label>Agência<input id="cfeCatAgencia"></label><label>Conta<input id="cfeCatConta"></label><label>PIX<input id="cfeCatPix"></label>';U().openDrawer("Novo cadastro","",`<div class="unified-filterbar" style="display:grid;gap:12px"><label>Nome<input id="cfeCatNome"></label><label>Descrição<input id="cfeCatDescricao"></label>${extra}</div><div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.saveCatalog('${type}')">Salvar</button></div>`);}
-  async function saveCatalog(type){try{const base={nome:document.getElementById("cfeCatNome")?.value,descricao:document.getElementById("cfeCatDescricao")?.value};if(type==="categoria"){const parent=selected(state.categories,document.getElementById("cfeCatPai")?.value);await S().salvarCategoria({...base,paiId:parent?.id,paiNome:parent?.nome,cor:document.getElementById("cfeCatCor")?.value});}else if(type==="centro")await S().salvarCentroCusto(base);else if(type==="empresa")await S().salvarEmpresa({...base,documento:document.getElementById("cfeCatDocumento")?.value,nomeFantasia:document.getElementById("cfeCatFantasia")?.value});else if(type==="banco")await S().salvarContaBancaria({...base,banco:document.getElementById("cfeCatBanco")?.value,agencia:document.getElementById("cfeCatAgencia")?.value,conta:document.getElementById("cfeCatConta")?.value,chavePix:document.getElementById("cfeCatPix")?.value});U().closeDrawer();await load(state.forceAccess);notify("Cadastro salvo.");}catch(e){notify(e.message,"err");}}
-  function openBudget(){U().openDrawer("Novo orçamento","Limite informativo — nunca bloqueia o lançamento.",`<div class="unified-filterbar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label>Categoria<select id="cfeBudCategoria"><option value="">Geral</option>${optionList(state.categories)}</select></label><label>Centro de custo<select id="cfeBudCentro"><option value="">Geral</option>${optionList(state.costCenters)}</select></label><label>Início<input id="cfeBudInicio" type="date"></label><label>Fim<input id="cfeBudFim" type="date"></label><label>Limite<input id="cfeBudLimite" inputmode="decimal"></label></div><div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.saveBudget()">Salvar</button></div>`);}
-  async function saveBudget(){try{const c=selected(state.categories,document.getElementById("cfeBudCategoria")?.value),cc=selected(state.costCenters,document.getElementById("cfeBudCentro")?.value);await S().salvarOrcamento({categoriaId:c?.id,categoriaNome:c?.nome,centroCustoId:cc?.id,centroCustoNome:cc?.nome,periodoInicio:document.getElementById("cfeBudInicio")?.value,periodoFim:document.getElementById("cfeBudFim")?.value,limite:document.getElementById("cfeBudLimite")?.value,alertaPercentual1:config().financeiro?.orcamento?.alertaPercentual1||80,alertaPercentual2:config().financeiro?.orcamento?.alertaPercentual2||100});U().closeDrawer();await load(state.forceAccess);}catch(e){notify(e.message,"err");}}
+  const referenceDrafts=new WeakMap();
+  const fieldValue=id=>document.getElementById(id)?.value||"";
+  const belongs=(row,id)=>!id||(row&&row.clientePlataformaId===currentUser().clientePlataformaId);
+  const referenceInput=(label,id,value="",type="text")=>`<label>${esc(label)}<input id="${id}" type="${type}" value="${esc(value||"")}"></label>`;
+  const referenceActive=row=>`<label><input id="cfeRefAtivo" type="checkbox"${row.ativo!==false?" checked":""}> Cadastro ativo</label>`;
+  async function saveReferenceForm(fieldId,type,id,input,method,allowed){
+    const field=document.getElementById(fieldId),button=document.getElementById("cfeRefSalvar");
+    if(!field||!allowed())return;
+    const context=loadContext();if(!context)return;
+    const signature=JSON.stringify([context,type,id,input]);
+    let draft=referenceDrafts.get(field);
+    if(draft?.busy||draft?.finished)return;
+    if(draft&&draft.signature!==signature){notify("Há um cadastro em confirmação. Restaure os dados enviados antes de tentar novamente.","err");return;}
+    if(!draft){draft={signature,key:accountCreationKey()};referenceDrafts.set(field,draft);}
+    draft.busy=true;if(button)button.disabled=true;
+    try{
+      const result=await method(input,id,{id:draft.key,operacaoId:draft.key});
+      if(!result?.id)throw Error("O servidor não confirmou o cadastro.");
+      draft.finished=true;
+      if(loadContext()!==context||!allowed())return;
+      if(document.getElementById(fieldId)===field)U().closeDrawer();
+      const updated=await load(true);
+      if(loadContext()===context)notify(updated?"Cadastro salvo.":"Cadastro confirmado; atualize a lista para consultar os dados.","info");
+    }catch(error){if(loadContext()===context)notify(error.message||"Não foi possível confirmar o cadastro.","err");}
+    finally{draft.busy=false;if(button)button.disabled=draft.finished===true;}
+  }
+  function openSupplier(id=""){
+    if(!access().canEdit)return;const row=state.suppliers.find(x=>x.id===id);
+    if(!belongs(row,id))return;
+    const r=row||{};
+    U().openDrawer(id?"Editar fornecedor":"Novo fornecedor","",`<div class="unified-filterbar cfe-reference-form" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      ${referenceInput("Nome *","cfeForNome",r.nome)}${referenceInput("CPF/CNPJ","cfeForDocumento",r.documento)}
+      ${referenceInput("Telefone","cfeForTelefone",r.telefone,"tel")}${referenceInput("WhatsApp","cfeForWhatsApp",r.whatsapp,"tel")}
+      ${referenceInput("E-mail","cfeForEmail",r.email,"email")}${referenceInput("PIX","cfeForPix",r.chavePix)}
+      ${referenceInput("Banco","cfeForBanco",r.banco)}${referenceInput("Agência","cfeForAgencia",r.agencia)}
+      ${referenceInput("Conta","cfeForConta",r.conta)}
+      <label>Categoria padrão<select id="cfeForCategoria"><option value="">Sem categoria</option>${optionList(state.categories.filter(c=>c.ativo!==false||c.id===r.categoriaPadraoId).map(c=>({...c,ativo:true})),r.categoriaPadraoId)}</select></label>
+      <label style="grid-column:1/-1">Observações<textarea id="cfeForObs">${esc(r.observacoes||"")}</textarea></label></div>
+      <div class="drawer-actions"><button id="cfeRefSalvar" class="primary-btn" onclick="IntegroControleFinanceiroUI.saveSupplier('${esc(id)}')">Salvar</button></div>`);
+  }
+  async function saveSupplier(id=""){
+    const row=state.suppliers.find(x=>x.id===id);if(!belongs(row,id))return;
+    const category=selected(state.categories,fieldValue("cfeForCategoria"));
+    const input={nome:fieldValue("cfeForNome"),documento:fieldValue("cfeForDocumento"),telefone:fieldValue("cfeForTelefone"),whatsapp:fieldValue("cfeForWhatsApp"),
+      email:fieldValue("cfeForEmail"),chavePix:fieldValue("cfeForPix"),banco:fieldValue("cfeForBanco"),agencia:fieldValue("cfeForAgencia"),conta:fieldValue("cfeForConta"),
+      categoriaPadraoId:category?.id||"",categoriaPadraoNome:category?.nome||"",observacoes:fieldValue("cfeForObs")};
+    if(!input.nome.trim()){notify("Nome do fornecedor é obrigatório.","err");return;}
+    return saveReferenceForm("cfeForNome","fornecedor",id,input,S().salvarFornecedor,()=>access().canEdit);
+  }
+  function openCatalog(type,id=""){
+    if(!access().canConfigure||!catalogTypes[type])return;
+    const spec=catalogTypes[type],row=state[spec.list].find(x=>x.id===id);
+    if(!belongs(row,id))return;
+    const r=row||{};let extra="";
+    if(type==="categoria"){
+      const parents=state.categories.filter(c=>c.id!==id&&(c.ativo!==false||c.id===r.paiId)).map(c=>({...c,ativo:true}));
+      const color=/^#[0-9a-f]{6}$/i.test(r.cor||"")?r.cor:"#64748b";
+      extra=`<label>Categoria pai<select id="cfeCatPai"><option value="">Sem categoria pai</option>${optionList(parents,r.paiId)}</select></label>${referenceInput("Cor","cfeCatCor",color,"color")}`;
+    }
+    if(type==="empresa")extra=referenceInput("CPF/CNPJ","cfeCatDocumento",r.documento)+referenceInput("Nome fantasia","cfeCatFantasia",r.nomeFantasia);
+    if(type==="banco")extra=referenceInput("Banco","cfeCatBanco",r.banco)+referenceInput("Agência","cfeCatAgencia",r.agencia)+referenceInput("Conta","cfeCatConta",r.conta)+
+      referenceInput("Tipo de conta","cfeCatTipoConta",r.tipoConta)+referenceInput("PIX","cfeCatPix",r.chavePix)+
+      `<label>Empresa<select id="cfeCatEmpresa"><option value="">Empresa principal</option>${optionList(state.companies.filter(c=>c.ativo!==false||c.id===r.empresaId).map(c=>({...c,ativo:true})),r.empresaId)}</select></label>`;
+    U().openDrawer((id?"Editar ":"Novo ")+spec.label,"",`<div class="unified-filterbar cfe-reference-form" style="display:grid;gap:12px">${referenceInput("Nome *","cfeCatNome",r.nome)}${referenceInput("Descrição","cfeCatDescricao",r.descricao)}${extra}${referenceActive(r)}</div>
+      <div class="drawer-actions"><button id="cfeRefSalvar" class="primary-btn" onclick="IntegroControleFinanceiroUI.saveCatalog('${type}','${esc(id)}')">Salvar</button></div>`);
+  }
+  async function saveCatalog(type,id=""){
+    const spec=catalogTypes[type];if(!spec||!belongs(state[spec.list].find(x=>x.id===id),id))return;
+    const base={nome:fieldValue("cfeCatNome"),descricao:fieldValue("cfeCatDescricao"),ativo:document.getElementById("cfeRefAtivo")?.checked!==false};
+    if(!base.nome.trim()){notify("Nome é obrigatório.","err");return;}
+    let method,input=base;
+    if(type==="categoria"){const parent=selected(state.categories,fieldValue("cfeCatPai"));method=S().salvarCategoria;input={...base,paiId:parent?.id||"",paiNome:parent?.nome||"",cor:fieldValue("cfeCatCor")};}
+    else if(type==="centro")method=S().salvarCentroCusto;
+    else if(type==="empresa"){method=S().salvarEmpresa;input={...base,documento:fieldValue("cfeCatDocumento"),nomeFantasia:fieldValue("cfeCatFantasia")};}
+    else if(type==="banco"){method=S().salvarContaBancaria;input={...base,banco:fieldValue("cfeCatBanco"),agencia:fieldValue("cfeCatAgencia"),conta:fieldValue("cfeCatConta"),tipoConta:fieldValue("cfeCatTipoConta"),chavePix:fieldValue("cfeCatPix"),empresaId:fieldValue("cfeCatEmpresa")};}
+    return saveReferenceForm("cfeCatNome",type,id,input,method,()=>access().canConfigure);
+  }
+  function openBudget(id=""){
+    if(!access().canConfigure||!config().financeiro?.orcamento?.ativo)return;
+    const row=state.budgets.find(x=>x.id===id);if(!belongs(row,id))return;
+    const r=row||{};
+    U().openDrawer(id?"Editar orçamento":"Novo orçamento","Limite informativo — nunca bloqueia o lançamento.",`<div class="unified-filterbar cfe-reference-form" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      <label>Categoria<select id="cfeBudCategoria"><option value="">Geral</option>${optionList(state.categories.filter(c=>c.ativo!==false||c.id===r.categoriaId).map(c=>({...c,ativo:true})),r.categoriaId)}</select></label>
+      <label>Centro de custo<select id="cfeBudCentro"><option value="">Geral</option>${optionList(state.costCenters.filter(c=>c.ativo!==false||c.id===r.centroCustoId).map(c=>({...c,ativo:true})),r.centroCustoId)}</select></label>
+      ${referenceInput("Início","cfeBudInicio",r.periodoInicio,"date")}${referenceInput("Fim","cfeBudFim",r.periodoFim,"date")}
+      ${referenceInput("Limite *","cfeBudLimite",r.limiteCentavos?String((r.limiteCentavos/100).toFixed(2)).replace(".",","):"")}${referenceActive(r)}</div>
+      <div class="drawer-actions"><button id="cfeRefSalvar" class="primary-btn" onclick="IntegroControleFinanceiroUI.saveBudget('${esc(id)}')">Salvar</button></div>`);
+  }
+  async function saveBudget(id=""){
+    const row=state.budgets.find(x=>x.id===id);if(!belongs(row,id))return;
+    const c=selected(state.categories,fieldValue("cfeBudCategoria")),cc=selected(state.costCenters,fieldValue("cfeBudCentro")),conf=config().financeiro?.orcamento;
+    const start=fieldValue("cfeBudInicio"),end=fieldValue("cfeBudFim"),raw=fieldValue("cfeBudLimite"),amount=Number(raw.includes(",")?raw.replace(/\./g,"").replace(",","."):raw);
+    if(!start||!end||end<start||!Number.isFinite(amount)||amount<=0){notify("Confira o período e o limite positivo do orçamento.","err");return;}
+    const input={categoriaId:c?.id||"",categoriaNome:c?.nome||"",centroCustoId:cc?.id||"",centroCustoNome:cc?.nome||"",periodoInicio:start,periodoFim:end,
+      limite:raw,ativo:document.getElementById("cfeRefAtivo")?.checked!==false,alertaPercentual1:row?.alertaPercentual1||conf?.alertaPercentual1||80,
+      alertaPercentual2:row?.alertaPercentual2||conf?.alertaPercentual2||100};
+    return saveReferenceForm("cfeBudLimite","orcamento",id,input,S().salvarOrcamento,()=>access().canConfigure&&config().financeiro?.orcamento?.ativo===true);
+  }
   function configureReminders(id){U().openDrawer("Lembretes","",`<div>${[7,3,1,0].map(v=>`<label style="display:block"><input type="checkbox" data-cfe-reminder="${v}" checked> ${v===0?"No dia":`${v} dia(s) antes`}</label>`).join("")}</div><div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.saveReminders('${esc(id)}')">Salvar</button></div>`);}
   async function saveReminders(id){try{await S().salvarLembretes(id,[...document.querySelectorAll("[data-cfe-reminder]:checked")].map(x=>Number(x.dataset.cfeReminder)));U().closeDrawer();await load(state.forceAccess);}catch(e){notify(e.message,"err");}}
   function openRecurrence(id){const a=state.accounts.find(x=>x.id===id);if(a)openAccount(id);}

@@ -321,3 +321,35 @@ test("M13 parcelamento e recorrência: centavos exatos, grupo indivisível e dat
   assert.equal((await getDoc(doc(db,"financeiro_recorrencias",month.id))).data().ocorrenciasGeradas,5);
   assert.equal((await svc.gerarOcorrenciasRecorrencia(month.id,{ate:"2026-07-31",max:3,operacaoId:"op-mensal-limite"})).length,0);
 });
+
+test("M13 cadastros: campos completos e auditoria atômica, edição e retry sem apagar vínculos",async()=>{
+  const svc=browserFinance(profiles.master);
+  const category=await svc.salvarCategoria({nome:"Tributos QA",descricao:"Fiscal",cor:"#aabbcc"},"",{id:"cad-cat",operacaoId:"cat-create"});
+  assert.equal(category.cor,"#aabbcc");
+  const child=await svc.salvarCategoria({nome:"Taxa QA",paiId:category.id,cor:"#ff0000"},"",{id:"cad-child",operacaoId:"child-create"});
+  assert.equal(child.paiNome,"Tributos QA");
+  await assert.rejects(svc.salvarCategoria({nome:"Tributos",paiId:child.id},category.id,{operacaoId:"cycle"}),/circular/);
+  const edit=await svc.salvarCategoria({descricao:"Atualizado",cor:"#123456"},child.id,{operacaoId:"child-edit"});
+  assert.equal(edit.nome,"Taxa QA");assert.equal(edit.paiId,category.id);assert.equal(edit.cor,"#123456");
+  const repeated=await svc.salvarCategoria({descricao:"Atualizado",cor:"#123456"},child.id,{operacaoId:"child-edit"});
+  assert.equal(repeated.id,child.id);
+  const supplier=await svc.salvarFornecedor({nome:"Fornecedor QA",whatsapp:"11111111",agencia:"001",conta:"1234",observacoes:"Preservar"},"",{id:"cad-for",operacaoId:"for-create"});
+  const supplierEdit=await svc.salvarFornecedor({nome:"Fornecedor Novo"},supplier.id,{operacaoId:"for-edit"});
+  assert.equal(supplierEdit.whatsapp,"11111111");assert.equal(supplierEdit.conta,"1234");assert.equal(supplierEdit.observacoes,"Preservar");
+  const empresa=await svc.salvarEmpresa({nome:"Filial QA",nomeFantasia:"Fantasia QA",documento:"QA"},"",{id:"cad-emp",operacaoId:"emp"});
+  const bank=await svc.salvarContaBancaria({nome:"Banco QA",agencia:"001",conta:"12",tipoConta:"Corrente",empresaId:empresa.id},"",{id:"cad-bank",operacaoId:"bank"});
+  const bankEdit=await svc.salvarContaBancaria({nome:"Banco novo"},bank.id,{operacaoId:"bank-edit"});
+  assert.equal(bankEdit.empresaId,empresa.id);assert.equal(bankEdit.tipoConta,"Corrente");
+  const center=await svc.salvarCentroCusto({nome:"Centro QA"},"",{id:"cad-centro",operacaoId:"centro"});
+  const budget=await svc.salvarOrcamento({categoriaId:category.id,centroCustoId:center.id,periodoInicio:"2026-01-01",periodoFim:"2026-12-31",limiteCentavos:100000},"",{id:"cad-bud",operacaoId:"bud"});
+  await assert.rejects(svc.salvarOrcamento({periodoInicio:"2026-12-31",periodoFim:"2026-01-01",limiteCentavos:100},budget.id,{operacaoId:"invalid"}),/período válido/);
+  const budEdit=await svc.salvarOrcamento({periodoInicio:"2026-01-01",periodoFim:"2026-12-31",limiteCentavos:200000},budget.id,{operacaoId:"bud-edit"});
+  assert.equal(budEdit.categoriaId,category.id);assert.equal(budEdit.centroCustoId,center.id);assert.equal(budEdit.limiteCentavos,200000);
+  const db=ctx(profiles.master).firestore();
+  const log=await getDoc(doc(db,"financeiro_auditoria","cad_CATEGORIA_"+child.id+"_child-edit"));
+  assert.equal(log.data().depois.cor,"#123456");assert.equal(log.data().antes.cor,"#ff0000");
+  await assert.rejects(browserFinance(profiles.financeB).salvarFornecedor({nome:"Indevido"},supplier.id,{operacaoId:"foreign"}));
+  await assert.rejects(browserFinance(profiles.financeB).salvarContaBancaria({nome:"Vínculo indevido",empresaId:empresa.id},"",{id:"cad-foreign-bank",operacaoId:"foreign-bank"}));
+  await assert.rejects(browserFinance(profiles.financeB).salvarCategoria({nome:"Vínculo indevido",paiId:category.id},"",{id:"cad-foreign-cat",operacaoId:"foreign-cat"}));
+  await assert.rejects(browserFinance(profiles.viewer).salvarFornecedor({nome:"Indevido"},"",{id:"blocked-v",operacaoId:"blocked"}));
+});
