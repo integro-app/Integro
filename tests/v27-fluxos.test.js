@@ -173,7 +173,7 @@ test("revogação encerra apenas a sessão observada e só com confirmação do 
   let listener;
   const encerramentos = [];
   const ctx = vm.createContext({
-    currentUser:()=>({uid:"vendedor-local"}), sessionId:()=>id, stopProfileWatch:null,
+    currentUser:()=>({uid:"vendedor-local"}), sessionId:()=>id, stopProfileWatch:null, text:value=>String(value||"").trim(), modoRevisaoValidado:false, caixaIdValidado:"",
     expireNow:async options=>encerramentos.push(options.localOnly), console,
     global:{firebase:{firestore:()=>({collection(nome){
       assert.equal(nome,"usuarios");

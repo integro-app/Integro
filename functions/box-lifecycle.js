@@ -181,6 +181,7 @@ function criarCicloCaixa({ db, functions }) {
       const controlRef = db.collection("controle_caixas").doc(who.tenant + "_" + sellerSnap.data().authUid);
       await transaction.get(controlRef);
       const seller = sellerSnap.data(); scope(who,seller);
+      if (seller.revisaoCaixaId && who.role==="VENDEDOR") fail("failed-precondition","Vendedor em revisão. Acesso somente para consulta.");
       if (!sellerProfileEligible(seller) || !await sellerAuthEligible(seller.authUid))
         fail("failed-precondition","Vendedor sem acesso ativo. Confira o cadastro e a conta de acesso antes de abrir caixa.");
       const linked = await transaction.get(db.collection("usuarios").where("clientePlataformaId","==",who.tenant).where("authUid","==",seller.authUid).limit(3));
@@ -518,8 +519,55 @@ function criarCicloCaixa({ db, functions }) {
       return {modo:payload.modo,caixaId:boxId,fechamentoId:closeRef.id,statusFechamento:status,diferencaCentavos:difference,quantidadeBaixasGerenciais:pending.length,snapshot:payload};
     });
   }
+  // Revisão é um bloqueio explícito separado da situação contábil: não reabre
+  // nem sobrescreve jornadas fechadas e não registra pagamento fictício.
+  async function revisar(data,context) {
+    const input=data?.entrada || data || {},boxId=id(input.caixaId),operation=id(input.operacaoId);
+    const decision=core.normalizarStatus(input.decisao),reason=core.texto(input.justificativa || input.motivo);
+    const iniciar=decision==="INICIAR_REVISAO";
+    if(!iniciar&&decision!=="ENCERRAR_REVISAO") fail("invalid-argument","Decisão de revisão inválida.");
+    if(!reason) fail("invalid-argument","Informe o motivo da revisão.");
+    return db.runTransaction(async tx=>{
+      const who=await actor(context,tx); exigirPermissao(who,"reabrir"); exigirPermissao(who,"revisar");
+      if(!["MASTER_LOCAL","GERENTE","SUPERVISOR"].includes(who.role)) fail("permission-denied","Apenas gestor autorizado pode gerir revisão.");
+      const boxRef=db.collection("caixas").doc(boxId), boxSnap=await tx.get(boxRef);
+      if(!boxSnap.exists) fail("not-found","Caixa não encontrado.");
+      const box=boxSnap.data();
+      if(box.clientePlataformaId!==who.tenant) fail("permission-denied","Caixa de outra empresa.");
+      if(box.excluido===true||!["ABERTO","REABERTO","FECHADO","FECHADA","DIVERGENTE"].includes(core.normalizarStatus(box.status))) fail("failed-precondition","Caixa indisponível para revisão.");
+      const seller=await sellerSnapshot(tx,id(box.vendedorId));
+      if(!seller.exists||seller.id!==seller.data().authUid||roleOf(seller.data())!=="VENDEDOR") fail("failed-precondition","Regularize a identidade canônica do vendedor antes da revisão.");
+      scope(who,seller.data());
+      const equipes=[...(who.user.equipeIds||[]),...(who.user.equipesIds||[]),who.user.equipeId].filter(Boolean).map(String);
+      if(who.role==="GERENTE"&&equipes.length&&!equipes.includes(String(seller.data().equipeId)))fail("permission-denied","Vendedor fora das equipes autorizadas.");
+      if(box.vendedorAuthUid&&box.vendedorAuthUid!==seller.id) fail("failed-precondition","Vínculo do caixa divergente.");
+      if(box.equipeId&&box.equipeId!==seller.data().equipeId) fail("failed-precondition","Caixa vinculado a outra equipe; regularize o vínculo.");
+      const controlRef=db.collection("controle_caixas").doc(who.tenant+"_"+seller.id);
+      await tx.get(controlRef);
+      const hash=require("node:crypto").createHash("sha256").update(who.tenant+":"+boxId+":"+operation).digest("hex");
+      const auditRef=db.collection("historico_estados_caixa").doc("revisao_"+hash);
+      const previous=await tx.get(auditRef);
+      if(previous.exists){
+        const old=previous.data();
+        if(old.decisao!==decision||old.autorId!==who.uid||old.motivo!==reason) fail("already-exists","Identificador de revisão reutilizado.");
+        return {modo:"IDEMPOTENTE",caixaId:boxId,revisaoAtiva:box.revisaoAtiva===true,auditoriaId:auditRef.id};
+      }
+      const lock=seller.data().revisaoCaixaId||"";
+      if(iniciar&&(lock||box.revisaoAtiva===true)) fail("failed-precondition","Já existe revisão ativa para este vendedor.");
+      if(!iniciar&&(lock!==boxId||box.revisaoAtiva!==true)) fail("failed-precondition","Revisão ativa não corresponde ao caixa informado.");
+      const stamp=FieldValue.serverTimestamp();
+      const payload={clientePlataformaId:who.tenant,caixaId:boxId,vendedorAuthUid:seller.id,vendedorId:box.vendedorId,equipeId:box.equipeId||seller.data().equipeId||"",dataOperacional:boxDay(box),decisao:decision,motivo:reason,autorId:who.uid,autorNome:who.user.nome||who.user.email||"",statusAnterior:iniciar?box.status:"REVISAO",statusNovo:iniciar?"REVISAO":box.status,criadoEm:stamp};
+      tx.update(seller.ref,{revisaoCaixaId:iniciar?boxId:"",atualizadoEm:stamp});
+      tx.update(boxRef,{revisaoAtiva:iniciar,ultimaRevisaoId:auditRef.id,atualizadoEm:stamp});
+      tx.set(controlRef,{atualizadoEm:stamp},{merge:true});
+      tx.set(auditRef,payload);
+      tx.set(db.collection("logs").doc(auditRef.id),{...payload,tipoAcao:iniciar?"CAIXA_REVISAO_INICIADA":"CAIXA_REVISAO_ENCERRADA",usuarioAuthUid:who.uid});
+      return {modo:"REVISAO",caixaId:boxId,revisaoAtiva:iniciar,auditoriaId:auditRef.id};
+    });
+  }
   async function tratar(data,context) {
     const input=data?.entrada || data || {}, boxId=id(input.caixaId), operation=id(input.operacaoId), decision=core.normalizarStatus(input.decisao), reason=core.texto(input.justificativa || input.motivo);
+    if(["INICIAR_REVISAO","ENCERRAR_REVISAO"].includes(decision)) return revisar(data,context);
     if(!reason) fail("invalid-argument","Justificativa obrigatória para tratar divergência.");
     if(decision==="REABRIR_CAIXA") return reabrir({entrada:{...input,motivo:reason}},context);
     const regular=decision==="REGISTRAR_REGULARIZACAO";

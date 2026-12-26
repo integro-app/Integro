@@ -1033,12 +1033,12 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   assert.match(semCarteira,/<small>Carteira inicial<\/small>\s*<strong class="cx-metric-state">Não registrado<\/strong>/);
   assert.match(cards,/aria-label="Aberto"/);
   const selecaoEquipe=cards.indexOf('data-caixas-equipe="team-1"');
-  const iconeEquipe=cards.indexOf('class="cx-team-avatar material-symbols-rounded"');
-  const tituloEquipe=cards.indexOf('class="cx-team-open-title"');
+  const tituloEquipe=cards.indexOf('class="cx-team-name-link"');
   const statusEquipe=cards.indexOf('class="cx-team-day-status is-open"');
   const resumoEquipe=cards.indexOf('class="cx-team-head-meta"');
-  assert.ok(selecaoEquipe>=0&&iconeEquipe>selecaoEquipe&&tituloEquipe>iconeEquipe&&statusEquipe>tituloEquipe&&resumoEquipe>statusEquipe,
-    "Status deve aparecer à direita do nome, antes dos metadados");
+  assert.ok(selecaoEquipe>=0&&tituloEquipe>selecaoEquipe&&statusEquipe>tituloEquipe&&resumoEquipe>statusEquipe,
+    "Nome ao lado da seleção; status antes da data e metadados");
+  assert.ok(statusEquipe<cards.indexOf('class="cx-team-head-meta-item cx-team-date"'));
   assert.match(cards,/data-cx-card-menu/);
   assert.match(cards,/data-cx-open="team-1"/);
   assert.match(cards,/data-caixas-equipe="team-1"/);
@@ -1362,7 +1362,7 @@ test("Resumo de equipe utiliza cabeçalho único e não mantém rodapé financei
   const begin=source.indexOf('  function renderCardsCaixa(');
   const end=source.indexOf('  function render() {',begin);
   const render=source.slice(begin,end);
-  assert.match(render,/class="cx-team-head-main"/);
+  assert.doesNotMatch(render,/class="cx-team-head-main"/);
   assert.match(render,/class="cx-team-head-meta"/);
   assert.match(render,/class="cx-team-head-meta-item cx-team-sync"/);
   assert.ok(render.indexOf('class="cx-team-head-meta"')<render.indexOf('class="cx-approved-metrics"'));
@@ -1376,24 +1376,18 @@ test("Resumo de equipe utiliza cabeçalho único e não mantém rodapé financei
 });
 
 
-test("Selo de status aparece imediatamente após o nome da equipe no desktop e mobile",()=>{
-  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+test("Nome da equipe não fica dentro de grupo; status precede a data",()=>{
   const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
-  const begin=source.indexOf("  function renderCardsCaixa(");
-  const end=source.indexOf("  function render() {",begin);
-  const render=source.slice(begin,end);
+  const render=source.slice(source.indexOf("  function renderCardsCaixa("),source.indexOf("  function render() {"));
   const checkbox=render.indexOf('class="cx-team-select"');
-  const avatar=render.indexOf('class="cx-team-avatar ');
-  const titleRow=render.indexOf('class="cx-team-title-row"');
-  const title=render.indexOf('class="cx-team-open-title"');
+  const title=render.indexOf('class="cx-team-name-link"');
+  const row=render.indexOf('class="cx-team-status-date"');
   const badge=render.indexOf('class="cx-team-day-status ');
+  const date=render.indexOf('class="cx-team-head-meta-item cx-team-date"');
   const metadata=render.indexOf('class="cx-team-head-meta"');
-  assert.ok(checkbox>=0&&checkbox<avatar&&avatar<titleRow&&titleRow<title&&title<badge&&badge<metadata);
-  assert.match(css,/status imediatamente à direita do nome da equipe/);
-  assert.match(css,/grid-template-columns:28px 32px minmax\(0,1fr\) 29px/);
-  assert.match(css,/\.cx-team-title-row>\.cx-team-day-status/);
-  assert.match(html,/css\/caixas-layout-aprovado\.css\?v=20261127-caixas-status-nome-v5/);
-  assert.match(html,/js\/modules\/caixas-supervisao\.js\?v=20261127-caixas-status-nome-v5/);
+  assert.ok(checkbox>=0&&checkbox<title&&title<row&&row<badge&&badge<date&&date<metadata);
+  assert.match(render,/<button class="cx-team-name-link" type="button" data-cx-open=/);
+  assert.doesNotMatch(render,/class="cx-team-(?:title-row|head-main|open-title)"/);
 });
 
 test("Caixas mobile mantém busca, filtros e ações alinhados e ordenação dentro dos filtros",()=>{
@@ -1567,16 +1561,20 @@ test("UI de Caixas: nova abertura fica desabilitada e Reabrir exige motivo e aud
  assert.match(backend,/tipoAcao:"CAIXA_REABERTO"[^\n]*motivo:reason/);
 });
 
-test("Cabeçalho caixa: seleção ao lado do nome sem card, status na linha da data",()=>{
+test("Cabeçalho caixa: nome livre, status à esquerda e faixa lateral estável",()=>{
   const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
-  const novo=css.slice(css.indexOf("/* Cabeçalho dos cards: seleção + nome"));
-  assert.match(novo,/\.cx-team-day-top\{\s*display:grid!important;grid-template-columns:28px minmax\(0,1fr\) minmax\(0,88px\) 38px!important/);
+  const novo=css.slice(css.indexOf("/* Cabeçalho limpo:"));
+  assert.match(novo,/\.cx-team-day-top\{\s*display:grid!important;grid-template-columns:28px minmax\(0,1fr\) 38px!important/);
   assert.match(novo,/\.cx-team-day-top>\.cx-team-select\{\s*grid-column:1!important;grid-row:1!important/);
-  assert.match(novo,/\.cx-team-title-row>\.cx-team-open\{\s*grid-column:2\/4!important;grid-row:1!important[\s\S]*?justify-content:flex-start!important[\s\S]*?background:transparent!important[\s\S]*?border:0!important/);
-  assert.match(novo,/\.cx-team-head-meta-item\.cx-team-date\{\s*grid-column:1\/3!important;grid-row:2!important/);
-  assert.match(novo,/\.cx-team-title-row>:is\(\.cx-team-day-status,\.cx-team-status-note\)\{\s*grid-column:3!important;grid-row:2!important/);
-  assert.match(novo,/\.cx-team-day-top>\.cx-team-card-menu\{\s*grid-column:4!important;grid-row:1!important/);
-  assert.match(novo,/\.cx-team-day-top>\.cx-team-detail-action\{\s*grid-column:4!important;grid-row:2!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-name-link\{\s*all:unset!important[\s\S]*?grid-column:2!important;grid-row:1!important[\s\S]*?background:transparent!important;[\s\S]*?border:0!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-status-date\{\s*grid-column:1\/3!important;grid-row:2!important;display:flex!important/);
+  assert.match(novo,/\.cx-team-status-date>\.cx-team-date\{/);
+  for(const [status,color] of [["open","2a9e70"],["closed","d94850"],["warning","ff8a00"]]){
+    assert.ok(novo.includes(".cx-approved-team.is-"+status+"{border-left-color:#"+color+"!important}"));
+  }
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-card-menu\{\s*grid-column:3!important;grid-row:1!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-detail-action\{\s*grid-column:3!important;grid-row:2!important/);
   assert.match(novo,/@media\(max-width:360px\)/);
-  assert.match(html,/caixas-layout-aprovado\.css[^"]*&cabecalho-card=20261226/);
+  assert.match(html,/caixas-layout-aprovado\.css[^"]*&nome-livre=2/);
+  assert.match(html,/caixas-supervisao\.js[^"]*&nome-livre=2/);
 });

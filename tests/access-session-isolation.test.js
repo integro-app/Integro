@@ -259,7 +259,7 @@ test("bloqueio e mudança de permissões confirmados no servidor encerram a tela
   let listener;
   const expired = [];
   const ctx = vm.createContext({
-    currentUser: () => ({ uid: "u" }), sessionId: () => "s", stopProfileWatch: null, console,
+    currentUser: () => ({ uid: "u" }), sessionId: () => "s", stopProfileWatch: null, console, text: value=>String(value||"").trim(), modoRevisaoValidado:false, caixaIdValidado:"",
     expireNow: async options => expired.push(options.localOnly),
     global: { firebase: { firestore: () => ({ collection: () => ({ doc: () => ({ onSnapshot: (_, handler) => { listener = handler; return () => {}; } }) }) }) } }
   });
@@ -275,4 +275,37 @@ test("bloqueio e mudança de permissões confirmados no servidor encerram a tela
   ctx.watchProfileSession();
   listener(snap({ authUid: "u", acessoLiberado: false }));
   assert.deepEqual(expired, [true, true]);
+});
+
+test("Perfil em revisão mantém consulta protegida e bloqueia todos os callables mutáveis",async()=>{
+  const a=server();a.user.revisaoCaixaId="caixa-antigo";
+  let chamadas=0;
+  const write=a.guard.protect(async()=>{chamadas++;return "gravado"});
+  const read=a.guard.protect(async()=>{chamadas++;return "consulta"},{leituraEmRevisao:true});
+  await assert.rejects(write({},a.ctx),e=>e.details?.code==="CAIXA_EM_REVISAO");
+  assert.equal(chamadas,0);
+  assert.equal(await read({},a.ctx),"consulta");
+  a.user.revisaoCaixaId="";
+  assert.equal(await write({},a.ctx),"gravado");
+});
+
+test("Modo revisão na interface bloqueia cliques mutáveis, preserva menu, detalhes e consulta",()=>{
+  const eventos={},windowEvents={};let revisao=true,reload=0;
+  const window={IntegroV27Session:{emRevisao:()=>revisao},location:{reload:()=>reload++},addEventListener:(k,fn)=>windowEvents[k]=fn};
+  const document={addEventListener:(k,fn)=>eventos[k]=fn};
+  vm.runInNewContext(source("js/services/caixa-revisao-ui.js"),{window,document,MutationObserver:function(){}});
+  const acao=(label,onclick="",data=false)=>{
+    let bloqueio=false;
+    const el={textContent:label,getAttribute:k=>k==="onclick"?onclick:null,matches:selector=>data&&selector.includes("data-integro-menu-trigger"),closest:selector=>selector.includes("nav")?null:el};
+    eventos.click({target:el,preventDefault:()=>bloqueio=true,stopImmediatePropagation:()=>{}});
+    return bloqueio;
+  };
+  for(const label of ["Criar cliente","Editar cliente","Excluir venda","Cancelar venda","Pagar","Dar baixa","Fechar caixa","Enviar"])
+    assert.equal(acao(label),true,label);
+  assert.equal(acao("Abrir menu","toggleSidebar(true)",true),false);
+  assert.equal(acao("Ver cliente","abrirDetalheCliente('id')"),false);
+  assert.equal(acao("Buscar"),false);
+  assert.equal(acao("Sair"),false);
+  revisao=false;assert.equal(acao("Criar cliente"),false);
+  windowEvents["integro-caixa-revisao"]();assert.equal(reload,1);
 });

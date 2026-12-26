@@ -237,7 +237,7 @@ exports.transferirResponsabilidadeV27 = functions.region("southamerica-east1").h
     return protegerSessao(operacoesClientesV27.executar)(operacao, contexto);
   }
   if (dados?.__integroRota === "CARTEIRA_TRANSFERIDA_V27") {
-    return protegerSessao(consultarCobrancasTransferidas)(dados, contexto);
+    return protegerSessao(consultarCobrancasTransferidas,{leituraEmRevisao:true})(dados, contexto);
   }
   return protegerSessao(transferenciasV27.transferir)(dados, contexto);
 });
@@ -421,7 +421,7 @@ const { criarCicloCaixa } = require("./box-lifecycle");
 const cicloCaixa = criarCicloCaixa({ db: dbSessaoProtegida, functions });
 exports.abrirCaixaOperacional = functions.region("southamerica-east1").https.onCall(protegerSessao(cicloCaixa.abrir));
 exports.tratarDivergenciaCaixaOperacional = functions.region("southamerica-east1").https.onCall(protegerSessao(cicloCaixa.tratar));
-exports.conferirCaixaOperacional = functions.region("southamerica-east1").https.onCall(protegerSessao(cicloCaixa.conferir));
+exports.conferirCaixaOperacional = functions.region("southamerica-east1").https.onCall(protegerSessao(cicloCaixa.conferir,{leituraEmRevisao:true}));
 exports.fecharCaixaOperacional = functions.region("southamerica-east1").https.onCall(protegerSessao(cicloCaixa.fechar));
 exports.reabrirCaixaOperacional = functions.region("southamerica-east1").https.onCall(protegerSessao(cicloCaixa.reabrir));
 exports.consultarDatasCaixaEquipe = functions.region("southamerica-east1").https.onCall(protegerSessao(cicloCaixa.datasEquipe));

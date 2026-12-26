@@ -1,0 +1,3 @@
+body.integro-caixa-em-revisao #avisoCaixaRevisao{display:block}
+#avisoCaixaRevisao{display:none;margin:8px 12px;padding:10px 12px;color:#874700;background:#fff3dc;border-left:4px solid #ff8a00;border-radius:8px;font-size:13px;font-weight:700}
+body.integro-caixa-em-revisao [data-revisao-bloqueado="true"]{opacity:.46!important;cursor:not-allowed!important}

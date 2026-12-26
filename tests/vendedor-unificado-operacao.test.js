@@ -139,7 +139,7 @@ test("caixa aberto do vendedor reconhece aliases legados e é recarregado antes 
   assert.match(perfis, /Promise\.allSettled\(consultas\)/);
   assert.match(perfis, /window\.caixaAtual = aberto/);
   assert.match(unificado, /registro\?\.abertoPorUid/);
-  assert.match(unificado, /async function garantirCaixaAberto\(\)/);
+  assert.match(unificado, /async function garantirCaixaAberto\(\{somenteConsulta=false\}=\{\}\)/);
   assert.match(unificado, /carregarCaixasVendedor\?\.\(\)/);
   assert.match(unificado, /async function abrirListaNovaVenda\(\)/);
   assert.match(unificado, /const caixa = await garantirCaixaAberto\(\)/);
@@ -647,7 +647,7 @@ test("Fechar caixa abre imediatamente como terceira aba antes da resposta do ser
   assert.match(css, /Todas herdam o mesmo estado ativo via \.tab-operacao-clean\.active/);
   assert.doesNotMatch(css, /\.vendedor-fechar-caixa-topo\.active\s*\{/, "não deve existir estado de seleção forçado");
   const closeout = fs.readFileSync(path.join(root, "js/services/vendedor-fechamento-caixa.js"), "utf8");
-  assert.match(closeout, /const bloqueado = fechamentoEmAndamento;/);
+  assert.match(closeout, /const bloqueado = fechamentoEmAndamento \|\| global\.IntegroV27Session\?\.emRevisao\?\.\(\)===true;/);
   assert.doesNotMatch(closeout, /const bloqueado = fechamentoEmAndamento \|\| preparandoFechamento;/);
 
   assert.match(css, /#abaFechamentoCaixa \.integro-fechamento-body/);

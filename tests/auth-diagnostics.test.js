@@ -287,7 +287,7 @@ function validarCaixaSessaoEmMemoria(documentos = [], opcoes = {}) {
           }
         };
       }
-      return query();
+      return {...query(),doc(id){return {async get(){const row=documentos.find(d=>d.id===id);return {exists:!!row,data:()=>row?.data};}};}};
     }
   };
   const contexto = {
@@ -441,4 +441,15 @@ test("primeiro acesso restrito pode ler identidade sem obter acesso operacional"
     ...temporario,trocaSenhaObrigatoria:false
   });
   assert.equal(semMarcador.ok,false);
+});
+
+test("login em revisão autoriza exclusivamente a consulta do caixa histórico confirmado",async()=>{
+  const data={clientePlataformaId:"tenant-a",vendedorAuthUid:"auth-vendedor",status:"FECHADO",ativo:false,revisaoAtiva:true};
+  const {validar,usuario}=validarCaixaSessaoEmMemoria([{id:"cx-revisao",data}]);
+  const resultado=await validar({...usuario,revisaoCaixaId:"cx-revisao"},"auth-vendedor");
+  assert.equal(resultado.caixaId,"cx-revisao");assert.equal(resultado.modoRevisao,true);
+  await assert.rejects(validar({...usuario,revisaoCaixaId:"inexistente"},"auth-vendedor"),{code:"failed-precondition"});
+  await assert.rejects(validar(usuario,"auth-vendedor"),e=>e.details.code==="CAIXA_FECHADO");
+  const outro=validarCaixaSessaoEmMemoria([{id:"cx-revisao",data:{...data,vendedorAuthUid:"outro"}}]);
+  await assert.rejects(outro.validar({...outro.usuario,revisaoCaixaId:"cx-revisao"},"auth-vendedor"),{code:"failed-precondition"});
 });

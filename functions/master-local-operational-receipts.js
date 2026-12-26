@@ -36,24 +36,31 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
     if(!ds(uid))fail("unauthenticated","Sessão não autenticada.");
     const {acao,clienteId,vendaId,modo,parcelaId="",saldoEsperadoCentavos,caixaEsperadoId,operacaoId}=input;
     if(!["CONSULTAR","RECEBER"].includes(acao)||!ds(vendaId)||!ds(clienteId))fail("invalid-argument","Cliente ou venda inválidos.");
+    const revisaoOrigemId=input.revisaoCaixaOrigemId||"";
+    if(revisaoOrigemId&&!ds(revisaoOrigemId))fail("invalid-argument","Caixa de origem da revisão inválido.");
     const valorInformado=input.valorCentavos??null;
     const obs=typeof input.observacao==="string"?input.observacao.trim():"";
     if(acao==="RECEBER"&&(!/^[0-9a-f-]{36}$/i.test(operacaoId||"")||!ds(caixaEsperadoId)||!cents(saldoEsperadoCentavos,1)||
        !["PARCELA","VALOR","TOTAL"].includes(modo)|| (modo==="PARCELA"?!ds(parcelaId):parcelaId!=="")||
        (modo==="VALOR"?!cents(valorInformado,1):valorInformado!==null)||obs.length>500||
-       Object.hasOwn(input,"caixaId")||Object.hasOwn(input,"vendedorId")||Object.hasOwn(input,"vendedorAuthUid"))){
+       (revisaoOrigemId&&!obs)||Object.hasOwn(input,"caixaId")||Object.hasOwn(input,"vendedorId")||Object.hasOwn(input,"vendedorAuthUid"))){
       fail("invalid-argument","Confira a forma e o valor do recebimento.");
     }
     const run=internal?fn=>fn(internal.tx):fn=>db.runTransaction(fn);
     return run(async tx=>{
       const operator=(await tx.get(ref("usuarios",uid))).data();
       const tenant=tenantOf(operator);
-      if(!enabled(operator,uid,"MASTER_LOCAL")||!ds(tenant))fail("permission-denied","Disponível somente para o Master Local.");
+      const role=roleOf(operator);
+      const gestorRevisao=revisaoOrigemId&&["MASTER_LOCAL","GERENTE","SUPERVISOR"].includes(role)&&enabled(operator,uid,role);
+      if((!gestorRevisao&&!enabled(operator,uid,"MASTER_LOCAL"))||!ds(tenant))fail("permission-denied","Disponível para Master Local ou gestor autorizado em revisão.");
+      if(gestorRevisao&&[operator.permissoesCargo,operator.permissoes,operator.permissoesUsuario].filter(Boolean).some(p=>
+        p.caixas===false||p["caixas.revisar"]===false||p["caixas.reabrir"]===false||p.caixas?.ver===false||p.caixas?.revisar===false||p.caixas?.reabrir===false||p.caixas?.podeReabrirCaixa===false||p.financeiro?.podeReabrirCaixa===false))
+        fail("permission-denied","Permissão de revisão revogada.");
       for(const r of await Promise.all(["clientes_integro","clientes_plataforma"].map(col=>tx.get(ref(col,tenant))))){
         if(r.exists&&!empresaLiberada(r.data()))fail("permission-denied","Empresa sem acesso operacional.");
       }
       const receipt=acao==="RECEBER"?ref("logs","recebimento_ml_"+uid+"_"+operacaoId):null;
-      const assinatura=acao==="RECEBER"?JSON.stringify([clienteId,vendaId,modo,parcelaId,valorInformado,saldoEsperadoCentavos,caixaEsperadoId,obs]):"";
+      const assinatura=acao==="RECEBER"?JSON.stringify([clienteId,vendaId,modo,parcelaId,valorInformado,saldoEsperadoCentavos,caixaEsperadoId,obs,...(revisaoOrigemId?[revisaoOrigemId]:[])]):"";
       if(receipt){
         const prev=await tx.get(receipt);
         if(prev.exists){
@@ -88,6 +95,20 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
       if(owner(sale)!==vendedor&&!transferred)fail("failed-precondition","Venda não pertence à carteira atual.");
       const seller=(await tx.get(ref("usuarios",vendedor))).data();
       const dia=diaAtual();
+      let revisao=null;
+      if(revisaoOrigemId){
+        const historico=await tx.get(ref("caixas",revisaoOrigemId)), original=historico.data();
+        const equipe=txt(seller?.equipeId);
+        const originalDay=txt(original?.dataOperacional||original?.dataCaixa).slice(0,10);
+        if(!enabled(seller,vendedor,"VENDEDOR")||tenantOf(seller)!==tenant||seller.revisaoCaixaId!==revisaoOrigemId||
+          !original||tenantOf(original)!==tenant||original.revisaoAtiva!==true||original.excluido===true||
+          owner(original)!==vendedor||txt(original.equipeId)!==equipe||!/^\d{4}-\d{2}-\d{2}$/.test(originalDay)||originalDay>dia)
+          fail("failed-precondition","Caixa de origem não corresponde à revisão ativa do vendedor.");
+        const equipes=[...(operator.equipeIds||[]),...(operator.equipesIds||[]),operator.equipeId].filter(Boolean).map(txt);
+        if(role==="SUPERVISOR"&&!equipes.includes(equipe)||role==="GERENTE"&&equipes.length&&!equipes.includes(equipe))
+          fail("permission-denied","Vendedor fora das equipes autorizadas.");
+        revisao={caixaOrigemId:revisaoOrigemId,dataOrigem:originalDay,revisaoAuditoriaId:original.ultimaRevisaoId||""};
+      }
       const [boxes,parts]=await Promise.all([
         tx.get(db.collection("caixas").where("clientePlataformaId","==",tenant).where("vendedorAuthUid","==",vendedor).where("dataOperacional","==",dia).limit(12)),
         tx.get(db.collection("parcelas").where("vendaId","==",vendaId).limit(121))
@@ -109,8 +130,9 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
       }).sort((a,b)=>a.numero-b.numero||a.dia.localeCompare(b.dia)||a.id.localeCompare(b.id));
       if(parcelas.reduce((r,p)=>r+p.restante,0)!==balance)fail("failed-precondition","O saldo das parcelas não confere com a venda.");
       const vendedorNome=txt(seller?.nome||seller?.nomeCompleto||client.vendedorNome);
-      if(acao==="CONSULTAR")return {saldoCentavos:balance,caixaId:box?.id||"",vendedorNome,
+      if(acao==="CONSULTAR")return {saldoCentavos:balance,caixaId:box?.id||"",vendedorNome,...(revisao?{revisao}:{}),
         parcelas:parcelas.filter(p=>p.restante>0).map(({id,numero,dia,restante})=>({id,numero,dia,restante}))};
+      if(revisao&&box&&txt(box.data().equipeId)!==txt(seller.equipeId))fail("failed-precondition","Caixa atual fora da equipe do vendedor em revisão.");
       if(!box||box.id!==caixaEsperadoId)fail("failed-precondition","O caixa atual do vendedor não está aberto ou mudou. Atualize a gaveta.");
       if(balance!==saldoEsperadoCentavos)fail("failed-precondition","O saldo mudou. Atualize a gaveta antes de confirmar.");
       const selected=parcelas.find(p=>p.id===parcelaId);
@@ -120,7 +142,7 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
       if(!Number.isSafeInteger(cash.saldoAtualCentavos)||!Number.isSafeInteger(somado)||!cents(paid+amount))fail("failed-precondition","Saldo do caixa ou da venda inconsistente.");
       if(amount===balance){
         const proposta={rota:"QUITACAO_MASTER",acao:"RECEBER",clienteId,vendaId,modo,parcelaId,
-          saldoEsperadoCentavos,caixaEsperadoId,valorCentavos:valorInformado,observacao:obs,operacaoId,diaOperacional:dia};
+          saldoEsperadoCentavos,caixaEsperadoId,valorCentavos:valorInformado,observacao:obs,operacaoId,diaOperacional:dia,...(revisao?{revisaoCaixaOrigemId:revisaoOrigemId}:{})};
         const gate=await approvalWorkflow.guard(tx,{tenantId:tenant,actorUid:uid,responsavelUid:vendedor,
           equipeId:txt(cash.equipeId||sale.equipeId||seller.equipeId),caixaId:box.id,operacaoId,tipo:"QUITACAO",valorCentavos:amount,payload:proposta},internal);
         if(gate.pendente)return gate;
@@ -167,11 +189,11 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
         tx.set(pay,{...common,operacaoId:pid,idempotencyKey:pid,vendaId,parcelaId:p.id,clienteId,vendedorUid:vendedor,vendedorNome,
           valorPago:core.reais(total),valorRecebido:core.reais(total),valorAnteriorCentavos:old,deltaCentavos:add,data:dia,
           status:"CONFIRMADO",syncStatus:"SINCRONIZADO",cancelado:false,canceladoEm:null,motivoCancelamento:"",
-          criadoEm:prior?.criadoEm||now,ultimaBaixaPorAuthUid:uid},{merge:true});
+          criadoEm:prior?.criadoEm||now,ultimaBaixaPorAuthUid:uid,...(revisao?{ultimaRevisaoAuditadaId:receipt.id}:{})},{merge:true});
         tx.set(entry,{...common,lancamentoId:lid,tipoLancamento:"PAGAMENTO",natureza:"CREDITO",origem:"PAGAMENTO",origemId:pid,
           operacaoId:pid,statusLancamento:"CONFIRMADO",cancelado:false,estornado:false,criadoEm:journal?.criadoEm||now,criadoPorId:journal?.criadoPorId||uid,
           criadoPorNome:journal?.criadoPorNome||txt(operator.nome),atualizadoPorAuthUid:uid,canceladoEm:null,motivoCancelamento:"",
-          metadados:{vendaId,parcelaId:p.id,origemTela:origem}},{merge:true});
+          metadados:{vendaId,parcelaId:p.id,origemTela:origem,...(revisao?{ultimaRevisaoAuditadaId:receipt.id}:{})}},{merge:true});
       }
       if(history?.exists){
         const h=history.data();
@@ -191,7 +213,7 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
       tx.update(saleRef,{...common,totalPagoCentavos:paid+amount,totalPago:core.reais(paid+amount),status:next?"ATIVA":"QUITADO",
         statusVenda:next?"ATIVA":"QUITADO",parcelasPagas,parcelasPendentes:parcelas.length-parcelasPagas});
       const resultado={ok:true,caixaId,saldoCentavos:next,valorRecebidoCentavos:amount,saldoCaixaCentavos:somado,repetido:false};
-      tx.create(receipt,{tipoAcao:"PAGAMENTO_MASTER_LOCAL_REGISTRADO",clientePlataformaId:tenant,usuarioAuthUid:uid,
+      tx.create(receipt,{tipoAcao:revisao?"PAGAMENTO_REVISAO_REGISTRADO":"PAGAMENTO_MASTER_LOCAL_REGISTRADO",clientePlataformaId:tenant,usuarioAuthUid:uid,...(revisao?{revisao}:{}),
         usuarioNome:txt(operator.nome||operator.nomeCompleto),origem,vendaId,clienteId,vendedorAuthUid:vendedor,caixaId,modo,
         operacaoId,valorCentavos:amount,observacao:obs,assinatura,resultado,criadoEm:now,
         parcelas:allocation.map(a=>({parcelaId:a.p.id,pagamentoId:a.pid,valorCentavos:a.add}))});
