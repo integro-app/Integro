@@ -52,10 +52,14 @@ function conferenciaLedgerTenant({tenantId,vendas=[],pagamentos=[],ledger=[]}) {
   const idsPagamentos = new Set(pagamentos.map(p=>txt(p.id)));
 
   function esperado(origem, tipo, cents, codigo) {
-    const id = tipo === "VENDA" ? core.lancamentoVendaId(origem) :
-      core.lancamentoPagamentoId(origem);
-    const entry = lancamentos.get(id);
-    if (!entry) { pendencias.add(codigo+"_AUSENTE"); return; }
+    const ids = tipo === "VENDA" ? [core.lancamentoVendaId(origem)] :
+      core.chavesLancamentoPagamento(origem);
+    const matches = ids.map(id=>lancamentos.get(id)).filter(row=>row&&txt(row.origemId)===origem);
+    if(matches.length>1){pendencias.add(codigo+"_DUPLICADO");return;}
+    const entry=matches[0];
+    if (!entry) {
+      pendencias.add(codigo+(lancamentos.has(ids[0])?"_DIVERGENTE":"_AUSENTE")); return;
+    }
     if (upper(entry.tipoLancamento) !== tipo ||
         upper(entry.natureza) !== (tipo === "VENDA" ? "DEBITO" : "CREDITO") ||
         upper(entry.statusLancamento) !== "CONFIRMADO" ||
@@ -95,11 +99,9 @@ function conferenciaLedgerTenant({tenantId,vendas=[],pagamentos=[],ledger=[]}) {
         "LEDGER_PAGAMENTO");
       if (!idsVendas.has(txt(pay.vendaId)))
         pendencias.add("LEDGER_PAGAMENTO_SEM_VENDA");
-    } else if (!ativa(pay,"statusPagamento") &&
-               lancamentos.has(core.lancamentoPagamentoId(id))) {
-      const entry=lancamentos.get(core.lancamentoPagamentoId(id));
-      if (upper(entry.statusLancamento)==="CONFIRMADO" &&
-          entry.cancelado!==true && entry.estornado!==true)
+    } else if (!ativa(pay,"statusPagamento")) {
+      const entries=core.chavesLancamentoPagamento(id).map(key=>lancamentos.get(key)).filter(row=>row&&txt(row.origemId)===id);
+      if(entries.some(entry=>upper(entry.statusLancamento)==="CONFIRMADO"&&entry.cancelado!==true&&entry.estornado!==true))
         pendencias.add("LEDGER_CANCELAMENTO_DIVERGENTE");
     }
   }
@@ -116,8 +118,8 @@ function conferenciaLedgerTenant({tenantId,vendas=[],pagamentos=[],ledger=[]}) {
     if (tipo==="VENDA" && !idsVendas.has(origem))
       pendencias.add("LEDGER_VENDA_ORFAO");
     // Cada registro canônico deve ter sua chave previsível, não um clone.
-    if (origem && id !== (tipo==="VENDA" ?
-        core.lancamentoVendaId(origem) : core.lancamentoPagamentoId(origem)))
+    if (origem && !(tipo==="VENDA" ? [core.lancamentoVendaId(origem)] :
+        core.chavesLancamentoPagamento(origem)).includes(id))
       pendencias.add("LEDGER_CHAVE_DIVERGENTE");
   }
 

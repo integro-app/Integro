@@ -112,8 +112,22 @@ function lancamentoVendaId(vendaId) {
   return `lf_venda_${idSeguro(vendaId)}`;
 }
 
-function lancamentoPagamentoId(pagamentoId) {
+function lancamentoPagamentoIdLegado(pagamentoId) {
   return `lf_pagamento_${idSeguro(pagamentoId)}`;
+}
+
+function lancamentoPagamentoId(pagamentoId) {
+  const origem = texto(pagamentoId);
+  const chave = `lf_pagamento_${origem}`;
+  // A parcela está no final do ID. Cortar ou normalizar o identificador
+  // pode fazer parcelas distintas gravarem no mesmo documento contábil.
+  if (!origem || origem.includes("/") || Buffer.byteLength(chave,"utf8") > 1500)
+    throw new Error("Identificador de lançamento de pagamento inválido.");
+  return chave;
+}
+
+function chavesLancamentoPagamento(pagamentoId) {
+  return [...new Set([lancamentoPagamentoId(pagamentoId),lancamentoPagamentoIdLegado(pagamentoId)])];
 }
 
 function calcularPagamento({
@@ -172,6 +186,8 @@ module.exports = {
   pagamentoIdDeterministico,
   lancamentoVendaId,
   lancamentoPagamentoId,
+  lancamentoPagamentoIdLegado,
+  chavesLancamentoPagamento,
   calcularPagamento,
   statusAtivoAnterior,
   statusParcela

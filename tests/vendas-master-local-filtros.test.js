@@ -187,3 +187,26 @@ test("gerência confere caixa e confirma devolução antes de pedir estorno; pag
  assert.equal(calls[1].principalDevolvidoCentavos,9000);
  assert.equal(closed,1);assert.equal(refreshed,1);
 });
+
+test("Master Local confere e recompõe extrato somente após autorização explícita, sem lançar recebimento",async()=>{
+ const begin=script.indexOf("  function montarRecomposicaoLedger("),end=script.indexOf("  let detalheVendaToken=",begin);
+ const calls=[];
+ const controls={};
+ for(const key of ["conferir","status","confirmacao","aplicar"])controls[key]={disabled:false,textContent:"",checked:false,addEventListener(_,fn){this.click=fn}};
+ const alvo={innerHTML:"",hidden:true,querySelector:sel=>controls[sel.match(/data-ledger-(.*?)\]/)?.[1]]};
+ const dialog={isConnected:true,querySelector:()=>alvo};
+ const scope={key:"u:empresa",perfil:"master_local"};
+ const window={firebase:{app:()=>({functions:()=>({httpsCallable:()=>async entrada=>{
+   calls.push(entrada);return {data:{ok:true,vendaId:"v1",caixaId:"cx",dataOperacional:"2026-12-25",saldoCaixaCentavos:33000,
+    recebidoCentavos:33000,valorAusenteCentavos:25200,quantidade:9,conferenciaId:"f".repeat(64)}};
+ }})})}};
+ const montar=vm.runInNewContext(script.slice(begin,end)+";montarRecomposicaoLedger",{window,esc:v=>String(v),dinheiro:v=>"R$ "+v,valorVenda:()=>280,scopeVendas:()=>scope,detalheVendaToken:1});
+ montar(dialog,{_id:"v1"},{...scope,perfil:"supervisor"},1);assert.equal(alvo.innerHTML,"");
+ montar(dialog,{_id:"v1"},scope,1);
+ await controls.conferir.click();assert.equal(calls[0].acao,"CONFERIR_LEDGER");assert.match(alvo.innerHTML,/R\$ 252/);
+ await controls.aplicar.click();assert.equal(calls.length,1);
+ controls.confirmacao.checked=true;await controls.aplicar.click();
+ assert.equal(calls[1].acao,"RECONSTRUIR_LEDGER");assert.equal(calls[1].valorEsperadoCentavos,25200);
+ assert.equal(calls[1].caixaId,"cx");assert.equal(calls[1].confirmarRecomposicao,true);
+ assert.match(alvo.innerHTML,/Nenhum saldo foi movimentado/);
+});
