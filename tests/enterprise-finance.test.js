@@ -219,13 +219,41 @@ test("bootstrap v27.2 carrega o financeiro empresarial e seus guardas sem bridge
   assert.doesNotMatch(bootstrap, /enterprise-finance-operation-approval-guard\.js/);
 });
 
-test("indices compostos cobrem todas as consultas ordenadas do controle empresarial", () => {
-  const names = new Set(indexes.indexes.map(item => item.collectionGroup));
-  for (const name of [
-    "financeiro_contas", "financeiro_pagamentos", "financeiro_fornecedores", "financeiro_categorias",
-    "financeiro_centros_custo", "financeiro_empresas", "financeiro_contas_bancarias",
-    "financeiro_recorrencias", "financeiro_lembretes", "financeiro_auditoria"
-  ]) assert.ok(names.has(name), `índice ausente: ${name}`);
+test("indices compostos cobrem as consultas reais da abertura do controle empresarial, incluindo orçamento e aprovações", async () => {
+  const vm=require("node:vm");
+  const queries=[];
+  const window={State:{getTenantId:()=>"empresa-teste",getUsuario:()=>({authUid:"uid-teste"})},
+    firebase:{auth:()=>({currentUser:{uid:"uid-teste"}})},
+    db:{collection(name){
+      const q={name,equalities:[],order:null};
+      const chain={where(field,op,value){
+        assert.equal(op,"==");
+        q.equalities.push({fieldPath:field,order:"ASCENDING"});
+        assert.equal(value,field==="clientePlataformaId"?"empresa-teste":"uid-teste");
+        return chain;
+      },orderBy(field,direction){
+        q.order={fieldPath:field,order:direction==="desc"?"DESCENDING":"ASCENDING"};
+        return chain;
+      },limit(){return chain;},async get(){
+        queries.push(q);return {docs:[],metadata:{fromCache:false,hasPendingWrites:false}};
+      }};
+      return chain;
+    }}};
+  vm.runInNewContext(service,{window,console});
+  const S=window.IntegroControleFinanceiro;
+  await Promise.all([S.listarContas(),S.listarPagamentos(),S.listarFornecedores(),S.listarCategorias(),
+    S.listarCentrosCusto(),S.listarEmpresas(),S.listarContasBancarias(),S.listarRecorrencias(),
+    S.listarLembretes(),S.listarAuditoria(),S.listarSolicitacoes({todas:true}),
+    S.listarSolicitacoes({todas:false}),S.listarOrcamentos(),S.listarResponsaveis()]);
+  assert.equal(queries.length,15);
+  for(const q of queries){
+    assert.equal(q.equalities[0].fieldPath,"clientePlataformaId");
+    if(!q.order){assert.equal(q.name,"usuarios");continue;}
+    const fields=[...q.equalities,q.order];
+    assert.ok(indexes.indexes.some(i=>i.collectionGroup===q.name&&i.queryScope==="COLLECTION"&&
+      i.fields.length===fields.length&&fields.every((f,k)=>i.fields[k].fieldPath===f.fieldPath&&i.fields[k].order===f.order)),
+      `Índice ausente para consulta efetiva: ${q.name} ${JSON.stringify(fields)}`);
+  }
 });
 
 
