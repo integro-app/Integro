@@ -123,7 +123,7 @@ test("reabertura premium é transacional e confirma REABERTO no documento remoto
   assert.match(source,/registrarReaberturaCaixaTransacional/);
   assert.match(source,/statusNovo/);
   assert.match(source,/get\(\{source:'server'\}\)/);
-  assert.match(source,/upper\(fresh\.status\)!=='REABERTO'/);
+  assert.match(source,/result\.reaberturaId&&upper\(fresh\.status\)==='REABERTO'/);
   assert.doesNotMatch(source,/global\.solicitarReaberturaCaixa\?\.\(/);
 });
 
@@ -226,10 +226,10 @@ test("supervisão não usa caixa inexistente no servidor para inflar indicador",
 });
 
 
-test("botão Abrir caixas não é travado pelo status agregado de equipe parcialmente aberta",()=>{
+test("Ações da equipe respeitam o dia real e os vendedores pendentes",()=>{
   const vm=require("node:vm");
   const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
-  const start=source.indexOf("  function disponibilidadeAcoesEquipes(");
+  const start=source.indexOf("  function elegibilidadeAberturaEquipe(");
   const end=source.indexOf("  function render() {",start);
   assert.ok(start>=0&&end>start);
   let perfilContexto="master_local";
@@ -238,19 +238,22 @@ test("botão Abrir caixas não é travado pelo status agregado de equipe parcial
     id:box=>box.id,
     unique:boxes=>[...new Map(boxes.map(box=>[box.id,box])).values()],
     openBox:box=>["ABERTO","REABERTO"].includes(String(box.status||"").toUpperCase())&&box.ativo!==false,
-    podeGerir:acao=>acao==="fechar"&&perfilContexto==="master_local"
+    podeGerir:acao=>perfilContexto!=="financeiro"&&(acao==="abrir"||acao==="reabrir"||acao==="fechar"&&perfilContexto==="master_local"),
+    upper:v=>String(v??"").toUpperCase(),boxDay:b=>b.dataOperacional||"",
+    caixaFechado:b=>b.status==="FECHADO",identities:b=>new Set([b.vendedorId,b.vendedorAuthUid].filter(Boolean)),
+    diaSaoPaulo:{format:()=>"2026-12-25"}
   };
   const helpers=vm.runInNewContext(source.slice(start,end)+
     ";({disponibilidadeAcoesEquipes,totalFalhasFechamento})",ctx);
-  const aberto={id:"cx-1",status:"ABERTO",ativo:true};
-  const outroAberto={id:"cx-2",status:"ABERTO",ativo:true};
-  const caixaAntigo={id:"cx-antigo",status:"ABERTO",ativo:true};
-  const fechado={id:"cx-3",status:"FECHADO",ativo:false};
-  const entry=(id,ativa,boxes,history=boxes)=>({row:{id,ativa},models:boxes.map(box=>({box})),history});
+  const dia="2026-12-25", anterior="2026-12-24";
+  const aberto={id:"cx-1",status:"ABERTO",ativo:true,vendedorId:"v1",dataOperacional:dia};
+  const outroAberto={id:"cx-2",status:"ABERTO",ativo:true,vendedorId:"v2",dataOperacional:dia};
+  const fechado={id:"cx-3",status:"FECHADO",ativo:false,vendedorId:"v4",dataOperacional:dia};
+  const entry=(id,ativa,boxes,vendedores,history=boxes)=>({row:{id,ativa,vendedores:vendedores.map(id=>({id}))},models:boxes.map(box=>({box})),history});
   const entries=[
-    entry("equipe-mista",true,[aberto,outroAberto,fechado],[aberto,outroAberto,fechado,caixaAntigo]),
-    entry("equipe-fechada",true,[fechado]),
-    entry("equipe-inativa",false,[{id:"cx-inativo",status:"ABERTO",ativo:true}])
+    entry("equipe-mista",true,[aberto,outroAberto],["v1","v2","v3"]),
+    entry("equipe-fechada",true,[fechado],["v4"]),
+    entry("equipe-inativa",false,[{id:"cx-inativo",status:"ABERTO",ativo:true}],["v5"])
   ];
   const mista=helpers.disponibilidadeAcoesEquipes(entries,new Set(["equipe-mista"]),"master_local");
   assert.equal(mista.podeAbrir,true,"servidor decide quais vendedores podem abrir; a equipe parcialmente aberta não pode bloquear o botão");
@@ -266,7 +269,15 @@ test("botão Abrir caixas não é travado pelo status agregado de equipe parcial
   assert.equal(individual.todasSelecionadas,false);
   assert.deepEqual(Array.from(individual.caixasParaFechar,ctx.id),["cx-2"]);
   const fechada=helpers.disponibilidadeAcoesEquipes(entries,new Set(["equipe-fechada"]),"master_local");
-  assert.equal(fechada.podeAbrir,true);
+  assert.equal(fechada.podeAbrir,false,"jornada fechada hoje não permite nova abertura");
+  assert.equal(fechada.podeReabrir,true);
+  assert.deepEqual(Array.from(fechada.caixasParaReabrir,ctx.id),["cx-3"]);
+  const anteriorFechada=entry("anterior",true,[{...fechado,dataOperacional:anterior}],["v4"]);
+  assert.equal(helpers.disponibilidadeAcoesEquipes([anteriorFechada],new Set(["anterior"]),"master_local").podeAbrir,true,"dia diferente permite abrir hoje");
+  const mesmaDataAberta=entry("completa",true,[aberto,outroAberto],["v1","v2"]);
+  assert.equal(helpers.disponibilidadeAcoesEquipes([mesmaDataAberta],new Set(["completa"]),"master_local").podeAbrir,false,"todos já têm caixa hoje");
+  const antigoAberto=entry("atrasado",true,[{...aberto,dataOperacional:anterior}],["v1"]);
+  assert.equal(helpers.disponibilidadeAcoesEquipes([antigoAberto],new Set(["atrasado"]),"master_local").podeAbrir,false,"fechar dia anterior antes de abrir novo");
   assert.equal(fechada.podeFechar,false);
   const vazio=helpers.disponibilidadeAcoesEquipes(entries,new Set(),"master_local");
   assert.equal(vazio.podeAbrir,false);
@@ -276,6 +287,7 @@ test("botão Abrir caixas não é travado pelo status agregado de equipe parcial
   assert.equal(semPermissao.podeAbrir,false);
   assert.equal(semPermissao.podeFechar,false);
   assert.equal(semPermissao.podeSelecionar,false);
+  perfilContexto="gerente";
   const vetoGerencial=helpers.disponibilidadeAcoesEquipes(entries,new Set(["equipe-mista"]),"gerente");
   assert.equal(vetoGerencial.podeFechar,false,"a permissão em lote deve respeitar o veto também para gestores");
   assert.equal(vetoGerencial.podeAbrir,true,"o veto ao fechamento não muda a abertura");
@@ -302,7 +314,7 @@ test("fechamento na interface respeita negativas nas três matrizes de permissã
       for(const origem of ["permissoesCargo","permissoes","permissoesUsuario"]){
         usuario={permissoes:{caixas:{fechar:true}},[origem]:veto};
         assert.equal(pode("fechar"),false,cargo+" "+origem);
-        assert.equal(pode("abrir"),true);
+        assert.equal(pode("abrir"),veto.caixas!==false&&veto.caixas?.ver!==false);
       }
     }
     usuario={permissoes:{caixas:{ver:true}}};
@@ -355,8 +367,10 @@ test("botões de Caixas são liberados ao final da ação, mesmo após atualiza�
   assert.doesNotThrow(()=>new (require("node:vm").Script)(src),
     "HTML de botões condicionais precisa manter JavaScript sintaticamente válido");
   const detail=src.slice(src.indexOf("  function renderDetail(host)"),src.indexOf("  function confirmClosure("));
-  assert.equal((detail.match(/finally\{ui\.actionBusy=false;if\(button\.isConnected\)button\.disabled=false;render\(\);\}/g)||[]).length,2,
-    "ações individuais de reabrir e fechar também liberam os botões após consulta ao servidor");
+  assert.equal((detail.match(/finally\{ui\.actionBusy=false;if\(button\.isConnected\)button\.disabled=false;render\(\);\}/g)||[]).length,1,
+    "fechamento individual libera o botão");
+  assert.match(src,/reabrirCaixasConfirmados[\s\S]*?finally\{\s*ui\.actionBusy=false;/);
+  assert.match(detail,/await reabrirCaixasConfirmados\(\[box\]\)/);
   assert.match(detail,/data-cx-close \$\{ui\.actionBusy\?'disabled':''\}/);
   assert.match(detail,/data-cx-reopen \$\{ui\.actionBusy\?'disabled':''\}/);
 });
@@ -1164,6 +1178,7 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
     cachedData:()=>({}),cash:x=>String(x),num:x=>Number(x)||0,
     amount:()=>0,stampMillis:()=>0,dateTime:()=>"",
     option:(a,b)=>"<option>"+b+"</option>",podeGerir:()=>true,
+    elegibilidadeAberturaEquipe:()=>({nova:false,reabriveis:[]}),
     actionFeedback:()=>{},render:()=>{},loadOverview:()=>{},selectBox:()=>{},
     estadoClientesJornada:()=>({clientes:[],rotas:new Map([[selected.id,{clients:10,visited:4}]])}),
     painelClientesJornada:()=>"",painelRecuperacaoJornada:()=>"",access:()=>({perfil:"master_local"}),linkIndicadorJornada:()=>"",naoPagamento:v=>v.tipo==="NAO_PAGAMENTO",
@@ -1506,4 +1521,62 @@ test("Jornada exibe pagamentos como Recolhido e saída de caixa com descrição 
   assert.match(source,/\['recolhimentos','Recolhimentos do caixa','rose'\]/);
   assert.match(source,/tipo:recolhimento\?'Recolhimento do caixa'/);
   assert.match(source,/consultarClientesJornada\(items,equipe,data,hoje\)[\s\S]{0,250}\.finally\(\(\)=>\{estado.loading=false;atualizar\(\);\}\)/);
+});
+
+test("Reabertura de equipes: cancelamento não chama servidor, motivo e IDs são enviados, estado auditado conferido",async()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const a=source.indexOf("  async function reabrirCaixasConfirmados("),b=source.indexOf("  function totalFalhasFechamento(",a);
+  const caixas=[{id:"norte",clientePlataformaId:"a",dataOperacional:"2026-12-25",status:"FECHADO"},
+    {id:"sul",clientePlataformaId:"a",dataOperacional:"2026-12-25",status:"FECHADO"}];
+  let reason=null,empresa="a",calls=[],refresh=0,feedback="",confirmed=[];
+  const ui={context:"ctx",detail:"",box:"",actionBusy:false};
+  const context={ui,estrutura:{caixasChecked:true},verifiedBoxes:new Map(caixas.map(c=>[c.id,c])),
+    podeGerir:()=>true,unique:ls=>[...new Map(ls.map(v=>[v.id,v])).values()],tenant:()=>empresa,tenantOf:v=>v.clientePlataformaId,
+    caixaFechado:c=>c.status==="FECHADO",id:c=>c.id,boxDay:c=>c.dataOperacional,openBox:c=>c.status==="REABERTO",
+    upper:v=>String(v??"").toUpperCase(),text:v=>String(v??""),user:()=>({id:"gestor"}),
+    pedirMotivoReaberturaCaixas:async()=>reason,
+    validarContextoOperacao:(c,t)=>{if(c!==ui.context||t!==empresa)throw Error("contexto mudou");},
+    actionFeedback:v=>{feedback=v},render:()=>refresh++,open:async()=>{},incorporarCaixaFechado:c=>confirmed.push(c),
+    global:{IntegroCaixa:{registrarReaberturaCaixaTransacional:async payload=>{
+      calls.push(payload);return {modo:"REABERTURA",statusNovo:"REABERTO",reaberturaId:"audit-"+payload.caixaId};
+    }},db:{collection:()=>({doc:key=>({get:async({source})=>{assert.equal(source,"server");return {exists:true,id:key,data:()=>({...caixas.find(c=>c.id===key),status:"REABERTO",ativo:true})}}})})}}
+  };
+  const reopen=vm.runInNewContext(source.slice(a,b)+";reabrirCaixasConfirmados",context);
+  await reopen(caixas);
+  assert.equal(calls.length,0);assert.match(feedback,/cancelada/);
+  reason="Conferir movimento após fechamento";
+  const result=await reopen(caixas);
+  assert.equal(result.reabertos,2);assert.equal(result.falhas.length,0);assert.equal(ui.actionBusy,false);
+  assert.deepEqual(calls.map(c=>[c.caixaId,c.motivo,c.clientePlataformaId]),[["norte",reason,"a"],["sul",reason,"a"]]);
+  assert.equal(confirmed.length,2);assert.match(feedback,/2 caixa\(s\) reaberto\(s\) com auditoria/);
+  assert.ok(refresh>=2);
+});
+
+test("UI de Caixas: nova abertura fica desabilitada e Reabrir exige motivo e auditoria",()=>{
+ const src=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+ const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+ const backend=fs.readFileSync(path.join(root,"functions/box-lifecycle.js"),"utf8");
+ assert.match(src,/id="btnReabrirCaixasSelecionadas"[^>]+\$\{acoes\.podeReabrir\?'':'disabled'\}/);
+ assert.match(src,/data-cx-team-reopen \$\{estrutura\.caixasChecked&&!ui\.actionBusy&&elegibilidade\.reabriveis\.length\?'':'disabled'\}/);
+ assert.match(src,/Justificativa obrigatória<textarea name="reason" rows="3" required/);
+ assert.match(src,/motivo:reason,origem:'supervisao_reabertura_selecionados'/);
+ assert.match(css,/button:disabled\{\s*opacity:\.42!important;cursor:not-allowed!important/);
+ assert.match(backend,/A jornada desta equipe já foi encerrada nessa data/);
+ assert.match(backend,/Somente o caixa mais recente pode ser reaberto/);
+ assert.match(backend,/tipoAcao:"CAIXA_REABERTO"[^\n]*motivo:reason/);
+});
+
+test("Cabeçalho caixa: seleção ao lado do nome sem card, status na linha da data",()=>{
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  const novo=css.slice(css.indexOf("/* Cabeçalho dos cards: seleção + nome"));
+  assert.match(novo,/\.cx-team-day-top\{\s*display:grid!important;grid-template-columns:28px minmax\(0,1fr\) minmax\(0,88px\) 38px!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-select\{\s*grid-column:1!important;grid-row:1!important/);
+  assert.match(novo,/\.cx-team-title-row>\.cx-team-open\{\s*grid-column:2\/4!important;grid-row:1!important[\s\S]*?justify-content:flex-start!important[\s\S]*?background:transparent!important[\s\S]*?border:0!important/);
+  assert.match(novo,/\.cx-team-head-meta-item\.cx-team-date\{\s*grid-column:1\/3!important;grid-row:2!important/);
+  assert.match(novo,/\.cx-team-title-row>:is\(\.cx-team-day-status,\.cx-team-status-note\)\{\s*grid-column:3!important;grid-row:2!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-card-menu\{\s*grid-column:4!important;grid-row:1!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-detail-action\{\s*grid-column:4!important;grid-row:2!important/);
+  assert.match(novo,/@media\(max-width:360px\)/);
+  assert.match(html,/caixas-layout-aprovado\.css[^"]*&cabecalho-card=20261226/);
 });

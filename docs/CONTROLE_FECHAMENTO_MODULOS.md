@@ -1,6 +1,17 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
 
+### 25/12/2026 — M12: abertura e reabertura coerentes com a jornada (em homologação)
+- Abertura de nova jornada fica visível e desabilitada quando o dia já está fechado ou todos os vendedores já têm caixa. Jornada parcialmente aberta conserva a abertura apenas de vendedores sem sessão, com pré-conferência transacional. Dia anterior aberto, divergência pendente e jornada futura bloqueiam nova abertura. Usa calendário São Paulo e histórico confirmado.
+- Nova ação para reabrir os últimos caixas fechados nas equipes selecionadas e no detalhe. Mostra responsáveis/datas, exige motivo, confirma o documento REABERTO e o ID de auditoria, trata já reaberto e falhas parciais. Backend já impede nova abertura para a mesma data e reabre apenas a última sessão, com motivo, trilha e log. Nenhuma alteração nas regras ou documentos reais.
+- 108 regressões focadas: seleção, dia já utilizado, parcial, novo dia, pendência anterior, motivo obrigatório, cancelamento sem escrita, reabertura auditada e confirmação remota simulada. Publicação e aceite físico pendentes.
+
+
+### 25/12/2026 — M12: cabeçalho dos cards de equipe (em homologação)
+- Nome da equipe sem fundo de mini card, ao lado da seleção. Data e status luminoso na segunda linha; ações continuam à direita. Nome longo pode quebrar a linha sem colidir com os indicadores. Mantidos quatro KPIs, expansão, seleção e navegação do card.
+- 85 verificações focadas aprovadas; aceite visual em dispositivo e publicação pendentes. Sem alteração nos dados ou regras.
+
+
 ### 25/12/2026 — M12/M02: consolidação do saldo de caixas abertos e encerrados (em homologação)
 - Corrige o Dashboard que descartava os caixas fechados. Uma fotografia confirmada da coleção de caixas no tenant inclui sessões abertas e encerradas, seleciona uma sessão por responsável e usa o saldo oficial do fechamento. O modo padrão usa a última data disponível; saldo final anterior de responsável sem sessão mais recente pode ser incluído com indicação, sem misturar movimentos de datas diferentes. Filtro manual restringe sessões e movimentos ao intervalo escolhido; caixa antigo ainda aberto permanece em aviso.
 - Preserva zero confirmado e identifica saldo ausente, duplicidades e divergência não aceita como conferência pendente, nunca como zero. Consulta do saldo limitada a 3.500 documentos por empresa; acima desse limite, ou se a consulta falhar, exibe pendência em vez de total parcial. Sessão do vendedor e documentos reais não alterados.
