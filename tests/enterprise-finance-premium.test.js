@@ -49,3 +49,15 @@ test("camada premium não duplica KPIs e filtros oficiais dos lançamentos",()=>
  assert.match(premium,/if\(host\.querySelector\("\.unified-kpi-grid"\)\)\{host\.querySelector\("\[data-cfe-premium-summary\]"\)\?\.remove\(\);return;/);
  assert.match(premium,/if\(host\.querySelector\("#cfeTabelaContas"\)\)\{host\.querySelector\("\[data-cfe-premium-toolbar\]"\)\?\.remove\(\);host\.querySelector\("\[data-cfe-premium-filters\]"\)\?\.remove\(\);return;/);
 });
+
+test("gaveta empresarial acompanha viewport móvel e pan do teclado sem alterar as demais",()=>{
+ const css=read("css/controle-financeiro-premium.css");
+ const viewport=read("js/integro-field-viewport.js");
+ assert.match(css,/@media \(max-width:980px\) and \(pointer:coarse\)/);
+ assert.match(css,/#drawer\.show:has\(\.drawer-side-body \[id\^="cfe"\]\)/);
+ assert.match(css,/inset:var\(--integro-keyboard-top,0px\) 0 auto !important/);
+ assert.match(css,/height:var\(--integro-keyboard-height\) !important/);
+ assert.match(css,/overflow-y:auto !important/);
+ assert.match(viewport,/const financeDrawer = field\?\.closest\?\.\(financeDrawerSelector\)/);
+ assert.match(viewport,/if \(saleModal \|\| financeDrawer\) schedule\(\)/);
+});
