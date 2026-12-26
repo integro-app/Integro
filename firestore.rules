@@ -182,46 +182,23 @@ service cloud.firestore {
         );
     }
 
+    function enterpriseAction(key, legacy) {
+      let m = controlFinanceMap();
+      return isMasterLocal() || m.get(key, false) == true ||
+        (userDoc().get("usarPermissoesPersonalizadas", false) != true && !m.keys().hasAny([key]) && legacy);
+    }
     function canEditEnterpriseFinance(data) {
-      return canReadEnterpriseFinance(data) &&
-        (
-          isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() ||
-          controlFinanceMap().get("editar", false) == true
-        );
+      return canReadEnterpriseFinance(data) && enterpriseAction("editar", isGerente() || isFinanceiro() || isSupervisorFinanceiro());
     }
-
     function canPayEnterpriseFinance(data) {
-      return canReadEnterpriseFinance(data) &&
-        (
-          isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() ||
-          controlFinanceMap().get("baixar", false) == true
-        );
+      return canReadEnterpriseFinance(data) && enterpriseAction("baixar", isGerente() || isFinanceiro() || isSupervisorFinanceiro());
     }
-
     function canAttachEnterpriseFinance(data) {
-      return canReadEnterpriseFinance(data) &&
-        (
-          isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() ||
-          controlFinanceMap().get("anexar", false) == true ||
-          controlFinanceMap().get("editar", false) == true ||
-          controlFinanceMap().get("baixar", false) == true
-        );
+      return canReadEnterpriseFinance(data) && enterpriseAction("anexar", isGerente() || isFinanceiro() || isSupervisorFinanceiro() || controlFinanceMap().get("editar",false) || controlFinanceMap().get("baixar",false));
     }
-
     function canConfigureEnterpriseFinance(data) {
-      return canReadEnterpriseFinance(data) &&
-        (
-          isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() ||
-          controlFinanceMap().get("configurar", false) == true ||
-          controlFinanceMap().get("editar", false) == true
-        );
+      return canReadEnterpriseFinance(data) && enterpriseAction("configurar", isGerente() || isFinanceiro() || isSupervisorFinanceiro() || controlFinanceMap().get("editar",false));
     }
-
-
-
-
-
-
 
     // END CONTROLE FINANCEIRO EMPRESARIAL V26 HELPERS
 
@@ -632,7 +609,7 @@ service cloud.firestore {
           isMasterGlobal() ||
           (isSameTenantRead() && (
             isMasterLocal() || isGerente() || isSupervisor() || isFinanceiro() ||
-            isAuditor() || isVendedor() || isCaptador() || canReadEnterpriseFinance(resource.data)
+            isAuditor() || isVendedor() || isCaptador()
           ))
         ));
       // Cadastro Auth não comprova um convite ou provisionamento. Apenas o
@@ -1861,14 +1838,7 @@ service cloud.firestore {
       // O escopo ativo e a empresa já foram validados por canReadEnterpriseFinance.
       // Evite reavaliar o perfil a cada predicado em consultas da coleção.
       function canApproveEnterpriseFinance() {
-        let profile = userDoc();
-        let profileType = profile.get("tipoUsuario", "");
-        let profileRole = profile.get("cargoChave", "");
-        return profileType in ["master_local", "gerente", "supervisor_financeiro"] ||
-          profileRole in ["gerente", "supervisor_financeiro"] ||
-          ((profileType == "supervisor" || profileRole == "supervisor") && profile.get("departamento", "") == "FINANCEIRO") ||
-          profile.get("responsavelFinanceiro", false) == true ||
-          controlFinanceMap().get("aprovar", false) == true;
+        return enterpriseAction("aprovar", isGerente() || isSupervisorFinanceiro() || isResponsavelFinanceiro());
       }
 
       allow read: if canReadEnterpriseFinance(resource.data) &&
@@ -1886,9 +1856,7 @@ service cloud.firestore {
     match /financeiro_exportacoes/{id} {
       // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
       function canExportEnterpriseFinance(data) {
-        return isActiveUser() &&
-          data.get("clientePlataformaId", "") == userTenantId() &&
-          (isMasterLocal() || isGerente() || isResponsavelFinanceiro() || controlFinanceMap().get("exportar", false) == true);
+        return canReadEnterpriseFinance(data) && enterpriseAction("exportar", isGerente() || isResponsavelFinanceiro());
       }
 
       allow read: if canReadEnterpriseFinance(resource.data);

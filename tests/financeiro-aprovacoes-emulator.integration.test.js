@@ -369,3 +369,17 @@ test("atribuição a funcionário sem acesso notifica genericamente, revalida de
   assert.ok(notice);assert.equal(notice.entidadeId,"");assert.deepEqual(notice.rota,{});
   await assert.rejects(pagamentosFinanceirosEmpresariais.registrarPagamento({contaId:f.conta.id,valorPagoCentavos:100,operacaoId:"sem-autorizacao",dataPagamento:require("../functions/financial-core").hojeSP(),formaPagamento:"PIX"},{auth:{uid}}),{code:"permission-denied"});
 });
+
+test("personalização com ver somente bloqueia edição, pagamento por atribuição e aprovação; diretório mínimo",async()=>{
+  const uid="qa-gerente-ver",ref=db.collection("usuarios").doc(uid);
+  await ref.set({authUid:uid,tipoUsuario:"GERENTE",clientePlataformaId:tenant,status:"ATIVO",acessoLiberado:true,nome:"QA",email:"privado@example.test",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:false,baixar:false,aprovar:false}}});
+  const f=await seed("personalizado-ver","EDICAO"),ctx={auth:{uid}};
+  await f.conta.update({responsavelAuthUid:uid});
+  await assert.rejects(workflow.solicitarAlteracao({contaId:f.conta.id,patch:{descricao:"Bloqueado"}},ctx),{code:"permission-denied"});
+  await assert.rejects(workflow.decidirSolicitacao({solicitacaoId:f.request.id,decisao:"APROVAR"},ctx),{code:"permission-denied"});
+  await assert.rejects(workflow.listarResponsaveis({},ctx),{code:"permission-denied"});
+  await assert.rejects(pagamentosFinanceirosEmpresariais.registrarPagamento({contaId:f.conta.id,operacaoId:"somente-ver",valorPagoCentavos:100,dataPagamento:require("../functions/financial-core").hojeSP(),formaPagamento:"PIX"},ctx),{code:"permission-denied"});
+  const list=await workflow.listarResponsaveis({},context("master"));
+  const row=list.responsaveis.find(u=>u.authUid===uid);assert.deepEqual(row,{authUid:uid,nome:"QA"});
+  assert.ok(!list.responsaveis.some(u=>u.authUid===context("externo").auth.uid));
+});

@@ -81,10 +81,8 @@ service firebase.storage {
 
     function canWriteEnterpriseFinance(tenantId) {
       return canReadEnterpriseFinance(tenantId) && (
-        isMasterLocal() || isFinanceiro() ||
-        controlFinanceMap().get("editar", false) == true ||
-        controlFinanceMap().get("baixar", false) == true ||
-        controlFinanceMap().get("anexar", false) == true
+        isMasterLocal() || controlFinanceMap().get("anexar", false) == true ||
+        (userDoc().get("usarPermissoesPersonalizadas", false) != true && !controlFinanceMap().keys().hasAny(["anexar"]) && (isFinanceiro() || controlFinanceMap().get("editar", false) == true || controlFinanceMap().get("baixar", false) == true))
       );
     }
 

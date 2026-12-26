@@ -393,3 +393,14 @@ test("atribuição não libera leitura; Master Local pode conceder e revogar per
   await assertFails(getDoc(doc(vendor,"financeiro_contas","conta_a")));
   await assertSucceeds(getDoc(doc(master,"financeiro_contas","conta_a")));
 });
+
+test("gerente personalizado somente leitura não edita, anexa, configura ou exporta",async()=>{
+  const uid="qa-gerente-personalizado",profile={uid,tenant:"tenant_a",role:"gerente"};
+  await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),"usuarios",uid),{...userData(profile),usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:false,baixar:false,aprovar:false,anexar:false,configurar:false,exportar:false}}}));
+  const db=ctx(profile).firestore();
+  await assertSucceeds(getDoc(doc(db,"financeiro_contas","conta_a")));
+  await assertFails(setDoc(doc(db,"financeiro_contas","blocked_edit"),accountData(profile)));
+  await assertFails(setDoc(doc(db,"financeiro_categorias","blocked_config"),{clientePlataformaId:"tenant_a",nome:"QA"}));
+  await assertFails(setDoc(doc(db,"financeiro_exportacoes","blocked_export"),{clientePlataformaId:"tenant_a",usuarioAuthUid:uid}));
+  await assertFails(uploadBytes(ref(ctx(profile).storage(),"tenants/tenant_a/financeiro/contas/conta_a/blocked.pdf"),new Uint8Array([37,80,68,70]),{contentType:"application/pdf"}));
+});

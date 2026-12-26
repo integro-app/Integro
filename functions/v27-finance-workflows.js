@@ -18,13 +18,14 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     return user.acessoLiberado === true && !["INATIVO","BLOQUEADO","SUSPENSO"].includes(norm(user.status));
   }
   function canRead(user = {}) { return role(user)==="MASTER_LOCAL" || controlFinance(user).ver===true; }
-  function canEdit(user = {}) {
-    return canRead(user) && (["MASTER_LOCAL","GERENTE","FINANCEIRO","SUPERVISOR_FINANCEIRO"].includes(role(user)) || controlFinance(user).editar === true);
+  function action(user,key,legacy=false) {
+    const m=controlFinance(user);
+    return canRead(user) && (role(user)==="MASTER_LOCAL" || m[key]===true ||
+      (user.usarPermissoesPersonalizadas!==true && !Object.prototype.hasOwnProperty.call(m,key) && legacy));
   }
-  function canApprove(user = {}) {
-    return canRead(user) && (["MASTER_LOCAL","GERENTE","SUPERVISOR_FINANCEIRO"].includes(role(user)) || user.responsavelFinanceiro === true || controlFinance(user).aprovar === true);
-  }
-  function canReverse(user = {}) { return canRead(user) && ["MASTER_LOCAL","GERENTE"].includes(role(user)); }
+  function canEdit(user={}) { return action(user,"editar",["GERENTE","FINANCEIRO","SUPERVISOR_FINANCEIRO"].includes(role(user))); }
+  function canApprove(user={}) { return action(user,"aprovar",["GERENTE","SUPERVISOR_FINANCEIRO"].includes(role(user))||user.responsavelFinanceiro===true); }
+  function canReverse(user={}) { return ["MASTER_LOCAL","GERENTE"].includes(role(user)) && action(user,"estornar",true); }
 
   async function userByUid(uid, reader = { get: ref => ref.get() }) {
     const direct = await reader.get(db.collection("usuarios").doc(uid));
@@ -38,6 +39,15 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     const user = await userByUid(uid); if (!user || !active(user) || text(user.authUid || uid) !== uid) error("permission-denied", "Usuário sem acesso ao ÍNTEGRO.");
     const tenantId = text(user.clientePlataformaId); if (!tenantId) error("failed-precondition", "Usuário sem empresa vinculada.");
     return { uid, user, tenantId };
+  }
+  async function listAssignedUsers(_data,context) {
+    const {user,tenantId}=await session(context);
+    if(!canEdit(user))error("permission-denied","Sem permissão para selecionar responsáveis.");
+    const snap=await db.collection("usuarios").where("clientePlataformaId","==",tenantId).limit(1001).get();
+    if(snap.size>1000)error("resource-exhausted","A lista de funcionários excede o limite de consulta.");
+    const responsaveis=snap.docs.map(d=>d.data()).filter(u=>active(u)&&text(u.clientePlataformaId)===tenantId&&text(u.authUid))
+      .map(u=>({authUid:text(u.authUid),nome:text(u.nome||u.nomeCompleto||"Funcionário")}));
+    return {ok:true,responsaveis:[...new Map(responsaveis.map(u=>[u.authUid,u])).values()]};
   }
   async function targetUser(uid, tenantId, reader) {
     const target = await userByUid(text(uid), reader);
@@ -213,7 +223,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     return {ok:true,...result};
   }
 
-  return { solicitarAtribuicao:requestAssignment, solicitarAlteracao:requestChange, decidirSolicitacao:decide, estornarPagamento:reversePayment };
+  return { listarResponsaveis:listAssignedUsers, solicitarAtribuicao:requestAssignment, solicitarAlteracao:requestChange, decidirSolicitacao:decide, estornarPagamento:reversePayment };
 }
 
 module.exports = { criarFluxosFinanceirosV27 };

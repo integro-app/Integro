@@ -140,8 +140,11 @@
   async function listarOrcamentos() { return list(COLLECTIONS.orcamentos, { orderBy: "periodoInicio", direction: "desc", limit: 1000 }); }
   async function listarResponsaveis() {
     assertBase();
-    const snap = await db().collection("usuarios").where("clientePlataformaId", "==", tenantId()).limit(1000).get();
-    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(u => u.authUid && u.acessoLiberado === true && !["INATIVO","BLOQUEADO","SUSPENSO"].includes(text(u.status).toUpperCase()));
+    const tenant=tenantId(),uid=authUid();
+    const result=await global.IntegroV27FinanceWorkflows?.listarResponsaveis?.();
+    readContext(tenant,uid);
+    if(result?.ok!==true||!Array.isArray(result.responsaveis))throw Error("Não foi possível confirmar os responsáveis da empresa.");
+    return result.responsaveis;
   }
 
   function accountPayload(input = {}) {

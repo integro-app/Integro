@@ -113,7 +113,7 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db }) {
         continue;
       }
 
-      const recipients = await destinatarios({...reminder,responsavelAuthUid:account.responsavelAuthUid||reminder.responsavelAuthUid}, cache);
+      const recipients = await destinatarios({...reminder,responsavelAuthUid:reminder.responsavelAuthUid||account.responsavelAuthUid}, cache);
       if (!recipients.length) continue;
       const batch = db.batch();
       for (const uid of recipients) {
