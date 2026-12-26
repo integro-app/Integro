@@ -1784,3 +1784,59 @@ test("M12: detalhe reaproveita somente fotografia completa recente, marcada em a
   assert.match(render,/acoesRevisao&&m&&!ui.loading/);
   assert.match(render,/!ui.loading&&listaAcoes.trim\(\)/);
 });
+
+test("M12: caixas iniciam enquanto vendedores aguardam, sem liberar operação prematuramente",async()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const trecho=source.slice(source.indexOf("  async function consultaComPrazo("),source.indexOf("  // A lista pode manter um snapshot"));
+  const doc=(id,tenant="empresa")=>({id,data:()=>({clientePlataformaId:tenant,nome:id})});
+  let liberarUsuarios,liberarCaixas,consultas=[];
+  const estrutura={loaded:false,loading:false,caixasChecked:false,caixasAttempted:false,caixasIds:new Set()};
+  const ctx={estrutura,syncContext:()=>{},tenant:()=>"empresa",allowed:()=>true,contextoCaixas:()=>"empresa|uid",
+    id:v=>v.id,text:v=>String(v??""),tenantOf:v=>v?.clientePlataformaId,access:()=>({perfil:"master_local"}),
+    rows:()=>estrutura.equipes.map(e=>({id:e.id,nome:e.nome})),render:()=>{},
+    verifiedBoxes:new Map(),overview:new Map(),rememberServerBox:b=>ctx.verifiedBoxes.set(b.id,b),
+    global:{setTimeout,clearTimeout,IntegroAcesso:{validarEscopo:(_a,r)=>r.equipeId!=="bloqueada"},db:{collection:n=>({where:()=>({limit:()=>({get:()=>n==="equipes"?Promise.resolve({docs:[doc("norte")]}):new Promise(r=>liberarUsuarios=r)})})})}},
+    query:async(_colecao,_campo,equipe)=>{consultas.push(equipe);return new Promise(r=>liberarCaixas=r);}
+  };
+  const f=vm.runInNewContext(trecho+";({carregarEstrutura,carregarCaixasServidor,equipesPermitidas,consultaComPrazo})",ctx);
+  const p=f.carregarEstrutura();
+  await new Promise(setImmediate);
+  assert.deepEqual(consultas,["norte"]);
+  assert.equal(estrutura.loaded,false);
+  assert.equal(estrutura.caixasChecked,false);
+  liberarCaixas([{id:"cx",equipeId:"norte"}]);
+  liberarUsuarios({docs:[doc("vendedor")]});
+  await p;
+  assert.equal(estrutura.caixasChecked,false);
+  await f.carregarCaixasServidor();
+  assert.deepEqual(consultas,["norte"],"não consultar caixa novamente");
+  assert.equal(estrutura.caixasChecked,true);
+  assert.equal(ctx.verifiedBoxes.size,1);
+  assert.equal(f.equipesPermitidas([{id:"bloqueada",clientePlataformaId:"empresa"},{id:"outro",clientePlataformaId:"alheia"}]).length,0);
+  let late;
+  await assert.rejects(f.consultaComPrazo(new Promise(r=>late=r),"equipes",5),/Tempo limite/);
+  late("resposta tardia");
+});
+
+test("M12: consulta sem resposta termina em erro, deixa retry e não confirma dados",async()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const trecho=source.slice(source.indexOf("  async function consultaComPrazo("),source.indexOf("  // A lista pode manter um snapshot"));
+  let resolveLate;
+  const estrutura={loaded:false,loading:false,caixasChecked:false,caixasAttempted:false,caixasIds:new Set()};
+  const ctx={estrutura,syncContext:()=>{},tenant:()=>"empresa",allowed:()=>true,contextoCaixas:()=>"empresa|uid",
+    id:v=>v.id,text:v=>String(v??""),tenantOf:v=>v?.clientePlataformaId,access:()=>({perfil:"master_local"}),render:()=>{},
+    global:{setTimeout:(f)=>setTimeout(f,5),clearTimeout,db:{collection:()=>({where:()=>({limit:()=>({get:()=>new Promise(r=>resolveLate=r)})})})}}};
+  const f=vm.runInNewContext(trecho+";({carregarEstrutura})",ctx);
+  await f.carregarEstrutura();
+  assert.equal(estrutura.loading,false);
+  assert.equal(estrutura.loaded,false);
+  assert.equal(estrutura.caixasChecked,false);
+  assert.match(estrutura.error,/Tempo limite/);
+  resolveLate({docs:[]});
+  await new Promise(setImmediate);
+  assert.equal(estrutura.loaded,false);
+  assert.match(source,/data-cx-retry-load/);
+  assert.match(source,/data-cx-retry-boxes/);
+});
