@@ -206,7 +206,7 @@ Estado formal inicial **A HOMOLOGAR** = existe especificação e indícios de im
 | M10 | Cobranças | Visita/não pagamento; testar atualização sem sumir ao navegar | A HOMOLOGAR |
 | M11 | Pagamentos | Idempotência prevista; confirmar baixa persistente e latência real | A HOMOLOGAR |
 | M12 | Caixas | Duplicidade e layout corrigidos em commits; fechar fluxos reais pendentes | A HOMOLOGAR |
-| M13 | Financeiro | Relatórios PDF/Excel somente confirmados; criação de contas, parcelamento e recorrência com chave estável, auditoria atômica, centavos preservados e datas nominais distintas. 34 testes locais de relatórios e 16 integrações emuladas aprovadas antes de reconexão; revisão recuperada aguarda CI. Gate: negar escrita financeira direta legada, homologação visual e comercial. Sem alteração de caixa ou dados reais. | EM HOMOLOGAÇÃO |
+| M13 | Financeiro | Relatórios PDF/Excel somente confirmados; criação/parcelamento/recorrência atômicos com chave estável, auditoria e centavos preservados. 34 testes locais e 16 integrações emuladas aprovadas antes da reconexão; revisão reconstruída aguarda CI. Rules: baixa, edição, cancelamento e alteração de saldo só pelo backend; anexos permitidos sob escopo. Homologação das novas Rules, visual e comercial pendentes; caixa operacional e dados reais intocados. | EM HOMOLOGAÇÃO |
 | M14 | Leads | Emissão segura no backend; confirmar rollout frontend e fluxo completo | A HOMOLOGAR |
 | M15 | Solicitações/transferências | Confirmar autorizações, motivo, atualização de saldo e avisos | A HOMOLOGAR |
 | M16 | Notificações | Deduplicação/sino corrigidos; testar chegada e navegação real | A HOMOLOGAR |

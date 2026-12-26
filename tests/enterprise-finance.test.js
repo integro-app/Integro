@@ -7,6 +7,7 @@ const root = path.join(__dirname, "..");
 const service = fs.readFileSync(path.join(root, "js", "services", "enterprise-finance-service.js"), "utf8");
 const paymentGuard = fs.readFileSync(path.join(root, "js", "services", "enterprise-finance-payment-guard.js"), "utf8");
 const paymentBackend = fs.readFileSync(path.join(root, "functions", "enterprise-finance-payments.js"), "utf8");
+const workflowBackend = fs.readFileSync(path.join(root, "functions", "v27-finance-workflows.js"), "utf8");
 const ui = fs.readFileSync(path.join(root, "js", "modules", "controle-financeiro-empresarial.js"), "utf8");
 const utils = fs.readFileSync(path.join(root, "js", "modules", "unified-module-utils.js"), "utf8");
 const notificationRouter = fs.readFileSync(path.join(root, "js", "routers", "notification-router.js"), "utf8");
@@ -38,10 +39,10 @@ test("contas possuem status temporal, pagamento parcial e cancelamento protegido
 
 test("baixa de pagamento separa juros multa desconto e desembolso", () => {
   assert.match(service, /REGISTRAR_PAGAMENTO/);
-  assert.match(service, /jurosCentavos/);
-  assert.match(service, /multaCentavos/);
-  assert.match(service, /descontoCentavos/);
-  assert.match(service, /valorEfetivoCentavos/);
+  assert.match(paymentBackend, /jurosCentavos/);
+  assert.match(paymentBackend, /multaCentavos/);
+  assert.match(paymentBackend, /descontoCentavos/);
+  assert.match(paymentBackend, /valorEfetivoCentavos/);
   assert.match(ui, /Juros/);
   assert.match(ui, /Multa/);
   assert.match(ui, /Desconto/);
@@ -156,8 +157,10 @@ test("auditoria empresarial é própria e registra antes e depois", () => {
   assert.match(service, /financeiro_auditoria/);
   assert.match(service, /antes:/);
   assert.match(service, /depois:/);
-  for (const action of ["CRIAR_CONTA", "EDITAR_CONTA", "CANCELAR_CONTA", "REGISTRAR_PAGAMENTO"])
-    assert.match(service, new RegExp(action));
+  assert.match(service, /CRIAR_CONTA/);
+  assert.match(paymentBackend, /REGISTRAR_PAGAMENTO/);
+  assert.match(workflowBackend, /EDITAR_CONTA_MESMO_DIA/);
+  assert.match(workflowBackend, /CANCELAR_CONTA_MESMO_DIA/);
   assert.match(ui, /Antes/);
   assert.match(ui, /Depois/);
 });
@@ -518,4 +521,23 @@ test("exportação e auditoria são persistidas em lote único, sem confirmar gr
   rejectCommit=true;await assert.rejects(svc.registrarExportacao("EXCEL",{},0),/Falha/);
   assert.equal(committed.length,2);
   await assert.rejects(svc.registrarExportacao("OUTRO",{},0),/inválidos/);
+});
+
+test("serviço empresarial nunca regrava saldo pelo SDK: edição, baixa e cancelamento encaminham ao backend protegido",async()=>{
+  const vm=require("node:vm"),calls=[];
+  const window={usuarioLogado:{clientePlataformaId:"tenant"},firebase:{auth:()=>({currentUser:{uid:"uid"}})},
+    db:{collection(){throw new Error("Escrita direta proibida");}},
+    IntegroV27FinanceWorkflows:{solicitarAlteracao:async(...args)=>{calls.push(args);return {ok:true};}},
+    IntegroEnterpriseFinancePaymentGuard:{registrarPagamentoBackend:async(...args)=>{calls.push(args);return {id:"baixa"};}}};
+  vm.runInNewContext(service,{window,console});
+  const svc=window.IntegroControleFinanceiro;
+  await svc.atualizarConta("conta",{valorCentavos:200});
+  await svc.cancelarConta("conta","Motivo QA");
+  await svc.registrarPagamento("conta",{valorPagoCentavos:100});
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[
+    ["conta",{valorCentavos:200},"EDICAO"],["conta",{},"CANCELAMENTO","Motivo QA"],["conta",{valorPagoCentavos:100}]
+  ].map(args=>JSON.parse(JSON.stringify(args))));
+  delete window.IntegroV27FinanceWorkflows;delete window.IntegroEnterpriseFinancePaymentGuard;
+  await assert.rejects(svc.registrarPagamento("conta",{}),/Backend seguro/);
+  await assert.rejects(svc.cancelarConta("conta","Motivo"),/Backend seguro/);
 });

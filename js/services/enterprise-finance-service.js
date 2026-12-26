@@ -226,58 +226,26 @@
   }
 
   async function atualizarConta(id, patch = {}) {
-    assertBase(); const ref = db().collection(COLLECTIONS.contas).doc(id); const snap = await ref.get();
-    if (!snap.exists) throw new Error("Conta não encontrada.");
-    const before = snap.data(); if (before.clientePlataformaId !== tenantId()) throw new Error("Conta fora do tenant.");
-    if (["PAGA","CANCELADA"].includes(text(before.status).toUpperCase())) throw new Error("Conta paga ou cancelada não pode ser alterada diretamente.");
-    const allowed = ["tipoMovimento","descricao","empresaId","empresaNome","fornecedorId","fornecedorNome","categoriaId","categoriaNome","centroCustoId","centroCustoNome","responsavelAuthUid","responsavelNome","vencimento","competencia","formaPagamentoPrevista","bancoContaId","linhaDigitavel","chavePix","observacao"];
-    if ((Object.prototype.hasOwnProperty.call(patch, "categoriaId") || Object.prototype.hasOwnProperty.call(patch, "categoriaNome")) && !text(patch.categoriaId) && !text(patch.categoriaNome)) throw new Error("Categoria é obrigatória.");
-    const update = { atualizadoEmTexto: nowIso(), atualizadoEm: serverTimestamp() };
-    allowed.forEach(key => { if (Object.prototype.hasOwnProperty.call(patch, key)) update[key] = typeof patch[key] === "string" ? text(patch[key]) : patch[key]; });
-    if (Object.prototype.hasOwnProperty.call(patch, "valorCentavos") || Object.prototype.hasOwnProperty.call(patch, "valor")) {
-      const total = Math.abs(cents(patch.valorCentavos ?? patch.valor)); const paid = Number(before.valorPagoCentavos || 0);
-      if (!total || total < paid) throw new Error("Valor total não pode ser zero nem menor que o já pago.");
-      update.valorCentavos = total; update.saldoCentavos = total - paid;
-    }
-    await ref.update(update); const after = { ...before, ...update };
-    await audit("EDITAR_CONTA", "CONTA", id, before, after); return { id, ...after, statusV27: normalizeStatusV27(after), statusCalculado: normalizeStatus(after) };
+    assertBase();
+    if(!global.IntegroV27FinanceWorkflows?.solicitarAlteracao)
+      throw Error("Backend seguro indisponível para edição de lançamento.");
+    return global.IntegroV27FinanceWorkflows.solicitarAlteracao(id,patch,"EDICAO");
   }
 
   async function registrarPagamento(contaId, input = {}) {
-    assertBase(); const accountRef = db().collection(COLLECTIONS.contas).doc(contaId); const paymentRef = db().collection(COLLECTIONS.pagamentos).doc();
-    const database = db(); const a = actor(); let paymentData; let beforeAccount; let afterAccount;
-    await database.runTransaction(async tx => {
-      const snap = await tx.get(accountRef); if (!snap.exists) throw new Error("Conta não encontrada.");
-      const account = snap.data(); beforeAccount = account;
-      if (account.clientePlataformaId !== tenantId()) throw new Error("Conta fora do tenant.");
-      if (text(account.status).toUpperCase() === "CANCELADA") throw new Error("Conta cancelada não pode receber pagamento.");
-      const amount = Math.abs(cents(input.valorPagoCentavos ?? input.valorPago));
-      const previousPaid = Number(account.valorPagoCentavos || 0); const total = Number(account.valorCentavos || 0); const newPaid = previousPaid + amount;
-      if (!amount || newPaid > total) throw new Error("Valor de pagamento inválido.");
-      const juros = Math.abs(cents(input.jurosCentavos ?? input.juros)); const multa = Math.abs(cents(input.multaCentavos ?? input.multa)); const desconto = Math.abs(cents(input.descontoCentavos ?? input.desconto));
-      const effective = Math.max(0, amount + juros + multa - desconto); const balance = total - newPaid; const status = balance === 0 ? "PAGA" : "PARCIALMENTE_PAGA";
-      paymentData = {
-        clientePlataformaId: tenantId(), contaId, valorPagoCentavos: amount, jurosCentavos: juros, multaCentavos: multa, descontoCentavos: desconto,
-        valorEfetivoCentavos: effective, dataPagamento: text(input.dataPagamento) || todayIso(), formaPagamento: text(input.formaPagamento), bancoContaId: text(input.bancoContaId),
-        observacao: text(input.observacao), comprovantes: [], pagoPorAuthUid: a.authUid, pagoPorId: a.usuarioId, pagoPorNome: a.nome,
-        criadoEmTexto: nowIso(), criadoEm: serverTimestamp()
-      };
-      afterAccount = { ...account, valorPagoCentavos: newPaid, saldoCentavos: balance, status, ultimaDataPagamento: paymentData.dataPagamento, atualizadoEmTexto: nowIso(), atualizadoEm: serverTimestamp() };
-      tx.set(paymentRef, paymentData); tx.update(accountRef, {
-        valorPagoCentavos: newPaid, saldoCentavos: balance, status, ultimaDataPagamento: paymentData.dataPagamento,
-        atualizadoEmTexto: afterAccount.atualizadoEmTexto, atualizadoEm: afterAccount.atualizadoEm
-      });
-    });
-    await audit("REGISTRAR_PAGAMENTO", "CONTA", contaId, beforeAccount, afterAccount, { pagamentoId: paymentRef.id, pagamento: paymentData });
-    return { id: paymentRef.id, ...paymentData };
+    assertBase();
+    // REGISTRAR_PAGAMENTO é autorizado e auditado exclusivamente no backend.
+    const secure=global.IntegroEnterpriseFinancePaymentGuard?.registrarPagamentoBackend;
+    if(!secure)throw Error("Backend seguro indisponível para registrar pagamento empresarial.");
+    return secure(contaId,input);
   }
 
   async function cancelarConta(id, motivo = "") {
-    assertBase(); const ref = db().collection(COLLECTIONS.contas).doc(id); const snap = await ref.get(); if (!snap.exists) throw new Error("Conta não encontrada.");
-    const before = snap.data(); if (before.clientePlataformaId !== tenantId()) throw new Error("Conta fora do tenant.");
-    if (Number(before.valorPagoCentavos || 0) > 0) throw new Error("Conta com pagamento não pode ser cancelada diretamente.");
-    const update = { status: "CANCELADA", motivoCancelamento: text(motivo), canceladoPorAuthUid: authUid(), canceladoEmTexto: nowIso(), atualizadoEmTexto: nowIso(), atualizadoEm: serverTimestamp() };
-    await ref.update(update); await audit("CANCELAR_CONTA", "CONTA", id, before, { ...before, ...update }); return true;
+    assertBase();
+    // Conta com pagamento não pode ser cancelada diretamente; o servidor revalida.
+    if(!global.IntegroV27FinanceWorkflows?.solicitarAlteracao)
+      throw Error("Backend seguro indisponível para cancelamento de lançamento.");
+    return global.IntegroV27FinanceWorkflows.solicitarAlteracao(id,{},"CANCELAMENTO",motivo);
   }
 
   async function duplicarConta(id, novoVencimento = "") {

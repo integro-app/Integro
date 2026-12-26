@@ -149,16 +149,28 @@ test("usuário somente leitura lê mas não cria nem edita", async () => {
   await assertFails(updateDoc(doc(db, "financeiro_contas", "conta_a"), { observacao: "tentativa", atualizadoEmTexto: "novo" }));
 });
 
-test("editor administrativo cria e altera campos administrativos", async () => {
+test("editor administrativo cria conta mas não burla o fluxo de aprovação", async () => {
   const db = ctx(profiles.editor).firestore();
   await assertSucceeds(setDoc(doc(db, "financeiro_contas", "conta_editor"), accountData(profiles.editor)));
-  await assertSucceeds(updateDoc(doc(db, "financeiro_contas", "conta_a"), { observacao: "ajustada", atualizadoEmTexto: "2026-08-14T21:00:00-03:00" }));
+  await assertFails(updateDoc(doc(db, "financeiro_contas", "conta_a"), { observacao: "ajustada", atualizadoEmTexto: "2026-08-14T21:00:00-03:00" }));
+  await assertFails(updateDoc(doc(db, "financeiro_contas", "conta_a"), { valorCentavos:1,saldoCentavos:1 }));
 });
 
-test("perfil de baixa registra pagamento mas não altera cadastro administrativo", async () => {
-  const db = ctx(profiles.payer).firestore();
-  await assertSucceeds(setDoc(doc(db, "financeiro_pagamentos", "pag_payer"), paymentData(profiles.payer)));
-  await assertFails(updateDoc(doc(db, "financeiro_contas", "conta_a"), { descricao: "alterada", atualizadoEmTexto: "novo" }));
+test("baixa, alteração de saldo e cancelamento somente pelo backend, inclusive Master Local", async () => {
+  for(const profile of [profiles.payer,profiles.finance,profiles.master]){
+    const db = ctx(profile).firestore();
+    const account=doc(db,"financeiro_contas","conta_a");
+    await assertFails(setDoc(doc(db,"financeiro_pagamentos","pag_direto_"+profile.uid),paymentData(profile)));
+    await assertFails(updateDoc(account,{valorPagoCentavos:100000,saldoCentavos:400000,status:"PARCIALMENTE_PAGA"}));
+    await assertFails(updateDoc(account,{status:"CANCELADA",motivoCancelamento:"bypass"}));
+  }
+});
+
+test("anexo de conta e comprovante continuam acessíveis ao perfil autorizado",async()=>{
+  await env.withSecurityRulesDisabled(async context=>setDoc(doc(context.firestore(),"financeiro_pagamentos","paga"),paymentData()));
+  const db=ctx(profiles.finance).firestore();
+  await assertSucceeds(updateDoc(doc(db,"financeiro_contas","conta_a"),{anexos:[{id:"anexo"}]}));
+  await assertSucceeds(updateDoc(doc(db,"financeiro_pagamentos","paga"),{comprovantes:[{id:"comprovante"}]}));
 });
 
 test("pagamento não pode forjar usuário responsável", async () => {
