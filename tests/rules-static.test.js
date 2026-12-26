@@ -95,7 +95,7 @@ test("M02: deploy REST exclusivo do Firestore valida fonte e release antes de af
 test("M02: helpers especificos ficam nos matches para reduzir custo de compilacao", () => {
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
-  assert.equal(funcoesTotais, 135, "A baixa empresarial não precisa mais do helper de criação pelo SDK; mantidas as travas operacionais.");
+  assert.equal(funcoesTotais, 136, "Um helper compartilhado de ações financeiras garante respeito à personalização sem duplicar predicados; mantidas as travas operacionais.");
   assert.match(rules, /function validTenantProfile\(user\)/);
   assert.match(rules, /function isLocalProfile\(data\)/);
   assert.ok(funcoesGlobais <= 65, "Helpers especificos nao devem voltar ao escopo global");

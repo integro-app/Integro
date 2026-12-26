@@ -470,3 +470,15 @@ test("lembrete de Recuperação abre o caso e só confirma leitura quando a tela
   assert.equal(await window.IntegroNotificationRouter.open(notice),true);
   assert.deepEqual(calls,[["caso-1","acordo"],["caso-1","acordo"]]);
 });
+
+test("notificação de compromisso não abre Controle Financeiro sem permissão explícita",async()=>{
+  const vm=require("node:vm");let opened=0;
+  const window={usuarioLogado:{tipoUsuario:"financeiro",permissoes:{}},IntegroNavegacaoUnificada:{abrirPorId:()=>opened++}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..","js/routers/notification-router.js"),"utf8"),{window,document:{querySelector:()=>null}});
+  const notice={rota:{tela:"financeiro",entidadeId:"conta"},entidadeTipo:"CONTA_FINANCEIRA"};
+  assert.equal(await window.IntegroNotificationRouter.open(notice),false);assert.equal(opened,0);
+  window.usuarioLogado={tipoUsuario:"vendedor",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}};
+  await window.IntegroNotificationRouter.open(notice);assert.equal(opened,1);
+  window.usuarioLogado.permissoesUsuario.controleFinanceiro.ver=false;
+  assert.equal(await window.IntegroNotificationRouter.open(notice),false);assert.equal(opened,1);
+});

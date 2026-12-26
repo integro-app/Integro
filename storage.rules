@@ -70,22 +70,19 @@ service firebase.storage {
     }
 
     function controlFinanceMap() {
-      return userDoc().get("permissoes", {}).get("controleFinanceiro", {});
+      return userDoc().get("usarPermissoesPersonalizadas", false) == true ? userDoc().get("permissoesUsuario", {}).get("controleFinanceiro", {}) : userDoc().get("permissoes", {}).get("controleFinanceiro", {});
     }
 
     function canReadEnterpriseFinance(tenantId) {
       return isSameTenant(tenantId) && (
-        isMasterLocal() || isFinanceiro() ||
-        controlFinanceMap().get("ver", false) == true
+        isMasterLocal() || controlFinanceMap().get("ver", false) == true
       );
     }
 
     function canWriteEnterpriseFinance(tenantId) {
-      return isSameTenant(tenantId) && (
-        isMasterLocal() || isFinanceiro() ||
-        controlFinanceMap().get("editar", false) == true ||
-        controlFinanceMap().get("baixar", false) == true ||
-        controlFinanceMap().get("anexar", false) == true
+      return canReadEnterpriseFinance(tenantId) && (
+        isMasterLocal() || controlFinanceMap().get("anexar", false) == true ||
+        (userDoc().get("usarPermissoesPersonalizadas", false) != true && !controlFinanceMap().keys().hasAny(["anexar"]) && (isFinanceiro() || controlFinanceMap().get("editar", false) == true || controlFinanceMap().get("baixar", false) == true))
       );
     }
 

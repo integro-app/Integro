@@ -11,9 +11,9 @@ let env;
 
 const profiles = {
   master: { uid: "cfe_master", tenant: "tenant_a", role: "master_local" },
-  finance: { uid: "cfe_finance", tenant: "tenant_a", role: "financeiro" },
+  finance: { uid: "cfe_finance", tenant: "tenant_a", role: "financeiro", permissoes: { controleFinanceiro: { ver: true } } },
   vendor: { uid: "cfe_vendor", tenant: "tenant_a", role: "vendedor" },
-  financeB: { uid: "cfe_finance_b", tenant: "tenant_b", role: "financeiro" },
+  financeB: { uid: "cfe_finance_b", tenant: "tenant_b", role: "financeiro", permissoes: { controleFinanceiro: { ver: true } } },
   viewer: { uid: "cfe_viewer", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true } } },
   editor: { uid: "cfe_editor", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true, editar: true, anexar: true } } },
   payer: { uid: "cfe_payer", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true, baixar: true, anexar: true } } },
@@ -379,4 +379,33 @@ test("M13 lembretes: configurar, retry, cancelar pendentes e preservar enviados 
   await assert.rejects(browserFinance(profiles.viewer).salvarLembretes("conta_a",[1],"",{operacaoId:"blocked"}));
   assert.equal((await getDoc(doc(db,"financeiro_contas","conta_a"))).data().saldoCentavos,500000);
   assert.equal((await getDoc(doc(db,"financeiro_auditoria","lembretes_conta_a_lembretes-a"))).data().acao,"CONFIGURAR_LEMBRETES");
+});
+
+test("atribuição não libera leitura; Master Local pode conceder e revogar permissão personalizada",async()=>{
+  const master=ctx(profiles.master).firestore(),vendor=ctx(profiles.vendor).firestore(),userRef=doc(master,"usuarios",profiles.vendor.uid);
+  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),"financeiro_contas","conta_a"),{responsavelAuthUid:profiles.vendor.uid}));
+  await assertFails(getDoc(doc(vendor,"financeiro_contas","conta_a")));
+  await assertFails(updateDoc(doc(vendor,"usuarios",profiles.vendor.uid),{usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}}));
+  await assertSucceeds(updateDoc(userRef,{usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}}));
+  await assertSucceeds(getDoc(doc(vendor,"financeiro_contas","conta_a")));
+  await assertFails(getDoc(doc(vendor,"financeiro_contas","conta_b")));
+  await assertSucceeds(updateDoc(userRef,{permissoesUsuario:{controleFinanceiro:{ver:false,editar:true}}}));
+  await assertFails(getDoc(doc(vendor,"financeiro_contas","conta_a")));
+  await assertSucceeds(getDoc(doc(master,"financeiro_contas","conta_a")));
+});
+
+test("gerente personalizado somente leitura não edita, anexa, configura ou exporta",async()=>{
+  const uid="qa-gerente-personalizado",profile={uid,tenant:"tenant_a",role:"gerente"};
+  await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),"usuarios",uid),{...userData(profile),usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:false,baixar:false,aprovar:false,anexar:false,configurar:false,exportar:false}}}));
+  const db=ctx(profile).firestore();
+  await assertSucceeds(getDoc(doc(db,"financeiro_contas","conta_a")));
+  await assertFails(setDoc(doc(db,"financeiro_contas","blocked_edit"),accountData(profile)));
+  await assertFails(setDoc(doc(db,"financeiro_categorias","blocked_config"),{clientePlataformaId:"tenant_a",nome:"QA"}));
+  await assertFails(setDoc(doc(db,"financeiro_exportacoes","blocked_export"),{clientePlataformaId:"tenant_a",usuarioAuthUid:uid}));
+  const audit={clientePlataformaId:"tenant_a",usuarioAuthUid:uid,acao:"CRIAR_CONTA",entidadeTipo:"CONTA",entidadeId:"blocked_edit"};
+  await assertFails(setDoc(doc(db,"financeiro_auditoria","blocked_audit"),audit));
+  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),"usuarios",uid),{"permissoesUsuario.controleFinanceiro.editar":true}));
+  await assertSucceeds(setDoc(doc(db,"financeiro_auditoria","allowed_audit"),audit));
+  await assertFails(setDoc(doc(db,"financeiro_auditoria","forged_audit"),{...audit,usuarioAuthUid:profiles.master.uid}));
+  await assertFails(uploadBytes(ref(ctx(profile).storage(),"tenants/tenant_a/financeiro/contas/conta_a/blocked.pdf"),new Uint8Array([37,80,68,70]),{contentType:"application/pdf"}));
 });

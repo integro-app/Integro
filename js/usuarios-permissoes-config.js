@@ -84,6 +84,7 @@
     { id:"clientes", nome:"Clientes", acoes:["ver","criar","editar","excluir","direcionar","atender"] },
     { id:"caixas", nome:"Caixas", acoes:["ver","abrir","fechar","reabrir"] },
     { id:"solicitacoes", nome:"Solicitações", acoes:["ver","criar","aprovar","recusar"] },
+    { id:"controleFinanceiro", nome:"Controle Financeiro", acoes:["ver","editar","baixar","anexar","configurar","aprovar","exportar","estornar"] },
     { id:"financeiro", nome:"Financeiro", acoes:["ver","reconciliar","regularizar","estornar"] },
     { id:"relatorios", nome:"Relatórios", acoes:["ver","exportar"] },
     { id:"indicadores", nome:"Indicadores", acoes:["ver"] },

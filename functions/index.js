@@ -182,7 +182,7 @@ exports.registrarPagamentoFinanceiroEmpresarial = functions
 
 const { criarFluxosFinanceirosV27 } = require("./v27-finance-workflows");
 const fluxosFinanceirosV27 = criarFluxosFinanceirosV27({ admin, functions, db: dbSessaoProtegida, pagamentosFinanceirosEmpresariais });
-exports.solicitarAtribuicaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.solicitarAtribuicao));
+exports.solicitarAtribuicaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao((dados,contexto)=>dados?.__integroRota==="LISTAR_RESPONSAVEIS_FINANCEIRO_V27"?fluxosFinanceirosV27.listarResponsaveis(dados,contexto):fluxosFinanceirosV27.solicitarAtribuicao(dados,contexto)));
 exports.solicitarAlteracaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao(fluxosFinanceirosV27.solicitarAlteracao));
 exports.decidirSolicitacaoFinanceiraV27 = functions.region("southamerica-east1").https.onCall(protegerSessao((dados,contexto)=>{
   if(dados?.__integroRota==="LISTAR_APROVACOES_OPERACIONAIS_V27")return operationalApprovalWorkflow.listRequests(dados,contexto);

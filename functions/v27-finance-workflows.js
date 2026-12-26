@@ -12,18 +12,20 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
 
   function role(user = {}) { return norm(user.tipoUsuario || user.tipo || user.role || user.perfil || user.cargoChave || user.cargo); }
   function controlFinance(user = {}) {
-    return user.permissoes?.controleFinanceiro || user.permissoesUsuario?.controleFinanceiro || user.permissoesCargo?.controleFinanceiro || {};
+    return (user.usarPermissoesPersonalizadas===true ? user.permissoesUsuario : user.permissoes)?.controleFinanceiro || {};
   }
   function active(user = {}) {
     return user.acessoLiberado === true && !["INATIVO","BLOQUEADO","SUSPENSO"].includes(norm(user.status));
   }
-  function canEdit(user = {}) {
-    return ["MASTER_LOCAL","GERENTE","FINANCEIRO","SUPERVISOR_FINANCEIRO"].includes(role(user)) || controlFinance(user).editar === true;
+  function canRead(user = {}) { return role(user)==="MASTER_LOCAL" || controlFinance(user).ver===true; }
+  function action(user,key,legacy=false) {
+    const m=controlFinance(user);
+    return canRead(user) && (role(user)==="MASTER_LOCAL" || m[key]===true ||
+      (user.usarPermissoesPersonalizadas!==true && !Object.prototype.hasOwnProperty.call(m,key) && legacy));
   }
-  function canApprove(user = {}) {
-    return ["MASTER_LOCAL","GERENTE","SUPERVISOR_FINANCEIRO"].includes(role(user)) || user.responsavelFinanceiro === true || controlFinance(user).aprovar === true;
-  }
-  function canReverse(user = {}) { return ["MASTER_LOCAL","GERENTE"].includes(role(user)); }
+  function canEdit(user={}) { return action(user,"editar",["GERENTE","FINANCEIRO","SUPERVISOR_FINANCEIRO"].includes(role(user))); }
+  function canApprove(user={}) { return action(user,"aprovar",["GERENTE","SUPERVISOR_FINANCEIRO"].includes(role(user))||user.responsavelFinanceiro===true); }
+  function canReverse(user={}) { return ["MASTER_LOCAL","GERENTE"].includes(role(user)) && action(user,"estornar",true); }
 
   async function userByUid(uid, reader = { get: ref => ref.get() }) {
     const direct = await reader.get(db.collection("usuarios").doc(uid));
@@ -38,9 +40,18 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     const tenantId = text(user.clientePlataformaId); if (!tenantId) error("failed-precondition", "Usuário sem empresa vinculada.");
     return { uid, user, tenantId };
   }
+  async function listAssignedUsers(_data,context) {
+    const {user,tenantId}=await session(context);
+    if(!canEdit(user))error("permission-denied","Sem permissão para selecionar responsáveis.");
+    const snap=await db.collection("usuarios").where("clientePlataformaId","==",tenantId).limit(1001).get();
+    if(snap.size>1000)error("resource-exhausted","A lista de funcionários excede o limite de consulta.");
+    const responsaveis=snap.docs.map(d=>d.data()).filter(u=>active(u)&&text(u.clientePlataformaId)===tenantId&&text(u.authUid))
+      .map(u=>({authUid:text(u.authUid),nome:text(u.nome||u.nomeCompleto||"Funcionário")}));
+    return {ok:true,responsaveis:[...new Map(responsaveis.map(u=>[u.authUid,u])).values()]};
+  }
   async function targetUser(uid, tenantId, reader) {
     const target = await userByUid(text(uid), reader);
-    if (!target || text(target.clientePlataformaId) !== tenantId || !active(target)) error("failed-precondition", "Responsável selecionado está inativo ou fora da empresa.");
+    if (!target || text(target.clientePlataformaId) !== tenantId || text(target.authUid || target.id)!==text(uid) || !active(target)) error("failed-precondition", "Responsável selecionado está inativo ou fora da empresa.");
     return target;
   }
   async function accountById(id, tenantId, transaction = null) {
@@ -94,7 +105,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
         clientePlataformaId:tenantId, tipo:"ATRIBUICAO", status:"PENDENTE", contaId:account.id,
         solicitanteAuthUid:uid, solicitanteNome:text(user.nome || user.nomeCompleto || user.email),
         responsavelAtualAuthUid:text(account.responsavelAuthUid || account.criadoPorAuthUid), responsavelAtualNome:text(account.responsavelNome || account.criadoPorNome),
-        responsavelNovoAuthUid:targetUid, responsavelNovoNome:text(data?.responsavelNome || target.nome || target.nomeCompleto || target.email),
+        responsavelNovoAuthUid:targetUid, responsavelNovoNome:text(target.nome || target.nomeCompleto || target.email),
         criadoEmTexto:nowText(), criadoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts()
       };
       tx.set(db.collection("financeiro_solicitacoes").doc(requestId), request);
@@ -158,6 +169,8 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
       const snap = await tx.get(ref); if (!snap.exists) error("not-found", "Solicitação não encontrada.");
       const req = { id:requestId, ...snap.data() }; if (text(req.clientePlataformaId) !== tenantId) error("permission-denied", "Solicitação fora da empresa atual."); if (norm(req.status) !== "PENDENTE") error("failed-precondition", "Solicitação já foi decidida.");
       const account = await accountById(req.contaId, tenantId, tx);
+      const assigned = decision==="APROVAR" && norm(req.tipo)==="ATRIBUICAO" ? await targetUser(req.responsavelNovoAuthUid,tenantId,tx) : null;
+      const requestActor = req.solicitanteAuthUid?await userByUid(req.solicitanteAuthUid,tx):null;
       let pagamentoAprovado = null;
       const retroativo = norm(req.tipo) === "PAGAMENTO_RETROATIVO";
       if (retroativo && decision === "REJEITAR") {
@@ -185,8 +198,8 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
         }
       } else if (norm(req.tipo) === "ATRIBUICAO") tx.set(db.collection("financeiro_contas").doc(account.id), { responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atribuicaoStatus:"REJEITADA", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
       tx.set(ref, { status:decision === "APROVAR" ? "APROVADA" : "REJEITADA", decisaoPorAuthUid:uid, decisaoPorNome:text(user.nome || user.email), motivoDecisao:reason, pagamentoId:text(pagamentoAprovado?.pagamentoId), decididoEmTexto:nowText(), decididoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts() }, { merge:true });
-      const requester = text(req.solicitanteAuthUid); if (requester) tx.set(notifyRef(requester, `${requestId}_decision`), notification(tenantId, requester, { tipo:decision === "APROVAR" ? "FINANCEIRO_APROVADO" : "FINANCEIRO_REJEITADO", titulo:decision === "APROVAR" ? "Solicitação aprovada" : "Solicitação rejeitada", mensagem:decision === "APROVAR" ? `A solicitação sobre ${account.descricao || "o lançamento"} foi aprovada.` : `A solicitação foi rejeitada: ${reason}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId }), { merge:true });
-      if (decision === "APROVAR" && norm(req.tipo) === "ATRIBUICAO" && req.responsavelNovoAuthUid) tx.set(notifyRef(req.responsavelNovoAuthUid, `${requestId}_assigned`), notification(tenantId, req.responsavelNovoAuthUid, { tipo:"FINANCEIRO_ATRIBUIDO", titulo:"Lançamento atribuído a você", mensagem:`${account.descricao || "Um lançamento"} agora está sob sua responsabilidade.`, entidadeId:account.id }), { merge:true });
+      const requester = text(req.solicitanteAuthUid); if (requester && requestActor && active(requestActor) && text(requestActor.clientePlataformaId)===tenantId) tx.set(notifyRef(requester, `${requestId}_decision`), notification(tenantId, requester, canRead(requestActor)?{ tipo:decision === "APROVAR" ? "FINANCEIRO_APROVADO" : "FINANCEIRO_REJEITADO", titulo:decision === "APROVAR" ? "Solicitação aprovada" : "Solicitação rejeitada", mensagem:decision === "APROVAR" ? `A solicitação sobre ${account.descricao || "o lançamento"} foi aprovada.` : `A solicitação foi rejeitada: ${reason}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId }:{tipo:"COMPROMISSO_ATUALIZADO",titulo:"Compromisso atualizado",mensagem:"Uma solicitação foi atualizada. Consulte o responsável da empresa.",entidadeTipo:"COMPROMISSO",rota:{}}), { merge:false });
+      if (assigned) tx.set(notifyRef(req.responsavelNovoAuthUid, `${requestId}_assigned`), notification(tenantId, req.responsavelNovoAuthUid, canRead(assigned)?{ tipo:"FINANCEIRO_ATRIBUIDO", titulo:"Lançamento atribuído a você", mensagem:"Existe um compromisso sob sua responsabilidade.", entidadeId:account.id }:{tipo:"COMPROMISSO_ATRIBUIDO",titulo:"Compromisso atribuído",mensagem:"Você tem um compromisso atribuído. Consulte o responsável da empresa.",entidadeTipo:"COMPROMISSO",rota:{}}), { merge:false });
       tx.set(db.collection("financeiro_auditoria").doc(`audit_${idSafe(requestId)}_${Date.now()}`), { clientePlataformaId:tenantId, acao:`SOLICITACAO_${decision}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId, antes:req, depois:{...req,status:decision === "APROVAR" ? "APROVADA" : "REJEITADA"}, usuarioAuthUid:uid, usuarioNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts() });
       return { ok:true, status:decision === "APROVAR" ? "APROVADA" : "REJEITADA" };
     });
@@ -210,7 +223,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     return {ok:true,...result};
   }
 
-  return { solicitarAtribuicao:requestAssignment, solicitarAlteracao:requestChange, decidirSolicitacao:decide, estornarPagamento:reversePayment };
+  return { listarResponsaveis:listAssignedUsers, solicitarAtribuicao:requestAssignment, solicitarAlteracao:requestChange, decidirSolicitacao:decide, estornarPagamento:reversePayment };
 }
 
 module.exports = { criarFluxosFinanceirosV27 };

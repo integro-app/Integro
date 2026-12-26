@@ -27,9 +27,9 @@
     return {clients,critical,sales,payments,installments,visits,boxes,performance,openBoxes,divergent,received:received(payments.filter(p=>day(p)===today)),expected:expected(due),overdue,salesToday:sales.filter(v=>day(v)===today).length,activeSellers:sellers.length,requests:valid(data.requests).filter(pending)};
   }
   const state={team:'',seller:'',view:'overview',approvals:[],loading:null,loadedAt:0,context:'',locks:new Set(),focusId:''};
-  function financeApprover(){return ['master_local','gerente','supervisor_financeiro'].includes(U()?.access().perfil)||U()?.user().responsavelFinanceiro===true||U()?.user().permissoes?.controleFinanceiro?.aprovar===true;}
+  function financeApprover(){const u=U()?.user()||{},p=U()?.access().perfil,m=(u.usarPermissoesPersonalizadas===true?u.permissoesUsuario:u.permissoes)?.controleFinanceiro||{};return p==='master_local'||(m.ver===true&&(m.aprovar===true||(u.usarPermissoesPersonalizadas!==true&&!Object.prototype.hasOwnProperty.call(m,'aprovar')&&(['gerente','supervisor_financeiro'].includes(p)||u.responsavelFinanceiro===true))));}
   function permitted(){return ['master_local','gerente','supervisor'].includes(U()?.access().perfil)||financeApprover();}
-  function context(){return [U()?.tenant(),U()?.access().authUid,U()?.access().perfil,(U()?.access().equipeIds||[]).join(',')].join('|');}
+  function context(){return [U()?.tenant(),U()?.access().authUid,U()?.access().perfil,(U()?.access().equipeIds||[]).join(','),financeApprover()].join('|');}
   function data(){
     const S=global.State,a=U().access(),tenant=U().tenant(),scope=r=>text(r.clientePlataformaId||r.tenantId)===tenant&&(a.perfil!=='supervisor'||(a.equipeIds||[]).includes(text(r.equipeId||r.equipeDestinoId)));
     const get=name=>(S?.[name]?.()||[]).filter(scope);

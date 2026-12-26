@@ -198,8 +198,8 @@ test("interface declara explicitamente que caixas operacionais não entram no co
   assert.match(ui, /independente dos caixas, vendas|não inclui movimentações de caixas|Independente dos caixas operacionais/i);
 });
 
-test("perfil financeiro ativa controle empresarial automaticamente sem sobrescrever master local", () => {
-  assert.match(ui, /profile\(\)!=="financeiro"/);
+test("perfil financeiro exige permissão explícita sem sobrescrever master local", () => {
+  assert.match(ui, /canView=master\|\|perms.ver===true/);
   assert.match(ui, /function openEnterprise/);
   assert.match(ui, /isOperationalMode/);
   assert.doesNotMatch(ui, /profile\(\)==="master_local".*setTimeout\(.*load/s);
@@ -222,7 +222,7 @@ test("bootstrap v27.2 carrega o financeiro empresarial e seus guardas sem bridge
 test("indices compostos cobrem as consultas reais da abertura do controle empresarial, incluindo orçamento e aprovações", async () => {
   const vm=require("node:vm");
   const queries=[];
-  const window={State:{getTenantId:()=>"empresa-teste",getUsuario:()=>({authUid:"uid-teste"})},
+  const window={IntegroV27FinanceWorkflows:{listarResponsaveis:async()=>({ok:true,responsaveis:[]})},State:{getTenantId:()=>"empresa-teste",getUsuario:()=>({authUid:"uid-teste"})},
     firebase:{auth:()=>({currentUser:{uid:"uid-teste"}})},
     db:{collection(name){
       const q={name,equalities:[],order:null};
@@ -245,10 +245,10 @@ test("indices compostos cobrem as consultas reais da abertura do controle empres
     S.listarCentrosCusto(),S.listarEmpresas(),S.listarContasBancarias(),S.listarRecorrencias(),
     S.listarLembretes(),S.listarAuditoria(),S.listarSolicitacoes({todas:true}),
     S.listarSolicitacoes({todas:false}),S.listarOrcamentos(),S.listarResponsaveis()]);
-  assert.equal(queries.length,15);
+  assert.equal(queries.length,14);
   for(const q of queries){
     assert.equal(q.equalities[0].fieldPath,"clientePlataformaId");
-    if(!q.order){assert.equal(q.name,"usuarios");continue;}
+    assert.ok(q.order,"Não consultar documentos integrais de usuários pelo SDK.");
     const fields=[...q.equalities,q.order];
     assert.ok(indexes.indexes.some(i=>i.collectionGroup===q.name&&i.queryScope==="COLLECTION"&&
       i.fields.length===fields.length&&fields.every((f,k)=>i.fields[k].fieldPath===f.fieldPath&&i.fields[k].order===f.order)),
