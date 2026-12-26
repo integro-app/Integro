@@ -42,7 +42,7 @@
 (function(global){
   "use strict";
   const U=()=>global.IntegroModuloUtils;
-  const metrics=[["vendas","Vendas"],["recebido","Recebido"],["recolhimentos","Recolhimentos"],["retiradas","Retiradas"],["gastos","Gastos"],["ingressos","Ingressos"],["inadimplencia","Inadimplência encaminhada"],["recuperacao","Recuperação recebida"]];
+  const metrics=[["vendas","Vendas"],["recebido","Recolhido"],["recolhimentos","Recolhimentos do caixa"],["retiradas","Retiradas"],["gastos","Gastos"],["ingressos","Ingressos"],["inadimplencia","Inadimplência encaminhada"],["recuperacao","Recuperação recebida"]];
   const state={request:0,result:null,scope:"",metric:"vendas",direction:"desc"};
   const el=id=>document.getElementById(id);
   const escape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -155,7 +155,7 @@
           <div class="gestao-metric-grid">
           ${metrics.map(([k,label])=>`<div class="gestao-metric"><small>${label}</small><strong>${money(a?.[k])}</strong><span>Anterior: ${money(b?.[k])}</span><small>${escape(delta(a?.[k],b?.[k]))}</small></div>`).join("")}
           </div>
-          <p><small>Vendas por caixa: ${total>0&&Number.isSafeInteger(a?.vendas)?money(Math.round(a.vendas/total)):"—"} · Recebido por caixa: ${total>0&&Number.isSafeInteger(a?.recebido)?money(Math.round(a.recebido/total)):"—"} · Encaminhados no dia: ${a?.inadimplentes??"—"}</small></p>
+          <p><small>Vendas por caixa: ${total>0&&Number.isSafeInteger(a?.vendas)?money(Math.round(a.vendas/total)):"—"} · Recolhido por caixa: ${total>0&&Number.isSafeInteger(a?.recebido)?money(Math.round(a.recebido/total)):"—"} · Encaminhados no dia: ${a?.inadimplentes??"—"}</small></p>
           <div><strong>${partial?"Acompanhamento":"Pontos para feedback"}</strong>${notes.length?`<ul>${notes.map(note=>`<li>${escape(note)}</li>`).join("")}</ul>`:'<p>Sem alerta comparativo pelos critérios atuais. Revise o contexto antes de avaliar a equipe.</p>'}</div>
         </details>
       </article>`;

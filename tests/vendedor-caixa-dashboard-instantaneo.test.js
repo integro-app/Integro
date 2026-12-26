@@ -158,7 +158,7 @@ test("confirmar fechamento continua consultando novamente o servidor e exigindo 
 
 test("Conferência do caixa usa as categorias financeiras aprovadas, sem colorir contadores de visitas",()=>{
   const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","js/services/vendedor-fechamento-caixa.js"),"utf8");
-  for(const [label,tone] of [["Caixa atual","caixa"],["Caixa inicial","caixa"],["Vendas novas","vendas"],["Renovação","vendas"],["Ingressos","ingressos"],["Gastos","gastos"],["Retiros","retiros"],["Recebimentos","recebido"],["Carteira final","carteira"],["Recolhido","recebido"]]){
+  for(const [label,tone] of [["Caixa atual","caixa"],["Caixa inicial","caixa"],["Vendas novas","vendas"],["Renovação","vendas"],["Ingressos","ingressos"],["Gastos","gastos"],["Retiros","retiros"],["Carteira final","carteira"],["Recolhido","recebido"]]){
     assert.match(source,new RegExp('data-ds01-finance="'+tone+'" data-ds01-finance-mode="(?:full|compact)"><small>'+label+'</small>'));
   }
   assert.match(source,/class="integro-fechamento-card"><small>Previstas<\/small>/);
@@ -245,4 +245,15 @@ test("resposta da conferência iniciada em sessão anterior não publica no novo
   const novo=await c.api.atualizarResumoCompartilhado({caixa:c.caixa(),forcar:true});
   assert.equal(novo.caixaFinalEsperadoCentavos,10000);
   assert.equal(c.consultas,2);
+});
+
+test("Fechamento mostra apenas um Recolhido e soma as duas saídas em Retiros, sem alterar o saldo oficial",()=>{
+  const source=ler("js/services/vendedor-fechamento-caixa.js");
+  const giro=source.slice(source.indexOf('<div class="integro-fechamento-secao-cabeca"><h3>Movimentações do caixa'),source.indexOf('<div class="integro-fechamento-visitas"'));
+  assert.equal((giro.match(/<small>Recolhido<\/small>/g)||[]).length,1);
+  assert.match(giro,/<small>Recolhido<\/small><strong>\$\{moedaCentavos\(resumo.pagamentosCentavos\)\}/);
+  assert.match(giro,/<small>Retiros<\/small><strong>\$\{moedaCentavos\(resumo.retiradasCentavos \+ resumo.recolhimentosCentavos\)\}/);
+  assert.match(giro,/Inclui recolhimento do caixa/);
+  assert.match(giro,/moedaCentavos\(resumo.caixaAtualCentavos\)/);
+  assert.doesNotMatch(giro,/<small>Recebimentos<\/small>/);
 });

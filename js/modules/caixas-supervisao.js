@@ -114,7 +114,7 @@
   let clientesJornada = null;
   let viradaScoreJornada = null;
   const filtrosClientesJornada = [
-    ['recebidos','Recebidos','green'],['nao-pagos','Não pagos','rose'],['pendentes','Pendentes','amber']
+    ['recebidos','Recolhidos','green'],['nao-pagos','Não pagos','rose'],['pendentes','Pendentes','amber']
   ];
   const ui = {context:'',team:'',status:'',search:'',order:'name',equipesFiltro:'ativas',detail:'',box:'',teamDay:'',teamRecords:'',tab:'resumo',records:'todos',selected:new Set(),selectedBoxes:new Set(),expandedTeams:new Set(),summaryExpandedTeams:new Set(),financeMetricsExpanded:false,recoveryMetricsExpanded:false,history:[],data:null,loading:false,error:'',revision:0,actionBusy:false,actionMessage:'',actionError:false};
   function syncContext() {
@@ -888,7 +888,7 @@
           <div class="cx-approved-jornada-info">
             <div class="cx-approved-movements">
               ${[
-                ['received','Recebido','payments','cx-approved-inflow'],
+                ['received','Recolhido','payments','cx-approved-inflow'],
                 ['income','Ingressos','add_card','cx-approved-income'],
                 ['expenses','Gastos','receipt_long','cx-approved-expenses'],
                 ['withdrawals','Retiros','outbox','cx-approved-withdrawals']
@@ -1646,19 +1646,19 @@
     const estado={chave,loading:items.length>0,erro:false,clientes:[],rotas:new Map(),carteira:[]};
     clientesJornada=estado;
     if(!items.length){estado.recuperacao={disponivel:true,itens:[]};return estado;}
-    void Promise.all([
-      consultarClientesJornada(items,equipe,data,hoje).then(result=>Object.assign(estado,result)).catch(()=>{estado.erro=true;}),
-      consultarRecuperacaoJornada(equipe,data).then(result=>{estado.recuperacao=result;})
-    ])
-      .finally(()=>{
-        estado.loading=false;
-        const atualizar=()=>{
-          if(clientesJornada===estado&&ui.context===contexto&&ui.detail===equipe&&ui.teamDay===data&&!ui.box)render();
-        };
-        const dialog=card()?.querySelector('[data-cx-journey-dialog][open]');
-        if(dialog)dialog.addEventListener('close',atualizar,{once:true});
-        else atualizar();
-      });
+    const atualizar=()=>{
+      if(clientesJornada!==estado||ui.context!==contexto||ui.detail!==equipe||ui.teamDay!==data||ui.box)return;
+      const dialog=card()?.querySelector('[data-cx-journey-dialog][open]');
+      const renderSeAtual=()=>{if(clientesJornada===estado&&ui.context===contexto&&ui.detail===equipe&&ui.teamDay===data&&!ui.box)render();};
+      if(dialog)dialog.addEventListener('close',renderSeAtual,{once:true});
+      else renderSeAtual();
+    };
+    void consultarClientesJornada(items,equipe,data,hoje)
+      .then(result=>Object.assign(estado,result)).catch(()=>{estado.erro=true;})
+      .finally(()=>{estado.loading=false;atualizar();});
+    void consultarRecuperacaoJornada(equipe,data)
+      .then(result=>{estado.recuperacao=result;}).catch(()=>{estado.recuperacao={disponivel:true,erro:true};})
+      .finally(atualizar);
     return estado;
   }
 
@@ -1771,20 +1771,20 @@
     const previsto=estado?.loading&&aberto?'Conferindo…':registrosConferidos&&desempenho.length&&desempenho.every(m=>m.expected!=null)?
       cash(desempenho.reduce((total,m)=>total+num(m.expected),0)):'Não registrado';
     const categorias=[
-      ['vendas','Vendas','amber'],['pagamentos','Recebimentos','green'],
+      ['vendas','Vendas','amber'],['pagamentos','Recolhido','green'],
       ['nao-pagamentos','Não pagamentos','rose'],['entradas','Ingressos','teal'],
-      ['gastos','Gastos','rose'],['retiradas','Retiradas','rose'],['recolhimentos','Recolhimentos','blue'],
+      ['gastos','Gastos','rose'],['retiradas','Retiradas','rose'],['recolhimentos','Recolhimentos do caixa','rose'],
       ['outros','Outros lançamentos','blue']
     ];
     const historico=registrosConferidos?items.flatMap(({m})=>{
       const documentos=[
         ...(m.sales||[]).map(v=>({v,categoria:'vendas',tipo:'Venda',valor:amount(v,['valorEmprestado','valorLiberado','valorPrincipal','valor'],null)})),
-        ...(m.payments||[]).map(v=>({v,categoria:'pagamentos',tipo:'Recebimento',valor:amount(v,['valorRecebido','valorPago','valor'],null)})),
+        ...(m.payments||[]).map(v=>({v,categoria:'pagamentos',tipo:'Recolhido',valor:amount(v,['valorRecebido','valorPago','valor'],null)})),
         ...(m.moves||[]).map(v=>{
           const tipo=tipoLancamentoCaixa(v);
           const recolhimento=['RECOLHIMENTO','RECOLHIDO'].includes(upper(v.tipoSolicitacao||v.tipo||v.tipoMovimentacao||v.natureza||v.operacao));
           const categoria=recolhimento?'recolhimentos':({Entradas:'entradas',Gastos:'gastos',Saídas:'retiradas'}[tipo]||'outros');
-          return {v,categoria,tipo:recolhimento?'Recolhimento':tipo==='Saídas'?'Retirada':tipo,valor:amount(v,['valor','valorTotal','valorPago'],null)};
+          return {v,categoria,tipo:recolhimento?'Recolhimento do caixa':tipo==='Saídas'?'Retirada':tipo,valor:amount(v,['valor','valorTotal','valorPago'],null)};
         }),
         ...(m.visits||[]).map(v=>{
           const naoPago=naoPagamento(v);
@@ -1799,9 +1799,9 @@
     const filtrados=filtro?historico.filter(item=>item.categoria===filtro):historico;
     const recentes=filtro?filtrados:filtrados.slice(0,12);
     const metricas=[
-      ['Vendas','loans','trending_up','amber','vendas'],['Recebimentos','received','payments','green','pagamentos'],
+      ['Vendas','loans','trending_up','amber','vendas'],['Recolhido','received','payments','green','pagamentos'],
       ['Ingressos','income','add_card','teal','entradas'],['Gastos','expenses','receipt_long','rose','gastos'],
-      ['Retiradas','withdrawals','outbox','rose','retiradas'],['Recolhimentos','collected','savings','blue','recolhimentos']
+      ['Retiradas','withdrawals','outbox','rose','retiradas'],['Recolhimentos do caixa','collected','savings','rose','recolhimentos']
     ];
     const clientesPorChave=new Map((estado?.clientes||[]).map(c=>[c.chave,c]));
     const nomePorVenda=new Map((estado?.clientes||[]).flatMap(c=>c.historico.map(v=>[id(v),c.nome])));
@@ -1861,7 +1861,7 @@
           </div>
           <div class="cx-journey-figures">
             <div><small>Previsto</small><strong>${previsto}</strong></div>
-            <div><small>Recebido</small><strong>${soma('received')}</strong></div>
+            <div><small>Recolhido</small><strong>${soma('received')}</strong></div>
           </div>
         </article>
       </div>
@@ -2121,7 +2121,7 @@
       const managerOption=pending
         ? `<label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0"><input type="checkbox" name="managerial" style="width:20px;flex-shrink:0"><span><strong>Encerrar ${pending} cobrança(s) sem baixa</strong><small style="display:block">Registrar automaticamente como NÃO PAGAS por decisão gerencial, sem presumir visita, sem gerar recebimento e mantendo o débito dos clientes.</small></span></label>`
         : '';
-      dialog.innerHTML=`<form><h2>Fechamento de caixa</h2><p>${esc(box.vendedorNome||'Vendedor')} · ${dateBR(boxDay(box))}</p><div class="cx-close-values">${metric('Caixa calculado',cash(snapshot.caixaFinalEsperadoCentavos))}${metric('Recebimentos',cash(snapshot.totalPagamentosCentavos))}${metric('Vendas / empréstimos',cash(snapshot.totalVendasCentavos))}</div>${managerOption}<label>Valor físico / real<input name="actual" type="number" step="0.01" inputmode="decimal" required placeholder="Digite o valor contado"></label><label>Observação<textarea name="reason" rows="3" placeholder="Obrigatória em fechamento gerencial ou com divergência"></textarea></label><p role="alert" data-cx-close-error></p><div class="cx-close-actions"><button type="button" class="ghost-btn" data-cx-cancel>Cancelar</button><button type="submit" class="primary-btn">Confirmar fechamento</button></div></form>`;
+      dialog.innerHTML=`<form><h2>Fechamento de caixa</h2><p>${esc(box.vendedorNome||'Vendedor')} · ${dateBR(boxDay(box))}</p><div class="cx-close-values">${metric('Caixa calculado',cash(snapshot.caixaFinalEsperadoCentavos))}${metric('Recolhido',cash(snapshot.totalPagamentosCentavos))}${metric('Vendas / empréstimos',cash(snapshot.totalVendasCentavos))}</div>${managerOption}<label>Valor físico / real<input name="actual" type="number" step="0.01" inputmode="decimal" required placeholder="Digite o valor contado"></label><label>Observação<textarea name="reason" rows="3" placeholder="Obrigatória em fechamento gerencial ou com divergência"></textarea></label><p role="alert" data-cx-close-error></p><div class="cx-close-actions"><button type="button" class="ghost-btn" data-cx-cancel>Cancelar</button><button type="submit" class="primary-btn">Confirmar fechamento</button></div></form>`;
       const finish=value=>{dialog.close();dialog.remove();resolve(value);};
       dialog.querySelector('[data-cx-cancel]').onclick=()=>finish(null);dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});
       dialog.querySelector('form').onsubmit=event=>{
@@ -2141,11 +2141,11 @@
   }
   function summary(m,row) {
     const b=m.box,ratio=m.expected?Math.round(m.received/m.expected*100):null;
-    return `<div class="cx-summary-grid"><article class="cx-panel"><header class="cx-panel-head blue"><span>Caixa ${openBox(b)?'atual':'final'}</span><strong>${cash(m.current)}</strong><small>${esc(b.vendedorNome||row.vendedores?.find(v=>id(v)===text(b.vendedorId))?.nome||'Vendedor')}</small></header><div class="cx-panel-body">${metric('Caixa inicial',cash(m.initial))}${metric('Vendas novas',cash(m.newSales))}${metric('Vendas renovadas',cash(m.renewedSales))}${metric('Total de vendas / empréstimos',cash(m.loans))}${metric('Recebimentos',cash(m.received))}${metric('Ingressos',cash(m.income))}${metric('Despesas',cash(m.expenses))}${metric('Retiradas',cash(m.withdrawals))}${metric('Recolhimentos',cash(m.collected))}${metric('Ajustes',cash(m.adjustments))}${!openBox(b)?metric('Valor calculado',cash(m.calculated)):''}</div></article><article class="cx-panel"><header class="cx-panel-head orange"><span>Desempenho</span><strong>${m.progress==null?'—':m.progress+'%'}</strong><small>Progresso das cobranças</small></header><div class="cx-panel-body">${metric('Carteira inicial',cash(m.walletInitial))}${metric('Carteira final',cash(m.wallet))}${metric('Variação da carteira',m.wallet==null||!m.walletInitial?'—':((m.wallet-m.walletInitial)/m.walletInitial*100).toFixed(2).replace('.',',')+'%')}${metric('Previsto no caixa',cash(m.expected))}${metric('Recebido',cash(m.received))}${metric('% recebido',ratio==null?'—':ratio+'%')}${metric('Clientes / cobranças previstos',m.clients)}${metric('Visitados / baixas registradas',m.visited)}${metric('Pagos',m.paid)}${metric('Não pagamentos',m.unpaid)}${metric('Sem baixa gerencial, sem visita confirmada',m.semBaixaGerencial)}<p class="cx-note">${!openBox(b)?'Indicadores preservados no fechamento. Dados não registrados aparecem identificados.':'Cobranças vinculadas à data operacional deste caixa.'}</p></div></article><article class="cx-panel"><header class="cx-panel-head purple"><span>Informações</span><strong>${esc(row.nome)}</strong><small>${esc(b.vendedorNome || 'Vendedor')}</small></header><div class="cx-panel-body">${metric('Estado',badge(estadoCaixasDoDia([b])))}${metric('Data operacional',dateBR(boxDay(b)))}${metric('Abertura',dateTime(b.abertoEm||b.criadoEm))}${metric('Fechamento',dateTime(b.fechadoEm))}${metric('Última atualização',dateTime(b.atualizadoEm||b.abertoEm))}${metric('Aberto por',esc(b.abertoPorNome||'—'))}${metric('Fechado por',esc(b.fechadoPorNome||'—'))}${metric('Vendas registradas',m.salesCount)}<p class="cx-note">${esc(b.observacaoFechamento||b.motivoReabertura||b.motivoRetroativo||'')}</p><details class="cx-identifiers"><summary>Identificação do caixa</summary><p>${esc(id(b))}</p></details></div></article></div>`;
+    return `<div class="cx-summary-grid"><article class="cx-panel"><header class="cx-panel-head blue"><span>Caixa ${openBox(b)?'atual':'final'}</span><strong>${cash(m.current)}</strong><small>${esc(b.vendedorNome||row.vendedores?.find(v=>id(v)===text(b.vendedorId))?.nome||'Vendedor')}</small></header><div class="cx-panel-body">${metric('Caixa inicial',cash(m.initial))}${metric('Vendas novas',cash(m.newSales))}${metric('Vendas renovadas',cash(m.renewedSales))}${metric('Total de vendas / empréstimos',cash(m.loans))}${metric('Recolhido',cash(m.received))}${metric('Ingressos',cash(m.income))}${metric('Despesas',cash(m.expenses))}${metric('Retiradas',cash(m.withdrawals))}${metric('Recolhimentos do caixa',cash(m.collected))}${metric('Ajustes',cash(m.adjustments))}${!openBox(b)?metric('Valor calculado',cash(m.calculated)):''}</div></article><article class="cx-panel"><header class="cx-panel-head orange"><span>Desempenho</span><strong>${m.progress==null?'—':m.progress+'%'}</strong><small>Progresso das cobranças</small></header><div class="cx-panel-body">${metric('Carteira inicial',cash(m.walletInitial))}${metric('Carteira final',cash(m.wallet))}${metric('Variação da carteira',m.wallet==null||!m.walletInitial?'—':((m.wallet-m.walletInitial)/m.walletInitial*100).toFixed(2).replace('.',',')+'%')}${metric('Previsto no caixa',cash(m.expected))}${metric('Recolhido',cash(m.received))}${metric('% recolhido',ratio==null?'—':ratio+'%')}${metric('Clientes / cobranças previstos',m.clients)}${metric('Visitados / baixas registradas',m.visited)}${metric('Pagos',m.paid)}${metric('Não pagamentos',m.unpaid)}${metric('Sem baixa gerencial, sem visita confirmada',m.semBaixaGerencial)}<p class="cx-note">${!openBox(b)?'Indicadores preservados no fechamento. Dados não registrados aparecem identificados.':'Cobranças vinculadas à data operacional deste caixa.'}</p></div></article><article class="cx-panel"><header class="cx-panel-head purple"><span>Informações</span><strong>${esc(row.nome)}</strong><small>${esc(b.vendedorNome || 'Vendedor')}</small></header><div class="cx-panel-body">${metric('Estado',badge(estadoCaixasDoDia([b])))}${metric('Data operacional',dateBR(boxDay(b)))}${metric('Abertura',dateTime(b.abertoEm||b.criadoEm))}${metric('Fechamento',dateTime(b.fechadoEm))}${metric('Última atualização',dateTime(b.atualizadoEm||b.abertoEm))}${metric('Aberto por',esc(b.abertoPorNome||'—'))}${metric('Fechado por',esc(b.fechadoPorNome||'—'))}${metric('Vendas registradas',m.salesCount)}<p class="cx-note">${esc(b.observacaoFechamento||b.motivoReabertura||b.motivoRetroativo||'')}</p><details class="cx-identifiers"><summary>Identificação do caixa</summary><p>${esc(id(b))}</p></details></div></article></div>`;
   }
   function details(m) {
-    const records=[...m.sales.map(v=>({v,type:'Vendas',value:amount(v,['valorEmprestado','valorLiberado','valor'])})),...m.payments.map(v=>({v,type:'Recebimentos',value:amount(v,['valorRecebido','valorPago','valor'])})),...m.moves.map(v=>({v,type:tipoLancamentoCaixa(v),value:amount(v,['valor','valorTotal'])})),...m.visits.map(v=>({v,type:v.semBaixaGerencial===true?'Sem baixa gerencial':'Visitas',value:null}))].filter(r=>ui.records==='todos'||r.type===ui.records);
-    return `<div class="cx-details"><label>Exibir<select data-cx-records>${['todos','Vendas','Recebimentos','Entradas','Saídas','Gastos','Ajustes','Movimentações','Visitas','Sem baixa gerencial'].map(v=>option(v,v==='todos'?'Todos os registros':v,ui.records)).join('')}</select></label><div class="cx-table-scroll"><table><thead><tr><th>Tipo</th><th>Cliente / descrição</th><th>Valor</th><th>Estado</th><th>Data</th></tr></thead><tbody>${records.map(({v,type,value})=>`<tr><td>${type}</td><td>${esc(v.clienteNome||v.descricao||v.vendedorNome||v.clienteId||id(v))}</td><td>${value==null?'—':cash(value)}</td><td>${esc(v.semBaixaGerencial===true?'NÃO PAGO — SEM BAIXA GERENCIAL':v.statusVenda||v.status||v.tipo||'Confirmado')}</td><td>${dateTime(v.criadoEm||v.dataHora||v.dataPagamento||v.dataOperacional)}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro confirmado neste caixa.</td></tr>'}</tbody></table></div></div>`;
+    const records=[...m.sales.map(v=>({v,type:'Vendas',value:amount(v,['valorEmprestado','valorLiberado','valor'])})),...m.payments.map(v=>({v,type:'Recolhido',value:amount(v,['valorRecebido','valorPago','valor'])})),...m.moves.map(v=>({v,type:tipoLancamentoCaixa(v),value:amount(v,['valor','valorTotal'])})),...m.visits.map(v=>({v,type:v.semBaixaGerencial===true?'Sem baixa gerencial':'Visitas',value:null}))].filter(r=>ui.records==='todos'||r.type===ui.records);
+    return `<div class="cx-details"><label>Exibir<select data-cx-records>${['todos','Vendas','Recolhido','Entradas','Saídas','Gastos','Ajustes','Movimentações','Visitas','Sem baixa gerencial'].map(v=>option(v,v==='todos'?'Todos os registros':v,ui.records)).join('')}</select></label><div class="cx-table-scroll"><table><thead><tr><th>Tipo</th><th>Cliente / descrição</th><th>Valor</th><th>Estado</th><th>Data</th></tr></thead><tbody>${records.map(({v,type,value})=>`<tr><td>${type}</td><td>${esc(v.clienteNome||v.descricao||v.vendedorNome||v.clienteId||id(v))}</td><td>${value==null?'—':cash(value)}</td><td>${esc(v.semBaixaGerencial===true?'NÃO PAGO — SEM BAIXA GERENCIAL':v.statusVenda||v.status||v.tipo||'Confirmado')}</td><td>${dateTime(v.criadoEm||v.dataHora||v.dataPagamento||v.dataOperacional)}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum registro confirmado neste caixa.</td></tr>'}</tbody></table></div></div>`;
   }
   let entradaCaixas=null;
   global.document?.addEventListener?.('integro-tela-alterada',evento=>{

@@ -10,7 +10,7 @@
   const METRICS = Object.freeze([
     { label: "Vendas novas", id: "kpiVendasNovas", color: "#f47b13" },
     { label: "Renovações", id: "kpiVendasRenovadas", color: "#315eac" },
-    { label: "Recebido", id: "kpiRecebidoHoje", color: "#15a46d" },
+    { label: "Recolhido", id: "kpiRecebidoHoje", color: "#15a46d" },
     { label: "Gastos", id: "kpiDespesasValor", color: "#e85065" },
     { label: "Retiros", id: "kpiRetiradasValor", color: "#d59a18" }
   ]);

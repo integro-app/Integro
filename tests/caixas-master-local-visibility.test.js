@@ -852,7 +852,7 @@ test("Equipe abre jornada consolidada antes dos subcaixas individuais",()=>{
   assert.match(detail,/Data da jornada/);
   assert.match(detail,/Caixa inicial/);
   assert.match(detail,/encerrada\?'Caixa final':'Caixa atual'/);
-  assert.match(detail,/Recebimentos/);
+  assert.match(detail,/Recolhido/);
   assert.match(detail,/Ingressos/);
   assert.match(detail,/Gastos/);
   assert.match(detail,/Retiradas/);
@@ -972,7 +972,7 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   assert.match(cards,/T1234500/);
   assert.match(cards,/T1850000/);
   assert.match(cards,/T614500/);
-  assert.match(cards,/<small>Recebido<\/small>\s*<strong>T42000<\/strong>/);
+  assert.match(cards,/<small>Recolhido<\/small>\s*<strong>T42000<\/strong>/);
   assert.match(cards,/<small>Caixa inicial<\/small>\s*<strong>T1100000<\/strong>/);
   assert.match(cards,/<small>Novas<\/small><strong>T1500000<\/strong>/);
   assert.match(cards,/<small>Renovações<\/small><strong>T350000<\/strong>/);
@@ -982,7 +982,7 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   assert.match(cards,/<small>Carteira inicial<\/small>\s*<strong>T2050000<\/strong>/);
   assert.doesNotMatch(cards,/<small>Caixa final<\/small>/);
   assert.doesNotMatch(cards,/class="cx-team-day-detail"/);
-  assert.ok(cards.indexOf("<small>Vendas</small>")<cards.indexOf("<small>Recebido</small>")&&cards.indexOf("<small>Recebido</small>")<cards.indexOf("<small>Ingressos</small>")&&cards.indexOf("<small>Ingressos</small>")<cards.indexOf("<small>Gastos</small>")&&cards.indexOf("<small>Gastos</small>")<cards.indexOf("<small>Retiros</small>"));
+  assert.ok(cards.indexOf("<small>Vendas</small>")<cards.indexOf("<small>Recolhido</small>")&&cards.indexOf("<small>Recolhido</small>")<cards.indexOf("<small>Ingressos</small>")&&cards.indexOf("<small>Ingressos</small>")<cards.indexOf("<small>Gastos</small>")&&cards.indexOf("<small>Gastos</small>")<cards.indexOf("<small>Retiros</small>"));
   assert.match(cards,/<small>Ingressos<\/small>\s*<strong>T10000<\/strong>/);
   assert.match(cards,/<small>Retiros<\/small>\s*<strong>T20000<\/strong>/);
   assert.match(cards,/<small>Data do caixa<\/small><strong>2026-10-31<\/strong>[\s\S]*<small>Caixas no histórico<\/small><strong>3<\/strong>/);
@@ -999,7 +999,7 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   const legado=renderCards([{...entry,latest:antigo,history:[antigo],
     models:[{...caixa,box:antigo,fechamento:{totalVendasCentavos:1850000}}]}],()=>true);
   assert.match(legado,/<small>Vendas<\/small>\s*<strong>T1850000<\/strong>/);
-  assert.match(legado,/<small>Recebido<\/small>\s*<strong class="cx-metric-state">Não registrado<\/strong>/);
+  assert.match(legado,/<small>Recolhido<\/small>\s*<strong class="cx-metric-state">Não registrado<\/strong>/);
   assert.doesNotMatch(legado,/<small>Recolhimentos<\/small>/);
   assert.doesNotMatch(renderCards([entry],()=>false),/T42000|T8000/);
   const fechado={...box,status:"FECHADO"};
@@ -1470,4 +1470,40 @@ test("Foco ao expandir indicadores preserva a faixa de situação do caixa",()=>
   assert.doesNotMatch(focus[1],/border(?:-left)?-color\s*:/);
   assert.match(css,/\.cx-approved-team\.is-open\{border-left-color:#09b66d\}/);
   assert.match(css,/\.cx-approved-team\.is-warning\{border-left-color:#ff8a00\}/);
+});
+
+test("Status de caixa usa texto e ponto luminoso, sem mini card e sem alteração de estado",()=>{
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const statusStyle=css.slice(css.indexOf("/* Status de caixa: o mesmo sinal luminoso"),css.indexOf("/* Jornada: ações transparentes"));
+  assert.match(statusStyle,/background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important/);
+  assert.match(statusStyle,/\.cx-team-day-status\.is-open,\.cx-state\.open\)\{\s*--cx-status-dot-color:#2a9e70/);
+  assert.match(statusStyle,/\.cx-team-day-status\.is-closed,\.cx-state\.closed\)\{\s*--cx-status-dot-color:#d94850/);
+  assert.match(statusStyle,/\.cx-team-day-status\.is-warning,\.cx-state\.divergent\)\{\s*--cx-status-dot-color:#ff8a00/);
+  assert.match(statusStyle,/\.cx-team-day-status>\.cx-status-dot/);
+  assert.match(statusStyle,/\.cx-team-toolbar \.cx-team-day-status::before/);
+  assert.match(statusStyle,/animation:cx-status-luz 2\.8s ease-in-out infinite/);
+  assert.match(statusStyle,/@media\(prefers-reduced-motion:reduce\)[\s\S]*animation:none!important/);
+  assert.doesNotMatch(statusStyle,/opacity:0|visibility:hidden|display:none/);
+  assert.match(source,/\['CONFERENCIA','PARCIAL'\]\.includes\(status\)\?'is-warning':status==='ABERTO'\?'is-open':status==='FECHADO'\?'is-closed'/);
+  assert.match(html,/caixas-layout-aprovado\.css[^"]*&luz=20261226/);
+});
+
+test("Jornada mobile: botão de detalhe não encobre KPI e tipo do lançamento não sobrepõe nome",()=>{
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  const journeyCss=css.slice(css.indexOf("/* Jornada: ações transparentes"));
+  assert.match(journeyCss,/\.cx-journey-indicator-link\{\s*background:transparent!important;background-image:none!important;border:0!important/);
+  assert.match(journeyCss,/\.cx-journey-records tbody tr>td\{\s*position:static!important;inset:auto!important/);
+  assert.match(journeyCss,/tr>td:nth-child\(1\)\{\s*grid-column:1!important;grid-row:1!important/);
+  assert.match(journeyCss,/tr>td:nth-child\(2\)\{\s*grid-column:1\/-1!important;grid-row:2!important/);
+  assert.match(journeyCss,/tr>td:nth-child\(3\)\{\s*grid-column:2!important;grid-row:1!important/);
+  assert.match(journeyCss,/tr>td:nth-child\(4\)\{\s*grid-column:1\/-1!important;grid-row:3!important/);
+});
+
+test("Jornada exibe pagamentos como Recolhido e saída de caixa com descrição distinta",()=>{
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  assert.match(source,/\['pagamentos','Recolhido','green'\]/);
+  assert.match(source,/\['recolhimentos','Recolhimentos do caixa','rose'\]/);
+  assert.match(source,/tipo:recolhimento\?'Recolhimento do caixa'/);
+  assert.match(source,/consultarClientesJornada\(items,equipe,data,hoje\)[\s\S]{0,250}\.finally\(\(\)=>\{estado.loading=false;atualizar\(\);\}\)/);
 });
