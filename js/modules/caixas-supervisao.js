@@ -16,9 +16,13 @@
   const podeGerir = acao => {
     // O papel gerencial não sobrepõe uma revogação que o servidor já respeita.
     if(acao==='fechar' && temVetoAoFechamento(user()))return false;
+    const grants=[user().permissoesCargo,user().permissoes,user().permissoesUsuario].filter(Boolean);
+    if(grants.some(p=>p.caixas===false||p['caixas.'+acao]===false||p.caixas?.ver===false||
+      p.caixas?.[acao]===false||(acao==='reabrir'&&(p.caixas?.podeReabrirCaixa===false||p.financeiro?.podeReabrirCaixa===false))))return false;
     if(['master_local','gerente','supervisor'].includes(access().perfil))return true;
-    return access().perfil==='financeiro' &&
-      global.IntegroAcesso?.pode?.(user(),'caixas.'+acao,{clientePlataformaId:tenant()})===true;
+    if(access().perfil!=='financeiro')return false;
+    if(acao==='reabrir'&&!grants.some(p=>p.caixas?.podeReabrirCaixa===true||p.financeiro?.podeReabrirCaixa===true))return false;
+    return global.IntegroAcesso?.pode?.(user(),'caixas.'+acao,{clientePlataformaId:tenant()})===true;
   };
   const num = v => typeof v === 'string' && v.includes(',') ? Number(v.replace(/[^\d,-]/g,'').replace(',','.')) || 0 : Number(v) || 0;
   function amount(v, names, fallback = 0) {
@@ -697,12 +701,39 @@
   // A equipe pode ter caixas de vendedores em estados diferentes. Não usar
   // apenas o status agregado da equipe para travar ações de todos os vendedores.
   // A abertura efetiva continua dependendo da pré-conferência no servidor.
-  function disponibilidadeAcoesEquipes(entries, selected, perfil, busy = false, caixasMarcados = []) {
+  function elegibilidadeAberturaEquipe(row, history, hoje) {
+    const historico=unique((history||[]).filter(b=>b.excluido!==true&&upper(b.status)!=='ANULADO_DUPLICIDADE'));
+    const ultima=historico.map(boxDay).filter(Boolean).sort().pop()||'';
+    const abertos=historico.filter(b=>['ABERTO','REABERTO'].includes(upper(b.status)));
+    const vendedores=row.vendedores||[];
+    const caixaDoVendedor=(b,v)=>{
+      const uid=text(v.authUid||v.uid),owner=text(b.vendedorAuthUid||b.vendedorUid);
+      if(owner&&uid)return owner===uid;
+      return [v.id,v.authUid,v.uid].filter(Boolean).map(text).some(ref=>identities(b).has(ref));
+    };
+    if(!row.ativa||!hoje||ultima>hoje||!vendedores.length)return {nova:false,reabriveis:[]};
+    const nova=ultima<hoje?abertos.length===0&&(!ultima||historico.filter(b=>boxDay(b)===ultima).every(caixaFechado)):
+      ultima===hoje&&abertos.length>0&&abertos.every(b=>boxDay(b)===hoje&&openBox(b))&&
+      vendedores.some(v=>!historico.some(b=>boxDay(b)===hoje&&caixaDoVendedor(b,v)));
+    const reabriveis=unique(vendedores.flatMap(v=>{
+      const caixas=historico.filter(b=>caixaDoVendedor(b,v));
+      const recente=caixas.map(boxDay).sort().pop();
+      const ultimos=caixas.filter(b=>boxDay(b)===recente);
+      return recente&&recente===ultima&&recente<=hoje&&ultimos.length===1&&
+        !caixas.some(b=>['ABERTO','REABERTO'].includes(upper(b.status)))&&caixaFechado(ultimos[0])?[ultimos[0]]:[];
+    }));
+    return {nova,reabriveis};
+  }
+
+  function disponibilidadeAcoesEquipes(entries, selected, perfil, busy = false, caixasMarcados = [], hoje = diaSaoPaulo.format(new Date())) {
     const permitido = ['master_local','gerente','supervisor'].includes(perfil) ||
       (perfil==='financeiro'&&podeGerir('abrir'));
     const podeFechar = podeGerir('fechar');
+    const podeReabrir = podeGerir('reabrir');
     const equipesExibidas = entries.filter(v => v.row.ativa);
     const escolhidas = equipesExibidas.filter(v => selected.has(text(v.row.id)));
+    const elegibilidades=escolhidas.map(v=>elegibilidadeAberturaEquipe(v.row,v.history||v.models.map(m=>m.box),hoje));
+    const caixasParaReabrir=unique(elegibilidades.flatMap(v=>v.reabriveis));
     const caixasAbertos = unique(equipesExibidas.flatMap(v => v.models.map(m => m.box).filter(openBox)));
     const idsMarcados = new Set(caixasMarcados.map(id));
     // Uma seleção de caixas individuais vale apenas para aqueles documentos.
@@ -711,9 +742,11 @@
       ? caixasAbertos.filter(box => idsMarcados.has(id(box)))
       : unique(escolhidas.flatMap(v => v.models.map(m => m.box).filter(openBox)));
     return {
-      podeSelecionar: (permitido || podeFechar) && !busy && equipesExibidas.length > 0,
+      podeSelecionar: (permitido || podeFechar || podeReabrir) && !busy && equipesExibidas.length > 0,
       podeSelecionarAbertos: podeFechar && !busy && caixasAbertos.length > 0,
-      podeAbrir: permitido && !busy && escolhidas.length > 0,
+      podeAbrir: permitido && podeGerir('abrir') && !busy && elegibilidades.some(v=>v.nova),
+      podeReabrir: podeReabrir && !busy && caixasParaReabrir.length>0,
+      caixasParaReabrir,
       podeFechar: podeFechar && !busy && caixasParaFechar.length > 0,
       caixasAbertos,
       caixasParaFechar,
@@ -722,6 +755,70 @@
       equipesSelecionadas: escolhidas.length
     };
   }
+  function pedirMotivoReaberturaCaixas(caixas){
+    return new Promise(resolve=>{
+      const dialog=global.document.createElement('dialog');dialog.className='cx-close-dialog';
+      dialog.setAttribute('aria-label','Reabertura de caixas');
+      dialog.innerHTML=`<form><h2>Reabrir ${caixas.length===1?'último caixa':'últimos caixas'}</h2>
+        <p>A reabertura mantém o caixa original e será registrada na auditoria.</p>
+        <ul>${caixas.map(c=>`<li>${esc(c.equipeNome||'Equipe')} · ${esc(c.vendedorNome||c.vendedorId||'Vendedor')} · ${dateBR(boxDay(c))}</li>`).join('')}</ul>
+        <label>Justificativa obrigatória<textarea name="reason" rows="3" required placeholder="Informe o motivo da reabertura"></textarea></label>
+        <p role="alert" data-cx-reopen-error></p><div class="cx-close-actions"><button type="button" class="ghost-btn" data-cx-reopen-cancel>Cancelar</button><button type="submit" class="primary-btn">Confirmar reabertura</button></div></form>`;
+      const finish=value=>{dialog.close();dialog.remove();resolve(value);};
+      dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});
+      dialog.querySelector('[data-cx-reopen-cancel]').onclick=()=>finish(null);
+      dialog.querySelector('form').onsubmit=event=>{
+        event.preventDefault();
+        const reason=text(dialog.querySelector('[name="reason"]').value);
+        if(!reason){dialog.querySelector('[data-cx-reopen-error]').textContent='Informe a justificativa.';return;}
+        finish(reason);
+      };
+      global.document.body.appendChild(dialog);dialog.showModal();dialog.querySelector('[name="reason"]').focus();
+    });
+  }
+
+  async function reabrirCaixasConfirmados(caixas){
+    if(!podeGerir('reabrir')||!estrutura.caixasChecked||ui.actionBusy)throw Error('Reabertura não autorizada ou caixas não confirmados.');
+    const ctx=ui.context,empresa=tenant(),detalheAtual=ui.detail,caixaAtual=ui.box;
+    const alvos=unique(caixas).filter(c=>tenantOf(c)===empresa&&caixaFechado(c)&&verifiedBoxes.has(id(c)));
+    if(!alvos.length||alvos.length!==unique(caixas).length)throw Error('Confirme todos os últimos caixas fechados antes de solicitar a reabertura.');
+    const reason=await pedirMotivoReaberturaCaixas(alvos);
+    if(!reason){actionFeedback('Reabertura cancelada. Nenhum caixa foi alterado.');return;}
+    validarContextoOperacao(ctx,empresa);
+    if(!podeGerir('reabrir'))throw Error('Permissão de reabertura alterada.');
+    ui.actionBusy=true;render();
+    let reabertos=0,jaAbertos=0;const falhas=[];
+    try{
+      if(typeof global.IntegroCaixa?.registrarReaberturaCaixaTransacional!=='function')throw Error('Serviço de reabertura indisponível.');
+      const db=global.db&&typeof global.db!=='function'?global.db:global.firebase.firestore();
+      for(const caixa of alvos){
+        validarContextoOperacao(ctx,empresa);
+        try{
+          const result=await global.IntegroCaixa.registrarReaberturaCaixaTransacional({
+            caixaId:id(caixa),clientePlataformaId:empresa,usuario:user(),motivo:reason,origem:'supervisao_reabertura_selecionados'
+          });
+          validarContextoOperacao(ctx,empresa);
+          if(!['REABERTO','ABERTO'].includes(upper(result?.statusNovo)))throw Error('Servidor não confirmou o estado do caixa.');
+          const doc=await db.collection('caixas').doc(id(caixa)).get({source:'server'});
+          validarContextoOperacao(ctx,empresa);
+          const fresh=doc.exists?{...doc.data(),id:doc.id}:null;
+          if(!fresh||tenantOf(fresh)!==empresa||boxDay(fresh)!==boxDay(caixa)||!openBox(fresh))
+            throw Error('Reabertura ainda não confirmada no servidor.');
+          incorporarCaixaFechado(fresh);
+          if(result.modo==='JA_ABERTO')jaAbertos++;
+          else if(result.reaberturaId&&upper(fresh.status)==='REABERTO')reabertos++;
+          else throw Error('Não foi possível confirmar o registro de auditoria.');
+        }catch(error){falhas.push(text(caixa.vendedorNome||id(caixa))+': '+text(error.message));}
+      }
+      actionFeedback(reabertos+' caixa(s) reaberto(s) com auditoria.'+(jaAbertos?' '+jaAbertos+' já estava(m) aberto(s).':'')+
+        (falhas.length?' '+falhas.length+' não reaberto(s): '+falhas[0]:''),falhas.length>0);
+      return {reabertos,jaAbertos,falhas};
+    }finally{
+      ui.actionBusy=false;
+      if(ui.context===ctx&&tenant()===empresa&&ui.detail===detalheAtual&&ui.box===caixaAtual){if(detalheAtual)await open(detalheAtual,caixaAtual||'');else render();}
+    }
+  }
+
   function totalFalhasFechamento(result = {}) {
     // "erros" e "bloqueados" já estão incluídos em "falhas"; nunca
     // duplicar a contagem na mensagem apresentada ao Master Local.
@@ -741,6 +838,7 @@
       newSales:'totalVendasNovasCentavos',renewedSales:'totalVendasRenovadasCentavos'};
     return entries.map(({row,latest,history,models,avisos,status})=>{
       const dataJornada=latest?dateBR(boxDay(latest)):'—';
+      const elegibilidade=(podeGerir('abrir')||podeGerir('reabrir'))?elegibilidadeAberturaEquipe(row,history,diaSaoPaulo.format(new Date())):{nova:false,reabriveis:[]};
       const validado=estrutura.caixasChecked&&models.every(conferido);
       const jornadaFechada=status==='FECHADO';
       const fechadosConfirmados=models.map(m=>m.box).filter(caixaFechado);
@@ -768,7 +866,7 @@
       const rotulo=rotulosSituacaoCaixa[status];
       const classeStatus=['CONFERENCIA','PARCIAL'].includes(status)?'is-warning':status==='ABERTO'?'is-open':status==='FECHADO'?'is-closed':'';
       const podeSelecionar=row.ativa&&estrutura.caixasChecked&&!ui.actionBusy&&
-        (podeGerir('abrir')||podeGerir('fechar'));
+        (podeGerir('abrir')||podeGerir('fechar')||podeGerir('reabrir'));
       const membros=models.length?`
         <details class="cx-team-members cx-team-members-extra" data-cx-members="${esc(row.id)}"
           ${ui.expandedTeams.has(text(row.id))?'open':''}>
@@ -845,8 +943,9 @@
                 ${ui.expandedTeams.has(text(row.id))?'Ocultar caixas dos vendedores':'Ver caixas dos vendedores'}</button>`:''}
               ${podeSelecionar?`<button type="button" data-cx-menu-select-team="${esc(row.id)}">
                 ${ui.selected.has(text(row.id))?'Desmarcar equipe':'Selecionar equipe'}</button>`:''}
-              ${row.ativa&&podeGerir('abrir')?`<button type="button" data-cx-menu-calendar="${esc(row.id)}">
+              ${row.ativa&&podeGerir('abrir')?`<button type="button" data-cx-menu-calendar="${esc(row.id)}" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>
                 Abrir caixa por data</button>`:''}
+              ${row.ativa&&podeGerir('reabrir')?`<button type="button" data-cx-menu-reopen="${esc(row.id)}" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.reabriveis.length?'':'disabled'}>Reabrir último caixa fechado</button>`:''}
             </div>
           </details>
         </div>
@@ -1030,9 +1129,11 @@
     <div class="cx-actions-panel" role="group" aria-label="Ações de caixas">
       <button id="btnAbrirCaixasSelecionadas" type="button" class="cx-action-positive" ${acoes.podeAbrir?'':'disabled'}>
         <span class="material-symbols-rounded" aria-hidden="true">lock_open</span>Abrir caixas selecionados</button>
+      <button id="btnReabrirCaixasSelecionadas" type="button" class="cx-action-positive" ${acoes.podeReabrir?'':'disabled'}>
+        <span class="material-symbols-rounded" aria-hidden="true">lock_reset</span>Reabrir últimos caixas fechados</button>
       <button id="btnFecharCaixasSelecionadas" type="button" class="cx-action-warning" ${acoes.podeFechar?'':'disabled'}>
         <span class="material-symbols-rounded" aria-hidden="true">lock</span>Fechar caixas selecionados</button>
-      <button type="button" data-cx-open-date-from-actions>
+      <button type="button" data-cx-open-date-from-actions ${!podeGerir('abrir')||ui.actionBusy||!estrutura.caixasChecked||(acoes.equipesSelecionadas&&!acoes.podeAbrir)?'disabled':''}>
         <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>Abrir caixa por data</button>
       <button type="button" data-cx-select-all-teams ${acoes.podeSelecionar?'':'disabled'}>
         <span class="material-symbols-rounded" aria-hidden="true">group_add</span>Selecionar equipes exibidas</button>
@@ -1146,8 +1247,18 @@
         render();
       };
     });
+    host.querySelectorAll('[data-cx-menu-reopen]').forEach(button=>{
+      button.onclick=async()=>{
+        if(button.disabled||ui.actionBusy)return;
+        const entry=entries.find(v=>text(v.row.id)===text(button.dataset.cxMenuReopen));
+        if(!entry)return;
+        try{await reabrirCaixasConfirmados(elegibilidadeAberturaEquipe(entry.row,entry.history,diaSaoPaulo.format(new Date())).reabriveis);}
+        catch(error){actionFeedback(error.message||'Não foi possível reabrir o caixa.',true);}
+      };
+    });
     host.querySelectorAll('[data-cx-menu-calendar]').forEach(button=>{
       button.onclick=()=>{
+        if(button.disabled||ui.actionBusy)return;
         const teamId=text(button.dataset.cxMenuCalendar);
         if(!podeGerir('abrir')||!rows().some(row=>text(row.id)===teamId)){
           actionFeedback('Equipe ou permissão indisponível para abertura.',true);return;
@@ -1179,7 +1290,8 @@
         render();
       };
     });
-    host.querySelector('[data-cx-open-date-from-actions]')?.addEventListener('click',()=>{
+    host.querySelector('[data-cx-open-date-from-actions]')?.addEventListener('click',event=>{
+      if(event.currentTarget.disabled||ui.actionBusy)return;
       host.querySelector('[data-cx-actions]').open=false;
       if(typeof global.IntegroCaixaDatas?.abrir==='function')global.IntegroCaixaDatas.abrir();
       else actionFeedback('Calendário de abertura indisponível. Atualize a página.',true);
@@ -1218,6 +1330,11 @@
       catch(error){actionFeedback(error.message||'Não foi possível abrir os caixas.',true);}
       finally{ui.actionBusy=false;render();}
     };
+    host.querySelector('#btnReabrirCaixasSelecionadas')?.addEventListener('click',async()=>{
+      if(!acoes.podeReabrir||ui.actionBusy)return;
+      try{await reabrirCaixasConfirmados(acoes.caixasParaReabrir);}
+      catch(error){actionFeedback(error.message||'Não foi possível reabrir os caixas.',true);}
+    });
     host.querySelector('#btnFecharCaixasSelecionadas').onclick=async()=>{
       if (ui.actionBusy||!acoes.podeFechar) return;
       ui.actionBusy=true;render();
@@ -1238,7 +1355,7 @@
       } finally {ui.actionBusy=false;render();}
     };
     host.querySelector("#btnAbrirCaixasSelecionadas").title=acoes.equipesSelecionadas
-      ? 'Consultar elegibilidade e abrir apenas caixas permitidos pelo servidor'
+      ? (acoes.podeAbrir?'Consultar elegibilidade e abrir apenas caixas permitidos pelo servidor':'Nova abertura indisponível. Se o último caixa está fechado, use Reabrir.')
       : 'Selecione uma equipe para abrir caixas elegíveis';
     host.querySelector("#btnFecharCaixasSelecionadas").title=ui.selectedBoxes.size
       ? 'Conferir os caixas individuais selecionados'
@@ -1754,6 +1871,8 @@
     const diaAtual=diaSaoPaulo.format(new Date());
     const estado=registrosConferidos?estadoClientesJornada(items,selectedDay,diaAtual,host):null;
     const podeAbrir=row.ativa&&podeGerir('abrir');
+    const elegibilidade=elegibilidadeAberturaEquipe(row,ui.history,diaAtual);
+    const podeReabrir=row.ativa&&podeGerir('reabrir');
     const podeFechar=aberto&&podeGerir('fechar');
     const situacaoJornada=estrutura.caixasChecked&&boxes.every(b=>verifiedBoxes.has(id(b)))?estadoCaixasDoDia(boxes):'';
     const rotuloSituacao=rotulosSituacaoCaixa[situacaoJornada];
@@ -1823,8 +1942,9 @@
         ${rotuloSituacao?`<span class="cx-team-day-status ${corSituacao}">${rotuloSituacao}</span>`:
           `<small class="cx-team-status-note">${!estrutura.caixasChecked||items.length?'Situação a confirmar':'Sem caixa nesta data'}</small>`}
         <div class="cx-team-actions">
-          ${podeAbrir?`<button type="button" class="success-btn" data-cx-team-calendar>
+          ${podeAbrir?`<button type="button" class="success-btn" data-cx-team-calendar ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>
             <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span> Abrir por data</button>`:''}
+          ${podeReabrir?`<button type="button" class="ghost-btn" data-cx-team-reopen ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.reabriveis.length?'':'disabled'}><span class="material-symbols-rounded" aria-hidden="true">lock_reset</span> Reabrir último caixa fechado</button>`:''}
           ${podeFechar?`<button type="button" class="danger-btn" data-cx-team-close ${ui.actionBusy?'disabled':''}>
             <span class="material-symbols-rounded" aria-hidden="true">lock</span> Conferir e fechar jornada</button>`:''}
         </div>
@@ -1974,7 +2094,13 @@
       if(cliente)abrirDialogoJornada(host,'Histórico de vendas',cliente.nome||'Cliente',historicoClienteJornada(cliente));
     });
     host.querySelector('[data-cx-clients-retry]')?.addEventListener('click',()=>{clientesJornada=null;render();});
-    host.querySelector('[data-cx-team-calendar]')?.addEventListener('click',()=>{
+    host.querySelector('[data-cx-team-reopen]')?.addEventListener('click',async event=>{
+      if(event.currentTarget.disabled||ui.actionBusy)return;
+      try{await reabrirCaixasConfirmados(elegibilidade.reabriveis);}
+      catch(error){actionFeedback(error.message||'Não foi possível reabrir o caixa.',true);}
+    });
+    host.querySelector('[data-cx-team-calendar]')?.addEventListener('click',event=>{
+      if(event.currentTarget.disabled||ui.actionBusy)return;
       if(typeof global.IntegroCaixaDatas?.abrir==='function')
         global.IntegroCaixaDatas.abrir({equipeId:ui.detail});
       else actionFeedback('Calendário de abertura indisponível.',true);
@@ -2022,9 +2148,10 @@
     const row=rows(true).find(r=>text(r.id)===ui.detail);if(!row){ui.detail='';render();return;}
     const box=ui.history.find(b=>id(b)===ui.box),m=box&&ui.data?model(box,ui.data):null;
     const canOpen=podeGerir('abrir')&&row.ativa;
+    const elegibilidade=elegibilidadeAberturaEquipe(row,ui.history,diaSaoPaulo.format(new Date()));
     const canClose=podeGerir('fechar');
     const canReopen=podeGerir('reabrir');
-    host.innerHTML=`<div data-caixas-supervisao><header class="cx-head cx-detail-header"><div><button class="cx-detail-back ghost-btn" data-cx-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Voltar à equipe</button><span class="cx-eyebrow">MASTER LOCAL · OPERAÇÃO</span><h2>Detalhamento do caixa</h2><p>${esc(row.nome)}${box?' · '+esc(box.vendedorNome||box.vendedorId||'Vendedor'):''}</p></div><button class="cx-detail-refresh ghost-btn" data-cx-refresh ${ui.loading?'disabled':''} title="Conferir novamente no servidor"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Atualizar</button></header><div class="cx-filters cx-detail-filters"><label>Equipe<select data-cx-team>${rows(true).map(r=>option(r.id,r.nome,ui.detail)).join('')}</select></label><label>Caixa<select data-cx-box ${ui.loading?'disabled':''}>${ui.history.map(b=>option(id(b),`${dateBR(boxDay(b))} · ${rotulosSituacaoCaixa[estadoCaixasDoDia([b])]} · ${b.vendedorNome || b.vendedorId || 'Vendedor'}`,ui.box)).join('')||option('','Nenhum caixa registrado','')}</select></label></div><nav class="cx-tabs" aria-label="Consulta do caixa"><button data-cx-tab="resumo" class="${ui.tab==='resumo'?'active':''}" aria-pressed="${ui.tab==='resumo'}">Resumo</button><button data-cx-tab="detalhes" class="${ui.tab==='detalhes'?'active':''}" aria-pressed="${ui.tab==='detalhes'}">Detalhes</button></nav>${ui.loading?'<p class="cx-loading" role="status">Consultando o caixa selecionado…</p>':ui.error?`<p class="cx-error" role="alert">${esc(ui.error)} <button class="ghost-btn" data-cx-retry>Tentar novamente</button></p>`:!box?`<section class="cx-empty-state"><span class="cx-empty-illustration" aria-hidden="true">▦</span><h3>Nenhum caixa registrado para esta equipe</h3><p>Confira os vendedores vinculados e inicie a abertura com a data validada pelo servidor.</p>${!row.vendedores.length?'<p class="cx-empty-warning">Esta equipe não possui vendedores elegíveis. Verifique os vínculos no cadastro de Equipes.</p>':''}${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário de caixas da equipe">Abrir caixas por data</button>`:''}</section>`:m?`<footer class="cx-footer"><span>${badge(estadoCaixasDoDia([box]))} · ${dateBR(boxDay(box))}</span><div>${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário para caixas elegíveis da equipe" ${ui.actionBusy?'disabled':''}>Abrir por data</button>`:''}${canClose&&openBox(box)?`<button class="danger-btn" data-cx-close ${ui.actionBusy?'disabled':''}>Fechar caixa</button>`:canReopen&&!openBox(box)&&id(box)===id(ui.history.filter(b=>text(b.vendedorId)===text(box.vendedorId))[0])?`<button class="ghost-btn" data-cx-reopen ${ui.actionBusy?'disabled':''}>Reabrir caixa</button>`:''}</div></footer>${ui.tab==='resumo'?summary(m,row):details(m)}`:''}</div>`;
+    host.innerHTML=`<div data-caixas-supervisao><header class="cx-head cx-detail-header"><div><button class="cx-detail-back ghost-btn" data-cx-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Voltar à equipe</button><span class="cx-eyebrow">MASTER LOCAL · OPERAÇÃO</span><h2>Detalhamento do caixa</h2><p>${esc(row.nome)}${box?' · '+esc(box.vendedorNome||box.vendedorId||'Vendedor'):''}</p></div><button class="cx-detail-refresh ghost-btn" data-cx-refresh ${ui.loading?'disabled':''} title="Conferir novamente no servidor"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Atualizar</button></header><div class="cx-filters cx-detail-filters"><label>Equipe<select data-cx-team>${rows(true).map(r=>option(r.id,r.nome,ui.detail)).join('')}</select></label><label>Caixa<select data-cx-box ${ui.loading?'disabled':''}>${ui.history.map(b=>option(id(b),`${dateBR(boxDay(b))} · ${rotulosSituacaoCaixa[estadoCaixasDoDia([b])]} · ${b.vendedorNome || b.vendedorId || 'Vendedor'}`,ui.box)).join('')||option('','Nenhum caixa registrado','')}</select></label></div><nav class="cx-tabs" aria-label="Consulta do caixa"><button data-cx-tab="resumo" class="${ui.tab==='resumo'?'active':''}" aria-pressed="${ui.tab==='resumo'}">Resumo</button><button data-cx-tab="detalhes" class="${ui.tab==='detalhes'?'active':''}" aria-pressed="${ui.tab==='detalhes'}">Detalhes</button></nav>${ui.loading?'<p class="cx-loading" role="status">Consultando o caixa selecionado…</p>':ui.error?`<p class="cx-error" role="alert">${esc(ui.error)} <button class="ghost-btn" data-cx-retry>Tentar novamente</button></p>`:!box?`<section class="cx-empty-state"><span class="cx-empty-illustration" aria-hidden="true">▦</span><h3>Nenhum caixa registrado para esta equipe</h3><p>Confira os vendedores vinculados e inicie a abertura com a data validada pelo servidor.</p>${!row.vendedores.length?'<p class="cx-empty-warning">Esta equipe não possui vendedores elegíveis. Verifique os vínculos no cadastro de Equipes.</p>':''}${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário de caixas da equipe" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>Abrir caixas por data</button>`:''}</section>`:m?`<footer class="cx-footer"><span>${badge(estadoCaixasDoDia([box]))} · ${dateBR(boxDay(box))}</span><div>${canOpen?`<button class="success-btn" data-cx-open-date title="Abrir calendário para caixas elegíveis da equipe" ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>Abrir por data</button>`:''}${canClose&&openBox(box)?`<button class="danger-btn" data-cx-close ${ui.actionBusy?'disabled':''}>Fechar caixa</button>`:canReopen&&estrutura.caixasChecked&&elegibilidade.reabriveis.some(c=>id(c)===id(box))?`<button class="ghost-btn" data-cx-reopen ${ui.actionBusy?'disabled':''}>Reabrir caixa</button>`:''}</div></footer>${ui.tab==='resumo'?summary(m,row):details(m)}`:''}</div>`;
     if (ui.actionMessage) actionFeedback(ui.actionMessage, ui.actionError);
     host.querySelector('[data-cx-back]').onclick=()=>{ui.revision++;ui.box='';ui.data=null;ui.tab='resumo';render();};host.querySelector('[data-cx-team]').onchange=e=>open(e.target.value);
     host.querySelector('[data-cx-box]').onchange=e=>selectBox(e.target.value);
@@ -2032,7 +2159,8 @@
     host.querySelector('[data-cx-retry]')?.addEventListener('click',()=>ui.box?selectBox(ui.box):open(ui.detail));
     host.querySelectorAll('[data-cx-tab]').forEach(b=>b.onclick=()=>{ui.tab=b.dataset.cxTab;render();});
     host.querySelector('[data-cx-records]')?.addEventListener('change',e=>{ui.records=e.target.value;render();});
-    host.querySelector('[data-cx-open-date]')?.addEventListener('click',()=>{
+    host.querySelector('[data-cx-open-date]')?.addEventListener('click',event=>{
+      if(event.currentTarget.disabled||ui.actionBusy)return;
       if(typeof global.IntegroCaixaDatas?.abrir!=='function') {
         actionFeedback('Calendário de abertura indisponível. Atualize a página.',true);
         return;
@@ -2040,36 +2168,9 @@
       global.IntegroCaixaDatas.abrir({equipeId:ui.detail});
     });
     host.querySelector('[data-cx-reopen]')?.addEventListener('click',async event=>{
-      if(ui.actionBusy)return;
-      const button=event.currentTarget;
-      const motivo=global.prompt?.('Informe a justificativa obrigatória para reabrir o caixa:');
-      if(motivo===null||motivo===undefined)return;
-      if(!text(motivo)){actionFeedback('A reabertura exige uma justificativa.',true);return;}
-      ui.actionBusy=true;
-      button.disabled=true;
-      actionFeedback('Solicitando reabertura segura ao servidor...');
-      try {
-        if(typeof global.IntegroCaixa?.registrarReaberturaCaixaTransacional!=='function')
-          throw Error('Serviço de reabertura indisponível.');
-        const result=await global.IntegroCaixa.registrarReaberturaCaixaTransacional({
-          caixaId:id(box),clientePlataformaId:tenant(),usuario:user(),
-          motivo:text(motivo),origem:'supervisor_reabertura_caixa'
-        });
-        if(!['REABERTO','ABERTO'].includes(upper(result?.statusNovo)))
-          throw Error('O servidor não confirmou a reabertura.');
-        const db=global.db&&typeof global.db!=='function'?global.db:global.firebase.firestore();
-        const doc=await db.collection('caixas').doc(id(box)).get({source:'server'});
-        if(!doc.exists)throw Error('Caixa não encontrado após a reabertura.');
-        const fresh={...doc.data(),id:doc.id};
-        if(tenantOf(fresh)!==tenant()||upper(fresh.status)!=='REABERTO'||fresh.ativo===false)
-          throw Error('Reabertura não confirmada: estado ainda não é REABERTO no servidor.');
-        incorporarCaixaFechado(fresh);
-        actionFeedback('Caixa REABERTO confirmado no servidor.');
-        try{await selectBox(id(box),true);}catch(e){console.warn('Reabertura confirmada; detalhes indisponíveis:',e);}
-      }catch(error){
-        actionFeedback(error?.message||'Não foi possível reabrir este caixa.',true);
-        global.notificarIntegro?.(error?.message||'Não foi possível reabrir este caixa.');
-      }finally{ui.actionBusy=false;if(button.isConnected)button.disabled=false;render();}
+      if(event.currentTarget.disabled||ui.actionBusy)return;
+      try{await reabrirCaixasConfirmados([box]);}
+      catch(error){actionFeedback(error.message||'Não foi possível reabrir este caixa.',true);}
     });
     host.querySelector('[data-cx-close]')?.addEventListener('click',async e=>{
       if (ui.actionBusy) return;

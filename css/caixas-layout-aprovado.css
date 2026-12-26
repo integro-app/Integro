@@ -2377,3 +2377,9 @@ html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team 
 @media(max-width:360px){
   #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top>.cx-team-detail-action{width:36px!important;max-width:36px!important}
 }
+
+/* Bloqueio de nova abertura: manter ação visível, em marca d'água. */
+#caixas [data-caixas-supervisao] :is(.cx-actions-panel,.cx-team-card-menu-panel,.cx-team-actions,.cx-footer) button:disabled{
+  opacity:.42!important;cursor:not-allowed!important;pointer-events:none!important;
+}
+#caixas [data-caixas-supervisao] .cx-close-dialog ul{margin:12px 0;padding-left:20px;display:grid;gap:6px;overflow-wrap:anywhere}

@@ -1,6 +1,12 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
 
+### 25/12/2026 — M12: abertura e reabertura coerentes com a jornada (em homologação)
+- Abertura de nova jornada fica visível e desabilitada quando o dia já está fechado ou todos os vendedores já têm caixa. Jornada parcialmente aberta conserva a abertura apenas de vendedores sem sessão, com pré-conferência transacional. Dia anterior aberto, divergência pendente e jornada futura bloqueiam nova abertura. Usa calendário São Paulo e histórico confirmado.
+- Nova ação para reabrir os últimos caixas fechados nas equipes selecionadas e no detalhe. Mostra responsáveis/datas, exige motivo, confirma o documento REABERTO e o ID de auditoria, trata já reaberto e falhas parciais. Backend já impede nova abertura para a mesma data e reabre apenas a última sessão, com motivo, trilha e log. Nenhuma alteração nas regras ou documentos reais.
+- 108 regressões focadas: seleção, dia já utilizado, parcial, novo dia, pendência anterior, motivo obrigatório, cancelamento sem escrita, reabertura auditada e confirmação remota simulada. Publicação e aceite físico pendentes.
+
+
 ### 25/12/2026 — M12: cabeçalho dos cards de equipe (em homologação)
 - Nome da equipe sem fundo de mini card, ao lado da seleção. Data e status luminoso na segunda linha; ações continuam à direita. Nome longo pode quebrar a linha sem colidir com os indicadores. Mantidos quatro KPIs, expansão, seleção e navegação do card.
 - 85 verificações focadas aprovadas; aceite visual em dispositivo e publicação pendentes. Sem alteração nos dados ou regras.
