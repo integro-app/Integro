@@ -519,7 +519,7 @@ test("Indicadores financeiros não confundem cache ou histórico incompleto com 
   assert.match(source,/class="cx-approved-metric cx-approved-current cx-approved-balance"/);
   assert.match(source,/class="cx-approved-metric cx-approved-current cx-approved-balance cx-approved-wallet"/);
   assert.match(source,/cx-approved-sales-total/);
-  assert.match(source,/\[\x27expenses\x27,\x27Gastos\x27,\x27receipt_long\x27,\x27cx-approved-expenses\x27\]/);
+  assert.match(source,/\['saidas','Gastos e retiros','receipt_long','cx-approved-expenses cx-approved-saidas'\]/);
   assert.match(source,/valorIndicador\(jornadaFechada\?'final':'current'\)/);
   assert.match(source,/valorIndicador\(key\)/);
   assert.match(source,/valorIndicador\('wallet'\)/);
@@ -812,7 +812,7 @@ test("Master Local apresenta uma jornada por equipe e filtro de situação ativo
   assert.match(source,/const teams=rows\(true\)\.filter/);
   assert.match(source,/const equipes=rows\(\)\.filter/);
   assert.match(source,/const overviewConferido=m=>/);
-  assert.match(source,/class="cx-team-head-meta"/);
+  assert.match(source,/class="cx-team-status-date"/);
   assert.match(source,/Data do caixa/);
   assert.match(source,/Caixas no histórico/);
 });
@@ -962,12 +962,12 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   const box2={...box,id:"box-2"};
   const antigo={...box,id:"antigo",status:"FECHADO",dataOperacional:"2026-10-30"};
   const caixa={box,current:1234500,initial:1100000,wallet:2400000,walletInitial:2000000,loans:1850000,newSales:1500000,renewedSales:350000,expenses:614500,received:42000,
-    collected:8000,income:10000,withdrawals:20000,clients:10,visited:5};
+    collected:8000,income:10000,withdrawals:20000,expected:56000,clients:10,visited:5};
   const entry={
     row:{id:"team-1",nome:"Norte",ativa:true,vendedores:[{id:"v-1",nome:"Vendedor Norte"}]},
     latest:box,history:[box,box2,antigo,{id:"cache",equipeId:"team-1",status:"FECHADO"}],avisos:[],status:"ABERTO",
     models:[caixa,{...caixa,box:box2,current:0,initial:0,wallet:100000,walletInitial:50000,loans:0,newSales:0,renewedSales:0,expenses:0,received:0,
-      collected:0,income:0,withdrawals:0,clients:2,visited:2}]
+      collected:0,income:0,withdrawals:0,expected:12000,clients:2,visited:2}]
   };
   const cards=renderCards([entry],()=>true);
   const misto=renderCards([{...entry,status:"PARCIAL",models:[
@@ -1008,7 +1008,14 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   assert.match(cards,/cx-approved-inflow/);
   assert.match(cards,/cx-approved-sales-total/);
   assert.match(cards,/cx-approved-expenses/);
-  assert.match(cards,/cx-approved-withdrawals/);
+  assert.match(cards,/cx-approved-saidas/);
+  assert.doesNotMatch(cards,/class="cx-approved-metric cx-approved-withdrawals"/);
+  assert.match(cards,/<small>Gastos e retiros<\/small>\s*<strong>T634500<\/strong>/);
+  assert.match(cards,/<small>Pretendido<\/small><strong>T68000<\/strong>/);
+  const semPrevisto=renderCards([{...entry,models:[{...caixa,expected:null}]}],()=>true);
+  assert.match(semPrevisto,/<small>Pretendido<\/small><strong class="cx-metric-state">Não registrado<\/strong>/);
+  const semRetiro=renderCards([{...entry,models:[{...caixa,withdrawals:null}]}],()=>true);
+  assert.match(semRetiro,/<small>Gastos e retiros<\/small>\s*<strong class="cx-metric-state">Não registrado<\/strong>/);
   assert.match(cards,/cx-approved-income/);
   const legado=renderCards([{...entry,latest:antigo,history:[antigo],
     models:[{...caixa,box:antigo,fechamento:{totalVendasCentavos:1850000}}]}],()=>true);
@@ -1035,7 +1042,7 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   const selecaoEquipe=cards.indexOf('data-caixas-equipe="team-1"');
   const tituloEquipe=cards.indexOf('class="cx-team-name-link"');
   const statusEquipe=cards.indexOf('class="cx-team-day-status is-open"');
-  const resumoEquipe=cards.indexOf('class="cx-team-head-meta"');
+  const resumoEquipe=cards.indexOf('class="cx-team-head-meta-item cx-team-sync"');
   assert.ok(selecaoEquipe>=0&&tituloEquipe>selecaoEquipe&&statusEquipe>tituloEquipe&&resumoEquipe>statusEquipe,
     "Nome ao lado da seleção; status antes da data e metadados");
   assert.ok(statusEquipe<cards.indexOf('class="cx-team-head-meta-item cx-team-date"'));
@@ -1377,9 +1384,9 @@ test("Resumo de equipe utiliza cabeçalho único e não mantém rodapé financei
   const end=source.indexOf('  function render() {',begin);
   const render=source.slice(begin,end);
   assert.doesNotMatch(render,/class="cx-team-head-main"/);
-  assert.match(render,/class="cx-team-head-meta"/);
+  assert.doesNotMatch(render,/class="cx-team-head-meta"/);
   assert.match(render,/class="cx-team-head-meta-item cx-team-sync"/);
-  assert.ok(render.indexOf('class="cx-team-head-meta"')<render.indexOf('class="cx-approved-metrics"'));
+  assert.ok(render.indexOf('class="cx-team-head-meta-item cx-team-sync"')<render.indexOf('class="cx-approved-metrics"'));
   assert.match(render,/class="cx-team-detail-action" data-cx-open/);
   assert.doesNotMatch(render,/class="cx-team-day-footer"/);
   assert.doesNotMatch(render,/class="cx-approved-meta"/);
@@ -1398,9 +1405,9 @@ test("Nome da equipe não fica dentro de grupo; status precede a data",()=>{
   const row=render.indexOf('class="cx-team-status-date"');
   const badge=render.indexOf('class="cx-team-day-status ');
   const date=render.indexOf('class="cx-team-head-meta-item cx-team-date"');
-  const metadata=render.indexOf('class="cx-team-head-meta"');
+  const metadata=render.indexOf('class="cx-team-head-meta-item cx-team-sync"');
   assert.ok(checkbox>=0&&checkbox<title&&title<row&&row<badge&&badge<date&&date<metadata);
-  assert.match(render,/<button class="cx-team-name-link" type="button" data-cx-open=/);
+  assert.match(render,/<a class="cx-team-name-link" href="#caixas" data-cx-open=/);
   assert.doesNotMatch(render,/class="cx-team-(?:title-row|head-main|open-title)"/);
 });
 

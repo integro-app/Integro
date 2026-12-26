@@ -2592,3 +2592,92 @@ html body[data-integro-page] #caixas [data-caixas-supervisao].cx-individual-deta
   #caixas [data-caixas-supervisao].cx-individual-detail .cx-individual-selector{grid-template-columns:minmax(0,1fr)!important}
   #caixas [data-caixas-supervisao].cx-individual-detail .cx-individual-options>summary .material-symbols-rounded{display:none!important}
 }
+
+/* Card de equipe expandido: nome livre, datas lado a lado e subtotais sem mini-cards DS-01. */
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top{
+  grid-template-columns:28px minmax(0,1fr) 36px 30px!important;
+  grid-template-rows:auto auto!important;gap:7px 6px!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top>a.cx-team-name-link{
+  appearance:none!important;background:none!important;background-image:none!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;text-decoration:none!important;
+  padding:0!important;margin:0!important;min-height:32px!important;display:flex!important;align-items:center!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top>.cx-team-detail-action{
+  grid-column:3!important;grid-row:1!important;width:36px!important;max-width:36px!important;min-width:36px!important;
+  font-size:0!important;padding:0!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top>.cx-team-card-menu{
+  grid-column:4!important;grid-row:1!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top>.cx-team-status-date{
+  grid-column:1/-1!important;grid-row:2!important;display:grid!important;
+  grid-template-columns:auto minmax(0,max-content) minmax(0,1fr)!important;
+  column-gap:9px!important;align-items:center!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>:is(.cx-team-day-status,.cx-team-status-note){
+  max-width:none!important;white-space:normal!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>:is(.cx-team-date,.cx-team-sync){
+  grid-column:auto!important;grid-row:auto!important;display:flex!important;align-items:center!important;min-width:0!important;
+  margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>:is(.cx-team-date,.cx-team-sync)>span:last-child{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important;min-width:0!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>:is(.cx-team-date,.cx-team-sync) :is(small,strong){
+  text-align:left!important;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.15!important;
+  font-variant-numeric:tabular-nums!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>:is(.cx-team-date,.cx-team-sync) small{font-size:10px!important}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>:is(.cx-team-date,.cx-team-sync) strong{font-size:12px!important}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>.cx-team-sync .material-symbols-rounded{font-size:16px!important}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team :is(.cx-balance-breakdown,.cx-sales-breakdown,.cx-card-movement-breakdown){
+  display:grid!important;grid-column:1/-1!important;grid-row:3!important;grid-template-columns:minmax(0,1fr)!important;
+  align-self:end!important;gap:5px!important;margin:4px 0 0!important;padding:5px 0 0!important;min-width:0!important;
+  border:0!important;border-top:1px solid #7691b323!important;background:none!important;box-shadow:none!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-card-breakdown-row{
+  display:flex!important;flex-wrap:wrap!important;justify-content:space-between!important;align-items:baseline!important;
+  gap:3px 7px!important;width:100%!important;min-width:0!important;background:none!important;border:0!important;
+  padding:0!important;margin:0!important;box-shadow:none!important;border-radius:0!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-card-breakdown-row>small{
+  color:var(--dsf-ink,#526a84)!important;font-size:10px!important;font-weight:650!important;
+  margin:0!important;line-height:1.2!important;text-align:left!important;white-space:normal!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-card-breakdown-row>strong{
+  color:var(--dsf-contrast,#11233d)!important;font-size:11px!important;font-weight:800!important;
+  margin:0!important;line-height:1.2!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere!important;
+  font-variant-numeric:tabular-nums!important;
+}
+html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-movements{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+}
+@media(max-width:760px){
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>:is(.cx-team-date,.cx-team-sync)>.material-symbols-rounded{display:none!important}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date{
+    column-gap:6px!important;
+  }
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>:is(.cx-team-date,.cx-team-sync) strong{font-size:11px!important}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team[data-cx-summary-expanded="true"] .cx-approved-movements .cx-approved-metric{
+    grid-template-rows:16px auto auto!important;
+  }
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team[data-cx-summary-expanded="false"] :is(.cx-balance-breakdown,.cx-sales-breakdown,.cx-card-movement-breakdown,.cx-team-sync){
+    display:none!important;
+  }
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team[data-cx-summary-expanded="false"] .cx-team-status-date{
+    grid-template-columns:auto minmax(0,1fr)!important;
+  }
+}
+@container caixa-jornada (min-width:521px){
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top{
+    grid-template-columns:28px minmax(0,1fr) minmax(36px,106px) 30px!important;
+  }
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top>.cx-team-detail-action{
+    width:auto!important;max-width:106px!important;padding:5px 8px!important;font-size:11px!important;gap:4px!important;
+  }
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date{
+    grid-template-columns:auto minmax(0,max-content) minmax(0,1fr)!important;column-gap:14px!important;
+  }
+}
