@@ -1061,27 +1061,36 @@ service cloud.firestore {
     match /pagamentos/{id} {
       // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
       function canCreatePagamento(data) {
+        // Cada documento é lido uma vez por avaliação. Repetir get() e
+        // userTenantId() excedia o orçamento de expressões após a trava de revisão.
+        let caixaPath = /databases/$(database)/documents/caixas/$(data.caixaId);
+        let vendaPath = /databases/$(database)/documents/vendas/$(data.vendaId);
+        let parcelaPath = /databases/$(database)/documents/parcelas/$(data.parcelaId);
+        let caixa = get(caixaPath).data;
+        let venda = get(vendaPath).data;
+        let parcela = get(parcelaPath).data;
+        let tenant = userTenantId();
         return isActiveUser() && isSameTenantWrite() &&
           data.caixaId is string &&
           data.vendaId is string &&
           data.parcelaId is string &&
           data.valorCentavos is int &&
           data.valorCentavos > 0 &&
-          exists(/databases/$(database)/documents/caixas/$(data.caixaId)) &&
-          get(/databases/$(database)/documents/caixas/$(data.caixaId)).data.get("status", "") in ["ABERTO", "REABERTO"] &&
-          get(/databases/$(database)/documents/caixas/$(data.caixaId)).data.clientePlataformaId == userTenantId() &&
-          exists(/databases/$(database)/documents/vendas/$(data.vendaId)) &&
-          get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.get("recuperacaoCreditoId", "") == "" &&
-          exists(/databases/$(database)/documents/parcelas/$(data.parcelaId)) &&
-          get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.clientePlataformaId == userTenantId() &&
-          get(/databases/$(database)/documents/parcelas/$(data.parcelaId)).data.clientePlataformaId == userTenantId() &&
-          get(/databases/$(database)/documents/parcelas/$(data.parcelaId)).data.get("vendaId", "") == data.vendaId &&
-          data.get("clienteId", "") == get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.get("clienteId", "") &&
-          data.get("clienteOperacionalId", data.get("clienteId", "")) == get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.get("clienteOperacionalId", get(/databases/$(database)/documents/vendas/$(data.vendaId)).data.get("clienteId", "")) &&
-          (isMasterLocal() || (isOwnSellerData(get(/databases/$(database)/documents/vendas/$(data.vendaId)).data) && isOwnSellerData(get(/databases/$(database)/documents/parcelas/$(data.parcelaId)).data))) &&
+          exists(caixaPath) &&
+          caixa.get("status", "") in ["ABERTO", "REABERTO"] &&
+          caixa.clientePlataformaId == tenant &&
+          exists(vendaPath) &&
+          venda.get("recuperacaoCreditoId", "") == "" &&
+          exists(parcelaPath) &&
+          venda.clientePlataformaId == tenant &&
+          parcela.clientePlataformaId == tenant &&
+          parcela.get("vendaId", "") == data.vendaId &&
+          data.get("clienteId", "") == venda.get("clienteId", "") &&
+          data.get("clienteOperacionalId", data.get("clienteId", "")) == venda.get("clienteOperacionalId", venda.get("clienteId", "")) &&
+          (isMasterLocal() || (isOwnSellerData(venda) && isOwnSellerData(parcela))) &&
           (
             isMasterLocal() ||
-            (isVendedor() && isOwnSellerData(data) && get(/databases/$(database)/documents/caixas/$(data.caixaId)).data.get("vendedorAuthUid", "") == currentUid())
+            (isVendedor() && isOwnSellerData(data) && caixa.get("vendedorAuthUid", "") == currentUid())
           );
       }
 
