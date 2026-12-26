@@ -1835,8 +1835,13 @@ service cloud.firestore {
 
     match /financeiro_lembretes/{id} {
       allow read: if canReadEnterpriseFinance(resource.data);
-      allow create: if revisaoPermiteEscrita() && (canEditEnterpriseFinance(request.resource.data));
-      allow update: if revisaoPermiteEscrita() && (isTenantImmutable() && isSameTenantRead() && isSameTenantWrite() && canEditEnterpriseFinance(request.resource.data));
+      allow create: if revisaoPermiteEscrita() && (canEditEnterpriseFinance(request.resource.data) && request.resource.data.get("status", "") == "PENDENTE");
+      // O job privilegiado marca ENVIADO. O navegador não pode rearmar avisos
+      // entregues nem alterar a identidade da ocorrência.
+      allow update: if revisaoPermiteEscrita() && (isTenantImmutable() && isSameTenantRead() && isSameTenantWrite() &&
+        canEditEnterpriseFinance(request.resource.data) && resource.data.get("status", "") != "ENVIADO" &&
+        request.resource.data.get("status", "") in ["PENDENTE","CANCELADO"] &&
+        unchanged(["contaId","diasAntes","criadoEm","criadoEmTexto"]));
       allow delete: if false;
     }
 

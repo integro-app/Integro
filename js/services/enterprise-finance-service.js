@@ -553,9 +553,80 @@
     });
   }
 
-  async function salvarLembretes(contaId, diasAntes = [7,3,1,0], responsavelAuthUid = "") {
-    assertBase(); const accountSnap=await db().collection(COLLECTIONS.contas).doc(contaId).get(); if(!accountSnap.exists||accountSnap.data().clientePlataformaId!==tenantId())throw new Error("Conta não encontrada."); const account=accountSnap.data(); const unique=[...new Set((diasAntes||[]).map(Number).filter(v=>Number.isInteger(v)&&v>=0&&v<=365))]; const batch=db().batch(); const ids=[];
-    unique.forEach(days=>{const id=`lem_${contaId}_${days}`;ids.push(id);batch.set(db().collection(COLLECTIONS.lembretes).doc(id),{clientePlataformaId:tenantId(),contaId,diasAntes:days,dataLembrete:addDays(account.vencimento,-days),vencimento:account.vencimento,descricao:account.descricao,valorCentavos:account.valorCentavos,responsavelAuthUid:text(responsavelAuthUid||account.responsavelAuthUid),status:"PENDENTE",criadoEmTexto:nowIso(),atualizadoEmTexto:nowIso(),criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()},{merge:true});}); await batch.commit(); await audit("CONFIGURAR_LEMBRETES","CONTA",contaId,null,{diasAntes:unique,lembretesIds:ids}); return ids;
+  async function salvarLembretes(contaId,diasAntes=[7,3,1,0],responsavelAuthUid="",options={}){
+    assertBase();
+    const tenant=tenantId(),a=actor(),database=db(),accountRef=database.collection(COLLECTIONS.contas).doc(contaId);
+    if(!Array.isArray(diasAntes)||diasAntes.some(v=>!Number.isInteger(Number(v))||Number(v)<0||Number(v)>365))
+      throw Error("Informe dias de lembrete entre 0 e 365.");
+    const selected=[...new Set(diasAntes.map(Number))].sort((x,y)=>x-y);
+    const key=text(options.operacaoId)||database.collection(COLLECTIONS.auditoria).doc().id,
+      logRef=database.collection(COLLECTIONS.auditoria).doc(`lembretes_${contaId}_${key}`);
+    async function recover(error){
+      readContext(tenant,a.authUid);
+      const snap=await logRef.get({source:"server"}).catch(()=>null);
+      if(!snap?.exists){if(error)throw error;return null;}
+      const log=snap.data();
+      if(log.clientePlataformaId!==tenant||log.usuarioAuthUid!==a.authUid||log.acao!=="CONFIGURAR_LEMBRETES"||
+        log.entidadeId!==contaId||JSON.stringify(log.depois?.diasAntes)!==JSON.stringify(selected)||
+        text(log.metadados?.responsavelSolicitado)!==text(responsavelAuthUid))
+        throw Error("Esta configuração de lembretes já foi usada com outros dados.");
+      return log.depois.lembretesIds;
+    }
+    if(options.operacaoId){const existing=await recover(null);if(existing)return existing;}
+    if(responsavelAuthUid)await scopedReference("usuarios",responsavelAuthUid);
+    const result=await database.collection(COLLECTIONS.lembretes).where("clientePlataformaId","==",tenant)
+      .where("contaId","==",contaId).limit(367).get({source:"server"});
+    if(result.docs.length>=367)throw Error("Há lembretes demais nesta conta. Confira os registros.");
+    readContext(tenant,a.authUid);
+    let ids=[];
+    try{
+      await database.runTransaction(async tx=>{
+        readContext(tenant,a.authUid);
+        const accountSnap=await tx.get(accountRef),account=accountSnap.exists?accountSnap.data():null;
+        if(!account||account.clientePlataformaId!==tenant)throw Error("Conta não encontrada nesta empresa.");
+        if([account.statusV27,account.status].some(v=>["PAGA","PAGO","CANCELADA"].includes(text(v).toUpperCase()))||!Number.isSafeInteger(Number(account.saldoCentavos??account.valorCentavos))||Number(account.saldoCentavos??account.valorCentavos)<=0)
+          throw Error("Conta quitada ou cancelada não aceita lembretes pendentes.");
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(account.vencimento||"")||!Number.isFinite(dateAtNoon(account.vencimento).getTime()))
+          throw Error("Vencimento da conta não identificado.");
+        // Conferir as versões atuais antes de qualquer alteração: o job existente
+        // pode ter marcado um lembrete ENVIADO após a consulta inicial.
+        const current=await Promise.all(result.docs.map(d=>tx.get(database.collection(COLLECTIONS.lembretes).doc(d.id))));
+        const known=new Map();
+        for(let i=0;i<current.length;i++){
+          const doc=current[i],r=doc.exists?doc.data():null;
+          if(!r||r.clientePlataformaId!==tenant||r.contaId!==contaId||!Number.isInteger(r.diasAntes)||
+             r.diasAntes<0||r.diasAntes>365||result.docs[i].id!==`lem_${contaId}_${r.diasAntes}`)
+            throw Error("Lembrete inconsistente; nenhuma configuração foi alterada.");
+          known.set(r.diasAntes,{id:result.docs[i].id,data:r});
+        }
+        ids=selected.map(days=>`lem_${contaId}_${days}`);
+        const now=nowIso(),stamp=serverTimestamp(),cancelados=[];
+        for(const [days,r] of known){
+          // Um aviso entregue nunca volta a PENDENTE nem perde sua trilha.
+          if(r.data.status==="ENVIADO")continue;
+          if(!selected.includes(days)&&r.data.status==="PENDENTE"){
+            tx.update(database.collection(COLLECTIONS.lembretes).doc(r.id),{status:"CANCELADO",
+              motivoCancelamento:"REMOVIDO_PELO_USUARIO",atualizadoEmTexto:now,atualizadoEm:stamp});cancelados.push(r.id);
+          }
+        }
+        for(const days of selected){
+          const prev=known.get(days);
+          if(prev?.data.status==="ENVIADO")continue;
+          const id=`lem_${contaId}_${days}`,ref=database.collection(COLLECTIONS.lembretes).doc(id),payload={
+            clientePlataformaId:tenant,contaId,diasAntes:days,dataLembrete:addDays(account.vencimento,-days),vencimento:account.vencimento,
+            descricao:account.descricao,valorCentavos:account.saldoCentavos??account.valorCentavos,responsavelAuthUid:text(responsavelAuthUid||account.responsavelAuthUid),
+            status:"PENDENTE",motivoCancelamento:"",atualizadoEmTexto:now,atualizadoEm:stamp};
+          if(prev)tx.update(ref,payload);else tx.set(ref,{...payload,criadoEmTexto:now,criadoEm:stamp});
+        }
+        tx.set(logRef,{clientePlataformaId:tenant,acao:"CONFIGURAR_LEMBRETES",entidadeTipo:"CONTA",entidadeId:contaId,
+          antes:{diasAntes:[...known].filter(([,r])=>r.data.status==="PENDENTE").map(([d])=>d)},
+          depois:{diasAntes:selected,lembretesIds:ids,cancelados},
+          metadados:{responsavelSolicitado:text(responsavelAuthUid)},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
+          criadoEmTexto:now,criadoEm:stamp});
+      });
+    }catch(error){return recover(error);}
+    readContext(tenant,a.authUid);
+    return ids;
   }
 
   async function anexarArquivo(contaId, file, options = {}) {

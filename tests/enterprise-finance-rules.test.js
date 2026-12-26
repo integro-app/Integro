@@ -253,11 +253,17 @@ function browserFinance(profile) {
       return {id:snap.id,ref:wrapRef(snap.ref),exists:snap.exists(),data:()=>snap.data()};
     }};
   }
+  const queryRef=native=>({
+    where:(f,op,v)=>queryRef(sdk.query(native,sdk.where(f,op,v))),
+    limit:n=>queryRef(sdk.query(native,sdk.limit(n))),
+    async get(opts={}){const snap=opts.source==="server"?await sdk.getDocsFromServer(native):await sdk.getDocs(native);
+      return {docs:snap.docs.map(d=>({id:d.id,data:()=>d.data()}))};}
+  });
   const window={
     usuarioLogado:{...userData(profile),nome:"QA",id:profile.uid},
     firebase:{auth:()=>({currentUser:{uid:profile.uid}}),firestore:{FieldValue:{serverTimestamp:sdk.serverTimestamp}}},
     db:{
-      collection(name){const ref=sdk.collection(database,name);return {doc:id=>wrapRef(id?sdk.doc(ref,id):sdk.doc(ref))};},
+      collection(name){const ref=sdk.collection(database,name);return {...queryRef(ref),doc:id=>wrapRef(id?sdk.doc(ref,id):sdk.doc(ref))};},
       batch(){const b=sdk.writeBatch(database);return {set:(r,d)=>b.set(r.native,d),commit:()=>b.commit()};},
       runTransaction:callback=>sdk.runTransaction(database,tx=>callback({
         get:async r=>{const s=await tx.get(r.native);return {id:s.id,exists:s.exists(),data:()=>s.data()};},
@@ -352,4 +358,25 @@ test("M13 cadastros: campos completos e auditoria atômica, edição e retry sem
   await assert.rejects(browserFinance(profiles.financeB).salvarContaBancaria({nome:"Vínculo indevido",empresaId:empresa.id},"",{id:"cad-foreign-bank",operacaoId:"foreign-bank"}));
   await assert.rejects(browserFinance(profiles.financeB).salvarCategoria({nome:"Vínculo indevido",paiId:category.id},"",{id:"cad-foreign-cat",operacaoId:"foreign-cat"}));
   await assert.rejects(browserFinance(profiles.viewer).salvarFornecedor({nome:"Indevido"},"",{id:"blocked-v",operacaoId:"blocked"}));
+});
+
+test("M13 lembretes: configurar, retry, cancelar pendentes e preservar enviados sob Rules reais",async()=>{
+  const svc=browserFinance(profiles.master),db=ctx(profiles.master).firestore();
+  const ref=days=>doc(db,"financeiro_lembretes",`lem_conta_a_${days}`);
+  const ids=await svc.salvarLembretes("conta_a",[7,3,1],"",{operacaoId:"lembretes-a"});
+  assert.equal(ids.length,3);
+  assert.deepEqual(await svc.salvarLembretes("conta_a",[7,3,1],"",{operacaoId:"lembretes-a"}),ids);
+  await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),"financeiro_lembretes","lem_conta_a_7"),{status:"ENVIADO",enviadoEmTexto:"2026-08-13T09:00:00"}));
+  await svc.salvarLembretes("conta_a",[7,1,0],"",{operacaoId:"lembretes-b"});
+  assert.equal((await getDoc(ref(7))).data().status,"ENVIADO");
+  assert.equal((await getDoc(ref(7))).data().enviadoEmTexto,"2026-08-13T09:00:00");
+  assert.equal((await getDoc(ref(3))).data().status,"CANCELADO");
+  assert.equal((await getDoc(ref(1))).data().status,"PENDENTE");
+  assert.equal((await getDoc(ref(0))).data().dataLembrete,"2026-08-20");
+  await assertFails(updateDoc(ref(7),{status:"PENDENTE"}));
+  await assertFails(updateDoc(ref(1),{status:"ENVIADO"}));
+  await assert.rejects(browserFinance(profiles.financeB).salvarLembretes("conta_a",[1],"",{operacaoId:"foreign"}));
+  await assert.rejects(browserFinance(profiles.viewer).salvarLembretes("conta_a",[1],"",{operacaoId:"blocked"}));
+  assert.equal((await getDoc(doc(db,"financeiro_contas","conta_a"))).data().saldoCentavos,500000);
+  assert.equal((await getDoc(doc(db,"financeiro_auditoria","lembretes_conta_a_lembretes-a"))).data().acao,"CONFIGURAR_LEMBRETES");
 });
