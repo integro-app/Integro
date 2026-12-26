@@ -649,3 +649,22 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   fail=true;assert.equal(await app.load(),false);
   assert.match(cal.innerHTML,/Aguardando dados financeiros confirmados/);assert.doesNotMatch(cal.innerHTML,/Compromisso 0/);
 });
+
+test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros separados com abertura direta",async()=>{
+  const vm=require("node:vm"),nodes=new Map(),drawers=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  const context=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(...args)=>drawers.push(args)},trocarTela:()=>true});
+  context.window=context;vm.runInContext(service,context);let release;
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,listarContas:()=>new Promise(r=>release=r),listarFornecedores:async()=>[{id:"fornecedor",nome:"Fornecedor QA"}]},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarFornecedores"].includes(k)?async()=>[]:o[k]});
+  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
+  assert.equal(app.openEnterprise("cadastros"),true);assert.equal(app.state.tab,"cadastros");assert.equal(node("cfeNovaConta").hidden,true);
+  const pending=app.load();await Promise.resolve();await Promise.resolve();release([]);assert.equal(await pending,true);
+  assert.equal(app.state.tab,"cadastros");assert.match(node("cfeCadastros").innerHTML,/Gerenciar fornecedores/);assert.match(node("cfeCadastros").innerHTML,/Novo fornecedor/);assert.match(node("cfeCadastros").innerHTML,/Categorias/);assert.match(node("cfeCadastros").innerHTML,/Centros de custo/);
+  assert.equal(node("cfeNovaConta").hidden,true);
+  app.openTab("dashboard");assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('contas'\)/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('calendario'\)/);assert.equal(node("cfeNovaConta").hidden,false);
+  app.selectFinanceView("contas");assert.equal(node("cfeNovaConta").hidden,false);app.selectFinanceView("calendario");assert.equal(node("cfeNovaConta").hidden,false);
+  app.openTab("relatorios");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeRelatorios").innerHTML,/Pagamentos realizados/);assert.match(node("cfeRelatorios").innerHTML,/Recebimentos realizados/);
+  app.openTab("fornecedores");assert.match(node("cfeFornecedores").innerHTML,/Fornecedor QA/);
+  const menu=fs.readFileSync(path.join(root,"js/integro-menu-categorias.js"),"utf8");
+  assert.match(menu,/\['dashboard','Visão geral','dashboard',\['dashboard','contas','calendario'\]\]/);assert.match(menu,/\['relatorios','Relatórios','monitoring',\['relatorios'\]\]/);
+});

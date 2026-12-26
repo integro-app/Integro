@@ -174,7 +174,7 @@
     global.__integroFinanceiroModo = "empresarial";
     let resultado;
     if (typeof global.IntegroControleFinanceiroUI?.openEnterprise === "function") {
-      resultado = global.IntegroControleFinanceiroUI.openEnterprise();
+      resultado = global.IntegroControleFinanceiroUI.openEnterprise(tab);
     } else {
       resultado = global.abrirModuloNavegacaoIntegro?.("financeiro", elemento) ?? global.trocarTela?.("financeiro", elemento);
       if (resultado !== false) adiarNavegacao(() => global.IntegroControleFinanceiroUI?.load?.(true));
