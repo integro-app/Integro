@@ -402,5 +402,10 @@ test("gerente personalizado somente leitura não edita, anexa, configura ou expo
   await assertFails(setDoc(doc(db,"financeiro_contas","blocked_edit"),accountData(profile)));
   await assertFails(setDoc(doc(db,"financeiro_categorias","blocked_config"),{clientePlataformaId:"tenant_a",nome:"QA"}));
   await assertFails(setDoc(doc(db,"financeiro_exportacoes","blocked_export"),{clientePlataformaId:"tenant_a",usuarioAuthUid:uid}));
+  const audit={clientePlataformaId:"tenant_a",usuarioAuthUid:uid,acao:"CRIAR_CONTA",entidadeTipo:"CONTA",entidadeId:"blocked_edit"};
+  await assertFails(setDoc(doc(db,"financeiro_auditoria","blocked_audit"),audit));
+  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),"usuarios",uid),{"permissoesUsuario.controleFinanceiro.editar":true}));
+  await assertSucceeds(setDoc(doc(db,"financeiro_auditoria","allowed_audit"),audit));
+  await assertFails(setDoc(doc(db,"financeiro_auditoria","forged_audit"),{...audit,usuarioAuthUid:profiles.master.uid}));
   await assertFails(uploadBytes(ref(ctx(profile).storage(),"tenants/tenant_a/financeiro/contas/conta_a/blocked.pdf"),new Uint8Array([37,80,68,70]),{contentType:"application/pdf"}));
 });

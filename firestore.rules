@@ -1820,8 +1820,25 @@ service cloud.firestore {
     match /financeiro_auditoria/{id} {
       // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
       function validEnterpriseAuditCreate(data) {
+        // Ler perfil uma vez: os quatro predicados completos repetiam
+        // isActiveUser/tenant/roles até exceder o limite de expressões.
+        let u = userDoc();
+        let custom = u.get("usarPermissoesPersonalizadas", false) == true;
+        let m = (custom ? u.get("permissoesUsuario", {}) : u.get("permissoes", {})).get("controleFinanceiro", {});
+        let r = u.get("tipoUsuario", "");
+        let c = u.get("cargoChave", "");
+        let legacyRole = r in ["gerente", "financeiro", "supervisor_financeiro"] ||
+          c in ["gerente", "financeiro", "supervisor_financeiro"] ||
+          ((r == "supervisor" || c == "supervisor") && u.get("departamento", "") == "FINANCEIRO");
+        let legacyAction = !custom && (
+          (!m.keys().hasAny(["editar"]) && legacyRole) ||
+          (!m.keys().hasAny(["baixar"]) && legacyRole) ||
+          (!m.keys().hasAny(["configurar"]) && (legacyRole || m.get("editar",false) == true)) ||
+          (!m.keys().hasAny(["anexar"]) && (legacyRole || m.get("editar",false) == true || m.get("baixar",false) == true))
+        );
         return canReadEnterpriseFinance(data) &&
-          (canEditEnterpriseFinance(data) || canPayEnterpriseFinance(data) || canConfigureEnterpriseFinance(data) || canAttachEnterpriseFinance(data)) &&
+          (r == "master_local" || m.get("editar", false) == true || m.get("baixar", false) == true ||
+            m.get("configurar", false) == true || m.get("anexar", false) == true || legacyAction) &&
           data.get("usuarioAuthUid", "") == currentUid() &&
           data.get("acao", "") is string && data.get("acao", "").size() > 2 &&
           data.get("entidadeTipo", "") is string && data.get("entidadeTipo", "").size() > 0 &&
