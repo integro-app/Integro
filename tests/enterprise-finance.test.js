@@ -541,3 +541,45 @@ test("serviço empresarial nunca regrava saldo pelo SDK: edição, baixa e cance
   await assert.rejects(svc.registrarPagamento("conta",{}),/Backend seguro/);
   await assert.rejects(svc.cancelarConta("conta","Motivo"),/Backend seguro/);
 });
+
+test("gestão de recorrências mostra próximo vencimento e retoma geração sem duplicar",async()=>{
+  const vm=require("node:vm"),notices=[],sent=[];
+  const catalog={innerHTML:""};
+  const nodes={financeiro:{classList:{contains:()=>true}},controleFinanceiroEmpresarialRoot:{},cfeCadastros:catalog};
+  const active={id:"rec-ativa",descricao:"Mensalidade QA",clientePlataformaId:"tenant-qa",valorCentavos:10000,unidade:"MES",intervalo:1,proximaGeracao:"2027-01-31",ocorrenciasGeradas:2,limiteOcorrencias:10,ativo:true};
+  const completed={...active,id:"rec-concluida",descricao:"Concluída QA",ocorrenciasGeradas:10};
+  const inactive={...active,id:"rec-inativa",descricao:"Inativa QA",ativo:false};
+  let held,call=0,refreshFails=false,records=[active,completed,inactive];
+  const context=vm.createContext({document:{getElementById:id=>nodes[id],querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},
+    CustomEvent:class {},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"master",clientePlataformaId:"tenant-qa"},
+    crypto:{randomUUID:()=>"rec-chave"},IntegroModuloUtils:{notify:m=>notices.push(m)},IntegroV27FinanceWorkflows:{}});
+  context.window=context;vm.runInContext(service,context);
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,
+    listarRecorrencias:async()=>{if(refreshFails)throw Error("Falha consulta");return records;},
+    gerarOcorrenciasRecorrencia:async(id,options)=>{
+      sent.push({id,key:options.operacaoId,horizon:options.ate,max:options.max});
+      call++;if(call===1)return new Promise((_,reject)=>held=reject);
+      return [{id:"proxima-conta"}];
+    }
+  },{get:(target,key)=>String(key).startsWith("listar")&&key!=="listarRecorrencias"?async()=>[]:target[key]});
+  vm.runInContext(ui,context);
+  const app=context.IntegroControleFinanceiroUI;
+  assert.equal(await app.load(),true);app.openTab("cadastros");
+  assert.match(catalog.innerHTML,/Recorrências/);assert.match(catalog.innerHTML,/Próximo vencimento/);
+  assert.equal((catalog.innerHTML.match(/data-cfe-generate=/g)||[]).length,1);
+  await app.generateRecurrence("rec-concluida");await app.generateRecurrence("rec-inativa");
+  assert.equal(sent.length,0);
+  const pending=app.generateRecurrence("rec-ativa");await app.generateRecurrence("rec-ativa");
+  assert.equal(sent.length,1);assert.match(catalog.innerHTML,/Confirmando/);
+  held(Error("Resposta perdida"));await pending;
+  refreshFails=true;
+  await app.generateRecurrence("rec-ativa");
+  assert.equal(sent.length,2);assert.deepEqual(sent[0],sent[1]);assert.match(catalog.innerHTML,/Atualizar dados/);
+  refreshFails=false;records=[{...active,ocorrenciasGeradas:3,proximaGeracao:"2027-02-28"},completed,inactive];
+  await app.generateRecurrence("rec-ativa");
+  assert.equal(sent.length,2,"geração já confirmada não pode ser reenviada após falha de leitura");
+  assert.match(catalog.innerHTML,/3 ocorrência\(s\) gerada/);assert.match(catalog.innerHTML,/01\/03\/2027/);
+  context.usuarioLogado.clientePlataformaId="tenant-b";
+  await app.generateRecurrence("rec-ativa");assert.equal(sent.length,2);
+  assert.ok(notices.some(m=>/Geração confirmada/.test(m)));
+});

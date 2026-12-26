@@ -312,7 +312,12 @@ test("M13 parcelamento e recorrência: centavos exatos, grupo indivisível e dat
   assert.deepEqual(Array.from(retried,r=>r.id),Array.from(generated,r=>r.id));
   const db=ctx(profiles.master).firestore();
   assert.equal((await getDoc(doc(db,"financeiro_recorrencias",rec.id))).data().ocorrenciasGeradas,3);
-  const month=await svc.criarRecorrencia({...data,dataInicio:data.vencimento,unidade:"MES",limiteOcorrencias:3,ajusteFimSemana:"MANTER"},{id:"rec-mensal"});
+  const month=await svc.criarRecorrencia({...data,dataInicio:data.vencimento,unidade:"MES",limiteOcorrencias:5,ajusteFimSemana:"MANTER"},{id:"rec-mensal"});
   const months=await svc.gerarOcorrenciasRecorrencia(month.id,{ate:"2026-04-30",max:3,operacaoId:"op-mensal"});
   assert.deepEqual(Array.from(months,r=>r.vencimento),["2026-01-31","2026-02-28","2026-03-31"]);
+  const continuation=await svc.gerarOcorrenciasRecorrencia(month.id,{ate:"2026-06-30",max:3,operacaoId:"op-mensal-cont"});
+  assert.deepEqual(Array.from(continuation,r=>r.vencimento),["2026-04-30","2026-05-31"]);
+  assert.deepEqual(Array.from(await svc.gerarOcorrenciasRecorrencia(month.id,{ate:"2026-06-30",max:3,operacaoId:"op-mensal-cont"}),r=>r.id),Array.from(continuation,r=>r.id));
+  assert.equal((await getDoc(doc(db,"financeiro_recorrencias",month.id))).data().ocorrenciasGeradas,5);
+  assert.equal((await svc.gerarOcorrenciasRecorrencia(month.id,{ate:"2026-07-31",max:3,operacaoId:"op-mensal-limite"})).length,0);
 });

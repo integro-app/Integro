@@ -5,6 +5,7 @@
 
   const state={mounted:false,forceAccess:false,tab:"dashboard",calendarOffset:0,accounts:[],payments:[],suppliers:[],categories:[],costCenters:[],companies:[],bankAccounts:[],recurrences:[],reminders:[],audit:[],requests:[],budgets:[],responsibles:[],filters:{status:"",type:"",company:"",supplier:"",category:"",costCenter:"",start:"",end:"",search:""},report:{chart:"bars"}};
   let pendingApproval=null;
+  const generationDrafts=new Map();
   const S=()=>global.IntegroControleFinanceiro, U=()=>global.IntegroModuloUtils, W=()=>global.IntegroV27FinanceWorkflows;
   const currentUser=()=>global.State?.getUsuario?.()||global.usuarioLogado||global.currentUserData||{};
   const authUid=()=>global.firebase?.auth?.().currentUser?.uid||currentUser().authUid||"";
@@ -40,7 +41,7 @@
   function clearLoadedContext(){
     for(const key of ["accounts","payments","suppliers","categories","costCenters","companies","bankAccounts","recurrences","reminders","audit","requests","budgets","responsibles"])state[key]=[];
     for(const key of Object.keys(state.filters))state.filters[key]="";
-    state.tab="dashboard";state.mounted=false;pendingApproval=null;
+    state.tab="dashboard";state.mounted=false;pendingApproval=null;generationDrafts.clear();
     const host=root();if(host)host.innerHTML="";
   }
   async function load(force=false){
@@ -82,7 +83,56 @@
   function moveCalendar(delta,reset=false){state.calendarOffset=reset?0:state.calendarOffset+Number(delta||0);renderCalendar();}
   function renderSuppliers(){const h=document.getElementById("cfeFornecedores");if(!h)return;h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Fornecedores</h3><p>Favorecidos e dados de pagamento.</p></div>${access().canEdit?'<button class="primary-btn" onclick="IntegroControleFinanceiroUI.openSupplier()">Novo fornecedor</button>':""}</div>${state.suppliers.length?`<div class="unified-table-wrap"><table class="unified-table"><tbody>${state.suppliers.map(s=>`<tr onclick="IntegroControleFinanceiroUI.openSupplier('${esc(s.id)}')"><td><strong>${esc(s.nome)}</strong></td><td>${esc(s.documento||"-")}</td><td>${esc(s.telefone||"-")}</td><td>${esc(s.chavePix||"-")}</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhum fornecedor.</strong></div>'}</div>`;}
   function catalogCard(title,list,type){return`<div class="unified-panel"><div class="unified-panel-head"><div><h3>${esc(title)}</h3><p>${list.length} registro(s)</p></div>${access().canConfigure?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openCatalog('${type}')">Adicionar</button>`:""}</div>${list.length?`<div class="unified-table-wrap"><table class="unified-table"><tbody>${list.map(x=>`<tr><td><strong>${esc(x.nome)}</strong></td><td>${type==="categoria"?`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(x.cor||"#64748b")}"></span> ${esc(x.paiNome||x.descricao||"")}`:esc(x.descricao||x.documento||x.banco||"")}</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhum cadastro.</strong></div>'}</div>`;}
-  function renderCatalogs(){const h=document.getElementById("cfeCadastros");if(!h)return;h.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px">${catalogCard("Empresas",state.companies,"empresa")}${catalogCard("Categorias",state.categories,"categoria")}${catalogCard("Centros de custo",state.costCenters,"centro")}${catalogCard("Contas e bancos",state.bankAccounts,"banco")}</div>${renderBudgetPanel()}`;}
+  function recurrenceProgress(row){
+    const next=String(row.proximaGeracao||row.dataInicio||"");
+    const generated=Number(row.ocorrenciasGeradas||0),limit=Number(row.limiteOcorrencias||0);
+    if(row.ativo===false)return {next,generated,status:"Inativa",available:false};
+    const parsed=Date.parse(next+"T00:00:00Z");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(next)||!Number.isFinite(parsed)||new Date(parsed).toISOString().slice(0,10)!==next||!Number.isSafeInteger(generated)||generated<0||
+       !Number.isSafeInteger(limit)||limit<0)return {next,generated,status:"Conferir dados",available:false};
+    const finished=(row.dataFim&&next>row.dataFim)||(limit>0&&generated>=limit);
+    const due=finished?next:S()?.recurrenceDate?.(next,row)||next;
+    return {next,due,generated,status:finished?"Concluída":"Ativa",available:!finished};
+  }
+  function renderRecurrencePanel(){
+    const rows=state.recurrences;
+    return `<div class="unified-panel cfe-recurrences" style="margin-top:16px"><div class="unified-panel-head"><div><h3>Recorrências</h3><p>Compromissos programados. Gere as próximas ocorrências quando necessário: até 120 por vez, respeitando o intervalo, a data final e o limite do cadastro.</p></div></div>${rows.length?`<div class="unified-card-list">${rows.map(r=>{
+      const progress=recurrenceProgress(r),draft=generationDrafts.get(r.id);
+      const label=({DIA:"Diária",SEMANA:"Semanal",QUINZENA:"Quinzenal",MES:"Mensal",ANO:"Anual"})[r.unidade]||"";
+      const statusClass=progress.available?"ok":progress.status==="Conferir dados"?"aviso":"";
+      return `<article class="unified-record-card cfe-recurrence"><div><h4>${esc(r.descricao)}</h4><p>${esc(label)} · a cada ${esc(r.intervalo||1)} · ${money(r.valorCentavos)}</p><p>${progress.generated} ocorrência(s) gerada(s)${r.limiteOcorrencias?" de "+esc(r.limiteOcorrencias):""}</p><p>${progress.available?"Próximo vencimento: "+dateLabel(progress.due):"Programação não disponível para gerar"}${r.dataFim?" · Até "+dateLabel(r.dataFim):""}</p><span class="unified-badge ${statusClass}">${progress.status}</span></div>
+        ${access().canEdit&&(progress.available||draft?.confirmed)?`<button class="ghost-btn" type="button" data-cfe-generate="${esc(r.id)}" ${draft?.busy?"disabled":""}>${draft?.busy?"Confirmando…":draft?.confirmed?"Atualizar dados":"Gerar próximas"}</button>`:""}</article>`;
+    }).join("")}</div>`:'<div class="unified-empty"><strong>Nenhuma recorrência.</strong></div>'}</div>`;
+  }
+  async function generateRecurrence(id){
+    const row=state.recurrences.find(r=>r.id===id),context=loadContext();
+    if(!row||!context||!access().canEdit||row.clientePlataformaId!==currentUser().clientePlataformaId)return;
+    const previous=generationDrafts.get(id),progress=recurrenceProgress(row);
+    if(previous?.busy||(!progress.available&&!previous?.confirmed))return;
+    const draft=previous?.context===context?previous:{context,key:accountCreationKey(),
+      horizon:[addDays(today(),365*3),progress.next].sort().at(-1)};
+    generationDrafts.set(id,draft);draft.busy=true;renderCatalogs();
+    const current=()=>loadContext()===context&&access().canEdit&&!isOperationalMode();
+    try{
+      if(!draft.confirmed){
+        const rows=await S().gerarOcorrenciasRecorrencia(id,{ate:draft.horizon,max:120,operacaoId:draft.key});
+        if(!Array.isArray(rows)||rows.some(item=>!item?.id))throw new Error("O servidor não confirmou todas as ocorrências.");
+        draft.confirmed=true;draft.count=rows.length;
+      }
+      if(!current())return;
+      const refreshed=await load(true);
+      if(!current())return;
+      if(refreshed){
+        generationDrafts.delete(id);
+        notify(draft.count?`${draft.count} ocorrência(s) confirmada(s).`:"Não há novas ocorrências no período.");
+      }else notify("Geração confirmada; falta atualizar os dados. Não é necessário gerar novamente.","err");
+    }catch(error){
+      if(current())notify(error.message||"Não foi possível confirmar a geração. Tente novamente.","err");
+    }finally{
+      draft.busy=false;if(current())renderCatalogs();
+    }
+  }
+  function renderCatalogs(){const h=document.getElementById("cfeCadastros");if(!h)return;h.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px">${catalogCard("Empresas",state.companies,"empresa")}${catalogCard("Categorias",state.categories,"categoria")}${catalogCard("Centros de custo",state.costCenters,"centro")}${catalogCard("Contas e bancos",state.bankAccounts,"banco")}</div>${renderRecurrencePanel()}${renderBudgetPanel()}`;h.querySelectorAll?.("[data-cfe-generate]").forEach(btn=>btn.onclick=()=>generateRecurrence(btn.dataset.cfeGenerate));}
   function budgetUsage(b){const rows=state.accounts.filter(a=>(a.tipoMovimento||"PAGAR")!=="RECEBER"&&statusOf(a)!=="CANCELADA"&&(!b.categoriaId||a.categoriaId===b.categoriaId)&&(!b.centroCustoId||a.centroCustoId===b.centroCustoId)&&(!b.periodoInicio||a.vencimento>=b.periodoInicio)&&(!b.periodoFim||a.vencimento<=b.periodoFim));const usado=rows.reduce((n,a)=>n+Number(a.valorCentavos||0),0),limite=Math.max(0,Number(b.limiteCentavos||0)),pct=limite?Math.round(usado/limite*100):0;return{usado,limite,pct};}
   function renderBudgetPanel(){if(!config().financeiro?.orcamento?.ativo)return"";const a1=Number(config().financeiro.orcamento.alertaPercentual1||80),a2=Number(config().financeiro.orcamento.alertaPercentual2||100);return`<div class="unified-panel" style="margin-top:16px"><div class="unified-panel-head"><div><h3>Orçamentos</h3><p>Alertas em ${a1}% e ${a2}%, sem bloqueio.</p></div>${access().canConfigure?'<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openBudget()">Novo orçamento</button>':""}</div>${state.budgets.length?`<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Escopo</th><th>Período</th><th>Usado</th><th>Limite</th><th>Consumo</th></tr></thead><tbody>${state.budgets.map(b=>{const u=budgetUsage(b),cls=u.pct>=a2?"erro":u.pct>=a1?"aviso":"ok";return`<tr><td>${esc(b.categoriaNome||b.centroCustoNome||"Geral")}</td><td>${dateLabel(b.periodoInicio)} – ${dateLabel(b.periodoFim)}</td><td>${money(u.usado)}</td><td><strong>${money(u.limite)}</strong></td><td><span class="unified-badge ${cls}">${u.pct}%</span></td></tr>`;}).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhum orçamento.</strong></div>'}</div>`;}
   function renderReminders(){const h=document.getElementById("cfeLembretes");if(!h)return;const rows=state.reminders.filter(r=>r.status!=="CANCELADO");h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Lembretes</h3><p>Alertas de vencimento conforme configuração da empresa.</p></div></div>${rows.length?`<div class="unified-table-wrap"><table class="unified-table"><tbody>${rows.map(r=>`<tr onclick="IntegroControleFinanceiroUI.openDetail('${esc(r.contaId)}')"><td>${dateLabel(r.dataLembrete)}</td><td>${esc(r.descricao||"-")}</td><td>${money(r.valorCentavos)}</td><td>${r.diasAntes} dia(s) antes</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhum lembrete.</strong></div>'}</div>`;}
@@ -454,5 +504,5 @@
   function activate(){if(profile()!=="financeiro"&&!access().canView)return false;if(!global.__integroFinanceiroModo)global.__integroFinanceiroModo="empresarial";if(isOperationalMode())return false;if(document.getElementById("financeiro")?.classList.contains("active"))return load();return mount();}
   function openEnterprise(){if(!access().canView)return false;global.__integroFinanceiroModo="empresarial";const navigate=global.abrirModuloNavegacaoIntegro||global.trocarTela;if(navigate?.("financeiro")===false)return false;setTimeout(()=>load(true),0);return true;}
   document.addEventListener("usuario-validado",()=>setTimeout(activate,0));document.addEventListener("integro-painel-permissoes-aplicadas",()=>setTimeout(activate,0));document.addEventListener("integro-tela-alterada",e=>{if(e.detail?.tela==="financeiro"&&!isOperationalMode())setTimeout(()=>load(),0);});
-  global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,moveCalendar,openAccount,toggleAccountMode,saveAccount,openDetail,openPayment,togglePaymentMode,savePayment,askCancel,confirmCancel,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,configureReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,openBudget,saveBudget,openAudit,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
+  global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,moveCalendar,openAccount,toggleAccountMode,saveAccount,openDetail,openPayment,togglePaymentMode,savePayment,askCancel,confirmCancel,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,generateRecurrence,configureReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,openBudget,saveBudget,openAudit,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
 })(window);
