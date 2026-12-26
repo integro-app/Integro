@@ -1507,3 +1507,17 @@ test("Jornada exibe pagamentos como Recolhido e saída de caixa com descrição 
   assert.match(source,/tipo:recolhimento\?'Recolhimento do caixa'/);
   assert.match(source,/consultarClientesJornada\(items,equipe,data,hoje\)[\s\S]{0,250}\.finally\(\(\)=>\{estado.loading=false;atualizar\(\);\}\)/);
 });
+
+test("Cabeçalho caixa: seleção ao lado do nome sem card, status na linha da data",()=>{
+  const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
+  const novo=css.slice(css.indexOf("/* Cabeçalho dos cards: seleção + nome"));
+  assert.match(novo,/\.cx-team-day-top\{\s*display:grid!important;grid-template-columns:28px minmax\(0,1fr\) minmax\(0,88px\) 38px!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-select\{\s*grid-column:1!important;grid-row:1!important/);
+  assert.match(novo,/\.cx-team-title-row>\.cx-team-open\{\s*grid-column:2\/4!important;grid-row:1!important[\s\S]*?justify-content:flex-start!important[\s\S]*?background:transparent!important[\s\S]*?border:0!important/);
+  assert.match(novo,/\.cx-team-head-meta-item\.cx-team-date\{\s*grid-column:1\/3!important;grid-row:2!important/);
+  assert.match(novo,/\.cx-team-title-row>:is\(\.cx-team-day-status,\.cx-team-status-note\)\{\s*grid-column:3!important;grid-row:2!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-card-menu\{\s*grid-column:4!important;grid-row:1!important/);
+  assert.match(novo,/\.cx-team-day-top>\.cx-team-detail-action\{\s*grid-column:4!important;grid-row:2!important/);
+  assert.match(novo,/@media\(max-width:360px\)/);
+  assert.match(html,/caixas-layout-aprovado\.css[^"]*&cabecalho-card=20261226/);
+});
