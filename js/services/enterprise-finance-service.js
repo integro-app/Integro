@@ -68,9 +68,18 @@
     let query = tenantRef(name);
     if (options.ownerField) query = query.where(options.ownerField, "==", authUid());
     if (options.orderBy) query = query.orderBy(options.orderBy, options.direction || "asc");
-    if (options.limit) query = query.limit(options.limit);
-    const snap = await query.get();
-    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(row => row.excluido !== true);
+    const tenant = tenantId(), uid = authUid();
+    if (options.limit) query = query.limit(options.limit + (options.requireComplete ? 1 : 0));
+    const snap = options.requireComplete ? await query.get({source:"server"}) : await query.get();
+    if (tenantId() !== tenant || authUid() !== uid) throw new Error("A sessão ou empresa mudou durante a consulta.");
+    if (options.requireComplete && (snap.metadata?.fromCache || snap.metadata?.hasPendingWrites))
+      throw new Error("Não foi possível confirmar os dados financeiros no servidor.");
+    if (options.requireComplete && snap.docs.length > options.limit)
+      throw new Error("O relatório excedeu o limite de consulta integral. Os totais não foram exibidos.");
+    const rows = snap.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+    if (options.requireComplete && rows.some(row => row.clientePlataformaId !== tenant))
+      throw new Error("Consulta financeira contém registro fora da empresa.");
+    return rows.filter(row => row.excluido !== true);
   }
 
   async function audit(action, entityType, entityId, before, after, extra = {}) {
@@ -107,10 +116,10 @@
   }
 
   async function listarContas() {
-    const rows = await list(COLLECTIONS.contas, { orderBy: "vencimento", direction: "asc", limit: 3000 });
+    const rows = await list(COLLECTIONS.contas, { orderBy: "vencimento", direction: "asc", limit: 3000, requireComplete: true });
     return rows.map(row => ({ ...row, statusV27: normalizeStatusV27(row), statusCalculado: normalizeStatus(row) }));
   }
-  async function listarPagamentos() { return list(COLLECTIONS.pagamentos, { orderBy: "dataPagamento", direction: "desc", limit: 3000 }); }
+  async function listarPagamentos() { return list(COLLECTIONS.pagamentos, { orderBy: "dataPagamento", direction: "desc", limit: 3000, requireComplete: true }); }
   async function listarFornecedores() { return list(COLLECTIONS.fornecedores, { orderBy: "nome", direction: "asc", limit: 1500 }); }
   async function listarCategorias() { return list(COLLECTIONS.categorias, { orderBy: "nome", direction: "asc", limit: 800 }); }
   async function listarCentrosCusto() { return list(COLLECTIONS.centrosCusto, { orderBy: "nome", direction: "asc", limit: 800 }); }
@@ -371,8 +380,18 @@
   }
 
   async function registrarExportacao(formato, filtros = {}, quantidade = 0) {
-    assertBase(); const a=actor(); const data={clientePlataformaId:tenantId(),formato:text(formato).toUpperCase(),filtros,quantidade:Number(quantidade||0),usuarioAuthUid:a.authUid,usuarioNome:a.nome,criadoEmTexto:nowIso(),criadoEm:serverTimestamp()};
-    const ref=await db().collection(COLLECTIONS.exportacoes).add(data); await audit("EXPORTAR_RELATORIO","EXPORTACAO",ref.id,null,data); return {id:ref.id,...data};
+    assertBase();
+    const a=actor(),tenant=tenantId(),format=text(formato).toUpperCase();
+    if(!["PDF","EXCEL"].includes(format)||!Number.isSafeInteger(quantidade)||quantidade<0)
+      throw new Error("Formato ou quantidade da exportação inválidos.");
+    const data={clientePlataformaId:tenant,formato:format,filtros,quantidade,usuarioAuthUid:a.authUid,usuarioNome:a.nome,criadoEmTexto:nowIso(),criadoEm:serverTimestamp()};
+    const dbRef=db(),ref=dbRef.collection(COLLECTIONS.exportacoes).doc(),auditRef=dbRef.collection(COLLECTIONS.auditoria).doc(),batch=dbRef.batch();
+    batch.set(ref,data);
+    batch.set(auditRef,{clientePlataformaId:tenant,acao:"EXPORTAR_RELATORIO",entidadeTipo:"EXPORTACAO",entidadeId:ref.id,
+      antes:null,depois:data,metadados:{},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
+      criadoEmTexto:data.criadoEmTexto,criadoEm:data.criadoEm});
+    await batch.commit();
+    return {id:ref.id,...data};
   }
   async function salvarOrcamento(input = {}, id = "") {
     assertBase(); const a=actor(); const data={clientePlataformaId:tenantId(),categoriaId:text(input.categoriaId),categoriaNome:text(input.categoriaNome),centroCustoId:text(input.centroCustoId),centroCustoNome:text(input.centroCustoNome),periodoInicio:text(input.periodoInicio),periodoFim:text(input.periodoFim),limiteCentavos:Math.abs(cents(input.limiteCentavos??input.limite)),ativo:input.ativo!==false,alertaPercentual1:Number(input.alertaPercentual1||80),alertaPercentual2:Number(input.alertaPercentual2||100),atualizadoEmTexto:nowIso(),atualizadoEm:serverTimestamp()};

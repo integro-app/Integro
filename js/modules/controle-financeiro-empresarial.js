@@ -29,7 +29,7 @@
   function mount(force=false){const host=root(),a=access();if(isOperationalMode())return false;if(!host||!a.canView)return false;const tabs=[["dashboard","dashboard","Visão geral"],["contas","receipt_long","Lançamentos"],["calendario","calendar_month","Calendário"],["fornecedores","storefront","Fornecedores"],["cadastros","tune","Cadastros"],["lembretes","notifications_active","Lembretes"],["relatorios","monitoring","Relatórios"],["aprovacoes","approval","Aprovações"],["auditoria","policy","Histórico"]];host.innerHTML=`<div class="unified-profile-module integro-shared-module" data-controle-financeiro-empresarial><header class="unified-profile-head integro-shared-header"><div><h2>Controle Financeiro</h2><p>Financeiro empresarial independente dos caixas, vendas e movimentações operacionais.</p></div><div class="unified-profile-actions"><button class="primary-btn" id="cfeNovaConta" type="button" onclick="IntegroControleFinanceiroUI.openAccount()"><span class="material-symbols-rounded">add</span>Novo lançamento</button></div></header><nav class="unified-profile-tabs integro-shared-nav">${tabs.map(([id,icon,label])=>`<button class="unified-profile-tab${id===state.tab?" active":""}" type="button" data-cfe-tab="${id}" onclick="IntegroControleFinanceiroUI.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}${id==="aprovacoes"?' <b id="cfeAprovacoesPendentes" hidden></b>':""}</button>`).join("")}</nav><div id="cfeStatus" class="unified-status"></div>${tabs.map(([id])=>`<section id="cfe${id[0].toUpperCase()+id.slice(1)}" data-cfe-view="${id}"${id!==state.tab?" hidden":""}></section>`).join("")}</div>`;const button=document.getElementById("cfeNovaConta");if(button)button.hidden=!a.canEdit;state.mounted=true;return true;}
   function setStatus(message="",type="info"){const el=document.getElementById("cfeStatus");if(!el)return;el.textContent=message;el.className=`unified-status${message?` show ${type}`:""}`;}
   async function ensureWorkflow(){if(global.IntegroV27FinanceWorkflows)return true;await new Promise((resolve,reject)=>{const existing=document.querySelector('script[data-cfe-workflow="1"]');if(existing){existing.addEventListener("load",resolve,{once:true});setTimeout(resolve,0);return;}const script=document.createElement("script");script.src="js/services/v27-finance-workflows.js?v=20260817-v27-2";script.dataset.cfeWorkflow="1";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});return Boolean(global.IntegroV27FinanceWorkflows);}
-  let loadScope="",currentLoad=null;
+  let loadScope="",currentLoad=null,reportConfirmation=null;
   function loadContext(){
     const user=currentUser(),uid=authUid();
     const tenant=global.State?.getTenantId?.()||user.clientePlataformaId||user.tenantId||user.empresaId||"";
@@ -45,12 +45,12 @@
   }
   async function load(force=false){
     const context=loadContext();
-    if(context!==loadScope||!access().canView){loadScope=context;currentLoad=null;clearLoadedContext();}
+    if(context!==loadScope||!access().canView){loadScope=context;currentLoad=null;reportConfirmation=null;clearLoadedContext();}
     if(!context||isOperationalMode()||!access().canView){currentLoad=null;return false;}
     if(currentLoad?.context===context)return currentLoad.promise;
     if(!mount(force))return false;
     if(!S()){setStatus("Serviço do Controle Financeiro não carregado.","err");return false;}
-    const operation={context,promise:null};currentLoad=operation;
+    const operation={context,promise:null};currentLoad=operation;reportConfirmation=null;
     const current=()=>currentLoad===operation&&loadContext()===context&&access().canView&&!isOperationalMode();
     setStatus("Carregando controle financeiro...");
     operation.promise=(async()=>{
@@ -60,9 +60,9 @@
         const [accounts,payments,suppliers,categories,costCenters,companies,bankAccounts,recurrences,reminders,audit,requests,budgets,responsibles]=await Promise.all(calls);
         if(!current())return false;
         Object.assign(state,{accounts,payments,suppliers,categories,costCenters,companies,bankAccounts,recurrences,reminders,audit,requests,budgets,responsibles});
-        renderAll();setStatus("");document.dispatchEvent(new CustomEvent("integro-controle-financeiro-atualizado",{detail:{accounts:accounts.length,payments:payments.length}}));return true;
+        reportConfirmation={context,operation};renderAll();setStatus("");document.dispatchEvent(new CustomEvent("integro-controle-financeiro-atualizado",{detail:{accounts:accounts.length,payments:payments.length}}));return true;
       }catch(error){
-        if(current()){console.error("ERRO_CONTROLE_FINANCEIRO",error);setStatus(error.message||"Falha ao carregar o controle financeiro.","err");}
+        if(current()){reportConfirmation=null;renderReports();console.error("ERRO_CONTROLE_FINANCEIRO",error);setStatus(error.message||"Falha ao carregar o controle financeiro.","err");const status=document.getElementById("cfeStatus");if(status?.appendChild){const retry=document.createElement("button");retry.type="button";retry.className="ghost-btn";retry.textContent="Tentar novamente";retry.onclick=()=>load(true);status.appendChild(retry);}}
         return false;
       }finally{if(currentLoad===operation)currentLoad=null;}
     })();
@@ -131,7 +131,12 @@
 
   const comparisonHint = delta => delta === null ? "Sem valor no período anterior" :
     `${delta >= 0 ? "↑" : "↓"} ${Math.abs(delta)}% vs. período anterior`;
-  function renderReports(){const h=document.getElementById("cfeRelatorios");if(!h)return;const {r}=reportData(),cmp=comparisonReport();h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Relatórios financeiros</h3><p>Compare períodos, categorias, formas de pagamento, fornecedores e centros de custo.</p></div><div>${access().canExport?'<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openExport()">Exportar PDF/Excel</button>':""}</div></div><div class="unified-filterbar"><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('HOJE')">Hoje</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('SEMANA')">7 dias</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('MES')">Este mês</button><input id="cfeReportInicio" type="date" value="${esc(state.filters.start)}" onchange="IntegroControleFinanceiroUI.readFilters()"><input id="cfeReportFim" type="date" value="${esc(state.filters.end)}" onchange="IntegroControleFinanceiroUI.readFilters()"><select id="cfeChartType" onchange="IntegroControleFinanceiroUI.changeChart(this.value)"><option value="bars">Barras</option><option value="line">Linha</option><option value="pie">Pizza</option><option value="table">Tabela</option></select></div><div class="unified-kpi-grid">${kpi("Total em aberto",r.totalAbertoCentavos,"Saldo empresarial")}${kpi("A pagar",r.aPagarCentavos,"Obrigações")}${kpi("A receber",r.aReceberCentavos,"Receitas")}${kpi("Pago",r.totalPagoCentavos,"Baixas registradas")}</div>${cmp?`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Comparativo entre períodos</h3><p>${cmp.period} versus ${cmp.previousPeriod}</p></div></div><div class="unified-kpi-grid">${kpi("Em aberto",cmp.current.totalAbertoCentavos,comparisonHint(cmp.deltaOpen))}${kpi("Pago",cmp.current.totalPagoCentavos,comparisonHint(cmp.deltaPaid))}</div></div>`:""}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px"><div class="unified-panel"><h3>Por categoria</h3><div id="cfeChartCategory">${chartSvg(r.porCategoria,state.report.chart)}</div></div><div class="unified-panel"><h3>Por forma de pagamento</h3><div id="cfeChartPayment">${chartSvg(r.porFormaPagamento,state.report.chart)}</div></div><div class="unified-panel"><h3>Por fornecedor</h3>${chartSvg(r.porFornecedor,state.report.chart)}</div><div class="unified-panel"><h3>Por centro de custo</h3>${chartSvg(r.porCentroCusto,state.report.chart)}</div></div></div>`;document.getElementById("cfeChartType").value=state.report.chart;}
+  function renderReports(){const h=document.getElementById("cfeRelatorios");if(!h)return;
+    if(!reportConfirmation||reportConfirmation.context!==loadContext()){
+      h.innerHTML='<div class="unified-panel"><div role="status">Dados financeiros ainda não confirmados. Atualize a consulta para exibir totais e exportações.</div><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.load(true)">Atualizar dados</button></div>';
+      return;
+    }
+    const {r}=reportData(),cmp=comparisonReport();h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Relatórios financeiros</h3><p>Compare períodos, categorias, formas de pagamento, fornecedores e centros de custo.</p></div><div>${access().canExport?'<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openExport()">Exportar PDF/Excel</button>':""}</div></div><div class="unified-filterbar"><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('HOJE')">Hoje</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('SEMANA')">7 dias</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('MES')">Este mês</button><input id="cfeReportInicio" type="date" value="${esc(state.filters.start)}" onchange="IntegroControleFinanceiroUI.readFilters()"><input id="cfeReportFim" type="date" value="${esc(state.filters.end)}" onchange="IntegroControleFinanceiroUI.readFilters()"><select id="cfeChartType" onchange="IntegroControleFinanceiroUI.changeChart(this.value)"><option value="bars">Barras</option><option value="line">Linha</option><option value="pie">Pizza</option><option value="table">Tabela</option></select></div><div class="unified-kpi-grid">${kpi("Total em aberto",r.totalAbertoCentavos,"Saldo empresarial")}${kpi("A pagar",r.aPagarCentavos,"Obrigações")}${kpi("A receber",r.aReceberCentavos,"Receitas")}${kpi("Pago",r.totalPagoCentavos,"Baixas registradas")}</div>${cmp?`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Comparativo entre períodos</h3><p>${cmp.period} versus ${cmp.previousPeriod}</p></div></div><div class="unified-kpi-grid">${kpi("Em aberto",cmp.current.totalAbertoCentavos,comparisonHint(cmp.deltaOpen))}${kpi("Pago",cmp.current.totalPagoCentavos,comparisonHint(cmp.deltaPaid))}</div></div>`:""}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px"><div class="unified-panel"><h3>Por categoria</h3><div id="cfeChartCategory">${chartSvg(r.porCategoria,state.report.chart)}</div></div><div class="unified-panel"><h3>Por forma de pagamento</h3><div id="cfeChartPayment">${chartSvg(r.porFormaPagamento,state.report.chart)}</div></div><div class="unified-panel"><h3>Por fornecedor</h3>${chartSvg(r.porFornecedor,state.report.chart)}</div><div class="unified-panel"><h3>Por centro de custo</h3>${chartSvg(r.porCentroCusto,state.report.chart)}</div></div></div>`;document.getElementById("cfeChartType").value=state.report.chart;}
   function changeChart(type){state.report.chart=type;renderReports();}
 
   function renderApprovals(){const h=document.getElementById("cfeAprovacoes");if(!h)return;const rows=state.requests.filter(r=>access().canApprove||r.solicitanteAuthUid===authUid()||r.responsavelNovoAuthUid===authUid());const badge=document.getElementById("cfeAprovacoesPendentes");if(badge){const count=rows.filter(r=>r.status==="PENDENTE").length;badge.hidden=count===0;badge.textContent=count?String(count):"";}h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Aprovações</h3><p>Atribuições, edições e cancelamentos posteriores ao dia do lançamento.</p></div></div>${rows.length?`<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Tipo</th><th>Solicitante</th><th>Conta</th><th>Status</th><th>Ação</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.tipo)}</td><td>${esc(r.solicitanteNome||"-")}</td><td>${esc(state.accounts.find(a=>a.id===r.contaId)?.descricao||r.contaId)}</td><td><span class="unified-badge ${r.status==="REJEITADA"?"erro":r.status==="APROVADA"?"ok":"aviso"}">${esc(r.status)}</span></td><td>${pendingApproval?.id===r.id?'<span role="status">Enviando decisão…</span>':access().canApprove&&r.status==="PENDENTE"?`<button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.decideRequest('${esc(r.id)}','APROVAR')">Aprovar</button><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.openReject('${esc(r.id)}')">Rejeitar</button>`:"-"}</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Nenhuma solicitação.</strong></div>'}</div>`;}
@@ -273,6 +278,9 @@
     const tenant = String(user.clientePlataformaId || "").trim();
     const uid = authUid();
     if (!uid || !tenant) throw new Error("Abra o relatório com uma empresa e uma sessão válidas.");
+    if (!reportConfirmation || reportConfirmation.context !== loadContext() || currentLoad || isOperationalMode())
+      throw new Error("Atualize o relatório e aguarde os dados confirmados da empresa ativa antes de exportar.");
+    const confirmation = reportConfirmation;
     const filters = { ...state.filters };
     const rows = filteredAccounts().map(account => ({ ...account }));
     const { payments, r } = reportData(rows);
@@ -280,7 +288,7 @@
       throw new Error("A empresa ativa mudou. Atualize o relatório antes de exportar.");
     }
     return {
-      uid, tenant, filters, rows, total: r,
+      uid, tenant, filters, rows, total: r, confirmation,
       operator: user.nome || user.nomeCompleto || user.email || uid,
       issued: new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
       period: `${filters.start || "Sem data inicial"} a ${filters.end || "Sem data final"}`
@@ -288,7 +296,9 @@
   }
 
   function assertExportScope(snapshot) {
-    if (!access().canExport || authUid() !== snapshot.uid || currentUser().clientePlataformaId !== snapshot.tenant) {
+    if (!access().canExport || authUid() !== snapshot.uid || currentUser().clientePlataformaId !== snapshot.tenant ||
+        reportConfirmation !== snapshot.confirmation || loadContext() !== snapshot.confirmation.context ||
+        currentLoad || isOperationalMode() || JSON.stringify(state.filters) !== JSON.stringify(snapshot.filters)) {
       throw new Error("A sessão ou empresa mudou. Atualize o relatório antes de exportar.");
     }
   }
