@@ -193,31 +193,74 @@
       .map(e=>({id:id(e),nome:text(e.nome||e.nomeEquipe||id(e)),equipe:e,ativa:equipeAtiva(e),caixas:[],
         vendedores:estrutura.usuarios.filter(v=>vendedorAtivo(v)&&vendedorPertenceEquipe(v,e,lista))}));
   }
+  // Limitar a espera da interface: Firestore pode manter uma leitura pendente
+  // quando a conexão oscila. Uma resposta tardia não confirma a tentativa expirada.
+  async function consultaComPrazo(leitura, rotulo, prazo=12000){
+    let timer;
+    try {
+      return await Promise.race([leitura,new Promise((_,reject)=>{
+        timer=global.setTimeout(()=>reject(Error('Tempo limite ao consultar '+rotulo+'. Tente novamente.')),prazo);
+      })]);
+    }finally{global.clearTimeout(timer);}
+  }
+  function equipesPermitidas(equipes){
+    return equipes.filter(e=>tenantOf(e)===tenant()&&e.excluido!==true&&
+      global.IntegroAcesso?.validarEscopo?.(access(),{equipeId:id(e)})!==false)
+      .map(e=>({id:id(e),nome:text(e.nome||e.nomeEquipe||id(e))}));
+  }
+  async function consultarCaixasEquipes(permitidas, atual){
+    const resultados=[];
+    for(let pos=0;pos<permitidas.length;pos+=3){
+      if(!atual())break;
+      const lote=permitidas.slice(pos,pos+3);
+      const respostas=await Promise.all(lote.map(async row=>{
+        try{return {row,caixas:await consultaComPrazo(query('caixas','equipeId',text(row.id),text(row.id)),row.nome)};}
+        catch(error){return {row,error};}
+      }));
+      resultados.push(...respostas);
+      // Sem confirmação integral, parar em vez de esperar novos lotes
+      // numa conexão já indisponível.
+      if(respostas.some(r=>r.error))break;
+    }
+    return resultados;
+  }
   async function carregarEstrutura(forcar=false, revalidarNaEntrada=false){
     syncContext();
     const leitura=estrutura;
     const empresa=tenant();
     if(estrutura.loading||(!forcar&&estrutura.loaded))return;
     estrutura.loading=true;estrutura.error='';
-    if(revalidarNaEntrada)estrutura.versao=(estrutura.versao||0)+1;
-    if(forcar){estrutura.caixasAttempted=true;estrutura.caixasChecked=false;estrutura.caixasError='';}
+    estrutura.versao=(estrutura.versao||0)+1;
+    const versao=estrutura.versao, contexto=contextoCaixas();
+    const atual=()=>leitura===estrutura&&versao===leitura.versao&&contexto===contextoCaixas()&&allowed();
+    estrutura.prefetchCaixas=null;
+    if(forcar){estrutura.caixasAttempted=true;estrutura.caixasChecked=false;estrutura.caixasError='';estrutura.caixasLoading=false;}
     render();
     try{
       const db=global.db&&typeof global.db!=='function'?global.db:global.firebase?.firestore?.();
       if(!db)throw Error('Firestore indisponível.');
       const consulta=async nome=>{
-        const snap=await db.collection(nome).where('clientePlataformaId','==',empresa)
-          .limit(1000).get({source:'server'});
+        const snap=await consultaComPrazo(db.collection(nome).where('clientePlataformaId','==',empresa)
+          .limit(1000).get({source:'server'}),nome);
         if(snap.docs.length>=1000)throw Error('Limite de 1.000 registros atingido em '+nome+'. Consulte o suporte para paginação segura.');
         return snap.docs.map(d=>({id:d.id,...d.data()}))
           .filter(v=>tenantOf(v)===empresa&&v.excluido!==true);
       };
-      const [equipes,usuarios]=await Promise.all([consulta('equipes'),consulta('usuarios')]);
-      if(leitura!==estrutura||empresa!==tenant()||!allowed())return;
+      // Caixas dependem somente da lista de equipes autorizadas, não da
+      // consulta de vendedores. Antecipar essas leituras, sem liberar ações
+      // ou exibir indicadores até as três consultas estarem confirmadas.
+      const equipesLeitura=consulta('equipes').then(equipes=>{
+        if(atual()&&telaCaixasAtiva())leitura.prefetchCaixas={versao,promise:consultarCaixasEquipes(equipesPermitidas(equipes),atual).catch(error=>({error}))};
+        return equipes;
+      });
+      const [equipes,usuarios]=await Promise.all([equipesLeitura,consulta('usuarios')]);
+      if(!atual())return;
       estrutura.equipes=equipes;estrutura.usuarios=usuarios;estrutura.loaded=true;
-      if(revalidarNaEntrada)estrutura.caixasAttempted=false;
+      if(revalidarNaEntrada||!forcar)estrutura.caixasAttempted=false;
     }catch(error){
-      if(leitura!==estrutura||empresa!==tenant()||!allowed())return;
+      if(!atual())return;
+      estrutura.prefetchCaixas=null;
+      estrutura.versao++;
       estrutura.error=text(error?.message||'Falha na consulta das equipes.');
       if(!revalidarNaEntrada)estrutura.loaded=false;
     }finally{if(leitura===estrutura){leitura.loading=false;render();}}
@@ -225,11 +268,14 @@
   // Consulta inicial real: a tela não deve depender do cache legado para
   // identificar quais caixas pertencem a cada equipe da empresa.
   async function carregarCaixasServidor(forcar=false) {
-    if(!estrutura.loaded||estrutura.loading||estrutura.caixasLoading||(!forcar&&estrutura.caixasAttempted))return;
+    if(!estrutura.loaded||estrutura.loading||
+      (estrutura.caixasLoading&&estrutura.caixasVersao===estrutura.versao)||(!forcar&&estrutura.caixasAttempted))return;
     const leitura=estrutura, versao=estrutura.versao;
-    const atual=()=>leitura===estrutura&&versao===estrutura.versao&&allowed();
+    const contexto=contextoCaixas();
+    const atual=()=>leitura===estrutura&&versao===estrutura.versao&&contexto===contextoCaixas()&&allowed();
     estrutura.caixasAttempted=true;
     estrutura.caixasLoading=true;
+    estrutura.caixasVersao=versao;
     estrutura.caixasChecked=false;
     estrutura.caixasError='';
     render();
@@ -237,18 +283,18 @@
       const permitidas=rows(true);
       const falhas=[];
       const idsConsultados=new Set();
-      // Lotes limitados evitam dezenas de leituras simultâneas no Firestore.
-      for(let pos=0;pos<permitidas.length;pos+=3){
-        const lote=permitidas.slice(pos,pos+3);
-        const resultados=await Promise.all(lote.map(async row=>{
-          try{return {row,caixas:await query('caixas','equipeId',text(row.id),text(row.id))};}
-          catch(error){return {row,error};}
-        }));
-        if(!atual())return;
-        for(const result of resultados){
-          if(result.error)falhas.push(text(result.row.nome)+': '+text(result.error.message));
-          else result.caixas.forEach(caixa=>{idsConsultados.add(id(caixa));rememberServerBox(caixa);});
-        }
+      // Reutilizar exclusivamente a leitura antecipada desta mesma revisão.
+      const prefetch=estrutura.prefetchCaixas;
+      estrutura.prefetchCaixas=null;
+      const resultados=prefetch?.versao===versao?await prefetch.promise:await consultarCaixasEquipes(permitidas,atual);
+      if(!atual())return;
+      if(resultados.error)throw resultados.error;
+      if(resultados.some((r,i)=>text(r.row.id)!==text(permitidas[i]?.id))||
+        (resultados.length!==permitidas.length&&!resultados.some(r=>r.error)))
+        throw Error('A lista de equipes mudou durante a consulta. Atualize os dados.');
+      for(const result of resultados){
+        if(result.error)falhas.push(text(result.row.nome)+': '+text(result.error.message));
+        else result.caixas.forEach(caixa=>{idsConsultados.add(id(caixa));rememberServerBox(caixa);});
       }
       if(!atual())return;
       if(!falhas.length){
@@ -272,7 +318,7 @@
         estrutura.caixasError=text(error?.message||'Não foi possível consultar os caixas.');
       }
     }finally {
-      if(leitura===estrutura){leitura.caixasLoading=false;render();}
+      if(leitura===estrutura&&leitura.caixasVersao===versao){leitura.caixasLoading=false;render();}
     }
   }
   // A lista pode manter um snapshot de antes do fechamento. Leituras autenticadas
@@ -1336,7 +1382,7 @@
         <span id="caixasSelectionCount" role="status">${resumoSelecao}</span>
       </div>
       <div class="cx-list-notices" data-cx-list-notices>
-        <p class="cx-sync-state ${syncState}" role="status"${syncState==='is-ready'?' title="Equipes e caixas conferidos no servidor"':''}>${syncText}</p>
+        <p class="cx-sync-state ${syncState}" role="status"${syncState==='is-ready'?' title="Equipes e caixas conferidos no servidor"':''}>${syncText}</p>${estrutura.caixasError?'<button type="button" data-cx-retry-boxes>Tentar novamente</button>':''}
       </div>
 
     </div>
@@ -1347,8 +1393,8 @@
           ui.search?'Nenhuma equipe corresponde à pesquisa':
           ui.equipesFiltro==='ativas'?'Nenhuma equipe ativa encontrada':
           ui.equipesFiltro==='inativas'?'Nenhuma equipe inativa encontrada':'Nenhuma equipe encontrada'}</strong>
-        <p>${estrutura.error?esc(estrutura.error):'Revise os filtros ou consulte todas as equipes da empresa.'}</p>
-        ${estrutura.loaded&&ui.equipesFiltro!=='todas'?
+        <p>${estrutura.error?esc(estrutura.error):estrutura.loading?'Aguarde a confirmação dos dados pelo servidor.':'Revise os filtros ou consulte todas as equipes da empresa.'}</p>
+        ${estrutura.error?'<button type="button" data-cx-retry-load>Tentar novamente</button>':estrutura.loaded&&ui.equipesFiltro!=='todas'?
           '<button type="button" data-cx-open-filters>Abrir filtros</button>':''}
       </section>`}</div><div class="cx-table-scroll cx-overview-scroll"><table class="integro-caixas-overview"><thead><tr><th></th><th>Equipe e vendedores</th><th>Estado</th><th>Caixa / data</th><th>Caixa inicial</th><th>Caixa atual</th><th>Carteira final</th><th>Progresso</th><th>Última atualização</th></tr></thead><tbody>${entries.map(({row,latest,history,models,avisos,status})=>`<tr data-cx-row="${esc(row.id)}" tabindex="0" aria-label="Consultar caixas da equipe ${esc(row.nome)}"><td><input type="checkbox" data-caixas-equipe="${esc(row.id)}" aria-label="Selecionar ${esc(row.nome)}" ${selected.has(text(row.id))?'checked':''} ${!row.ativa||!estrutura.caixasChecked?'disabled':''}></td><td><button class="cx-team-link" data-cx-open="${esc(row.id)}">${esc(row.nome)}</button><small class="cx-team-count">${row.vendedores.length?row.vendedores.length+' vendedor(es) vinculado(s)':'Sem vendedor vinculado — confira o cadastro da equipe'}</small><div class="cx-sellers">${row.vendedores.slice(0,4).map(v=>{const idsVendedor=new Set([id(v),v.authUid,v.uid].filter(Boolean).map(text));const pertence=b=>[...identities(b)].some(ref=>idsVendedor.has(ref));const aberto=estrutura.caixasChecked&&history.some(b=>openBox(b)&&pertence(b));const existente=estrutura.caixasChecked&&history.some(pertence);return `<span class="cx-seller-chip ${aberto?'is-open':existente?'is-closed':'is-pending'}"><b>${esc(v.nome||v.nomeCompleto||v.email||'Vendedor')}</b><small>${!estrutura.caixasChecked?'Conferindo…':aberto?'Aberto':existente?'Sem caixa aberto':'Sem caixa registrado'}</small></span>`;}).join('')}${row.vendedores.length>4?`<span class="cx-seller-more">+${row.vendedores.length-4} vendedor(es)</span>`:''}</div></td><td>${status?badge(status):latest?'Situação a confirmar':'—'}${models.length>1?`<small>${models.filter(m=>openBox(m.box)).length} aberto(s) · ${models.filter(m=>caixaFechado(m.box)).length} fechado(s) nesta equipe (não por vendedor)</small>`:''}${avisos.length?`<small role="status" style="display:block;color:#b45309">${esc(avisos.join(' · '))}</small>`:''}</td><td data-label="Caixa / data">${latest?`<strong>${dateBR(boxDay(latest))}</strong><small>${esc(latest.numeroCaixa || latest.codigo || 'Caixa do dia')}${models.length>1?` · ${models.length} vendedores`:''}</small>`:'—'}</td>${['initial','current','wallet'].map(k=>`<td data-label="${({initial:'Caixa inicial',current:'Caixa atual',wallet:'Carteira final'})[k]}">${!models.length?'—':models.some(m=>!overviewConferido(m))?'Conferindo…':valorLinha(models,k,status)}</td>`).join('')}<td data-label="Progresso">${models.every(m=>m.progress!=null)?`<div class="cx-progress"><progress max="100" value="${Math.round(models.reduce((n,m)=>n+num(m.progress),0)/(models.length||1))}" aria-label="Progresso das cobranças"></progress><span>${Math.round(models.reduce((n,m)=>n+num(m.progress),0)/(models.length||1))}%</span></div>`:models.length?`<span class="cx-progress-empty">${models.some(m=>overview.get(id(m.box))?.error)?'Consulta indisponível':models.some(m=>!overview.has(id(m.box)))?'Consultando…':'Não registrado'}</span>`:'—'}</td><td data-label="Última atualização">${latest?dateTime(latest.atualizadoEm||latest.fechadoEm||latest.abertoEm):'—'}</td></tr>`).join('')||`<tr><td colspan="9">${estrutura.loading?'Carregando equipes da empresa…':estrutura.error?'Falha ao carregar equipes: '+esc(estrutura.error):!estrutura.loaded?'Aguardando consulta das equipes…':all.length?'Nenhuma equipe encontrada para os filtros selecionados.':'Nenhuma equipe ativa disponível para este acesso. Confira as equipes cadastradas e suas permissões.'}</td></tr>`}</tbody></table></div></div>`;
     host.querySelector('[data-cx-filters]').ontoggle=e=>{if(e.currentTarget.isConnected)ui.filtersOpen=e.currentTarget.open;};
@@ -1357,6 +1403,8 @@
       ui.filtersOpen=true;ui.selected.clear();ui.selectedBoxes.clear();render();
       host.querySelector('[data-cx-clear]')?.focus();
     };
+    host.querySelector('[data-cx-retry-boxes]')?.addEventListener('click',()=>void carregarCaixasServidor(true));
+    host.querySelector('[data-cx-retry-load]')?.addEventListener('click',()=>void carregarEstrutura(true,true));
     host.querySelector('[data-cx-open-filters]')?.addEventListener('click',()=>{
       const filters=host.querySelector('[data-cx-filters]');
       ui.filtersOpen=true;filters.open=true;filters.querySelector('summary')?.focus();

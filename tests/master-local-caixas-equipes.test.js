@@ -36,7 +36,7 @@ function setup(){
  const global={State:{getUsuario:()=>({authUid:"auth",clientePlataformaId:"tenant-a"}),getTenantId:()=>"tenant-a",getCaixas:()=>[]},
   IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"}),validarEscopo:()=>true},
   document:{getElementById:()=>({querySelector:()=>host,classList:{contains:()=>ativa}}),
-   addEventListener:(evento,handler)=>{handlers[evento]=handler;}},db,console,
+   addEventListener:(evento,handler)=>{handlers[evento]=handler;}},db,console,setTimeout,clearTimeout,
   equipes,usuarios,leituras,host,
   navegar(tela){ativa=tela==="caixas";handlers["integro-tela-alterada"]({detail:{tela}});}
  };
