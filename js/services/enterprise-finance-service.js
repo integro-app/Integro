@@ -253,52 +253,104 @@
     const source = snap.data(); return criarConta({ ...source, descricao: `${source.descricao} - cópia`, vencimento: novoVencimento || source.vencimento, recorrenciaId: "", recorrente: false, parcelamentoId: "", parcelaNumero: 0, parcelasTotal: 0 }, { auditExtra: { origemContaId: id } });
   }
 
-  async function saveCatalog(collection, type, input = {}, id = "") {
-    assertBase(); const a = actor(); const data = {
-      clientePlataformaId: tenantId(), nome: text(input.nome), descricao: text(input.descricao), ativo: input.ativo !== false,
-      atualizadoEmTexto: nowIso(), atualizadoEm: serverTimestamp()
-    };
-    if (!data.nome) throw new Error("Nome é obrigatório.");
-    if (id) {
-      const ref = db().collection(collection).doc(id); const snap = await ref.get(); const before = snap.exists ? snap.data() : null;
-      if (!before || before.clientePlataformaId !== tenantId()) throw new Error(`${type} não encontrado.`);
-      await ref.update(data); await audit(`EDITAR_${type}`, type, id, before, { ...before, ...data }); return { id, ...before, ...data };
+  const own=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
+  function referenceFields(input,id,names,defaults={}){
+    const data={};
+    for(const k of names)if(!id||own(input,k))data[k]=text(input[k]??defaults[k]);
+    return data;
+  }
+  async function scopedReference(collection,id){
+    if(!id)return null;
+    assertBase();const tenant=tenantId(),uid=authUid();
+    const snap=await db().collection(collection).doc(id).get({source:"server"});
+    readContext(tenant,uid);
+    if(!snap.exists||snap.data().clientePlataformaId!==tenant)throw Error("Cadastro vinculado não encontrado nesta empresa.");
+    return snap.data();
+  }
+  async function saveReference(collection,type,fields,id="",options={}){
+    assertBase();
+    const database=db(),a=actor(),tenant=tenantId();
+    const ref=id?database.collection(collection).doc(id):options.id?database.collection(collection).doc(options.id):database.collection(collection).doc();
+    const operation=text(options.operacaoId)||(!id?ref.id:database.collection(COLLECTIONS.auditoria).doc().id);
+    const operationRef=database.collection(COLLECTIONS.auditoria).doc(`cad_${type}_${ref.id}_${operation}`);
+    const action=(id?"EDITAR_":"CRIAR_")+type;
+    const changed={...fields,clientePlataformaId:tenant,atualizadoEmTexto:nowIso(),atualizadoEm:serverTimestamp()};
+    let persisted=null;
+    function log(before,after){return {clientePlataformaId:tenant,acao:action,entidadeTipo:type,entidadeId:ref.id,antes:before,
+      depois:after,metadados:{operacaoId:operation},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
+      criadoEmTexto:changed.atualizadoEmTexto,criadoEm:changed.atualizadoEm};}
+    async function recover(error){
+      readContext(tenant,a.authUid);
+      const [record,entry]=await Promise.all([ref.get({source:"server"}),operationRef.get({source:"server"})]).catch(()=>[null,null]);
+      if(!record?.exists||!entry?.exists)throw error;
+      const beforeLog=entry.data(),current=record.data();
+      readContext(tenant,a.authUid);
+      if(current.clientePlataformaId!==tenant||beforeLog.clientePlataformaId!==tenant||beforeLog.usuarioAuthUid!==a.authUid||
+        beforeLog.acao!==action||beforeLog.entidadeId!==ref.id||
+        Object.keys(fields).some(k=>JSON.stringify(fields[k])!==JSON.stringify(beforeLog.depois?.[k])))
+        throw Error("A chave do cadastro já existe com outros dados. Confira o histórico.");
+      return {...current,id:ref.id};
     }
-    const create = { ...data, criadoPorAuthUid: a.authUid, criadoPorNome: a.nome, criadoEmTexto: nowIso(), criadoEm: serverTimestamp() };
-    const ref = await db().collection(collection).add(create); await audit(`CRIAR_${type}`, type, ref.id, null, create); return { id: ref.id, ...create };
+    readContext(tenant,a.authUid);
+    try{
+      if(id){
+        await database.runTransaction(async tx=>{
+          readContext(tenant,a.authUid);
+          const snap=await tx.get(ref),before=snap.exists?snap.data():null;
+          if(!before||before.clientePlataformaId!==tenant)throw Error("Cadastro não encontrado nesta empresa.");
+          persisted={...before,...changed};
+          tx.update(ref,changed);tx.set(operationRef,log(before,persisted));
+        });
+      }else{
+        persisted={...changed,criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),criadoEm:serverTimestamp()};
+        const batch=database.batch();batch.set(ref,persisted);batch.set(operationRef,log(null,persisted));await batch.commit();
+      }
+    }catch(error){return recover(error);}
+    readContext(tenant,a.authUid);
+    return {...persisted,id:ref.id};
+  }
+  async function saveCatalog(collection,type,input={},id="",options={},extra={}){
+    const data=referenceFields(input,id,["nome","descricao"]);
+    if(!id||own(input,"ativo"))data.ativo=input.ativo!==false;
+    if((!id||own(data,"nome"))&&!data.nome)throw Error("Nome é obrigatório.");
+    return saveReference(collection,type,{...data,...extra},id,options);
   }
 
-  async function salvarCategoria(input = {}, id = "") {
-    const result = await saveCatalog(COLLECTIONS.categorias, "CATEGORIA", input, id);
-    const extra = { paiId: text(input.paiId), paiNome: text(input.paiNome), cor: /^#[0-9a-f]{6}$/i.test(text(input.cor)) ? text(input.cor).toLowerCase() : "#64748b" };
-    await db().collection(COLLECTIONS.categorias).doc(result.id).update(extra);
-    return { ...result, ...extra };
+  async function salvarCategoria(input = {}, id = "", options={}) {
+    assertBase();
+    const extra=referenceFields(input,id,["paiId","paiNome"]);
+    if(!id||own(input,"cor"))extra.cor=/^#[0-9a-f]{6}$/i.test(text(input.cor))?text(input.cor).toLowerCase():"#64748b";
+    if(extra.paiId&&extra.paiId===id)throw Error("A categoria não pode ser pai de si mesma.");
+    if(extra.paiId){
+      const context=tenantId(),uid=authUid();let cursor=extra.paiId,visited=new Set(id?[id]:[]);
+      for(let n=0;cursor;n++){
+        if(n>=32||visited.has(cursor))throw Error("A hierarquia da categoria é circular ou inválida.");
+        visited.add(cursor);
+        const snap=await db().collection(COLLECTIONS.categorias).doc(cursor).get({source:"server"});
+        readContext(context,uid);
+        if(!snap.exists||snap.data().clientePlataformaId!==context)throw Error("Categoria pai não encontrada nesta empresa.");
+        const parent=snap.data();if(n===0)extra.paiNome=text(parent.nome);
+        cursor=text(parent.paiId);
+      }
+    }
+    return saveCatalog(COLLECTIONS.categorias,"CATEGORIA",input,id,options,extra);
   }
-  async function salvarCentroCusto(input, id = "") { return saveCatalog(COLLECTIONS.centrosCusto, "CENTRO_CUSTO", input, id); }
-  async function salvarEmpresa(input = {}, id = "") {
-    const result = await saveCatalog(COLLECTIONS.empresas, "EMPRESA", input, id);
-    const extra = { documento: text(input.documento), nomeFantasia: text(input.nomeFantasia) };
-    await db().collection(COLLECTIONS.empresas).doc(result.id).update(extra); return { ...result, ...extra };
+  async function salvarCentroCusto(input,id="",options={}){return saveCatalog(COLLECTIONS.centrosCusto,"CENTRO_CUSTO",input,id,options);}
+  async function salvarEmpresa(input={},id="",options={}){
+    return saveCatalog(COLLECTIONS.empresas,"EMPRESA",input,id,options,referenceFields(input,id,["documento","nomeFantasia"]));
   }
-  async function salvarContaBancaria(input = {}, id = "") {
-    assertBase(); const a = actor(); const data = {
-      clientePlataformaId: tenantId(), nome: text(input.nome), banco: text(input.banco), agencia: text(input.agencia), conta: text(input.conta), tipoConta: text(input.tipoConta), chavePix: text(input.chavePix), empresaId: text(input.empresaId), ativo: input.ativo !== false,
-      atualizadoEmTexto: nowIso(), atualizadoEm: serverTimestamp()
-    };
-    if (!data.nome) throw new Error("Nome da conta/banco é obrigatório.");
-    if (id) { const ref=db().collection(COLLECTIONS.contasBancarias).doc(id); const snap=await ref.get(); const before=snap.exists?snap.data():null; if(!before||before.clientePlataformaId!==tenantId())throw new Error("Conta bancária não encontrada."); await ref.update(data); await audit("EDITAR_CONTA_BANCARIA","CONTA_BANCARIA",id,before,{...before,...data}); return {id,...before,...data}; }
-    const create={...data,criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),criadoEm:serverTimestamp()}; const ref=await db().collection(COLLECTIONS.contasBancarias).add(create); await audit("CRIAR_CONTA_BANCARIA","CONTA_BANCARIA",ref.id,null,create); return {id:ref.id,...create};
+  async function salvarContaBancaria(input={},id="",options={}){
+    const data=referenceFields(input,id,["nome","banco","agencia","conta","tipoConta","chavePix","empresaId","descricao"]);
+    if((!id||own(data,"nome"))&&!data.nome)throw Error("Nome da conta/banco é obrigatório.");
+    if(!id||own(input,"ativo"))data.ativo=input.ativo!==false;
+    if(data.empresaId)await scopedReference(COLLECTIONS.empresas,data.empresaId);
+    return saveReference(COLLECTIONS.contasBancarias,"CONTA_BANCARIA",data,id,options);
   }
-
-  async function salvarFornecedor(input = {}, id = "") {
-    assertBase(); const a = actor(); const data = {
-      clientePlataformaId: tenantId(), nome: text(input.nome), documento: text(input.documento), telefone: text(input.telefone), whatsapp: text(input.whatsapp), email: text(input.email),
-      chavePix: text(input.chavePix), banco: text(input.banco), agencia: text(input.agencia), conta: text(input.conta), categoriaPadraoId: text(input.categoriaPadraoId), categoriaPadraoNome: text(input.categoriaPadraoNome), observacoes: text(input.observacoes),
-      atualizadoEmTexto: nowIso(), atualizadoEm: serverTimestamp()
-    };
-    if (!data.nome) throw new Error("Nome do fornecedor é obrigatório.");
-    if (id) { const ref=db().collection(COLLECTIONS.fornecedores).doc(id); const snap=await ref.get(); const before=snap.exists?snap.data():null; if(!before||before.clientePlataformaId!==tenantId())throw new Error("Fornecedor não encontrado."); await ref.update(data); await audit("EDITAR_FORNECEDOR","FORNECEDOR",id,before,{...before,...data}); return {id,...before,...data}; }
-    const create={...data,criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),criadoEm:serverTimestamp()}; const ref=await db().collection(COLLECTIONS.fornecedores).add(create); await audit("CRIAR_FORNECEDOR","FORNECEDOR",ref.id,null,create); return {id:ref.id,...create};
+  async function salvarFornecedor(input={},id="",options={}){
+    const data=referenceFields(input,id,["nome","documento","telefone","whatsapp","email","chavePix","banco","agencia","conta","categoriaPadraoId","categoriaPadraoNome","observacoes"]);
+    if((!id||own(data,"nome"))&&!data.nome)throw Error("Nome do fornecedor é obrigatório.");
+    if(data.categoriaPadraoId)data.categoriaPadraoNome=text((await scopedReference(COLLECTIONS.categorias,data.categoriaPadraoId)).nome);
+    return saveReference(COLLECTIONS.fornecedores,"FORNECEDOR",data,id,options);
   }
 
   async function criarParcelamento(input = {}, options = {}) {
@@ -501,9 +553,80 @@
     });
   }
 
-  async function salvarLembretes(contaId, diasAntes = [7,3,1,0], responsavelAuthUid = "") {
-    assertBase(); const accountSnap=await db().collection(COLLECTIONS.contas).doc(contaId).get(); if(!accountSnap.exists||accountSnap.data().clientePlataformaId!==tenantId())throw new Error("Conta não encontrada."); const account=accountSnap.data(); const unique=[...new Set((diasAntes||[]).map(Number).filter(v=>Number.isInteger(v)&&v>=0&&v<=365))]; const batch=db().batch(); const ids=[];
-    unique.forEach(days=>{const id=`lem_${contaId}_${days}`;ids.push(id);batch.set(db().collection(COLLECTIONS.lembretes).doc(id),{clientePlataformaId:tenantId(),contaId,diasAntes:days,dataLembrete:addDays(account.vencimento,-days),vencimento:account.vencimento,descricao:account.descricao,valorCentavos:account.valorCentavos,responsavelAuthUid:text(responsavelAuthUid||account.responsavelAuthUid),status:"PENDENTE",criadoEmTexto:nowIso(),atualizadoEmTexto:nowIso(),criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()},{merge:true});}); await batch.commit(); await audit("CONFIGURAR_LEMBRETES","CONTA",contaId,null,{diasAntes:unique,lembretesIds:ids}); return ids;
+  async function salvarLembretes(contaId,diasAntes=[7,3,1,0],responsavelAuthUid="",options={}){
+    assertBase();
+    const tenant=tenantId(),a=actor(),database=db(),accountRef=database.collection(COLLECTIONS.contas).doc(contaId);
+    if(!Array.isArray(diasAntes)||diasAntes.some(v=>!Number.isInteger(Number(v))||Number(v)<0||Number(v)>365))
+      throw Error("Informe dias de lembrete entre 0 e 365.");
+    const selected=[...new Set(diasAntes.map(Number))].sort((x,y)=>x-y);
+    const key=text(options.operacaoId)||database.collection(COLLECTIONS.auditoria).doc().id,
+      logRef=database.collection(COLLECTIONS.auditoria).doc(`lembretes_${contaId}_${key}`);
+    async function recover(error){
+      readContext(tenant,a.authUid);
+      const snap=await logRef.get({source:"server"}).catch(()=>null);
+      if(!snap?.exists){if(error)throw error;return null;}
+      const log=snap.data();
+      if(log.clientePlataformaId!==tenant||log.usuarioAuthUid!==a.authUid||log.acao!=="CONFIGURAR_LEMBRETES"||
+        log.entidadeId!==contaId||JSON.stringify(log.depois?.diasAntes)!==JSON.stringify(selected)||
+        text(log.metadados?.responsavelSolicitado)!==text(responsavelAuthUid))
+        throw Error("Esta configuração de lembretes já foi usada com outros dados.");
+      return log.depois.lembretesIds;
+    }
+    if(options.operacaoId){const existing=await recover(null);if(existing)return existing;}
+    if(responsavelAuthUid)await scopedReference("usuarios",responsavelAuthUid);
+    const result=await database.collection(COLLECTIONS.lembretes).where("clientePlataformaId","==",tenant)
+      .where("contaId","==",contaId).limit(367).get({source:"server"});
+    if(result.docs.length>=367)throw Error("Há lembretes demais nesta conta. Confira os registros.");
+    readContext(tenant,a.authUid);
+    let ids=[];
+    try{
+      await database.runTransaction(async tx=>{
+        readContext(tenant,a.authUid);
+        const accountSnap=await tx.get(accountRef),account=accountSnap.exists?accountSnap.data():null;
+        if(!account||account.clientePlataformaId!==tenant)throw Error("Conta não encontrada nesta empresa.");
+        if([account.statusV27,account.status].some(v=>["PAGA","PAGO","CANCELADA"].includes(text(v).toUpperCase()))||!Number.isSafeInteger(Number(account.saldoCentavos??account.valorCentavos))||Number(account.saldoCentavos??account.valorCentavos)<=0)
+          throw Error("Conta quitada ou cancelada não aceita lembretes pendentes.");
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(account.vencimento||"")||!Number.isFinite(dateAtNoon(account.vencimento).getTime()))
+          throw Error("Vencimento da conta não identificado.");
+        // Conferir as versões atuais antes de qualquer alteração: o job existente
+        // pode ter marcado um lembrete ENVIADO após a consulta inicial.
+        const current=await Promise.all(result.docs.map(d=>tx.get(database.collection(COLLECTIONS.lembretes).doc(d.id))));
+        const known=new Map();
+        for(let i=0;i<current.length;i++){
+          const doc=current[i],r=doc.exists?doc.data():null;
+          if(!r||r.clientePlataformaId!==tenant||r.contaId!==contaId||!Number.isInteger(r.diasAntes)||
+             r.diasAntes<0||r.diasAntes>365||result.docs[i].id!==`lem_${contaId}_${r.diasAntes}`)
+            throw Error("Lembrete inconsistente; nenhuma configuração foi alterada.");
+          known.set(r.diasAntes,{id:result.docs[i].id,data:r});
+        }
+        ids=selected.map(days=>`lem_${contaId}_${days}`);
+        const now=nowIso(),stamp=serverTimestamp(),cancelados=[];
+        for(const [days,r] of known){
+          // Um aviso entregue nunca volta a PENDENTE nem perde sua trilha.
+          if(r.data.status==="ENVIADO")continue;
+          if(!selected.includes(days)&&r.data.status==="PENDENTE"){
+            tx.update(database.collection(COLLECTIONS.lembretes).doc(r.id),{status:"CANCELADO",
+              motivoCancelamento:"REMOVIDO_PELO_USUARIO",atualizadoEmTexto:now,atualizadoEm:stamp});cancelados.push(r.id);
+          }
+        }
+        for(const days of selected){
+          const prev=known.get(days);
+          if(prev?.data.status==="ENVIADO")continue;
+          const id=`lem_${contaId}_${days}`,ref=database.collection(COLLECTIONS.lembretes).doc(id),payload={
+            clientePlataformaId:tenant,contaId,diasAntes:days,dataLembrete:addDays(account.vencimento,-days),vencimento:account.vencimento,
+            descricao:account.descricao,valorCentavos:account.saldoCentavos??account.valorCentavos,responsavelAuthUid:text(responsavelAuthUid||account.responsavelAuthUid),
+            status:"PENDENTE",motivoCancelamento:"",atualizadoEmTexto:now,atualizadoEm:stamp};
+          if(prev)tx.update(ref,payload);else tx.set(ref,{...payload,criadoEmTexto:now,criadoEm:stamp});
+        }
+        tx.set(logRef,{clientePlataformaId:tenant,acao:"CONFIGURAR_LEMBRETES",entidadeTipo:"CONTA",entidadeId:contaId,
+          antes:{diasAntes:[...known].filter(([,r])=>r.data.status==="PENDENTE").map(([d])=>d)},
+          depois:{diasAntes:selected,lembretesIds:ids,cancelados},
+          metadados:{responsavelSolicitado:text(responsavelAuthUid)},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
+          criadoEmTexto:now,criadoEm:stamp});
+      });
+    }catch(error){return recover(error);}
+    readContext(tenant,a.authUid);
+    return ids;
   }
 
   async function anexarArquivo(contaId, file, options = {}) {
@@ -537,10 +660,19 @@
     await batch.commit();
     return {id:ref.id,...data};
   }
-  async function salvarOrcamento(input = {}, id = "") {
-    assertBase(); const a=actor(); const data={clientePlataformaId:tenantId(),categoriaId:text(input.categoriaId),categoriaNome:text(input.categoriaNome),centroCustoId:text(input.centroCustoId),centroCustoNome:text(input.centroCustoNome),periodoInicio:text(input.periodoInicio),periodoFim:text(input.periodoFim),limiteCentavos:Math.abs(cents(input.limiteCentavos??input.limite)),ativo:input.ativo!==false,alertaPercentual1:Number(input.alertaPercentual1||80),alertaPercentual2:Number(input.alertaPercentual2||100),atualizadoEmTexto:nowIso(),atualizadoEm:serverTimestamp()};
-    if(!data.periodoInicio||!data.periodoFim||!data.limiteCentavos)throw new Error("Período e limite do orçamento são obrigatórios.");
-    const ref=id?db().collection(COLLECTIONS.orcamentos).doc(id):db().collection(COLLECTIONS.orcamentos).doc(); const before=id?(await ref.get()).data():null; if(!id)Object.assign(data,{criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),criadoEm:serverTimestamp()}); await ref.set(data,{merge:Boolean(id)}); await audit(id?"EDITAR_ORCAMENTO":"CRIAR_ORCAMENTO","ORCAMENTO",ref.id,before,data); return {id:ref.id,...before,...data};
+  async function salvarOrcamento(input={},id="",options={}){
+    const start=text(input.periodoInicio),end=text(input.periodoFim),limit=Math.abs(cents(input.limiteCentavos??input.limite));
+    const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(dateAtNoon(v).getTime())&&isoDate(dateAtNoon(v))===v;
+    if(!validDate(start)||!validDate(end)||end<start||!Number.isSafeInteger(limit)||limit<=0)
+      throw Error("Informe período válido e limite positivo do orçamento.");
+    const data={...referenceFields(input,id,["categoriaId","categoriaNome","centroCustoId","centroCustoNome"]),
+      periodoInicio:start,periodoFim:end,limiteCentavos:limit};
+    if(data.categoriaId)data.categoriaNome=text((await scopedReference(COLLECTIONS.categorias,data.categoriaId)).nome);
+    if(data.centroCustoId)data.centroCustoNome=text((await scopedReference(COLLECTIONS.centrosCusto,data.centroCustoId)).nome);
+    if(!id||own(input,"ativo"))data.ativo=input.ativo!==false;
+    if(!id||own(input,"alertaPercentual1"))data.alertaPercentual1=Number(input.alertaPercentual1||80);
+    if(!id||own(input,"alertaPercentual2"))data.alertaPercentual2=Number(input.alertaPercentual2||100);
+    return saveReference(COLLECTIONS.orcamentos,"ORCAMENTO",data,id,options);
   }
 
   global.IntegroControleFinanceiro = Object.freeze({

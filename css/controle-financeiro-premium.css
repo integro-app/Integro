@@ -90,3 +90,13 @@
   [data-controle-financeiro-empresarial] .cfe-recurrence { flex-direction:column; align-items:stretch; }
   [data-controle-financeiro-empresarial] .cfe-recurrence > button { width:100%; }
 }
+
+/* Listas cadastrais sem colunas invisíveis no celular; mesmas ações no desktop. */
+[data-controle-financeiro-empresarial] .cfe-reference { align-items:center;gap:12px; }
+[data-controle-financeiro-empresarial] .cfe-reference-data { min-width:0;overflow-wrap:anywhere; }
+[data-controle-financeiro-empresarial] .cfe-reference > button { flex:0 0 auto; }
+@media(max-width:620px) {
+  [data-controle-financeiro-empresarial] .cfe-reference { flex-direction:column;align-items:stretch; }
+  [data-controle-financeiro-empresarial] .cfe-reference > button { width:100%; }
+  #drawer:has(.cfe-reference-form) .cfe-reference-form { grid-template-columns:minmax(0,1fr) !important; }
+}
