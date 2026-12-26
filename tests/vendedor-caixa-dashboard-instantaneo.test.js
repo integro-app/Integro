@@ -15,14 +15,15 @@ function bloco(src,ini,fim) {
   return src.slice(start,end);
 }
 function cenario() {
-  let tenant="tenant-a", uid="auth-a", box={id:"box-a"};
+  let tenant="tenant-a", uid="auth-a", session="sessao-a", box={id:"box-a"};
   let consultas=0, saldo=10000;
   const eventos=[], timers=new Map();
   let timerId=0;
   const context={
     global: {
       document:{dispatchEvent: event=>eventos.push(event.type)},
-      firebase:{auth:()=>({currentUser:{uid}})}
+      firebase:{auth:()=>({currentUser:{uid}})},
+      IntegroV27Session:{sessionId:()=>session}
     },
     CustomEvent:class CustomEvent{constructor(type,payload){this.type=type;this.detail=payload?.detail;}},
     texto: v=>String(v??"").trim(),
@@ -46,7 +47,7 @@ function cenario() {
     api,eventos,timers,
     get consultas(){return consultas;},
     mudarTenant:v=>{tenant=v;}, mudarUid:v=>{uid=v;},
-    mudarCaixa:v=>{box={id:v};},
+    mudarCaixa:v=>{box={id:v};}, mudarSessao:v=>{session=v;},
     mudarSaldo:v=>{saldo=v;},
     caixa:()=>box
   };
@@ -161,4 +162,87 @@ test("Conferência do caixa usa as categorias financeiras aprovadas, sem colorir
     assert.match(source,new RegExp('data-ds01-finance="'+tone+'" data-ds01-finance-mode="(?:full|compact)"><small>'+label+'</small>'));
   }
   assert.match(source,/class="integro-fechamento-card"><small>Previstas<\/small>/);
+});
+
+test("Dashboard inicia indefinido, exibe conferência completa e preserva só o último valor do mesmo contexto", async()=>{
+  const ids=["kpiCaixaAtual","kpiCarteira","kpiVendasHoje","kpiVendasNovas","kpiVendasRenovadas",
+    "kpiRecebidoHoje","kpiGastosHoje","kpiDespesasValor","kpiRetiradasValor","kpiCaixaAtualSub",
+    "dashboardDataInicio","dashboardDataFim","kpiCarteiraTrend","kpiVendasHojeSub","kpiGastosHojeSub",
+    "dashboardEvolutionChart","recebidoProgressFill","recebidoProgressPct","recebidoProgressLabel","recebidoProgressSub"];
+  const elementos=Object.fromEntries(ids.map(id=>[id,{value:"",textContent:"R$ 999,99",style:{}}]));
+  const dashboard={dataset:{}};
+  let uid="auth-a",tenant="tenant-a",session="sessao-a",day="2026-12-25";
+  let caixa={id:"box-a",clientePlataformaId:tenant,vendedorAuthUid:uid,status:"ABERTO"};
+  let resumo=null,consultas=0;
+  const contexto={
+    window:{firebase:{auth:()=>({currentUser:{uid}})},IntegroV27Session:{sessionId:()=>session},
+      IntegroVendedorFechamentoCaixa:{obterResumoCompartilhado:()=>resumo,atualizarResumoCompartilhado:async()=>{consultas++;return null;}}},
+    document:{getElementById:id=>id==="dashboard"?dashboard:elementos[id]||null},
+    caixaAberto:()=>caixa,dataCaixa:()=>day,State:{getUsuario:()=>({authUid:uid}),getTenantId:()=>tenant},
+    usuarioAtual:{},perfil:()=>"vendedor",texto:v=>String(v??"").trim(),Date,
+    caixaPertenceSessaoVendedor:(row,user,tenantId)=>row?.clientePlataformaId===tenantId&&row?.vendedorAuthUid===user.authUid&&row.status==="ABERTO"
+  };
+  const api=vm.runInNewContext(bloco(vendedor,"  let dashboardCaixaConfirmadoChave =","  function recalcularDashboardVendedor(")+"\n;renderizarDashboardVendedorConfirmado",contexto);
+  const render=()=>api({inicio:day,fim:day});
+  render();
+  assert.equal(elementos.kpiCaixaAtual.textContent,"—");
+  assert.equal(elementos.kpiVendasHoje.textContent,"—");
+  assert.equal(consultas,1);
+  render();assert.equal(consultas,1,"consulta em voo é compartilhada");
+  const snapshot={caixa,dataOperacional:day,caixaFinalEsperadoCentavos:12500,carteiraFinalCentavos:300000,
+    carteiraInicialCentavos:250000,totalPrevistoCentavos:10000,totalVendasCentavos:6000,
+    totalVendasNovasCentavos:4000,totalVendasRenovadasCentavos:2000,totalPagamentosCentavos:7600,
+    totalGastosCentavos:450,totalRetiradasCentavos:300,totalRecolhimentosCentavos:200,quantidadeVendas:2};
+  resumo={snapshot,confirmadoEm:Date.now(),desatualizado:false};
+  render();
+  assert.match(elementos.kpiCaixaAtual.textContent,/125,00/);
+  assert.match(elementos.kpiGastosHoje.textContent,/9,50/);
+  assert.equal(dashboard.dataset.caixaConferencia,"confirmado");
+  resumo={...resumo,snapshot:{...snapshot,inconsistencias:["CAIXA_DIFERENTE_DO_LEDGER"]}};
+  render(); assert.equal(elementos.kpiCaixaAtual.textContent,"—");
+  assert.match(elementos.kpiCaixaAtualSub.textContent,/Saldo divergente/);
+  resumo={...resumo,snapshot}; render();
+  resumo={...resumo,desatualizado:true,snapshot:{...snapshot,caixaFinalEsperadoCentavos:0}};
+  render();
+  assert.match(elementos.kpiCaixaAtual.textContent,/125,00/);
+  assert.match(elementos.kpiCaixaAtualSub.textContent,/última conferência/);
+  session="sessao-b";
+  render();
+  assert.equal(elementos.kpiCaixaAtual.textContent,"—","nova sessão não reutiliza DOM financeiro");
+  resumo={...resumo,desatualizado:false,snapshot:{...snapshot,caixa:{...caixa,vendedorAuthUid:"outro"}}};
+  render();assert.equal(elementos.kpiCaixaAtual.textContent,"—");
+  resumo={...resumo,snapshot:{...snapshot,dataOperacional:"2026-12-24"}};
+  render();assert.equal(elementos.kpiCaixaAtual.textContent,"—");
+  resumo={...resumo,snapshot:{...snapshot,totalGastosCentavos:undefined}};
+  render();assert.equal(elementos.kpiCaixaAtual.textContent,"—");
+  assert.equal(api({inicio:"2026-12-24",fim:"2026-12-24",manual:true}),false,"filtro histórico preservado");
+  assert.equal(dashboard.dataset.caixaConferencia,"historico");
+  await Promise.resolve();
+});
+
+test("controlador real do dashboard não executa cálculos de cache no dia operacional do vendedor",()=>{
+  const html=ler("master-local.html");
+  const source=bloco(html,"  function updateCards(){","  function ensureDrawer(){");
+  let chamadas=0,eventos=0,calculosLocais=0;
+  const ctx={periodoAtual:()=>({inicio:"2026-12-25",fim:"2026-12-25"}),DASHBOARD_PERIODO:{},
+    atualizarRotulosPeriodo(){},isVendedor:()=>true,
+    window:{renderizarDashboardVendedorConfirmado:()=>{chamadas++;return true}},
+    document:{dispatchEvent:()=>{eventos++}},CustomEvent:class {},
+    periodoAnterior:()=>{calculosLocais++;throw new Error("cache parcial não permitido")}
+  };
+  const api=vm.runInNewContext(source+"\n;updateCards",ctx);
+  api();assert.equal(chamadas,1);assert.equal(eventos,1);assert.equal(calculosLocais,0);
+  delete ctx.window.renderizarDashboardVendedorConfirmado;
+  api();assert.equal(calculosLocais,0,"script de conferência ainda não carregado nunca escreve cache");
+});
+
+test("resposta da conferência iniciada em sessão anterior não publica no novo contexto",async()=>{
+  const c=cenario();
+  const anterior=c.api.atualizarResumoCompartilhado({caixa:c.caixa(),forcar:true});
+  c.mudarSessao("sessao-b");
+  assert.equal(await anterior,null);
+  assert.equal(c.api.obterResumoCompartilhado(),null);
+  const novo=await c.api.atualizarResumoCompartilhado({caixa:c.caixa(),forcar:true});
+  assert.equal(novo.caixaFinalEsperadoCentavos,10000);
+  assert.equal(c.consultas,2);
 });

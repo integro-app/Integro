@@ -8,6 +8,7 @@
   let documentoClienteConsultado = null;
   let documentoNovaVendaConsulta = "";
   let origemCadastroNovaVenda = false;
+  const cadastrosVendedorPendentes = new Map();
   let vendaOperacaoPendente = null;
   let confirmacaoVendaEmAndamento = false;
   let filtrosClientesAbertos = false;
@@ -1090,6 +1091,84 @@
     sincronizarMovimentosDashboardVendedor(false);
   }
 
+  let dashboardCaixaConfirmadoChave = "";
+  let dashboardConsultaCaixa = null;
+  function renderizarDashboardVendedorConfirmado({ inicio, fim, manual = false } = {}) {
+    const dashboard = document.getElementById("dashboard");
+    if (!dashboard || perfil(State.getUsuario?.() || usuarioAtual) !== "vendedor") return false;
+    const caixa = caixaAberto();
+    const dia = dataCaixa();
+    if (manual && caixa && (inicio !== dia || fim !== dia)) {
+      dashboardCaixaConfirmadoChave = "";
+      dashboard.dataset.caixaConferencia = "historico";
+      return false;
+    }
+    const tenant = texto(State.getTenantId?.());
+    const uid = texto(window.firebase?.auth?.()?.currentUser?.uid);
+    const id = texto(caixa?.id || caixa?.caixaId || caixa?.docId);
+    const sessao = texto(window.IntegroV27Session?.sessionId?.());
+    const chave = tenant && uid && id ? JSON.stringify([tenant,uid,sessao,id,dia]) : "";
+    const servico = window.IntegroVendedorFechamentoCaixa;
+    const resumo = chave ? servico?.obterResumoCompartilhado?.(caixa) : null;
+    const snapshot = resumo?.snapshot;
+    const campos = ["caixaFinalEsperadoCentavos","carteiraFinalCentavos","carteiraInicialCentavos",
+      "totalVendasCentavos","totalVendasNovasCentavos","totalVendasRenovadasCentavos","totalPagamentosCentavos",
+      "totalPrevistoCentavos","totalGastosCentavos","totalRetiradasCentavos","totalRecolhimentosCentavos"];
+    const valido = chave && resumo && !resumo.desatualizado &&
+      texto(snapshot?.caixa?.id || snapshot?.caixaId) === id &&
+      caixaPertenceSessaoVendedor(snapshot?.caixa,State.getUsuario?.() || usuarioAtual,tenant) &&
+      texto(snapshot?.dataOperacional) === dia && campos.every(campo=>Number.isSafeInteger(snapshot[campo]));
+    if (valido && sincronizarCardsDashboardComFechamento()) {
+      dashboardCaixaConfirmadoChave = chave;
+      dashboard.dataset.caixaConferencia = "confirmado";
+      return true;
+    }
+    const anteriorMesmoCaixa = !!chave && dashboardCaixaConfirmadoChave === chave;
+    dashboard.dataset.caixaConferencia = anteriorMesmoCaixa ? "atualizando" : "pendente";
+    if (!anteriorMesmoCaixa) {
+      dashboardCaixaConfirmadoChave = "";
+      for (const campo of ["kpiCaixaAtual","kpiCarteira","kpiVendasHoje","kpiVendasNovas","kpiVendasRenovadas",
+        "kpiRecebidoHoje","kpiGastosHoje","kpiDespesasValor","kpiRetiradasValor","recebidoProgressPct"]) {
+        const el = document.getElementById(campo); if (el) el.textContent = "—";
+      }
+      for (const campo of ["kpiCarteiraTrend","kpiVendasHojeSub","kpiGastosHojeSub","recebidoProgressLabel","recebidoProgressSub"]) {
+        const el = document.getElementById(campo); if (el) el.textContent = "Aguardando conferência";
+      }
+      const fill = document.getElementById("recebidoProgressFill");
+      if (fill?.style) fill.style.width = "0%";
+      const grafico = document.getElementById("dashboardEvolutionChart");
+      if (grafico) grafico.textContent = "Aguardando dados confirmados do caixa.";
+      for (const campo of ["sparkCarteira","sparkCaixas","sparkVendas","sparkRecebido","sparkGastos"]) {
+        const el = document.getElementById(campo); if (el) el.textContent = "";
+      }
+    }
+    const sub = document.getElementById("kpiCaixaAtualSub");
+    if (sub) sub.textContent = anteriorMesmoCaixa
+      ? "Atualizando · última conferência exibida"
+      : resumo && !resumo.desatualizado ? "Conferência incompleta ou incompatível · consulte o fechamento"
+      : "Aguardando conferência no Firebase";
+    // A consulta oficial é compartilhada com o fechamento, sem duplicar
+    // requisições. O observador do caixa cuida das novas tentativas.
+    if (chave && servico?.atualizarResumoCompartilhado && dashboardConsultaCaixa?.chave !== chave) {
+      const tentativa = {chave};
+      dashboardConsultaCaixa = tentativa;
+      Promise.resolve(servico.atualizarResumoCompartilhado({caixa})).catch(() => {
+        const caixaAtual = caixaAberto();
+        if (dashboardConsultaCaixa !== tentativa || texto(State.getTenantId?.()) !== tenant ||
+            texto(window.firebase?.auth?.()?.currentUser?.uid) !== uid ||
+            texto(window.IntegroV27Session?.sessionId?.()) !== sessao ||
+            texto(caixaAtual?.id || caixaAtual?.caixaId || caixaAtual?.docId) !== id ||
+            dashboard.dataset.caixaConferencia === "historico") return;
+        if (dashboard.dataset.caixaConferencia !== "confirmado" && sub)
+          sub.textContent = anteriorMesmoCaixa ? "Conferência pendente · último valor confirmado"
+            : "Não foi possível conferir o caixa. Verifique a conexão.";
+      }).finally(() => {
+        if (dashboardConsultaCaixa === tentativa) dashboardConsultaCaixa = null;
+      });
+    }
+    return true;
+  }
+
   function sincronizarCardsDashboardComFechamento() {
     const caixa = caixaAberto();
     const compartilhar = window.IntegroVendedorFechamentoCaixa?.obterResumoCompartilhado?.(caixa);
@@ -1104,7 +1183,7 @@
     const snapshot = compartilhar.snapshot || {};
     const caixaId = texto(caixa.id || caixa.caixaId || caixa.docId);
     const retornoId = texto(snapshot.caixa?.id || snapshot.caixa?.caixaId || snapshot.caixaId);
-    if (retornoId && retornoId !== caixaId) return false;
+    if (retornoId !== caixaId || (snapshot.dataOperacional && snapshot.dataOperacional !== dia)) return false;
     const dinheiro = centavos => (centavos / 100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
     const atualizar = (id, valor) => {
       if (!Number.isSafeInteger(valor)) return;
@@ -1119,7 +1198,11 @@
         ? vendasNovas + renovacoes : null;
     // Cartões comuns leem exatamente a MESMA conferência oficial do fechamento,
     // sem duplicar consultas ao Firestore nem usar dados de outras empresas.
-    atualizar("kpiCaixaAtual", snapshot.caixaFinalEsperadoCentavos);
+    const divergente = (snapshot.inconsistencias || []).includes("CAIXA_DIFERENTE_DO_LEDGER");
+    if (divergente) {
+      const valorCaixa = document.getElementById("kpiCaixaAtual");
+      if (valorCaixa) valorCaixa.textContent = "—";
+    } else atualizar("kpiCaixaAtual", snapshot.caixaFinalEsperadoCentavos);
     atualizar("kpiCarteira", snapshot.carteiraFinalCentavos);
     if (Number.isSafeInteger(snapshot.carteiraFinalCentavos) &&
         Number.isSafeInteger(snapshot.carteiraInicialCentavos)) {
@@ -1153,14 +1236,22 @@
       const sub = document.getElementById("recebidoProgressSub");
       if (sub) sub.textContent = "Recebido " + dinheiro(pago) + " de " + dinheiro(previsto);
     }
-    atualizar("kpiGastosHoje", snapshot.totalGastosCentavos);
     atualizar("kpiDespesasValor", snapshot.totalGastosCentavos);
     if (Number.isSafeInteger(snapshot.totalRetiradasCentavos) &&
         Number.isSafeInteger(snapshot.totalRecolhimentosCentavos)) {
-      atualizar("kpiRetiradasValor", snapshot.totalRetiradasCentavos + snapshot.totalRecolhimentosCentavos);
+      const retiros = snapshot.totalRetiradasCentavos + snapshot.totalRecolhimentosCentavos;
+      atualizar("kpiRetiradasValor", retiros);
+      if (Number.isSafeInteger(snapshot.totalGastosCentavos)) atualizar("kpiGastosHoje", snapshot.totalGastosCentavos + retiros);
     }
+    const vendasSub = document.getElementById("kpiVendasHojeSub");
+    if (vendasSub) vendasSub.textContent = Number.isSafeInteger(snapshot.quantidadeVendas)
+      ? snapshot.quantidadeVendas + " venda(s) no caixa" : "Movimentos conferidos";
+    const gastosSub = document.getElementById("kpiGastosHojeSub");
+    if (gastosSub) gastosSub.textContent = "Gastos e retiros conferidos";
     const sub = document.getElementById("kpiCaixaAtualSub");
-    if (sub) sub.textContent = "Caixa conferido no Firebase às " +
+    if (sub) sub.textContent = (divergente ? "Saldo divergente · confira o caixa e o extrato · " : snapshot.inconsistencias?.length
+      ? "Conferência com alertas · consulte o fechamento · "
+      : "Caixa conferido no Firebase às ") +
       new Date(compartilhar.confirmadoEm).toLocaleTimeString("pt-BR", {
         timeZone:"America/Sao_Paulo", hour:"2-digit", minute:"2-digit"
       });
@@ -1171,18 +1262,13 @@
     try {
       if (typeof window.renderizarDashboardGerencialComCache === "function") {
         const resultado = window.renderizarDashboardGerencialComCache({ tempoReal: true, origem });
-        sincronizarCardsDashboardComFechamento();
         return resultado;
       }
       if (typeof window.atualizarDashboardGerencialReal === "function") {
         const resultado = window.atualizarDashboardGerencialReal();
-        if (resultado?.then) resultado.then(sincronizarCardsDashboardComFechamento);
-        else sincronizarCardsDashboardComFechamento();
         return resultado;
       }
-      const resultado = window.renderDashboardMasterLocal?.();
-      sincronizarCardsDashboardComFechamento();
-      return resultado;
+      return window.renderDashboardMasterLocal?.();
     } catch (erro) {
       console.warn("[ÍNTEGRO VENDEDOR] Não foi possível recalcular o Dashboard.", erro);
       return null;
@@ -1229,7 +1315,7 @@
 
   function dataCaixa() {
     const caixa = caixaAberto();
-    return texto(caixa?.dataOperacional || caixa?.data || caixa?.dataAbertura || caixa?.criadoEmTexto).slice(0, 10) || hoje();
+    return texto(caixa?.dataOperacional || caixa?.dataCaixa || caixa?.data || caixa?.dataAbertura || caixa?.criadoEmTexto).slice(0, 10) || hoje();
   }
 
   function vendasFiltradas() {
@@ -1886,6 +1972,28 @@
     if (status) status.textContent = "Documento alterado. Consulte novamente antes de salvar.";
   }
 
+  function chaveCadastroVendedor(tenant,uid,documento) {
+    return JSON.stringify([tenant,uid,texto(window.IntegroV27Session?.sessionId?.()),documento]);
+  }
+
+  function recuperarTentativaCadastro(tenant,documento,resposta) {
+    if(resposta?.ok!==true||resposta.documentoNormalizado!==documento)return null;
+    const uid=texto(State.getUsuario?.()?.authUid || State.getUsuario?.()?.uid);
+    const chave=chaveCadastroVendedor(tenant,uid,documento);
+    const tentativa=cadastrosVendedorPendentes.get(chave);
+    if(!tentativa?.indeterminada)return tentativa;
+    if(resposta.proprio&&resposta.clienteId) {
+      tentativa.id=texto(resposta.clienteId);
+      tentativa.indeterminada=false;
+    } else if(resposta.existe===false) {
+      // Só libera tentativa incerta após uma consulta oficial do documento.
+      // O backend ainda refaz a trava de duplicidade dentro da transação.
+      cadastrosVendedorPendentes.delete(chave);
+      return null;
+    }
+    return tentativa;
+  }
+
   async function consultarDocumentoCliente() {
     const documento = documentoFiscalVendedor(document.getElementById("clienteVendedorDocumento")?.value);
     const status = document.getElementById("statusConsultaDocumentoCliente");
@@ -1901,10 +2009,19 @@
     try {
       const resposta = (await callableClientes("consultarDocumentoClienteV27")({documento})).data || {};
       if (tenant !== texto(State.getTenantId?.())) return null;
+      if(resposta.ok!==true||resposta.documentoNormalizado!==documento)throw new Error("Consulta não confirmada pelo servidor.");
       if (texto(document.getElementById("clienteVendedorDocumento")?.value).replace(/\D/g, "") !== documento) return null;
+      const tentativa=recuperarTentativaCadastro(tenant,documento,resposta);
       documentoClienteConsultado = {documento, tenant, liberado: !resposta.existe || resposta.autorizado === true};
       const salvar = document.getElementById("salvarClienteVendedorBtn");
-      if (salvar) salvar.disabled = !documentoClienteConsultado.liberado;
+      if (salvar) {
+        salvar.disabled = tentativa ? !tentativa.id : !documentoClienteConsultado.liberado;
+        salvar.textContent = tentativa?.id ? "Continuar com cliente salvo" : tentativa ? "Aguardando confirmação..." : "Criar cliente";
+      }
+      if(tentativa?.id){
+        if(status)status.textContent="Cadastro já confirmado. Toque em continuar para abrir a ficha.";
+        return resposta;
+      }
       if (status) {
         if (!resposta.existe) status.textContent = "Documento não localizado. Cadastro liberado para esta empresa.";
         else if (resposta.autorizado) status.textContent = "Duplicidade autorizada pelo responsável. Cadastro liberado para esta solicitação.";
@@ -2042,6 +2159,57 @@
     return Array.from(document.getElementById(id)?.files || []).map(file => file.name).filter(Boolean);
   }
 
+  function prazoLeituraCadastro(promise, ms = 8000) {
+    let timer;
+    const limite = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("A consulta da ficha demorou além do esperado.")), ms);
+    });
+    return Promise.race([promise, limite]).finally(() => clearTimeout(timer));
+  }
+
+  async function abrirClienteConfirmadoVendedor(cadastro, botao) {
+    const sessaoAtual = () => texto(State.getTenantId?.()) === cadastro.tenant &&
+      texto(State.getUsuario?.()?.authUid || State.getUsuario?.()?.uid || State.getUsuario?.()?.id) === cadastro.uid &&
+      (typeof window.firebase?.auth!=="function"||texto(window.firebase.auth()?.currentUser?.uid)===cadastro.uid) &&
+      texto(window.IntegroV27Session?.sessionId?.())===texto(cadastro.sessao);
+    if (!sessaoAtual()) return false;
+    const status = document.getElementById("statusConsultaDocumentoCliente");
+    if (botao) { botao.disabled = true; botao.textContent = "Abrindo cliente salvo..."; }
+    if (status) status.textContent = "Cadastro confirmado. Carregando a ficha pelo identificador do servidor...";
+    try {
+      const bd = window.db || window.firebase?.firestore?.();
+      const salvo = await prazoLeituraCadastro(bd.collection("clientes_operacionais").doc(cadastro.id).get({source:"server"}));
+      const dados = salvo.exists ? salvo.data() : null;
+      if (!sessaoAtual()) return false;
+      if (!dados || texto(dados.clientePlataformaId) !== cadastro.tenant ||
+          texto(dados.vendedorAuthUid) !== cadastro.uid || dados.excluido === true) {
+        throw new Error("Ficha ainda não acessível na carteira atual.");
+      }
+      const novos = [...(State.getClientes?.() || []).filter(c => texto(c.id) !== cadastro.id),
+        {...dados, id: cadastro.id, clienteOperacionalId: cadastro.id}];
+      State.setClientes?.(novos);
+      window.clientesCache = novos;
+      // Não trocar a tela de quem já saiu do formulário durante a espera.
+      if (botao && !botao.isConnected) return true;
+      fecharModal();
+      voltarGerenciarClientes();
+      if (cadastro.seguirVenda) {
+        caches();
+        window.trocarTela?.("cobrancas", document.querySelector('#sidebar [data-modulo="operacao"]'));
+        abrirAba("vendas");
+        selecionarClienteNovaVenda(cadastro.id);
+      } else UIHelpers?.alerta?.("Cliente salvo no Firebase com sucesso.");
+      return true;
+    } catch (erro) {
+      console.error(erro);
+      if (!sessaoAtual() || (botao && !botao.isConnected)) return false;
+      if (status) status.textContent = "Cadastro confirmado. Não crie outra ficha. Toque em continuar para buscar novamente o cliente salvo.";
+      if (botao) { botao.disabled = false; botao.textContent = "Continuar com cliente salvo"; }
+      UIHelpers?.alerta?.("Cadastro confirmado. A ficha ainda não carregou; toque em continuar para consultar novamente.");
+      return false;
+    }
+  }
+
   async function salvarCliente(clienteId = "") {
     const usuario = usuarioAtual || State.getUsuario?.() || {};
     const nome = texto(document.getElementById("clienteVendedorNome")?.value);
@@ -2055,13 +2223,35 @@
     const tenantId = texto(State.getTenantId?.() || usuario.clientePlataformaId || usuario.tenantId || usuario.empresaId);
     if (!nome || !documento || !telefone) return UIHelpers?.alerta?.("Informe nome, documento e telefone principal.");
     if (!tenantId) return UIHelpers?.alerta?.("Empresa/tenant nao identificado para criar cliente. Atualize a sessao e tente novamente.");
+    const botao = document.getElementById("salvarClienteVendedorBtn");
+    if (botao?.disabled) return;
+    const fiscal = documentoFiscalVendedor(documento);
+    const uidCadastro = texto(usuario.authUid || usuario.uid || usuario.id || usuario.usuarioId);
+    const chaveCadastro = chaveCadastroVendedor(tenantId, uidCadastro, fiscal);
+    const pendente = !clienteId && cadastrosVendedorPendentes.get(chaveCadastro);
+    if (pendente) {
+      if (pendente.id) {
+        if (await abrirClienteConfirmadoVendedor(pendente, botao) && !botao?.isConnected) cadastrosVendedorPendentes.delete(chaveCadastro);
+        return;
+      }
+      return UIHelpers?.alerta?.("Cadastro aguardando confirmação. Não envie novamente; consulte a ficha pelo documento.");
+    }
     if (!clienteId && (!documentoClienteConsultado?.liberado ||
         documentoClienteConsultado.documento !== documentoFiscalVendedor(documento) ||
         documentoClienteConsultado.tenant !== tenantId)) {
       return UIHelpers?.alerta?.("Consulte o CPF/CNPJ e obtenha autorização antes de continuar o cadastro.");
     }
-    const botao = document.getElementById("salvarClienteVendedorBtn");
-    if (botao) botao.disabled = true;
+    if (botao) { botao.disabled = true; botao.textContent = clienteId ? "Salvando alterações..." : "Criando cliente..."; }
+    let avisoEspera, envioIniciado=false;
+    const tentativa = !clienteId ? {tenant:tenantId, uid:uidCadastro, sessao:texto(window.IntegroV27Session?.sessionId?.()), id:"", seguirVenda:origemCadastroNovaVenda} : null;
+    if (tentativa) {
+      cadastrosVendedorPendentes.set(chaveCadastro, tentativa);
+      avisoEspera=setTimeout(() => {
+        if (botao?.isConnected) botao.textContent = "Aguardando confirmação...";
+        const status = document.getElementById("statusConsultaDocumentoCliente");
+        if (status && botao?.isConnected) status.textContent = "O servidor ainda não confirmou o cadastro. Não envie novamente.";
+      },10000);
+    }
     try {
       const observacaoLead = texto(document.getElementById("clienteVendedorObservacao")?.value);
       if (clienteId && ehLeadAtual && statusAtendimento === "RETORNADO_LEADS") {
@@ -2118,38 +2308,23 @@
         criadoPorId: authUid,
         equipeId: usuario.equipeId || usuario.equipesIds?.[0] || usuario.equipeIds?.[0] || ""
       };
-      let novoClienteId = "";
       if (clienteId) {
         if (!window.ClientesService?.atualizarCliente) throw new Error("Servico de clientes indisponivel.");
         await window.ClientesService.atualizarCliente(clienteId, payload, usuario, { db: window.db || window.firebase?.firestore?.() });
+        fecharModal();
+        await recarregarClientesVendedorDados();
+        voltarGerenciarClientes();
+        UIHelpers?.alerta?.("Cliente salvo no Firebase com sucesso.");
       } else {
-        // Segurança de duplicidade e criação da ficha/legado são validadas no servidor.
+        // A criação só é confirmada pela callable; nunca presumir pelo payload local.
+        envioIniciado=true;
         const retorno = (await callableClientes("cadastrarClienteOperacionalV27")({dados: payload})).data || {};
-        novoClienteId = texto(retorno.clienteOperacionalId);
-        if (!retorno.ok || !novoClienteId) throw new Error("O servidor não confirmou o cadastro.");
+        const novoClienteId = texto(retorno.clienteOperacionalId);
+        if (!retorno.ok || !novoClienteId) throw new Error("O servidor não confirmou o cadastro. Consulte o documento antes de tentar novamente.");
+        clearTimeout(avisoEspera);
+        tentativa.id=novoClienteId;
+        if (await abrirClienteConfirmadoVendedor(tentativa, botao) && !botao?.isConnected) cadastrosVendedorPendentes.delete(chaveCadastro);
       }
-      fecharModal();
-      const atualizados = await recarregarClientesVendedorDados();
-      if (novoClienteId && !(atualizados || []).some(c => texto(c.id) === novoClienteId)) {
-        const dbAtual = window.db || window.firebase?.firestore?.();
-        const salvo = await dbAtual.collection("clientes_operacionais").doc(novoClienteId).get({source:"server"});
-        if (salvo.exists && texto(salvo.data()?.clientePlataformaId) === tenantId) {
-          const novos = [...(State.getClientes?.() || []).filter(c => texto(c.id) !== novoClienteId),
-            {id: novoClienteId, ...salvo.data(), clienteOperacionalId: novoClienteId}];
-          State.setClientes?.(novos);
-          window.clientesCache = novos;
-        }
-      }
-      const seguirVenda = origemCadastroNovaVenda && Boolean(novoClienteId);
-      voltarGerenciarClientes();
-      if (seguirVenda) {
-        caches();
-        window.trocarTela?.("cobrancas", document.querySelector('#sidebar [data-modulo="operacao"]'));
-        abrirAba("vendas");
-        if ((State.getClientes?.() || []).some(c => texto(c.id) === novoClienteId)) {
-          selecionarClienteNovaVenda(novoClienteId);
-        } else UIHelpers?.alerta?.("Cadastro confirmado. Localize o cliente na carteira para prosseguir com a venda.");
-      } else UIHelpers?.alerta?.("Cliente salvo no Firebase com sucesso.");
     } catch (erro) {
       console.error(erro);
       const status = document.getElementById("statusConsultaDocumentoCliente");
@@ -2167,8 +2342,27 @@
         acoes.appendChild(solicitar);
         status.appendChild(acoes);
       }
+      if (tentativa && !tentativa.id) {
+        const codigo=texto(erro?.code).replace(/^functions\//,"");
+        if (!envioIniciado || ["invalid-argument","failed-precondition","permission-denied","unauthenticated","already-exists","not-found"].includes(codigo)) {
+          cadastrosVendedorPendentes.delete(chaveCadastro);
+        } else {
+          tentativa.indeterminada=true;
+          if (status) status.textContent="Não houve confirmação do servidor. Consulte o documento antes de enviar novamente.";
+          UIHelpers?.alerta?.("Cadastro sem confirmação. Consulte o CPF/CNPJ para verificar se foi recebido; não envie novamente.");
+          return;
+        }
+      }
       UIHelpers?.alerta?.(erro?.message || "Nao foi possivel salvar o cliente.");
-    } finally { if (botao) botao.disabled = false; }
+    } finally {
+      clearTimeout(avisoEspera);
+      if (botao && (!tentativa || !cadastrosVendedorPendentes.has(chaveCadastro))) {
+        botao.disabled = false;
+        botao.textContent = clienteId ? "Salvar alteracoes" : "Criar cliente";
+      } else if (botao?.isConnected && tentativa && !tentativa.id) {
+        botao.textContent = "Cadastro aguardando confirmação";
+      }
+    }
   }
 
   async function excluirCliente(clienteId) {
@@ -3128,19 +3322,32 @@
     }
     if (btn) btn.disabled = true;
     const tenantConsulta = texto(State.getTenantId?.());
+    const uidConsulta=texto(window.firebase?.auth?.()?.currentUser?.uid || State.getUsuario?.()?.authUid);
+    const sessaoConsulta=texto(window.IntegroV27Session?.sessionId?.());
+    const mesmaConsulta=()=>tenantConsulta===texto(State.getTenantId?.())&&
+      uidConsulta===texto(window.firebase?.auth?.()?.currentUser?.uid || State.getUsuario?.()?.authUid)&&
+      sessaoConsulta===texto(window.IntegroV27Session?.sessionId?.())&&texto(input?.value).replace(/\D/g,"")===documento&&input?.isConnected!==false;
     if (status) status.textContent = "Verificando documento no Firebase...";
     try {
       const resposta = (await callableClientes("consultarDocumentoClienteV27")({documento})).data || {};
-      if (tenantConsulta !== texto(State.getTenantId?.()) || texto(input?.value).replace(/\D/g, "") !== documento) return;
+      if (!mesmaConsulta()) return;
+      if(resposta.ok!==true||resposta.documentoNormalizado!==documento)throw new Error("Consulta não confirmada pelo servidor.");
+      recuperarTentativaCadastro(tenantConsulta,documento,resposta);
       if (!status) return;
       status.textContent = "";
       if (resposta.existe && resposta.proprio && resposta.clienteId) {
         status.textContent = "Cliente localizado na sua carteira. Abrindo simulação...";
-        await recarregarClientesVendedorDados();
-        if (!(State.getClientes?.() || []).some(c => texto(c.id) === texto(resposta.clienteId))) {
-          status.textContent = "Cliente localizado. Atualize a carteira para selecionar a ficha.";
+        const bd=window.db||window.firebase?.firestore?.();
+        const ficha=await prazoLeituraCadastro(bd.collection("clientes_operacionais").doc(resposta.clienteId).get({source:"server"}));
+        if(!mesmaConsulta())return;
+        const dados=ficha.exists?ficha.data():null;
+        if(!dados||texto(dados.clientePlataformaId)!==tenantConsulta||texto(dados.vendedorAuthUid)!==uidConsulta||dados.excluido===true){
+          status.textContent="Cliente localizado, mas a ficha ainda não está acessível. Consulte novamente.";
           return;
         }
+        const novos=[...(State.getClientes?.()||[]).filter(c=>texto(c.id)!==texto(resposta.clienteId)),
+          {...dados,id:resposta.clienteId,clienteOperacionalId:resposta.clienteId}];
+        State.setClientes?.(novos);window.clientesCache=novos;
         selecionarClienteNovaVenda(resposta.clienteId);
       } else {
         status.textContent = !resposta.existe ? "Documento livre nesta empresa. Prossiga com o cadastro."
@@ -3470,8 +3677,8 @@
     if (!instalado) return;
     recalcularDashboardVendedor("caixa-confirmado-no-servidor");
   });
-  document.addEventListener("integro-dashboard-periodo-aplicado", () => {
-    if (instalado) sincronizarCardsDashboardComFechamento();
+  document.addEventListener("integro-vendedor-caixa-resumo-sincronizando", () => {
+    if (instalado) recalcularDashboardVendedor("caixa-em-conferencia");
   });
   document.addEventListener("integro-tela-alterada", evento => {
     if (evento.detail?.tela === "clientes") setTimeout(() => renderClientesVendedor(), 0);
@@ -3486,6 +3693,7 @@
   });
   document.addEventListener("DOMContentLoaded", () => setTimeout(() => aplicar(State.getUsuario?.()), 0));
 
+  window.renderizarDashboardVendedorConfirmado = renderizarDashboardVendedorConfirmado;
   window.obterDataCaixaVendedor = dataCaixa;
   window.obterCaixaAbertoVendedor = caixaAberto;
   window.atualizarCaixaAbertoVendedor = garantirCaixaAberto;

@@ -394,7 +394,14 @@ function criarCicloCaixa({ db, functions }) {
       query("pagamentos","caixaId",boxId),query("solicitacoes","caixaId",boxId),query("historicoCobrancas","caixaId",boxId),query("lancamentos_financeiros","caixaId",boxId),
       ...installmentQueries
     ]);
-    const raw={box,sales,clients,clientesConferidos:true,installments:parts.flat(),payments,requests,visits,ledger,ownerUid:uid,sellerIds:[...sellerIds]};
+    // Estorno gerencial entre caixas referencia um débito de uma sessão
+    // histórica. Consulte a origem para auditoria, sem somá-la ao caixa atual.
+    const externalIds=[...new Set(ledger.filter(l=>core.normalizarStatus(l.tipoLancamento)==="ESTORNO"&&
+      l.origem==="CANCELAMENTO_VENDA"&&l.metadados?.estornoEntreCaixas===true)
+      .map(l=>id(l.reversaoDeId)).filter(ref=>/^[a-zA-Z0-9_-]{1,900}$/.test(ref)))];
+    const origensEstorno=(await Promise.all(externalIds.map(ref=>transaction.get(db.collection("lancamentos_financeiros").doc(ref)))))
+      .filter(doc=>doc.exists&&doc.data().clientePlataformaId===who.tenant).map(doc=>({...doc.data(),id:doc.id}));
+    const raw={box,sales,clients,clientesConferidos:true,installments:parts.flat(),payments,requests,visits,ledger,origensEstorno,ownerUid:uid,sellerIds:[...sellerIds]};
     const result=require("./box-reconciliation").calcularConferencia({...raw,fail});
     const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
     result.conferenciaId=require("node:crypto").createHash("sha256").update(stable(raw)).digest("hex");

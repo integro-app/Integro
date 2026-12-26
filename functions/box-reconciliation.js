@@ -3,7 +3,7 @@ const core = require("./financial-core");
 const norm = core.normalizarStatus, text = core.texto;
 const inactive = row => row.excluido === true || row.cancelado === true || row.estornado === true || ["CANCELADO","CANCELADA","ESTORNADO","ESTORNADA","EXCLUIDO","EXCLUIDA"].includes(norm(row.status || row.statusLancamento));
 const confirmed = value => ["CONFIRMADO","CONFIRMADA","ATIVO","ATIVA","APROVADO","APROVADA"].includes(norm(value));
-function calcularConferencia({box, sales, clients=[], clientesConferidos=false, installments, payments, requests, visits, ledger, ownerUid, sellerIds=[], fail}) {
+function calcularConferencia({box, sales, clients=[], clientesConferidos=false, installments, payments, requests, visits, ledger, origensEstorno=[], ownerUid, sellerIds=[], fail}) {
   const money = (row, field="valorCentavos", aliases=["valor","valorPago","valorRecebido","valorTotal"]) => {
     if (row[field] !== undefined && !Number.isSafeInteger(row[field])) fail("failed-precondition", "Valor financeiro inválido: " + field);
     for (const alias of aliases) if (row[field] === undefined && row[alias] !== undefined && !Number.isFinite(Number(row[alias]))) fail("failed-precondition", "Valor financeiro inválido: " + alias);
@@ -61,7 +61,12 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
       inconsistencies.push("PAGAMENTOS_PARCELA_DIVERGENTES:"+installmentId);
   }
   const currentSales=activeSales.filter(s=>text(s.caixaId || s.idCaixa)===boxId);
-  const currentSaleIds=new Set(currentSales.map(s=>s.id));
+  // Venda cancelada mantém o débito original confirmado. Não o marque
+  // órfão: o estorno compensatório tem seu próprio identificador e caixa.
+  const cancelledSales=sales.filter(s=>text(s.caixaId || s.idCaixa)===boxId&&
+    ["CANCELADA","CANCELADO"].includes(norm(s.statusVenda||s.status))&&text(s.cancelamentoLancamentoId));
+  const currentSaleIds=new Set([...currentSales,...cancelledSales].map(s=>s.id));
+  for(const sale of cancelledSales)checkLedger(sale,"VENDA",money(sale,"valorEmprestadoCentavos",["valorEmprestado","valor","valorVenda"]));
   for (const sale of currentSales) checkLedger(sale,"VENDA",money(sale,"valorEmprestadoCentavos",["valorEmprestado","valor","valorVenda"]));
   const movementType=r=>norm(r.tipo || r.tipoSolicitacao || r.categoriaTipo);
   const canonicalType=t=>({DESPESA:"GASTO",RETIRO:"RETIRADA",RECOLHIDO:"RECOLHIMENTO"}[t]||t);
@@ -75,12 +80,27 @@ function calcularConferencia({box, sales, clients=[], clientesConferidos=false, 
         (nature && matches.some(l=>norm(l.natureza)!==nature))) inconsistencies.push("MOVIMENTO_LEDGER:"+r.id);
     }
   }
+  const externalById=new Map(origensEstorno.map(row=>[row.id,row]));
   const reversals = new Set();
   for (const l of activeLedger) {
     const type=norm(l.tipoLancamento);
     if (type==="PAGAMENTO" && !confirmedPaymentIds.has(l.origemId)) inconsistencies.push("LEDGER_PAGAMENTO_SEM_ORIGEM:"+l.id);
     if (type==="VENDA" && !currentSaleIds.has(l.origemId)) inconsistencies.push("LEDGER_VENDA_SEM_ORIGEM:"+l.id);
-    if (type==="ESTORNO" && !ledgerIds.has(l.reversaoDeId)) inconsistencies.push("ESTORNO_ORFAO:"+l.id);
+    if(type==="ESTORNO"&&!ledgerIds.has(l.reversaoDeId)){
+      const original=externalById.get(l.reversaoDeId),sale=salesById.get(text(l.origemId)),meta=l.metadados||{};
+      const valid=original&&sale&&l.origem==="CANCELAMENTO_VENDA"&&meta.estornoEntreCaixas===true&&
+        text(meta.caixaDestinoId)===boxId&&text(l.caixaId)===boxId&&text(meta.caixaOriginalId)===text(original.caixaId)&&
+        text(original.caixaId)!==boxId&&text(original.caixaId)===text(sale.caixaId)&&
+        text(original.clientePlataformaId)===text(box.clientePlataformaId)&&text(l.clientePlataformaId)===text(box.clientePlataformaId)&&
+        text(sale.clientePlataformaId)===text(box.clientePlataformaId)&&
+        text(original.vendedorAuthUid)===text(ownerUid)&&text(l.vendedorAuthUid)===text(ownerUid)&&
+        text(original.origemId)===text(l.origemId)&&norm(original.tipoLancamento)==="VENDA"&&
+        norm(original.statusLancamento)==="CONFIRMADO"&&norm(original.natureza)==="DEBITO"&&norm(l.natureza)==="CREDITO"&&
+        money(l)===money(original)&&["CANCELADO","CANCELADA"].includes(norm(sale.statusVenda||sale.status))&&
+        text(sale.cancelamentoLancamentoId)===l.id&&text(sale.cancelamentoCaixaDestinoId)===boxId&&!reversals.has(l.reversaoDeId);
+      if(!valid)inconsistencies.push("ESTORNO_ORFAO:"+l.id);
+      else reversals.add(l.reversaoDeId);
+    }
     if (type==="ESTORNO" && ledgerIds.has(l.reversaoDeId)) {
       const original=ledger.find(row=>row.id===l.reversaoDeId);
       if (reversals.has(l.reversaoDeId) || money(l)!==money(original) ||
