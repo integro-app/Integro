@@ -206,12 +206,14 @@ test("o Dashboard aplica o período salvo da empresa sem substituir filtros manu
   assert.ok(start>=0&&end>start);
   const elements={dashboardDataInicio:{},dashboardDataFim:{}};
   let tenantId="tenant-a";
-  let vendedor=false;
+  let vendedor=false, caixas=[];
+  const M=require("../js/services/master-local-metrics");
   const window={
     configuracoesEmpresa:{clientePlataformaId:"tenant-a",dashboard:{periodoPadrao:"7_DIAS"}},
-    IntegroMasterLocalMetrics:{hojeSP:()=>"2026-12-16"}
+    IntegroMasterLocalMetrics:{...M,hojeSP:()=>"2026-12-16"}
   };
   const context=vm.createContext({window,tenantPrincipal:()=>tenantId,authUid:()=>"qa",isVendedor:()=>vendedor,
+    fonteCaixasAbertosDashboard:()=>caixas,tenantOf:c=>c.clientePlataformaId,caixaDataISO:M.diaCaixa,
     todayISO:()=>"2026-12-17",addDays:(x,n)=>{const d=new Date(x);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);},
     byId:id=>elements[id],atualizarRotulosPeriodo:()=>{}});
   vm.runInContext(master.slice(start,end)+"\nwindow.sync=sincronizarPeriodoPadraoGerencial;window.periodo=DASHBOARD_PERIODO;",context);
@@ -228,6 +230,19 @@ test("o Dashboard aplica o período salvo da empresa sem substituir filtros manu
   window.configuracoesEmpresa={clientePlataformaId:"tenant-b",dashboard:{periodoPadrao:"MES_ATUAL"}};
   assert.equal(window.sync(),true);
   assert.equal(elements.dashboardDataInicio.value,"2026-12-01");
+  caixas=[
+    {id:"b",clientePlataformaId:"tenant-b",dataOperacional:"2026-12-14",status:"FECHADO"},
+    {id:"a",clientePlataformaId:"tenant-a",dataOperacional:"2026-12-16",status:"FECHADO"},
+    {id:"futuro",clientePlataformaId:"tenant-b",dataOperacional:"2026-12-17",status:"ABERTO"}
+  ];
+  window.configuracoesEmpresa.dashboard.periodoPadrao="HOJE";
+  assert.equal(window.sync(),true);
+  assert.equal(elements.dashboardDataInicio.value,"2026-12-14");
+  assert.equal(elements.dashboardDataFim.value,"2026-12-14");
+  window.periodo.filtroManual=true;
+  elements.dashboardDataInicio.value="2026-12-15";
+  assert.equal(window.sync(),false);
+  assert.equal(elements.dashboardDataInicio.value,"2026-12-15");
   vendedor=true;
   assert.equal(window.sync(),false);
 });
