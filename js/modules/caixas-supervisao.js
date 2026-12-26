@@ -250,7 +250,7 @@
       // consulta de vendedores. Antecipar essas leituras, sem liberar ações
       // ou exibir indicadores até as três consultas estarem confirmadas.
       const equipesLeitura=consulta('equipes').then(equipes=>{
-        if(atual())leitura.prefetchCaixas={versao,promise:consultarCaixasEquipes(equipesPermitidas(equipes),atual).catch(error=>({error}))};
+        if(atual()&&telaCaixasAtiva())leitura.prefetchCaixas={versao,promise:consultarCaixasEquipes(equipesPermitidas(equipes),atual).catch(error=>({error}))};
         return equipes;
       });
       const [equipes,usuarios]=await Promise.all([equipesLeitura,consulta('usuarios')]);

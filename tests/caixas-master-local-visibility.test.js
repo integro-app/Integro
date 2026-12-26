@@ -1794,7 +1794,7 @@ test("M12: caixas iniciam enquanto vendedores aguardam, sem liberar operação p
   const estrutura={loaded:false,loading:false,caixasChecked:false,caixasAttempted:false,caixasIds:new Set()};
   const ctx={estrutura,syncContext:()=>{},tenant:()=>"empresa",allowed:()=>true,contextoCaixas:()=>"empresa|uid",
     id:v=>v.id,text:v=>String(v??""),tenantOf:v=>v?.clientePlataformaId,access:()=>({perfil:"master_local"}),
-    rows:()=>estrutura.equipes.map(e=>({id:e.id,nome:e.nome})),render:()=>{},
+    rows:()=>estrutura.equipes.map(e=>({id:e.id,nome:e.nome})),render:()=>{},telaCaixasAtiva:()=>true,
     verifiedBoxes:new Map(),overview:new Map(),rememberServerBox:b=>ctx.verifiedBoxes.set(b.id,b),
     global:{setTimeout,clearTimeout,IntegroAcesso:{validarEscopo:(_a,r)=>r.equipeId!=="bloqueada"},db:{collection:n=>({where:()=>({limit:()=>({get:()=>n==="equipes"?Promise.resolve({docs:[doc("norte")]}):new Promise(r=>liberarUsuarios=r)})})})}},
     query:async(_colecao,_campo,equipe)=>{consultas.push(equipe);return new Promise(r=>liberarCaixas=r);}
