@@ -3482,7 +3482,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/chat-service.js?v=20261105-chat-history-v2"></script>
   <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261221&aprovacoes=operacional2"></script>
   <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216&aprovacoes=operacional2"></script>
-  <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1&query=20261213-paginacao-v1&reconciliacao=20261214-historico2&caixa=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&caixa-equipe=20261222&correcao-ingresso=20261223&trilha-correcao=20261223&aprovacoes=20261224-v2"></script>
+  <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1&query=20261213-paginacao-v1&reconciliacao=20261214-historico2&caixa=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&caixa-equipe=20261222&correcao-ingresso=20261223&trilha-correcao=20261223&aprovacoes=20261224-v2&ledger-identidade=20261226"></script>
   <script src="js/services/movement-view-service.js?v=20260805-dashboard-caixa-v8"></script>
   <script src="js/utils/validators.js"></script>
   <script src="js/utils/ui-helpers.js"></script>
@@ -15691,6 +15691,46 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       finally{if(vigente())consultaBtn.disabled=false;}
     });
   }
+  function montarRecomposicaoLedger(dialog,venda,scope,token){
+    const alvo=dialog.querySelector('[data-recompor-ledger]');
+    if(!alvo||scope.perfil!=="master_local"||!(valorVenda(venda,["totalPago","valorPago"])>0))return;
+    alvo.hidden=false;
+    const vigente=()=>token===detalheVendaToken&&scopeVendas()?.key===scope.key&&dialog.isConnected;
+    const call=async entrada=>{
+      const fn=window.firebase?.app?.()?.functions?.("southamerica-east1")?.httpsCallable?.("corrigirBaixaCobrancaOperacional");
+      if(typeof fn!=="function")throw Error("Serviço de conferência indisponível.");
+      return (await fn({__integroRota:"RECEBIMENTO_MASTER_LOCAL_V27",vendaId:venda._id,...entrada})).data;
+    };
+    alvo.innerHTML='<h3>Conferência do extrato</h3><button type="button" class="ghost-btn" data-ledger-conferir>Conferir lançamentos do pagamento</button><p role="status" data-ledger-status></p>';
+    const button=alvo.querySelector('[data-ledger-conferir]');
+    button.addEventListener('click',async()=>{
+      if(button.disabled||!vigente())return;
+      button.disabled=true;
+      const status=alvo.querySelector('[data-ledger-status]');status.textContent="Conferindo pagamentos e caixa no servidor…";
+      try{
+        const r=await call({acao:"CONFERIR_LEDGER"});
+        if(!vigente())return;
+        if(r?.ok!==true||r.vendaId!==venda._id||!r.caixaId||!Number.isSafeInteger(r.valorAusenteCentavos))throw Error("Conferência não confirmada.");
+        if(r.valorAusenteCentavos===0){status.textContent="Nenhum lançamento ausente neste caixa.";return;}
+        alvo.innerHTML=`<h3>Recomposição auditada do extrato</h3><p>Caixa de ${esc(r.dataOperacional.split("-").reverse().join("/"))}. Saldo registrado: <strong>${dinheiro(r.saldoCaixaCentavos/100)}</strong>. Recebido: <strong>${dinheiro(r.recebidoCentavos/100)}</strong>.</p><p><strong>${r.quantidade} lançamento(s) ausente(s): ${dinheiro(r.valorAusenteCentavos/100)}</strong>. Somente os registros contábeis serão reconstituídos. Caixa, carteira, venda e pagamentos permanecem intactos.</p><label><input type="checkbox" data-ledger-confirmacao> Confirmo a recomposição dos lançamentos já pagos.</label><button type="button" class="primary-btn" data-ledger-aplicar>Recompor extrato sem movimentar dinheiro</button><p role="status" data-ledger-status></p>`;
+        const apply=alvo.querySelector('[data-ledger-aplicar]');
+        apply.addEventListener('click',async()=>{
+          if(!vigente()||apply.disabled)return;
+          const status=alvo.querySelector('[data-ledger-status]');
+          if(!alvo.querySelector('[data-ledger-confirmacao]').checked){status.textContent="Confirme que autoriza a recomposição.";return;}
+          apply.disabled=true;status.textContent="Reconstituindo o extrato, sem novo recebimento…";
+          try{
+            const resultado=await call({acao:"RECONSTRUIR_LEDGER",caixaId:r.caixaId,valorEsperadoCentavos:r.valorAusenteCentavos,conferenciaId:r.conferenciaId,confirmarRecomposicao:true});
+            if(!vigente())return;
+            if(resultado?.ok!==true||resultado.caixaId!==r.caixaId||resultado.vendaId!==venda._id)throw Error("Recomposição não confirmada.");
+            alvo.innerHTML='<strong role="status">Extrato reconciliado. Nenhum saldo foi movimentado.</strong>';
+          }catch(e){if(vigente())status.textContent=e?.message||"Recomposição não confirmada.";}
+          finally{if(vigente())apply.disabled=false;}
+        });
+      }catch(e){if(vigente())status.textContent=e?.message||"Não foi possível conferir o extrato.";}
+      finally{if(vigente())button.disabled=false;}
+    });
+  }
   let detalheVendaToken=0;
   window.abrirDetalheVendaMasterLocal = async function(id){
     const venda=consulta?.items.get(String(id)),scope=scopeVendas();
@@ -15700,9 +15740,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const dialog=document.createElement('dialog');dialog.id='igVendaDetalhe';dialog.className='ig-sale-detail';
     dialog.setAttribute('aria-labelledby','igVendaDetalheTitulo');
     dialog.innerHTML=`<header><div><small>Detalhes da venda</small><h2 id="igVendaDetalheTitulo">${esc(venda._clienteNome)}</h2></div><form method="dialog"><button class="ghost-btn" aria-label="Fechar detalhes">×</button></form></header>
-      <div class="ig-sale-detail-body">${htmlDadosVenda(venda)}<section data-venda-estorno hidden></section><section data-sale-registros aria-live="polite">Consultando parcelas e pagamentos…</section></div>`;
+      <div class="ig-sale-detail-body">${htmlDadosVenda(venda)}<section data-venda-estorno hidden></section><section data-recompor-ledger hidden></section><section data-sale-registros aria-live="polite">Consultando parcelas e pagamentos…</section></div>`;
     document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
     montarEstornoGerencialVenda(dialog,venda,scope,token);
+    montarRecomposicaoLedger(dialog,venda,scope,token);
     const target=dialog.querySelector('[data-sale-registros]');
     try{
       const db=window.firebase.firestore();

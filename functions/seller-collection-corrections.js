@@ -2,6 +2,7 @@
 const { exigirEmpresaOperacional } = require("./company-access");
 
 const core = require("./financial-core");
+const {resolverLancamentoPagamento}=require("./payment-ledger");
 const crypto=require("node:crypto");
 const {createApprovalWorkflow}=require("./operational-approval-transactions");
 const {vendaTransferida, parcelaTransferida} = require("./transferred-collection-scope");
@@ -239,14 +240,16 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
       const historicoRef = db.collection("historicoCobrancas").doc(historicoId);
       const histSnap = await transaction.get(historicoRef);
 
-      const ledgerRefs = new Map();
-      for (const alocacao of distribuicao.alocacoes) {
-        if (alocacao.valorCentavos <= 0 && alocacao.anteriorCaixaCentavos <= 0) continue;
-        const pagamentoId = pagamentoRefs.get(alocacao.parcelaId).pagamentoId;
-        const ref = db.collection("lancamentos_financeiros").doc(core.lancamentoPagamentoId(pagamentoId));
-        ledgerRefs.set(alocacao.parcelaId, { ref, snap: await transaction.get(ref) });
-      }
+      const ledgerRefs = new Map(await Promise.all(distribuicao.alocacoes
+        .filter(a=>a.valorCentavos>0||a.anteriorCaixaCentavos>0).map(async alocacao=>{
+          const pagamentoId=pagamentoRefs.get(alocacao.parcelaId).pagamentoId;
+          const info=await resolverLancamentoPagamento({transaction,db,pagamentoId,
+            anterior:pagamentoDados.get(alocacao.parcelaId)?.dados,tenantId,caixaId,uid,fail});
+          return [alocacao.parcelaId,info];
+        })));
 
+      if(new Set([...ledgerRefs.values()].map(item=>item.id)).size!==ledgerRefs.size)
+        fail("failed-precondition","Parcelas possuem uma chave contábil compartilhada. Nenhuma baixa efetuada.");
       const delta = distribuicao.deltaCentavos;
       const saldoCaixaAtualCentavos = core.centavosDe(caixa, "saldoAtualCentavos", ["saldoAtual", "valorAtual", "caixaAtual", "saldo"]);
       const totalPagoVendaAtualCentavos = core.centavosDe(venda, "totalPagoCentavos", ["totalPago"]);
@@ -337,6 +340,8 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
             observacao: txt(entrada.observacao)
           }, { merge: true });
           transaction.set(ledgerInfo.ref, {
+            lancamentoId: ledgerInfo.id,
+            equipeId: txt(caixa.equipeId||usuario.equipeId),
             clientePlataformaId: tenantId,
             caixaId,
             vendedorId,
@@ -350,6 +355,7 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
             valor: core.reais(alocacao.valorCentavos),
             dataOperacional,
             statusLancamento: "CONFIRMADO",
+            cancelado:false,estornado:false,
             criadoEm: ledgerInfo.snap.exists ? (ledgerInfo.snap.data()?.criadoEm || agora) : agora,
             atualizadoEm: agora,
             criadoPorId: vendedorId,
@@ -360,7 +366,7 @@ function criarCorrecoesBaixaVendedor({ db, functions }) {
           }, { merge: true });
         } else if (alocacao.anteriorCaixaCentavos > 0 && pagamentoAnterior?.snap?.exists) {
           transaction.update(pagamentoInfo.ref, { status: "CANCELADO", cancelado: true, canceladoEm: agora, canceladoPorAuthUid: uid, motivoCancelamento: motivo, atualizadoEm: agora });
-          if (ledgerInfo?.snap?.exists) transaction.update(ledgerInfo.ref, { statusLancamento: "CANCELADO", canceladoEm: agora, canceladoPorId: uid, motivoCancelamento: motivo, atualizadoEm: agora });
+          if (ledgerInfo?.snap?.exists) transaction.update(ledgerInfo.ref, { statusLancamento: "CANCELADO", cancelado:true, canceladoEm: agora, canceladoPorId: uid, motivoCancelamento: motivo, atualizadoEm: agora });
         }
       }
 

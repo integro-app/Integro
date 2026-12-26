@@ -1,5 +1,7 @@
 "use strict";
 const core = require("./financial-core");
+const {resolverLancamentoPagamento}=require("./payment-ledger");
+const {criarReparoLedgerPagamento}=require("./payment-ledger-repair");
 const {createApprovalWorkflow}=require("./operational-approval-transactions");
 const {empresaLiberada}=require("./company-access");
 const {vendaTransferida,parcelaTransferida}=require("./transferred-collection-scope");
@@ -23,8 +25,13 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
   const ts=()=>admin.firestore.FieldValue.serverTimestamp();
   const tenantOf=d=>txt(d?.clientePlataformaId);
   const approvalWorkflow=createApprovalWorkflow({db,functions,admin});
+  const repararLedger=criarReparoLedgerPagamento({db,functions,admin});
   return async (dados,contexto,internal=null)=>{
     const input=dados?.entrada||dados||{};
+    if(["CONFERIR_LEDGER","RECONSTRUIR_LEDGER"].includes(input.acao)){
+      if(internal)fail("permission-denied","Recomposição de extrato exige autorização direta.");
+      return repararLedger(input,contexto);
+    }
     const uid=internal?.request.actorUid||contexto?.auth?.uid;
     if(!ds(uid))fail("unauthenticated","Sessão não autenticada.");
     const {acao,clienteId,vendaId,modo,parcelaId="",saldoEsperadoCentavos,caixaEsperadoId,operacaoId}=input;
@@ -127,11 +134,11 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
         if(!add)continue;
         remaining-=add;
         const pid=core.pagamentoIdDeterministico({tenantId:tenant,caixaId:box.id,vendaId,parcelaId:p.id});
-        const lid=core.lancamentoPagamentoId(pid);
-        if(!ds(pid)||!ds(lid))fail("failed-precondition","Impossível identificar o recebimento desta parcela.");
-        const pay=ref("pagamentos",pid), entry=ref("lancamentos_financeiros",lid);
-        const [ps,ls]=await Promise.all([tx.get(pay),tx.get(entry)]);
-        const prior=ps.data(),journal=ls.data();
+        if(!ds(pid))fail("failed-precondition","Impossível identificar o recebimento desta parcela.");
+        const pay=ref("pagamentos",pid);
+        const ps=await tx.get(pay),prior=ps.data();
+        const resolved=await resolverLancamentoPagamento({transaction:tx,db,pagamentoId:pid,anterior:prior,tenantId:tenant,caixaId:box.id,uid:vendedor,fail});
+        const lid=resolved.id,entry=resolved.ref,ls=resolved.snap,journal=ls.data();
         if(ps.exists!==ls.exists||(prior&&(tenantOf(prior)!==tenant||prior.caixaId!==box.id||prior.vendaId!==vendaId||
            prior.parcelaId!==p.id||prior.clienteId!==clienteId||owner(prior)!==vendedor||
            tenantOf(journal)!==tenant||journal.origemId!==pid||journal.caixaId!==box.id||
@@ -145,7 +152,7 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
         }
         allocation.push({p,add,pid,lid,pay,entry,prior,journal,old});
       }
-      if(remaining)fail("failed-precondition","Não foi possível distribuir todo o recebimento.");
+      if(remaining||new Set(allocation.map(a=>a.lid)).size!==allocation.length)fail("failed-precondition","Não foi possível distribuir todo o recebimento sem conflito contábil.");
       const historyId="nao_pagamento_"+[tenant,box.id,vendaId,dia].join("_").replace(/[^a-zA-Z0-9_-]+/g,"_");
       const history=ds(historyId)?await tx.get(ref("historicoCobrancas",historyId)):null;
       const now=ts(), next=balance-amount;
@@ -162,7 +169,7 @@ function criarRecebimentoMasterLocal({db,functions,admin,diaAtual=core.hojeSP}){
           status:"CONFIRMADO",syncStatus:"SINCRONIZADO",cancelado:false,canceladoEm:null,motivoCancelamento:"",
           criadoEm:prior?.criadoEm||now,ultimaBaixaPorAuthUid:uid},{merge:true});
         tx.set(entry,{...common,lancamentoId:lid,tipoLancamento:"PAGAMENTO",natureza:"CREDITO",origem:"PAGAMENTO",origemId:pid,
-          operacaoId:pid,statusLancamento:"CONFIRMADO",criadoEm:journal?.criadoEm||now,criadoPorId:journal?.criadoPorId||uid,
+          operacaoId:pid,statusLancamento:"CONFIRMADO",cancelado:false,estornado:false,criadoEm:journal?.criadoEm||now,criadoPorId:journal?.criadoPorId||uid,
           criadoPorNome:journal?.criadoPorNome||txt(operator.nome),atualizadoPorAuthUid:uid,canceladoEm:null,motivoCancelamento:"",
           metadados:{vendaId,parcelaId:p.id,origemTela:origem}},{merge:true});
       }

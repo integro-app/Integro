@@ -433,7 +433,12 @@
     const operacaoId = texto(entrada.operacaoId);
     if (!TIPOS_LANCAMENTO_FINANCEIRO.has(tipo)) throw new Error("Tipo de lançamento financeiro inválido.");
     if (tipo === "VENDA") return `lf_venda_${idSeguro(origemId)}`;
-    if (tipo === "PAGAMENTO") return `lf_pagamento_${idSeguro(origemId)}`;
+    if (tipo === "PAGAMENTO") {
+      const chave=`lf_pagamento_${origemId}`;
+      if(!origemId||origemId.includes("/")||encodeURIComponent(chave).replace(/%[0-9a-f]{2}/gi,"x").length>1500)
+        throw new Error("Identificador de lançamento de pagamento inválido.");
+      return chave;
+    }
     if (tipo === "INGRESSO") return `lf_ingresso_${idSeguro(origemId)}`;
     if (tipo === "GASTO") return `lf_gasto_${idSeguro(origemId)}`;
     if (tipo === "RETIRADA") return `lf_retirada_${idSeguro(origemId)}`;
@@ -1525,6 +1530,23 @@
       const valorAnteriorCentavos = pagamentoAnterior
         ? centavosDe(pagamentoAnterior, "valorCentavos", ["valorPago", "valorRecebido", "valor"])
         : 0;
+      // Fallback local usa a mesma identidade do backend e nunca grava sobre
+      // um lançamento truncado pertencente a outra parcela.
+      const novaChaveLedger=lancamentoFinanceiroIdDeterministico({tipoLancamento:"PAGAMENTO",origemId:pagamentoId});
+      const chavesLedger=[...new Set([novaChaveLedger,`lf_pagamento_${idSeguro(pagamentoId)}`])];
+      const refsLedger=chavesLedger.map(id=>db.collection("lancamentos_financeiros").doc(id));
+      const snapsLedger=await Promise.all(refsLedger.map(ref=>transaction.get(ref)));
+      if(snapsLedger[0].exists&&texto(snapsLedger[0].data()?.origemId)!==pagamentoId)throw new Error("Chave contábil em conflito.");
+      const matchesLedger=snapsLedger.map((snap,i)=>({snap,id:chavesLedger[i]})).filter(x=>x.snap.exists&&texto(x.snap.data()?.origemId)===pagamentoId);
+      if(matchesLedger.length>1||Boolean(pagamentoAnterior)!==Boolean(matchesLedger.length))throw new Error("Pagamento e extrato não conciliados. Nenhum saldo foi alterado.");
+      if(matchesLedger.length){
+        const row=matchesLedger[0].snap.data();
+        if(texto(row.clientePlataformaId)!==tenantId||texto(row.caixaId)!==caixaId||texto(row.vendedorAuthUid)!==uid||
+          normalizarStatus(row.tipoLancamento)!=="PAGAMENTO"||normalizarStatus(row.natureza)!=="CREDITO"||
+          normalizarStatus(row.statusLancamento)!=="CONFIRMADO"||centavosDe(row,"valorCentavos",["valor"])!==valorAnteriorCentavos)
+          throw new Error("Pagamento e extrato divergentes. Nenhum saldo foi alterado.");
+      }
+      const chaveLedger=matchesLedger[0]?.id||novaChaveLedger;
       const saldoCaixaCentavos = centavosDe(
         caixa,
         "saldoAtualCentavos",
@@ -1605,6 +1627,7 @@
         corrigidoEm: modo === "CORRECAO" ? serverTimestamp() : null
       }, { merge: true });
       setLancamentoFinanceiroNaTransacao(transaction, db, {
+        lancamentoId: chaveLedger,
         tipoLancamento: "PAGAMENTO",
         natureza: "CREDITO",
         origem: "PAGAMENTO",

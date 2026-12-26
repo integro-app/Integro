@@ -2267,3 +2267,17 @@ test("correção com trilha inacessível mantém aviso e saldo oficial",async()=
   assert.ok(r.divergencias.some(d=>d.tipo==="ORIGEM_DIRETA_NAO_VERIFICADA"&&d.origemId===correcao));
   assert.equal(r.saldoLedger.saldoLedgerCentavos,13300);
 });
+
+test("identidade completa do ledger distingue parcelas mesmo quando compartilham 500 caracteres",()=>{
+ const core=require("../functions/financial-core");
+ const prefix="pg_"+("x".repeat(530))+"_p";
+ const ids=Array.from({length:10},(_,i)=>prefix+String(i+1).padStart(3,"0"));
+ assert.equal(new Set(ids.map(core.lancamentoPagamentoIdLegado)).size,1,"reproduz o defeito anterior");
+ assert.equal(new Set(ids.map(core.lancamentoPagamentoId)).size,10);
+ for(const id of ids){
+   assert.equal(lancamentoFinanceiroIdDeterministico({tipoLancamento:"PAGAMENTO",origemId:id}),core.lancamentoPagamentoId(id));
+   assert.ok(core.lancamentoPagamentoId(id).endsWith(id));
+ }
+ assert.throws(()=>core.lancamentoPagamentoId("x".repeat(1500)));
+ assert.throws(()=>lancamentoFinanceiroIdDeterministico({tipoLancamento:"PAGAMENTO",origemId:"x".repeat(1500)}));
+});

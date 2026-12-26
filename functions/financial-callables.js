@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const core = require("./financial-core");
+const {resolverLancamentoPagamento}=require("./payment-ledger");
 const {createApprovalWorkflow}=require("./operational-approval-transactions");
 const {vendaTransferida, parcelaTransferida} = require("./transferred-collection-scope");
 
@@ -737,6 +738,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       if (pagamentoAnterior && ["CANCELADO", "CANCELADA", "ESTORNADO", "ESTORNADA"].includes(
         core.normalizarStatus(pagamentoAnterior.status)))
         erro("failed-precondition", "Pagamento cancelado ou estornado exige regularização autorizada.");
+      const lancamentoPagamento=await resolverLancamentoPagamento({transaction,db,pagamentoId,anterior:pagamentoAnterior,tenantId,caixaId,uid,fail:erro});
       const valorAnteriorCentavos = pagamentoAnterior
         ? core.centavosDe(pagamentoAnterior, "valorCentavos", ["valorPago", "valorRecebido", "valor"])
         : 0;
@@ -830,8 +832,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         corrigidoEm: modo === "CORRECAO" ? agora : null
       }, { merge: true });
 
-      transaction.set(db.collection("lancamentos_financeiros").doc(core.lancamentoPagamentoId(pagamentoId)), {
-        lancamentoId: core.lancamentoPagamentoId(pagamentoId),
+      transaction.set(lancamentoPagamento.ref, {
+        lancamentoId: lancamentoPagamento.id,
         clientePlataformaId: tenantId,
         caixaId,
         vendedorId,

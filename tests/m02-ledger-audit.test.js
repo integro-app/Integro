@@ -126,3 +126,15 @@ test("M02 auditoria: status divergente CANCELADO tem prioridade e não pode cont
  assert.equal(r.conciliado,false);
  inclui(r,"LEDGER_CANCELAMENTO_DIVERGENTE");
 });
+
+test("auditoria aceita legado exato e chave completa sem duplicar; colisão não comprova outra parcela",()=>{
+ const a="pg_"+ "z".repeat(520)+"_p001",b=a.replace("001","002");
+ const old=lanPagamento(a,{id:core.lancamentoPagamentoIdLegado(a)});
+ assert.equal(core.lancamentoPagamentoIdLegado(a),core.lancamentoPagamentoIdLegado(b));
+ const certo=conciliar({pagamentos:[pagamento(a),pagamento(b)],ledger:[lanVenda(),old,lanPagamento(b)]});
+ assert.equal(certo.conciliado,true);
+ const falta=conciliar({pagamentos:[pagamento(a),pagamento(b)],ledger:[lanVenda(),old]});
+ inclui(falta,"LEDGER_PAGAMENTO_AUSENTE");
+ const duplicado=conciliar({pagamentos:[pagamento(a)],ledger:[lanVenda(),old,lanPagamento(a)]});
+ inclui(duplicado,"LEDGER_PAGAMENTO_DUPLICADO");
+});

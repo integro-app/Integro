@@ -427,3 +427,82 @@ test("movimentações confirmadas integram caixa e ledger sem duplicar ou permit
  const ledger=await db.collection("lancamentos_financeiros").where("caixaId","==",boxId).get();
  assert.equal(ledger.size,3);assert.equal(ledger.docs.reduce((n,d)=>n+(d.data().natureza==="CREDITO"?1:-1)*d.data().valorCentavos,0),5000);
 });
+
+test("quitação de dez parcelas com IDs longos mantém dez lançamentos, retry e reparo histórico sem crédito duplicado",async()=>{
+ const vendedor="homol-ledger-longo-2512";
+ await admin.auth().createUser({uid:vendedor,email:"ledger.longo@homologacao.integro.test"});
+ const userRef=db.collection("usuarios").doc(vendedor);
+ await userRef.set({id:vendedor,authUid:vendedor,nome:"Vendedor Ledger",clientePlataformaId:"tenant-a",equipeId:"equipe-a1",
+    equipesIds:["equipe-a1"],tipoUsuario:"usuario_cliente",cargoChave:"vendedor",acessoLiberado:true,ativo:true,status:"ATIVO"});
+ const contexto={auth:{uid:vendedor}};
+ const caixaId="caixa_tenant-a_"+vendedor+"_2026-12-25_"+"x".repeat(35);
+ const caixaRef=db.collection("caixas").doc(caixaId);
+ const dia=core.hojeSP();
+ await caixaRef.set({clientePlataformaId:"tenant-a",vendedorId:vendedor,vendedorAuthUid:vendedor,equipeId:"equipe-a1",
+   status:"ABERTO",ativo:true,excluido:false,dataOperacional:dia,saldoInicialCentavos:130000,saldoAtualCentavos:130000,carteiraFinalCentavos:0});
+ const clienteId="cad_"+"c".repeat(64);
+ const clienteRef=db.collection("clientes_operacionais").doc(clienteId);
+ await clienteRef.set({id:clienteId,clienteOperacionalId:clienteId,clienteId,clientePlataformaId:"tenant-a",vendedorAuthUid:vendedor,
+   vendedorId:vendedor,equipeId:"equipe-a1",saldoDevedorCentavos:0,saldoDevedor:0,status:"ATIVO",ativo:true,nome:"Cliente teste ledger"});
+ const v=await operacoes.registrarVenda(entrada(clienteId,"nova_venda_"+ "d".repeat(32),{caixaId,valorEmprestadoCentavos:20000,
+   valorTotalCentavos:28000,taxaJuros:40,quantidadeParcelas:10,frequencia:"DIARIA",primeiraCobranca:dia}),contexto);
+ const vendaRef=db.collection("vendas").doc(v.vendaId);
+ const parcelas=(await db.collection("parcelas").where("vendaId","==",v.vendaId).get()).docs.sort((a,b)=>a.data().numeroParcela-b.data().numeroParcela);
+ assert.equal(parcelas.length,10);
+ const ids=parcelas.map(p=>core.pagamentoIdDeterministico({tenantId:"tenant-a",caixaId,vendaId:v.vendaId,parcelaId:p.id}));
+ assert.ok(ids.every(id=>id.length>500),"fixture reproduz identificadores truncados em produção");
+ assert.equal(new Set(ids.map(core.lancamentoPagamentoIdLegado)).size,1);
+ const corrigir=require("../functions/seller-collection-corrections").criarCorrecoesBaixaVendedor({admin,db,functions:{https:{HttpsError}}}).corrigir;
+ const primeira=await operacoes.registrarPagamento({caixaId,vendaId:v.vendaId,parcelaId:parcelas[0].id,clienteId,valorCentavos:2800},contexto);
+ assert.equal(primeira.deltaCentavos,2800);
+ const payload={acao:"PAGAMENTO",caixaId,vendaId:v.vendaId,parcelaId:parcelas[0].id,clienteId,valorCentavos:28000};
+ const quitado=await corrigir(payload,contexto);
+ assert.equal(quitado.deltaCentavos,25200);
+ assert.equal(quitado.saldoVendaCentavos,0);
+ assert.equal(quitado.saldoCaixaCentavos,138000);
+ const ledger=()=>db.collection("lancamentos_financeiros").where("caixaId","==",caixaId).get();
+ const pagamentos=()=>db.collection("pagamentos").where("caixaId","==",caixaId).get();
+ const pagamentosAtuais=await pagamentos();
+ assert.equal(pagamentosAtuais.size,10);
+ let entries=(await ledger()).docs.filter(d=>d.data().tipoLancamento==="PAGAMENTO");
+ assert.equal(entries.length,10);
+ assert.equal(entries.reduce((sum,d)=>sum+d.data().valorCentavos,0),28000);
+ assert.equal(new Set(entries.map(d=>d.data().origemId)).size,10);
+ assert.equal((await corrigir(payload,contexto)).deltaCentavos,0);
+ assert.equal((await caixaRef.get()).data().saldoAtualCentavos,138000);
+ // Simula a versão antiga: as dez baixas e os saldos permanecem, porém
+ // todos os lançamentos colidem em uma única chave legada.
+ const last=entries.find(d=>d.data().origemId===ids.at(-1));
+ const batch=db.batch();
+ for(const entry of entries)batch.delete(entry.ref);
+ const oldKey=core.lancamentoPagamentoIdLegado(ids.at(-1));
+ batch.set(db.collection("lancamentos_financeiros").doc(oldKey),{...last.data(),lancamentoId:oldKey});
+ await batch.commit();
+ const antesCaixa=(await caixaRef.get()).data(),antesVenda=(await vendaRef.get()).data(),antesCliente=(await clienteRef.get()).data();
+ await assert.rejects(()=>corrigir(payload,contexto),falhaCodigo("failed-precondition"));
+ const repair=require("../functions/payment-ledger-repair").criarReparoLedgerPagamento({admin,db,functions:{https:{HttpsError}}});
+ const master={auth:{uid:(await admin.auth().getUserByEmail("master.local.a@homologacao.integro.test")).uid}};
+ await assert.rejects(()=>repair({acao:"CONFERIR_LEDGER",vendaId:v.vendaId},contexto),falhaCodigo("permission-denied"));
+ const preview=await repair({acao:"CONFERIR_LEDGER",vendaId:v.vendaId},master);
+ assert.equal(preview.valorAusenteCentavos,25200); assert.equal(preview.quantidade,9);
+ const repairPayload={acao:"RECONSTRUIR_LEDGER",vendaId:v.vendaId,caixaId,conferenciaId:preview.conferenciaId,
+   valorEsperadoCentavos:25200,confirmarRecomposicao:true};
+ await assert.rejects(()=>repair({...repairPayload,valorEsperadoCentavos:25199},master),falhaCodigo("failed-precondition"));
+ assert.equal((await ledger()).docs.filter(d=>d.data().tipoLancamento==="PAGAMENTO").length,1);
+ const rebuilt=await repair(repairPayload,master);
+ assert.equal(rebuilt.valorAusenteCentavos,25200);
+ entries=(await ledger()).docs.filter(d=>d.data().tipoLancamento==="PAGAMENTO");
+ assert.equal(entries.length,10);assert.equal(entries.reduce((sum,d)=>sum+d.data().valorCentavos,0),28000);
+ assert.equal((await db.collection("lancamentos_financeiros").doc(oldKey).get()).data().origemId,ids.at(-1));
+ assert.deepEqual((await caixaRef.get()).data(),antesCaixa);
+ assert.deepEqual((await vendaRef.get()).data(),antesVenda);
+ assert.deepEqual((await clienteRef.get()).data(),antesCliente);
+ assert.equal((await pagamentos()).size,10);
+ assert.equal((await repair(repairPayload,master)).modo,"IDEMPOTENTE");
+ assert.equal((await corrigir(payload,contexto)).deltaCentavos,0,"retry preserva também o lançamento legado exato");
+ assert.equal((await ledger()).docs.filter(d=>d.data().tipoLancamento==="PAGAMENTO").length,10);
+ const snapshot=await require("../functions/box-lifecycle").criarCicloCaixa({admin,db,functions:{https:{HttpsError}}}).conferir({caixaId},contexto);
+ assert.equal(snapshot.caixaFinalEsperadoCentavos,138000);
+ assert.equal(snapshot.totalPagamentosCentavos,28000);
+ assert.deepEqual(snapshot.inconsistencias,[]);
+});
