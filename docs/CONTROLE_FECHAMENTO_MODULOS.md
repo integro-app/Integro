@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 26/12/2026 — M12: refino da ficha individual de caixa (em homologação)
+- Identificação com equipe, responsável, situação e data, seleção de caixas anteriores, quatro KPIs em paleta DS-01.1, desempenho de cobranças e seções de composição, carteira e auditoria. Ações de abertura/fechamento/reabertura/revisão agrupadas em Opções do caixa; baixa em revisão em destaque. Valores e regras preservados.
+- Aba Movimentações com pesquisa local, classificação, contagens por tipo, ordem recente, estados, datas da jornada/registro e cartões no celular; tabela no desktop. Cada registro continua vinculado ao caixa confirmado. Nenhum dado ou regra alterado.
+- 111 regressões focadas; Chromium confirmou Resumo e Movimentações em 320/390/412/1440 px com dados fictícios, sem overflow, KPIs visíveis e ações acessíveis. 91 scripts inline e nove telas HTML válidos. Publicação e validação física pendentes.
+
 ### 26/12/2026 — M12: indicadores de jornada visíveis e acesso direto à revisão (em homologação)
 - A ação de detalhe dos indicadores ocupava toda a superfície dos três cartões por posicionamento absoluto, ocultando o conteúdo com a camada global de botões. Agora chevron limitado a 36×36 px, conteúdo e contraste preservados, clique no cartão mantido e botão acessível. Chromium com renderizador e CSS reais (dados fictícios) confirmou antes sobreposição e depois títulos/valores visíveis em 320/390/412/1440 px.
 - Revisão de caixa disponível em Ações, menu do cartão e na jornada selecionada; candidatos confirmados pelo servidor, escolha individual se houver múltiplos e justificativa/auditoria existentes. Histórico mostra data do caixa, momento de registro e alerta de data operacional divergente, sem reclassificar registros nem alterar saldos.
