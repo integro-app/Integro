@@ -84,6 +84,80 @@
     return [...porId.values()].filter(c=>caixaAbertoOperacional(c)&&diaCaixa(c)&&diaCaixa(c)<hoje)
       .sort((a,b)=>diaCaixa(a).localeCompare(diaCaixa(b))||texto(a.vendedorNome).localeCompare(texto(b.vendedorNome),"pt-BR"));
   }
+  function sessaoCaixaRegistrada(c) {
+    if(!c||c.excluido===true||c.cancelado===true||c.estornado===true)return false;
+    const s=status(c.status||c.statusCaixa||c.situacao||c.estado);
+    return caixaAbertoOperacional(c)||["FECHADO","FECHADA","ENCERRADO","ENCERRADA","DIVERGENTE","CONFERENCIA","CONFERÊNCIA"].includes(s);
+  }
+  function caixaFechadoConfirmado(c) {
+    const s=status(c?.status||c?.statusCaixa||c?.situacao||c?.estado);
+    return ["FECHADO","FECHADA","ENCERRADO","ENCERRADA"].includes(s) ||
+      (s==="DIVERGENTE"&&c.ativo===false&&c.fechado===true&&c.divergenciaAceita===true&&
+       status(c.statusTratamentoDivergencia)==="ACEITA"&&!!c.tratamentoDivergenciaId);
+  }
+  function valorCentavosConfirmado(c, camposCentavos, camposReais) {
+    for(const k of camposCentavos){
+      if(c[k]===null||c[k]===undefined||c[k]==="")continue;
+      const n=Number(c[k]);if(Number.isSafeInteger(n))return n;
+      return null;
+    }
+    for(const k of camposReais){
+      if(c[k]===null||c[k]===undefined||c[k]==="")continue;
+      const str=String(c[k]).trim().replace(/^R\$\s*/,"").replace(/\s/g,"");
+      if(!/^-?\d+(?:[.,]\d+)*(?:[.,]\d{1,2})?$/.test(str))return null;
+      const n=Math.round(reais(c[k])*100);return Number.isSafeInteger(n)?n:null;
+    }
+    return null;
+  }
+  function saldoSessaoCaixaCentavos(c) {
+    if(!sessaoCaixaRegistrada(c))return null;
+    if(caixaFechadoConfirmado(c)){
+      const final=valorCentavosConfirmado(c,["valorRealFechamentoCentavos","valorFisicoFechamentoCentavos","caixaFinalInformadoCentavos"],
+        ["valorRealFechamento","valorFisicoFechamento","caixaFinalInformado"]);
+      if(final!==null)return final;
+      if(["valorRealFechamentoCentavos","valorFisicoFechamentoCentavos","caixaFinalInformadoCentavos","valorRealFechamento","valorFisicoFechamento","caixaFinalInformado"].some(k=>c[k]!=null&&c[k]!==""))return null;
+    }else if(!caixaAbertoOperacional(c))return null;
+    return valorCentavosConfirmado(c,["saldoAtualCentavos","valorAtualCentavos"],["saldoAtual","valorAtual","caixaAtual","calculado","saldoCaixa","valorFinal"]);
+  }
+  function selecionarSessoesCaixa({tenantId,caixas=[],usuarios=[],inicio="",fim="",ultimas=false}={}) {
+    const porId=new Map(), porDono=new Map(), alias=new Map(), inativos=new Set();
+    for(const u of apenasTenant(usuarios,tenantId)){
+      const canonico=texto(u.authUid||u.uid||u.id||u.usuarioId);
+      if(!canonico)continue;
+      if(u.ativo===false||u.acessoLiberado===false||["INATIVO","BLOQUEADO","SUSPENSO","EXCLUIDO"].includes(status(u.status)))inativos.add(canonico);
+      for(const ref of [u.authUid,u.uid,u.id,u.usuarioId,u.vendedorId].map(texto).filter(Boolean)){
+        if(alias.has(ref)&&alias.get(ref)!==canonico)alias.set(ref,null);
+        else if(!alias.has(ref))alias.set(ref,canonico);
+      }
+    }
+    for(const c of apenasTenant(caixas,tenantId)){
+      const id=texto(c.id||c.caixaId||c.docId);
+      if(id)porId.set(id,c);
+    }
+    for(const [id,c] of porId){
+      if(!sessaoCaixaRegistrada(c))continue;
+      const dia=diaCaixa(c);
+      if(!dia||!fim||dia>fim||(!ultimas&&inicio&&dia<inicio))continue;
+      const responsavel=texto(c.vendedorAuthUid||c.vendedorUid||c.vendedorId||c.usuarioId||c.responsavelId);
+      // Caixas antigos abertos continuam pendência operacional. Não misturar
+      // caixa de outro dia ou legado sem proprietário identificado ao saldo corrente.
+      if(ultimas&&dia<fim&&!responsavel)continue;
+      const dono=alias.get(responsavel)||responsavel||(texto(c.equipeId||c.unidadeId)?"equipe:"+texto(c.equipeId||c.unidadeId):"caixa:"+id);
+      if(ultimas&&dia<fim&&inativos.has(dono))continue;
+      const existente=porDono.get(dono);
+      if(!existente||dia>existente.dia)porDono.set(dono,{dia,caixas:[c]});
+      else if(dia===existente.dia)existente.caixas.push(c);
+    }
+    // Nunca ressuscitar saldo de um fechamento anterior quando a jornada
+    // mais recente do mesmo vendedor ficou aberta/irregular em outro dia.
+    const grupos=[...porDono.values()].filter(g=>!ultimas||g.dia===fim||g.caixas.every(caixaFechadoConfirmado));
+    const ambiguos=grupos.filter(g=>g.caixas.length>1);
+    const sessoes=grupos.flatMap(g=>g.caixas);
+    const valores=sessoes.map(saldoSessaoCaixaCentavos);
+    const completo=!ambiguos.length&&valores.every(v=>v!==null);
+    return {sessoes,totalCentavos:completo?valores.reduce((s,n)=>s+n,0):null,completo,
+      anteriores:sessoes.filter(c=>diaCaixa(c)<fim).length,ambiguos:ambiguos.length};
+  }
   function calcular({ tenantId, clientes = [], caixas = [], vendas = [], pagamentos = [], usuarios = [], solicitacoes = [] } = {}, data = hojeSP()) {
     const cl = apenasTenant(clientes,tenantId);
     const bx = apenasTenant(caixas,tenantId);
@@ -154,5 +228,5 @@
       comContratos:registros.filter(r=>r.contratosAtivos>0).length,registros};
   }
   return Object.freeze({ hojeSP,diaSP,centavos,reais,saldoVenda,saldoCliente,valorVenda,valorPagamento,
-    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,calcular,auditarCarteira });
+    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,sessaoCaixaRegistrada,caixaFechadoConfirmado,saldoSessaoCaixaCentavos,selecionarSessoesCaixa,calcular,auditarCarteira });
 });

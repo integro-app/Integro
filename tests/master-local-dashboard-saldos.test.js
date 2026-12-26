@@ -10,11 +10,11 @@ const source=read("master-local.html").match(/<script id="integro-dashboard-fase
 const today=metrics.hojeSP(), yesterday=metrics.hojeSP(Date.now()-86400000);
 const money=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 
-function painel({vendas, clientes=[], caixas, perfil="master_local", dia=today}){
-  const elements=Object.fromEntries(["dashboardDataInicio","dashboardDataFim","kpiCarteira","kpiCaixaAtual","kpiCaixaAtualSub","kpiCaixasAntigosAviso"]
+function painel({vendas, clientes=[], caixas, pagamentos=[], lancamentos=[], perfil="master_local", dia=today}){
+  const elements=Object.fromEntries(["dashboardDataInicio","dashboardDataFim","kpiCarteira","kpiCaixaAtual","kpiCaixaAtualSub","kpiCaixasAntigosAviso","kpiRecebidoHoje","kpiVendasHoje","kpiGastosHoje"]
     .map(id=>[id,{value:dia,dataset:{},style:{}}]));
   const window={usuarioLogado:{tipoUsuario:perfil,clientePlataformaId:"a",authUid:"uid-a"},State:{
-    getVendas:()=>vendas,getClientes:()=>clientes,getCaixas:()=>caixas
+    getVendas:()=>vendas,getClientes:()=>clientes,getCaixas:()=>caixas,getPagamentos:()=>pagamentos,getLancamentosFinanceiros:()=>lancamentos
   },IntegroMasterLocalMetrics:metrics};
   const document={getElementById:id=>elements[id],querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}};
   const ctx={window,document,firebase:{auth:()=>({currentUser:{uid:"uid-a"}})},localStorage:{getItem:()=>null},console,CustomEvent:class{},
@@ -99,7 +99,7 @@ test("aviso direciona aos caixas sem executar fechamento nem movimentar saldo",(
  assert.match(source,/nav\?\.permitido\?\.\(currentUser\(\),nav\?\.itemPorId\?\.\("caixas"\)\)===true/);
  assert.match(source,/dashboardVerCaixasPendentes/);
  assert.match(source,/nav\?\.abrirPorId\?\.\("caixas"\)/);
- assert.match(source,/where\("clientePlataformaId","==",principal\)\.where\("status","==",st\)/);
+ assert.match(source,/where\("clientePlataformaId","==",principal\)\.limit\(limiteCaixasDashboard\)/);
 });
 
 // Os nomes estáveis e os IDs devem continuar compatíveis com o controlador
@@ -124,4 +124,65 @@ test("dashboard: os seis indicadores mantêm títulos simples e ícones próprio
     ctx.atualizarRotulosPeriodo(p);
     assert.deepEqual(Object.values(result),["Vendas","Recolhido","Saídas","Caixa"]);
   }
+});
+
+test("Master Local consolida Norte e Sul fechados no dia: R$ 730, carteira R$ 5.670",()=>{
+  const tenant="a";
+  const caixas=[
+    {id:"norte",clientePlataformaId:tenant,vendedorAuthUid:"v1",equipeId:"norte",status:"FECHADO",ativo:false,dataOperacional:today,saldoAtualCentavos:35000,valorRealFechamentoCentavos:35800,carteiraFinalCentavos:324200},
+    {id:"sul",clientePlataformaId:tenant,vendedorAuthUid:"v2",equipeId:"sul",status:"FECHADO",ativo:false,dataOperacional:today,saldoAtualCentavos:37000,valorRealFechamento:372,carteiraFinalCentavos:242800},
+    {id:"norte-antigo",clientePlataformaId:tenant,vendedorAuthUid:"v1",status:"FECHADO",dataOperacional:yesterday,saldoAtualCentavos:90000},
+    {id:"externo",clientePlataformaId:"b",status:"FECHADO",dataOperacional:today,saldoAtualCentavos:999000}
+  ];
+  const vendas=[{id:"vn",clientePlataformaId:tenant,status:"ATIVA",saldoDevedorCentavos:324200},{id:"vs",clientePlataformaId:tenant,status:"ATIVA",saldoDevedorCentavos:242800}];
+  const lancamentos=[
+    {id:"ln",clientePlataformaId:tenant,caixaId:"norte",tipoLancamento:"PAGAMENTO",status:"CONFIRMADO",natureza:"CREDITO",valorCentavos:35800,dataOperacional:today},
+    {id:"ls",clientePlataformaId:tenant,caixaId:"sul",tipoLancamento:"PAGAMENTO",status:"CONFIRMADO",natureza:"CREDITO",valorCentavos:37200,dataOperacional:today},
+    {id:"sale",clientePlataformaId:tenant,caixaId:"sul",tipoLancamento:"VENDA",status:"CONFIRMADO",natureza:"DEBITO",valorCentavos:130000,dataOperacional:today}
+  ];
+  const d=painel({vendas,caixas,lancamentos});
+  assert.equal(d.kpiCaixaAtual.textContent,money(730));
+  assert.equal(d.kpiCarteira.textContent,money(5670));
+  assert.equal(d.kpiRecebidoHoje.textContent,money(730));
+  assert.equal(d.kpiVendasHoje.textContent,money(1300));
+  assert.match(d.kpiCaixaAtualSub.textContent,/2 fechado\(s\)/);
+});
+
+test("Últimas sessões: uma por vendedor, mantém distintos na mesma equipe, zero real e saldo anterior encerrado",()=>{
+ const rows=[
+  {id:"antiga",clientePlataformaId:"a",vendedorAuthUid:"u1",equipeId:"x",status:"FECHADO",dataOperacional:yesterday,saldoAtualCentavos:20000},
+  {id:"nova",clientePlataformaId:"a",vendedorAuthUid:"u1",equipeId:"x",status:"ABERTO",dataOperacional:today,saldoAtualCentavos:0,valorAtual:90},
+  {id:"segunda",clientePlataformaId:"a",vendedorAuthUid:"u2",equipeId:"x",status:"FECHADO",dataOperacional:today,valorRealFechamentoCentavos:37200},
+  {id:"terceira",clientePlataformaId:"a",vendedorAuthUid:"u3",status:"FECHADO",dataOperacional:yesterday,saldoAtualCentavos:35800},
+  {id:"anterior-pendente",clientePlataformaId:"a",vendedorAuthUid:"u4",status:"ABERTO",dataOperacional:yesterday,saldoAtualCentavos:40000},
+  {id:"futuro",clientePlataformaId:"a",vendedorAuthUid:"u5",status:"ABERTO",dataOperacional:"2099-01-01",saldoAtualCentavos:98000}
+ ];
+ const padrao=metrics.selecionarSessoesCaixa({tenantId:"a",caixas:rows,inicio:today,fim:today,ultimas:true});
+ assert.equal(padrao.totalCentavos,73000);
+ assert.equal(padrao.anteriores,1);
+ assert.deepEqual(padrao.sessoes.map(c=>c.id).sort(),["nova","segunda","terceira"]);
+ const manual=metrics.selecionarSessoesCaixa({tenantId:"a",caixas:rows,inicio:today,fim:today});
+ assert.equal(manual.totalCentavos,37200);
+ assert.equal(metrics.caixasAbertosAnteriores({tenantId:"a",caixas:rows,hoje:today}).length,1);
+});
+
+test("Caixa divergente sem aceite, duplicidade no mesmo dia e valor não confirmado não viram zero",()=>{
+ const base={clientePlataformaId:"a",vendedorAuthUid:"u",dataOperacional:today};
+ const calc=caixas=>metrics.selecionarSessoesCaixa({tenantId:"a",caixas,inicio:today,fim:today});
+ assert.equal(calc([{...base,id:"d",status:"DIVERGENTE",saldoAtualCentavos:10000}]).totalCentavos,null);
+ assert.equal(calc([{...base,id:"d",status:"DIVERGENTE",ativo:false,fechado:true,divergenciaAceita:true,statusTratamentoDivergencia:"ACEITA",tratamentoDivergenciaId:"ok",saldoAtualCentavos:10000}]).totalCentavos,10000);
+ assert.equal(calc([{...base,id:"a",status:"ABERTO",saldoAtualCentavos:10000},{...base,id:"b",status:"FECHADO",saldoAtualCentavos:10000}]).totalCentavos,null);
+ assert.equal(calc([{...base,id:"sem-saldo",status:"FECHADO"}]).totalCentavos,null);
+});
+
+test("alias de UID não duplica sessão e abertura anterior pendente não ressuscita caixa fechado mais antigo",()=>{
+ const date="2026-12-25",old="2026-12-24",older="2026-12-22";
+ const tenant="a",usuarios=[{id:"legado",authUid:"uid",clientePlataformaId:tenant,status:"ATIVO"}];
+ const caixas=[
+  {id:"c1",clientePlataformaId:tenant,vendedorId:"legado",dataOperacional:older,status:"FECHADO",saldoAtualCentavos:50000},
+  {id:"c2",clientePlataformaId:tenant,vendedorAuthUid:"uid",dataOperacional:old,status:"ABERTO",saldoAtualCentavos:60000},
+  {id:"c3",clientePlataformaId:tenant,vendedorAuthUid:"outro",dataOperacional:date,status:"FECHADO",saldoAtualCentavos:73000}
+ ];
+ const res=metrics.selecionarSessoesCaixa({tenantId:tenant,usuarios,caixas,inicio:date,fim:date,ultimas:true});
+ assert.deepEqual(res.sessoes.map(c=>c.id),["c3"]);assert.equal(res.totalCentavos,73000);
 });

@@ -1,6 +1,12 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
 
+### 25/12/2026 — M12/M02: consolidação do saldo de caixas abertos e encerrados (em homologação)
+- Corrige o Dashboard que descartava os caixas fechados. Uma fotografia confirmada da coleção de caixas no tenant inclui sessões abertas e encerradas, seleciona uma sessão por responsável e usa o saldo oficial do fechamento. O modo padrão usa a última data disponível; saldo final anterior de responsável sem sessão mais recente pode ser incluído com indicação, sem misturar movimentos de datas diferentes. Filtro manual restringe sessões e movimentos ao intervalo escolhido; caixa antigo ainda aberto permanece em aviso.
+- Preserva zero confirmado e identifica saldo ausente, duplicidades e divergência não aceita como conferência pendente, nunca como zero. Consulta do saldo limitada a 3.500 documentos por empresa; acima desse limite, ou se a consulta falhar, exibe pendência em vez de total parcial. Sessão do vendedor e documentos reais não alterados.
+- Simulação dos números relatados: Norte R$ 358, Sul R$ 372, total R$ 730; carteira R$ 5.670, recolhido R$ 730 e vendas R$ 1.300. 139 testes focados aprovados, incluindo encerramento simultâneo, isolamento, zero, alias e histórico. Publicação e aceite físico pendentes.
+
+
 ### 25/12/2026 — M12: jornada mobile e nomenclatura financeira (em homologação)
 - Os botões sobre indicadores da jornada permanecem transparentes, com foco visível. Lista mobile de movimentos usa três linhas: tipo/valor, cliente/descrição, data; remove posicionamento absoluto que encobria nomes. Desktop preservado. A consulta de clientes conclui independentemente da recuperação de crédito, com guarda de contexto.
 - Os rótulos de pagamentos de clientes ficam “Recolhido” nas telas operacionais, sem renomear campos financeiros ou IDs. Recolhimento de dinheiro do caixa é uma saída distinta; no fechamento, o card único Retiros reúne retirada e recolhimento de caixa, com discriminativo se houver, e o card Recolhido mostra somente pagamentos. Nenhum saldo, cálculo do servidor ou registro real modificado.

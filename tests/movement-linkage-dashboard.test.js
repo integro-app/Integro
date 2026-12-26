@@ -51,7 +51,7 @@ test("datas operacionais e locais confirmadas entram no período do dashboard", 
 
 test("dashboard usa o ledger para gasto, retirada, venda e pagamento", () => {
   assert.match(master, /movement-view-service\.js\?v=20260805-dashboard-caixa-v8/);
-  assert.match(master, /movimentosLedgerPorTipo\(\["GASTO","RETIRADA"\]/);
+  assert.match(master, /movimentosLedgerPorTipo\(\["GASTO","RETIRADA","RECOLHIMENTO"\]/);
   assert.match(master, /movimentosLedgerPorTipo\("PAGAMENTO"/);
   assert.match(master, /movimentosLedgerPorTipo\("VENDA"/);
   assert.match(master, /item\?\.dataOperacional/);
@@ -159,7 +159,7 @@ test("Caixa do dia permanece distinto dos caixas anteriores ainda abertos",()=>{
  ];
  assert.deepEqual(m.caixasAbertosAnteriores({tenantId:"a",caixas:base,hoje:date}).map(c=>c.id),["aberto","reaberto"]);
  const html=read("master-local.html");
- assert.match(html,/function caixasAbertosNoPeriodo\(periodo=periodoAtual\(\)\)[\s\S]*estaNoPeriodo\(caixaDataISO\(c\), periodo\)/);
+ assert.match(html,/function caixasAbertosNoPeriodo\(periodo=periodoAtual\(\)\)[\s\S]*selecaoCaixasDashboard\(periodo,false\)/);
  assert.match(html,/id="kpiCaixasAntigosAviso"[^>]*hidden/);
  assert.match(html,/const antigas=pendenciasCaixasAnteriores\(\)/);
  assert.match(html,/Nenhum saldo desses caixas foi incluído no total de hoje/);
@@ -206,9 +206,9 @@ test("dashboard: observador de caixas substitui fotografia vazia com saldo confi
   const box=(id,status,valor,day="2026-12-25",t="empresa-a")=>({id,status,ativo:true,clientePlataformaId:t,dataOperacional:day,saldoAtualCentavos:valor});
   const win={IntegroRuntime:{contextoValidado:()=>true,permiteConsultaAmpla:()=>true},IntegroMasterLocalMetrics:M,
     __integroDashboardRealData:{tenantId:tenant,authUid:uid,caixasAbertosConfirmados:[],caixasAbertosConferencia:"CONFIRMADA"}};
-  const q={where(_,op,v){if(op==="=="&&["ABERTO","REABERTO","ABERTA","REABERTA"].includes(v))this.st=v;return this;},limit(){return this;},onSnapshot(_,cb){callbacks.set(this.st,cb);return ()=>stops++;}};
+  const q={where(field,op,v){assert.equal(field,"clientePlataformaId");assert.equal(v,tenant);return this;},limit(){return this;},onSnapshot(_,cb){callbacks.set("ALL",cb);return ()=>stops++;}};
   const ctx=vm.createContext({window:win,tenantPrincipal:()=>tenant,authUid:()=>uid,role:()=>"MASTER_LOCAL",isVendedor:()=>false,
-    byId:()=>({classList:{contains:()=>ativo}}),db:()=>({collection:()=>Object.create(q)}),COLLECTIONS:{caixas:["caixas"]},
+    byId:()=>({classList:{contains:()=>ativo}}),db:()=>({collection:()=>Object.create(q)}),COLLECTIONS:{caixas:["caixas"]},CACHES:{caixas:"caixasCache"},sincronizarPeriodoPadraoGerencial:()=>false,
     dadosDoEstadoPorEscopo:()=>({equipes:[],usuarios:[]}),computeAllowedEquipes:()=>[],idOf:c=>c.id,norm:v=>String(v),
     nomeEquipe:()=>"",tenantOf:c=>c.clientePlataformaId,userCanSeeRecord:c=>c.clientePlataformaId===tenant,
     mesclarRegistrosDashboard:(...ls)=>Array.from(new Map(ls.flat().map(x=>[x.id,x])).values()),updateCards:()=>updates++,
@@ -216,9 +216,8 @@ test("dashboard: observador de caixas substitui fotografia vazia com saldo confi
     caixaDataISO:c=>M.diaCaixa(c),estaNoPeriodo:(d,p)=>d>=p.inicio&&d<=p.fim});
   vm.runInContext(source+master.slice(start,end),ctx);
   ctx.observarCaixasAbertosDashboard();
-  const send=(status,items,fromCache=false)=>callbacks.get(status)({size:items.length,docs:items.map(item=>({id:item.id,data:()=>item})),metadata:{fromCache,hasPendingWrites:false}});
+  const send=(status,items,fromCache=false)=>callbacks.get("ALL")({size:items.length,docs:items.map(item=>({id:item.id,data:()=>item})),metadata:{fromCache,hasPendingWrites:false}});
   send("ABERTO",[box("norte","ABERTO",0),box("sul","ABERTO",130000),box("externo","ABERTO",50000,"2026-12-25","empresa-b")],true);
-  for(const status of ["REABERTO","ABERTA","REABERTA"])send(status,[]);
   assert.equal(updates,0,"cache local não substitui leitura confirmada");
   send("ABERTO",[box("norte","ABERTO",0),box("sul","ABERTO",130000),box("antigo","ABERTO",40000,"2026-12-22"),box("externo","ABERTO",50000,"2026-12-25","empresa-b")]);
   assert.equal(updates,1);
@@ -227,7 +226,9 @@ test("dashboard: observador de caixas substitui fotografia vazia com saldo confi
   assert.equal(ctx.caixasAbertosNoPeriodo(day).reduce((s,c)=>s+c.saldoAtualCentavos,0),130000);
   send("ABERTO",[box("norte","ABERTO",0),box("sul","ABERTO",133000)]);
   assert.equal(ctx.caixasAbertosNoPeriodo(day).reduce((s,c)=>s+c.saldoAtualCentavos,0),133000);
-  ativo=false;ctx.observarCaixasAbertosDashboard();assert.equal(stops,4);
+  send("ALL",[box("norte","FECHADO",35800),box("sul","FECHADO",37200)]);
+  assert.equal(ctx.selecaoCaixasDashboard(day,false).totalCentavos,73000,"fechar ambos não zera o consolidado");
+  ativo=false;ctx.observarCaixasAbertosDashboard();assert.equal(stops,1);
   tenant="empresa-b";uid="admin-b";send("ABERTO",[box("sul","ABERTO",999999)]);
   assert.equal(ctx.fonteCaixasAbertosDashboard().length,0,"snapshot antigo nunca vaza para outra empresa");
 });
