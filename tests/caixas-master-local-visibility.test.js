@@ -1183,17 +1183,23 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
     estadoClientesJornada:()=>({clientes:[],rotas:new Map([[selected.id,{clients:10,visited:4}]])}),
     painelClientesJornada:()=>"",painelRecuperacaoJornada:()=>"",access:()=>({perfil:"master_local"}),linkIndicadorJornada:()=>"",naoPagamento:v=>v.tipo==="NAO_PAGAMENTO",
     vendaRef:v=>v.vendaId,
-    abrirSelecionados:()=>{},carregarCaixasServidor:async()=>{},
+    abrirSelecionados:()=>{},carregarCaixasServidor:async()=>{},escolherCaixaRevisao:async caixas=>{captured=caixas.map(id=>id.id);},
     fecharSelecionados:async()=>{captured=[...ui.selectedBoxes];return {fechados:1,falhas:[]};},
     open:async id=>{opened=id;},global:{}
   };
-  const fn=vm.runInNewContext(source.slice(start,end)+"\nrenderTeamDay",ctx);
+  const helpers=source.slice(source.indexOf("  function dataRegistroJornada("),source.indexOf("  const identities ="));
+  ctx.day=value=>String(value??"").slice(0,10);
+  const fn=vm.runInNewContext(helpers+source.slice(start,end)+"\nrenderTeamDay",ctx);
   fn(host);
   assert.match(host.innerHTML,/class="cx-team-day-status is-open">Aberto</);
   assert.match(host.innerHTML,/<progress max="100" value="40"/);
   assert.match(host.innerHTML,/Não pagamentos \(1\)/);
   assert.match(host.innerHTML,/Cliente da venda selecionado/);
+  assert.match(host.innerHTML,/Caixa de 2025-01-03/);
   assert.doesNotMatch(host.innerHTML,/Cliente da venda anterior/);
+  assert.match(host.innerHTML,/data-cx-team-revisao/);
+  await handlers["[data-cx-team-revisao]|click"]({currentTarget:{disabled:false}});
+  assert.deepEqual(captured,["selecionado"],"Revisão usa apenas o caixa da data escolhida");
   handlers["[data-cx-team-records]|change"]({target:{value:"nao-pagamentos"}});
   fn(host);
   assert.match(host.innerHTML,/Cliente da visita selecionado/);
@@ -1502,6 +1508,9 @@ test("Jornada mobile: botão de detalhe não encobre KPI e tipo do lançamento n
   const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
   const journeyCss=css.slice(css.indexOf("/* Jornada: ações transparentes"));
   assert.match(journeyCss,/\.cx-journey-indicator-link\{\s*background:transparent!important;background-image:none!important;border:0!important/);
+  assert.match(journeyCss,/position:absolute!important;inset:4px 4px auto auto!important/);
+  assert.match(journeyCss,/width:36px!important;height:36px!important;min-width:0!important;max-width:36px!important/);
+  assert.match(journeyCss,/max-height:36px!important/);
   assert.match(journeyCss,/\.cx-journey-records tbody tr>td\{\s*position:static!important;inset:auto!important/);
   assert.match(journeyCss,/tr>td:nth-child\(1\)\{\s*grid-column:1!important;grid-row:1!important/);
   assert.match(journeyCss,/tr>td:nth-child\(2\)\{\s*grid-column:1\/-1!important;grid-row:2!important/);
@@ -1577,4 +1586,50 @@ test("Cabeçalho caixa: nome livre, status à esquerda e faixa lateral estável"
   assert.match(novo,/@media\(max-width:360px\)/);
   assert.match(html,/caixas-layout-aprovado\.css[^"]*&nome-livre=2/);
   assert.match(html,/caixas-supervisao\.js[^"]*&nome-livre=2/);
+});
+
+test("Movimento identifica jornada e registro em datas distintas, sem esconder divergência",()=>{
+  const vm=require("node:vm"),source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const trecho=source.slice(source.indexOf("  function dataRegistroJornada("),source.indexOf("  const identities ="));
+  const f=vm.runInNewContext(trecho+"\n(data, caixa)=>dataRegistroJornadaHtml(dataRegistroJornada(data,caixa))",{
+    day:v=>String(v||"").slice(0,10),boxDay:b=>b.dataOperacional,dateBR:d=>String(d).slice(0,10),dateTime:d=>String(d),esc:String
+  });
+  const a=f({dataOperacional:"2026-12-22",criadoEm:"2026-12-25T17:40:00"},{dataOperacional:"2026-12-22"});
+  assert.match(a,/Caixa de 2026-12-22/);
+  assert.match(a,/Registrado em 2026-12-25T17:40:00/);
+  assert.doesNotMatch(a,/conferir/);
+  const b=f({dataOperacional:"2026-12-25"},{dataOperacional:"2026-12-22"});
+  assert.match(b,/Data operacional informada: 2026-12-25 · conferir/);
+});
+
+test("Opções de revisão escolhem caixa confirmado, nunca iniciam revisão em massa",async()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const segment=source.slice(source.indexOf("  function alvosRevisaoEquipe("),source.indexOf("  async function alterarRevisaoCaixa("));
+  const a={id:"a",clientePlataformaId:"tenant",status:"FECHADO",dataOperacional:"2026-12-25",vendedorNome:"A"};
+  const b={...a,id:"b",vendedorNome:"B"},other={...a,id:"c",clientePlataformaId:"outra"};
+  const alterados=[],select={value:""},form={},cancel={};
+  let dialog;
+  const ctx={
+    unique:values=>[...new Map(values.map(v=>[v.id,v])).values()],tenant:()=>"tenant",
+    tenantOf:v=>v.clientePlataformaId,id:v=>v.id,upper:v=>String(v).toUpperCase(),text:v=>String(v??""),
+    verifiedBoxes:new Map([["a",a],["b",b],["c",other]]),podeGerir:()=>true,estrutura:{caixasChecked:true},
+    ui:{context:"ctx",actionBusy:false},boxDay:v=>v.dataOperacional,dateBR:String,option:(a,b)=>`<option value="${a}">${b}</option>`,
+    validarContextoOperacao:()=>{},alterarRevisaoCaixa:async c=>alterados.push(c.id),
+    global:{document:{body:{appendChild:()=>{}},createElement:()=>dialog={
+      querySelector:q=>q==="select"?select:q==="form"?form:cancel,addEventListener:()=>{},
+      close:()=>{},remove:()=>{},showModal:()=>{}
+    }}}
+  };
+  const api=vm.runInNewContext(segment+"\n({alvosRevisaoEquipe,escolherCaixaRevisao})",ctx);
+  const only=api.alvosRevisaoEquipe({history:[],models:[{box:a},{box:other}]});
+  assert.equal(only.length,1);assert.equal(only[0].id,"a");
+  const choosing=api.escolherCaixaRevisao([a,b,other]);
+  assert.equal(alterados.length,0);assert.match(dialog.innerHTML,/Selecione o caixa exato/);
+  assert.doesNotMatch(dialog.innerHTML,/value="c"/);
+  select.value="b";form.onsubmit({preventDefault:()=>{}});
+  await choosing;assert.deepEqual(alterados,["b"]);
+  const cancelled=api.escolherCaixaRevisao([a,b]);cancel.onclick();await cancelled;
+  assert.deepEqual(alterados,["b"]);
+  assert.match(source,/data-cx-revisao-from-actions/);
 });
