@@ -1,5 +1,10 @@
 # ÍNTEGRO — CONTROLE OFICIAL DE FECHAMENTO DOS MÓDULOS
 
+### 25/12/2026 — M12: nome livre e faixa lateral por situação (em homologação)
+- Título clicável diretamente no cabeçalho, sem contêiner de mini-card; status à esquerda seguido da data na segunda linha. Verde aberto, vermelho fechado, laranja conferência/parcial; faixa neutra quando indefinido, independente de foco/expansão. Metadados e quatro KPIs preservados; nenhuma mudança financeira.
+- 108 testes focados aprovados, 91 scripts inline e nove telas HTML íntegros. Chromium local indisponível; aceite visual físico pendente.
+
+
 
 ### 25/12/2026 — M12: abertura e reabertura coerentes com a jornada (em homologação)
 - Abertura de nova jornada fica visível e desabilitada quando o dia já está fechado ou todos os vendedores já têm caixa. Jornada parcialmente aberta conserva a abertura apenas de vendedores sem sessão, com pré-conferência transacional. Dia anterior aberto, divergência pendente e jornada futura bloqueiam nova abertura. Usa calendário São Paulo e histórico confirmado.

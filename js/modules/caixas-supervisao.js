@@ -902,23 +902,19 @@
             <span class="material-symbols-rounded" aria-hidden="true">check</span>
           </label>
 
-          <span class="cx-team-avatar material-symbols-rounded" aria-hidden="true">groups</span>
-          <div class="cx-team-head-main">
-            <div class="cx-team-title-row">
-            <button class="cx-team-open" type="button" data-cx-open="${esc(row.id)}"
-              aria-label="Abrir jornada da equipe ${esc(row.nome)}">
-              <span class="cx-team-open-title">${esc(row.nome)}</span>
-            </button>
+          <button class="cx-team-name-link" type="button" data-cx-open="${esc(row.id)}"
+            aria-label="Abrir jornada da equipe ${esc(row.nome)}">${esc(row.nome)}</button>
+          <div class="cx-team-status-date" aria-label="Situação e data do caixa">
           ${rotulo?`<span class="cx-team-day-status ${classeStatus}" aria-label="${rotulo}">
             <span class="cx-status-dot" aria-hidden="true"></span>
             ${rotulo}
           </span>`:`<small class="cx-team-status-note">${!estrutura.caixasChecked||latest?'Situação a confirmar':'Sem caixa registrado'}</small>`}
-            </div>
-            <div class="cx-team-head-meta" aria-label="Informações da jornada da equipe">
-              <span class="cx-team-head-meta-item cx-team-date">
-                <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>
-                <span><small>Data do caixa</small><strong>${esc(dataJornada)}</strong></span>
-              </span>
+            <span class="cx-team-head-meta-item cx-team-date">
+              <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>
+              <span><small>Data do caixa</small><strong>${esc(dataJornada)}</strong></span>
+            </span>
+          </div>
+          <div class="cx-team-head-meta" aria-label="Informações da jornada da equipe">
               <span class="cx-team-head-meta-item">
                 <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
                 <span><small>Caixas no histórico</small><strong>${totalCaixas}</strong></span>
@@ -927,7 +923,6 @@
                 <span class="material-symbols-rounded" aria-hidden="true">sync</span>
                 <span><small>Última sincronização</small><strong>${esc(ultimaSincronizacao)}</strong></span>
               </span>
-            </div>
           </div>
 
           <button type="button" class="cx-team-detail-action" data-cx-open="${esc(row.id)}"
