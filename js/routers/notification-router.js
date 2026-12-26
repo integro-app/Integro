@@ -53,6 +53,8 @@
   }
 
   async function openEnterpriseFinance(notification, route) {
+    const user=global.usuarioLogado||global.State?.getUsuario?.()||{};
+    if (text(user.tipoUsuario||user.cargoChave).toLowerCase()!=="master_local" && (user.usarPermissoesPersonalizadas===true?user.permissoesUsuario:user.permissoes)?.controleFinanceiro?.ver!==true) return false;
     global.__integroFinanceiroModo = "empresarial";
     activateScreen('financeiro');
     const entityId = text(route.entidadeId || notification.contaFinanceiraId || notification.entidadeId || notification.origemId);
@@ -123,9 +125,9 @@
       return true;
     }
     if (screen === "financeiro" && (type.includes("CONTA_FINANCEIRA") || type.includes("SOLICITACAO_FINANCEIRA") || type.includes("CONTROLE_FINANCEIRO") || text(route.modulo).toUpperCase() === "CONTROLE_FINANCEIRO")) {
-      await openEnterpriseFinance(notification, route);
-      return true;
+      return (await openEnterpriseFinance(notification, route))!==false;
     }
+    if (screen==="financeiro") return (await openEnterpriseFinance(notification,route))!==false;
     if (screen) {
       activateScreen(screen);
       return true;

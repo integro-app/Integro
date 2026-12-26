@@ -19,7 +19,7 @@ const profiles={gerente:"GERENTE",master:"MASTER_LOCAL",vendedor:"VENDEDOR",exte
 test.before(async()=>{
   await Promise.all(Object.entries(profiles).map(([name,tipoUsuario])=>{
     const authUid="qa-aprovacao-"+name;
-    return db.collection("usuarios").doc(authUid).set({authUid,tipoUsuario,acessoLiberado:true,status:"ATIVO",clientePlataformaId:name==="externo"?"tenant-isolado-"+tenant:tenant});
+    return db.collection("usuarios").doc(authUid).set({authUid,tipoUsuario,permissoes:{controleFinanceiro:{ver:true}},acessoLiberado:true,status:"ATIVO",clientePlataformaId:name==="externo"?"tenant-isolado-"+tenant:tenant});
   }));
 });
 const context=name=>({auth:{uid:"qa-aprovacao-"+name}});
@@ -352,4 +352,20 @@ test("M13 ciclo pagar e receber: serviço cria, handler baixa/estorna e caixa op
   assert.equal(reversal.estornado,true);
   assert.deepEqual((await operational.get()).data(),cash);
   assert.equal((await db.collection("financeiro_auditoria").where("acao","==","ESTORNAR_PAGAMENTO").where("entidadeId","==",received.pagamentoId).get()).size,1);
+});
+
+test("atribuição a funcionário sem acesso notifica genericamente, revalida destino e não autoriza pagamento",async()=>{
+  const uid="qa-atribuicao-sem-financeiro",target=db.collection("usuarios").doc(uid);
+  await target.set({authUid:uid,tipoUsuario:"VENDEDOR",acessoLiberado:true,status:"ATIVO",clientePlataformaId:tenant,nome:"QA"});
+  const f=await seed("atribuicao-sem-financeiro","ATRIBUICAO");
+  const req=await workflow.solicitarAtribuicao({contaId:f.conta.id,responsavelAuthUid:uid},context("master"));
+  await target.update({status:"INATIVO"});
+  await assert.rejects(workflow.decidirSolicitacao({solicitacaoId:req.solicitacaoId,decisao:"APROVAR"},context("master")),{code:"failed-precondition"});
+  await target.update({status:"ATIVO"});
+  await workflow.decidirSolicitacao({solicitacaoId:req.solicitacaoId,decisao:"APROVAR"},context("master"));
+  assert.equal((await f.conta.get()).data().responsavelAuthUid,uid);
+  const snap=await db.collection("notificacoes").where("destinatarioAuthUid","==",uid).get();
+  const notice=snap.docs.map(d=>d.data()).find(d=>d.tipo==="COMPROMISSO_ATRIBUIDO");
+  assert.ok(notice);assert.equal(notice.entidadeId,"");assert.deepEqual(notice.rota,{});
+  await assert.rejects(pagamentosFinanceirosEmpresariais.registrarPagamento({contaId:f.conta.id,valorPagoCentavos:100,operacaoId:"sem-autorizacao",dataPagamento:require("../functions/financial-core").hojeSP(),formaPagamento:"PIX"},{auth:{uid}}),{code:"permission-denied"});
 });

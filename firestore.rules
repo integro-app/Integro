@@ -171,21 +171,19 @@ service cloud.firestore {
 
     // BEGIN CONTROLE FINANCEIRO EMPRESARIAL V26 HELPERS
     function controlFinanceMap() {
-      return permMap().get("controleFinanceiro", {});
+      return userDoc().get("usarPermissoesPersonalizadas", false) == true ? userDoc().get("permissoesUsuario", {}).get("controleFinanceiro", {}) : permMap().get("controleFinanceiro", {});
     }
 
     function canReadEnterpriseFinance(data) {
       return isActiveUser() &&
         data.get("clientePlataformaId", "") == userTenantId() &&
         (
-          isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() || isResponsavelFinanceiro() ||
-          controlFinanceMap().get("ver", false) == true
+          isMasterLocal() || controlFinanceMap().get("ver", false) == true
         );
     }
 
     function canEditEnterpriseFinance(data) {
-      return isActiveUser() &&
-        data.get("clientePlataformaId", "") == userTenantId() &&
+      return canReadEnterpriseFinance(data) &&
         (
           isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() ||
           controlFinanceMap().get("editar", false) == true
@@ -193,8 +191,7 @@ service cloud.firestore {
     }
 
     function canPayEnterpriseFinance(data) {
-      return isActiveUser() &&
-        data.get("clientePlataformaId", "") == userTenantId() &&
+      return canReadEnterpriseFinance(data) &&
         (
           isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() ||
           controlFinanceMap().get("baixar", false) == true
@@ -202,8 +199,7 @@ service cloud.firestore {
     }
 
     function canAttachEnterpriseFinance(data) {
-      return isActiveUser() &&
-        data.get("clientePlataformaId", "") == userTenantId() &&
+      return canReadEnterpriseFinance(data) &&
         (
           isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() ||
           controlFinanceMap().get("anexar", false) == true ||
@@ -213,8 +209,7 @@ service cloud.firestore {
     }
 
     function canConfigureEnterpriseFinance(data) {
-      return isActiveUser() &&
-        data.get("clientePlataformaId", "") == userTenantId() &&
+      return canReadEnterpriseFinance(data) &&
         (
           isMasterLocal() || isGerente() || isFinanceiro() || isSupervisorFinanceiro() ||
           controlFinanceMap().get("configurar", false) == true ||
@@ -637,7 +632,7 @@ service cloud.firestore {
           isMasterGlobal() ||
           (isSameTenantRead() && (
             isMasterLocal() || isGerente() || isSupervisor() || isFinanceiro() ||
-            isAuditor() || isVendedor() || isCaptador()
+            isAuditor() || isVendedor() || isCaptador() || canReadEnterpriseFinance(resource.data)
           ))
         ));
       // Cadastro Auth não comprova um convite ou provisionamento. Apenas o
@@ -1873,7 +1868,7 @@ service cloud.firestore {
           profileRole in ["gerente", "supervisor_financeiro"] ||
           ((profileType == "supervisor" || profileRole == "supervisor") && profile.get("departamento", "") == "FINANCEIRO") ||
           profile.get("responsavelFinanceiro", false) == true ||
-          profile.get("permissoes", {}).get("controleFinanceiro", {}).get("aprovar", false) == true;
+          controlFinanceMap().get("aprovar", false) == true;
       }
 
       allow read: if canReadEnterpriseFinance(resource.data) &&

@@ -141,7 +141,7 @@
   async function listarResponsaveis() {
     assertBase();
     const snap = await db().collection("usuarios").where("clientePlataformaId", "==", tenantId()).limit(1000).get();
-    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(u => u.acessoLiberado === true && !["INATIVO","BLOQUEADO","SUSPENSO"].includes(text(u.status).toUpperCase()));
+    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(u => u.authUid && u.acessoLiberado === true && !["INATIVO","BLOQUEADO","SUSPENSO"].includes(text(u.status).toUpperCase()));
   }
 
   function accountPayload(input = {}) {

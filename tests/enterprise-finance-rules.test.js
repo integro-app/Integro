@@ -11,9 +11,9 @@ let env;
 
 const profiles = {
   master: { uid: "cfe_master", tenant: "tenant_a", role: "master_local" },
-  finance: { uid: "cfe_finance", tenant: "tenant_a", role: "financeiro" },
+  finance: { uid: "cfe_finance", tenant: "tenant_a", role: "financeiro", permissoes: { controleFinanceiro: { ver: true } } },
   vendor: { uid: "cfe_vendor", tenant: "tenant_a", role: "vendedor" },
-  financeB: { uid: "cfe_finance_b", tenant: "tenant_b", role: "financeiro" },
+  financeB: { uid: "cfe_finance_b", tenant: "tenant_b", role: "financeiro", permissoes: { controleFinanceiro: { ver: true } } },
   viewer: { uid: "cfe_viewer", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true } } },
   editor: { uid: "cfe_editor", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true, editar: true, anexar: true } } },
   payer: { uid: "cfe_payer", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true, baixar: true, anexar: true } } },
@@ -379,4 +379,17 @@ test("M13 lembretes: configurar, retry, cancelar pendentes e preservar enviados 
   await assert.rejects(browserFinance(profiles.viewer).salvarLembretes("conta_a",[1],"",{operacaoId:"blocked"}));
   assert.equal((await getDoc(doc(db,"financeiro_contas","conta_a"))).data().saldoCentavos,500000);
   assert.equal((await getDoc(doc(db,"financeiro_auditoria","lembretes_conta_a_lembretes-a"))).data().acao,"CONFIGURAR_LEMBRETES");
+});
+
+test("atribuição não libera leitura; Master Local pode conceder e revogar permissão personalizada",async()=>{
+  const master=ctx(profiles.master).firestore(),vendor=ctx(profiles.vendor).firestore(),userRef=doc(master,"usuarios",profiles.vendor.uid);
+  await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),"financeiro_contas","conta_a"),{responsavelAuthUid:profiles.vendor.uid}));
+  await assertFails(getDoc(doc(vendor,"financeiro_contas","conta_a")));
+  await assertFails(updateDoc(doc(vendor,"usuarios",profiles.vendor.uid),{usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}}));
+  await assertSucceeds(updateDoc(userRef,{usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}}));
+  await assertSucceeds(getDoc(doc(vendor,"financeiro_contas","conta_a")));
+  await assertFails(getDoc(doc(vendor,"financeiro_contas","conta_b")));
+  await assertSucceeds(updateDoc(userRef,{permissoesUsuario:{controleFinanceiro:{ver:false,editar:true}}}));
+  await assertFails(getDoc(doc(vendor,"financeiro_contas","conta_a")));
+  await assertSucceeds(getDoc(doc(master,"financeiro_contas","conta_a")));
 });

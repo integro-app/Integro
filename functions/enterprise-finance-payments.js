@@ -10,13 +10,15 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
   function erro(codigo, mensagem) { throw new functions.https.HttpsError(codigo, mensagem); }
   function idSeguro(valor) { return texto(valor).replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 500); }
   function perfil(usuario = {}) { return status(usuario.tipoUsuario || usuario.tipo || usuario.role || usuario.perfil || usuario.cargoChave || usuario.cargo); }
-  function mapasPermissao(usuario = {}) { return [usuario.permissoes, usuario.permissoesUsuario, usuario.permissoesCargo].filter(Boolean); }
+  function mapasPermissao(usuario = {}) { return [usuario.usarPermissoesPersonalizadas===true ? usuario.permissoesUsuario : usuario.permissoes].filter(Boolean); }
+  function podeVerFinanceiro(usuario={}) { return perfil(usuario)==="MASTER_LOCAL" || mapasPermissao(usuario).some(map=>map.controleFinanceiro?.ver===true); }
   function permissaoGlobalPagamento(usuario = {}) {
     const role = perfil(usuario);
     if (["MASTER_LOCAL", "GERENTE", "FINANCEIRO", "SUPERVISOR_FINANCEIRO"].includes(role)) return true;
     return mapasPermissao(usuario).some(map => map?.controleFinanceiro?.pagar === true || map?.controleFinanceiro?.baixar === true || map?.controleFinanceiro?.editar === true);
   }
   function podePagarConta(usuario, uid, conta) {
+    if (!podeVerFinanceiro(usuario)) return false;
     if (permissaoGlobalPagamento(usuario)) return true;
     return [conta.criadoPorAuthUid, conta.responsavelAuthUid, conta.atribuidoAuthUid].map(texto).includes(uid);
   }
@@ -47,8 +49,8 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
 
   function podeAprovarFinanceiro(usuario = {}) {
     const role = perfil(usuario);
-    return ["MASTER_LOCAL", "GERENTE", "SUPERVISOR_FINANCEIRO"].includes(role) || usuario.responsavelFinanceiro === true ||
-      mapasPermissao(usuario).some(map => map?.controleFinanceiro?.aprovar === true);
+    return podeVerFinanceiro(usuario) && (["MASTER_LOCAL", "GERENTE", "SUPERVISOR_FINANCEIRO"].includes(role) || usuario.responsavelFinanceiro === true ||
+      mapasPermissao(usuario).some(map=>map.controleFinanceiro?.aprovar===true));
   }
 
   async function configuracaoFinanceira(tenantId) {

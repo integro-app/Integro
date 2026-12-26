@@ -113,9 +113,9 @@
       return ["financeiro.ver", "caixas.ver", "relatorios.ver", "logs.ver"].some(chave => pode(usuario, chave));
     }
     if (item.id === "financeiro" || item.id === "relatorios") {
-      if (["master_local", "financeiro"].includes(perfilAtual)) return true;
+      if (perfilAtual === "master_local") return true;
       const permission = permissoesControleFinanceiro(usuario);
-      return permission.ver === true || pode(usuario, "controleFinanceiro.ver");
+      return (usuario?.usarPermissoesPersonalizadas===true?usuario.permissoesUsuario:usuario?.permissoes)?.controleFinanceiro?.ver === true;
     }
     if (perfilAtual === "master_local") return true;
     const lista = item.permissoes || [item.permissao];

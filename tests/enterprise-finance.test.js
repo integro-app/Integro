@@ -198,8 +198,8 @@ test("interface declara explicitamente que caixas operacionais não entram no co
   assert.match(ui, /independente dos caixas, vendas|não inclui movimentações de caixas|Independente dos caixas operacionais/i);
 });
 
-test("perfil financeiro ativa controle empresarial automaticamente sem sobrescrever master local", () => {
-  assert.match(ui, /profile\(\)!=="financeiro"/);
+test("perfil financeiro exige permissão explícita sem sobrescrever master local", () => {
+  assert.match(ui, /canView=p==="master_local"\|\|perms.ver===true/);
   assert.match(ui, /function openEnterprise/);
   assert.match(ui, /isOperationalMode/);
   assert.doesNotMatch(ui, /profile\(\)==="master_local".*setTimeout\(.*load/s);

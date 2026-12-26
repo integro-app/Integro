@@ -261,3 +261,15 @@ test("limpeza agendada da gaveta anterior não apaga o convite recém-aberto",()
   callbacks.shift()();
   assert.equal(drawer.innerHTML,"");
 });
+
+test("configurações de usuário exibem e persistem permissão exclusiva do Controle Financeiro",async()=>{
+  let html="",write,checked=true;
+  const employee={id:"uid-v",clientePlataformaId:"tenant-a",nome:"QA",usarPermissoesPersonalizadas:true};
+  const document={addEventListener(){},dispatchEvent(){},getElementById(id){return id==="upPersonalizarUsuario"?{checked:true}:null;},querySelectorAll(){return [{dataset:{upUserModule:"controleFinanceiro",upUserAction:"ver"},checked}];}};
+  const window={State:{getTenantId:()=>"tenant-a",encontrarUsuarioPorId:id=>id===employee.id?employee:null},db:{collection:()=>({doc:id=>({update:async d=>{assert.equal(id,employee.id);write=d;}})})},firebase:{firestore:{FieldValue:{serverTimestamp:()=>0}}},abrirDrawer:(title,body)=>html=body,UIHelpers:{alerta(){}},fecharDrawer(){}};
+  vm.runInNewContext(source("js/usuarios-permissoes-config.js"),{window,document,console,CustomEvent:class{}});
+  await window.IntegroUsuariosPermissoes.abrirPermissoesUsuario(employee.id);
+  assert.match(html,/data-up-user-module="controleFinanceiro" data-up-user-action="ver"/);
+  await window.IntegroUsuariosPermissoes.salvarPermissoesUsuario(employee.id);assert.equal(write.permissoesUsuario.controleFinanceiro.ver,true);
+  checked=false;await window.IntegroUsuariosPermissoes.salvarPermissoesUsuario(employee.id);assert.equal(write.permissoesUsuario.controleFinanceiro.ver,false);
+});

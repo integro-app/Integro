@@ -113,12 +113,17 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db }) {
         continue;
       }
 
-      const recipients = await destinatarios(reminder, cache);
+      const recipients = await destinatarios({...reminder,responsavelAuthUid:account.responsavelAuthUid||reminder.responsavelAuthUid}, cache);
       if (!recipients.length) continue;
       const batch = db.batch();
       for (const uid of recipients) {
         const id = notificationId(reminder.id, uid);
-        batch.set(db.collection("notificacoes").doc(id), notificationPayload({ reminder, account, uid, today }), { merge: true });
+        const recipient=await db.collection("usuarios").doc(uid).get();
+        const user=recipient.exists?recipient.data():null;
+        if(!user||!ativo(user)||texto(user.clientePlataformaId)!==texto(reminder.clientePlataformaId))continue;
+        const allowed=texto(user.tipoUsuario||user.cargoChave).toLowerCase()==="master_local"||(user.usarPermissoesPersonalizadas===true?user.permissoesUsuario:user.permissoes)?.controleFinanceiro?.ver===true;
+        const payload=allowed?notificationPayload({ reminder, account, uid, today }):{clientePlataformaId:texto(reminder.clientePlataformaId),destinatarioAuthUid:uid,destinatarioId:uid,usuarioId:uid,tipo:"COMPROMISSO_LEMBRETE",titulo:"Lembrete de compromisso",mensagem:"Você tem um compromisso pendente. Consulte o responsável da empresa.",lida:false,ativo:true,criadoEm:admin.firestore.FieldValue.serverTimestamp()};
+        batch.set(db.collection("notificacoes").doc(id),payload, { merge: false });
         notificationsWritten++;
       }
       batch.set(reminderDoc.ref, {
