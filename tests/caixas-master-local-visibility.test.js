@@ -1633,3 +1633,32 @@ test("Opções de revisão escolhem caixa confirmado, nunca iniciam revisão em 
   assert.deepEqual(alterados,["b"]);
   assert.match(source,/data-cx-revisao-from-actions/);
 });
+
+test("Detalhe individual agrupa KPIs, preserva informações e filtra movimentos por tipo",()=>{
+  const vm=require("node:vm"),src=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const ui={records:'todos',recordsSearch:''};
+  const helpers=src.slice(src.indexOf("  function dataRegistroJornada("),src.indexOf("  const identities ="));
+  const ctx={global:{matchMedia:()=>({matches:false})},ui,
+    openBox:b=>b.status==="ABERTO",cash:n=>n==null?"Não registrado":"R$"+n,
+    esc:v=>String(v??""),text:v=>String(v??"").trim(),day:v=>String(v||"").slice(0,10),
+    dateBR:v=>String(v??""),dateTime:v=>String(v??"—"),boxDay:b=>b.dataOperacional,id:b=>b.id,
+    upper:v=>String(v??"").toUpperCase(),stampMillis:v=>Date.parse(v)||0,
+    estadoCaixasDoDia:boxes=>boxes[0].status,badge:estado=>"<span>"+estado+"</span>",
+    amount:(v,fields)=>v.valorCentavos??0,tipoLancamentoCaixa:v=>"Saídas",naoPagamento:v=>v.tipo==="NAO_PAGAMENTO",
+    metric:(label,value)=>"<div>"+label+"<strong>"+(value??"Não registrado")+"</strong></div>",
+    option:(x,label,selected)=>"<option value='"+x+"' "+(x===selected?"selected":"")+">"+label+"</option>"};
+  const api=vm.runInNewContext(helpers+src.slice(src.indexOf("  function summary(m,row)"),src.indexOf("  let entradaCaixas=null;"))+"\n({summary,details,normalizarBuscaDetalhe})",ctx);
+  const m={box:{id:"cx1",status:"FECHADO",revisaoAtiva:true,vendedorNome:"Vendedor Teste",dataOperacional:"2026-12-25"},current:37200,initial:50000,wallet:242800,walletInitial:247000,received:4200,loans:130000,expected:4500,progress:90,visited:9,clients:10,paid:9,unpaid:1,semBaixaGerencial:0,newSales:80000,renewedSales:50000,income:0,expenses:0,withdrawals:0,collected:0,adjustments:0,salesCount:2,calculated:37200,sales:[{id:"v1",clienteNome:"Cliente A",valorCentavos:80000,criadoEm:"2026-12-25T10:00:00"}],payments:[{id:"p1",clienteNome:"Cliente B",valorCentavos:4200,criadoEm:"2026-12-25T12:00:00"}],moves:[{id:"r1",tipo:"RECOLHIMENTO",valorCentavos:1000}],visits:[{id:"np",tipo:"NAO_PAGAMENTO",clienteNome:"Cliente C"}]};
+  const html=api.summary(m,{nome:"Equipe Teste"});
+  assert.equal((html.match(/class="cx-individual-kpi is-/g)||[]).length,4);
+  for(const label of ["Caixa final","Carteira final","Recolhido","Vendas","Composição do caixa","Carteira e desempenho","Identificação e auditoria"])assert.ok(html.includes(label),label);
+  assert.match(html,/R\$37200/);assert.match(html,/R\$242800/);assert.match(html,/REVISAO/);
+  const list=api.details(m);
+  assert.ok(list.indexOf("Cliente B")<list.lastIndexOf("Cliente A"),"mais recentes primeiro");
+  assert.match(list,/Recolhimentos do caixa/);assert.match(list,/Não pagamentos/);assert.match(list,/Caixa de 2026-12-25/);
+  assert.match(list,/data-cx-record-search/);
+  ui.records="Não pagamentos";const filtered=api.details(m);
+  assert.match(filtered,/Cliente C/);assert.doesNotMatch(filtered,/Cliente A|Cliente B/);
+  assert.equal(api.normalizarBuscaDetalhe("JOÃO"),"joao");
+  assert.match(api.summary({...m,current:null},{nome:"Equipe Teste"}),/Não registrado/);
+});
