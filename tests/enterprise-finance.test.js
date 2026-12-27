@@ -668,3 +668,26 @@ test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros sep
   const menu=fs.readFileSync(path.join(root,"js/integro-menu-categorias.js"),"utf8");
   assert.match(menu,/\['dashboard','Visão geral','dashboard',\['dashboard','contas','calendario'\]\]/);assert.match(menu,/\['relatorios','Relatórios','monitoring',\['relatorios'\]\]/);
 });
+
+test("edição de lançamento conserva o valor digitado com vírgula ou ponto decimal", async()=>{
+  const vm=require("node:vm");
+  for(const [raw,expected] of [["12.34",1234],["12,34",1234],["1.234,56",123456],["0,01",1]]){
+    const nodes=new Map(),patches=[],notices=[];
+    const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+    const context=vm.createContext({
+      document:{getElementById:node,querySelector:()=>({value:"PAGAR"}),querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},
+      CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"},
+      IntegroModuloUtils:{closeDrawer(){},notify:(m,t)=>notices.push([m,t])},
+      IntegroV27FinanceWorkflows:{solicitarAlteracao:async(id,patch)=>{patches.push({id,patch});return{aprovado:true};}}
+    });
+    context.window=context;vm.runInContext(service,context);
+    context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,listarContas:async()=>[{id:"qa",clientePlataformaId:"tenant",responsavelAuthUid:"u",valorCentavos:100, saldoCentavos:100,vencimento:"2026-12-27"}],listarCategorias:async()=>[{id:"cat",nome:"Categoria QA"}]},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarCategorias"].includes(k)?async()=>[]:o[k]});
+    vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
+    assert.equal(await app.load(),true);
+    for(const [id,value] of Object.entries({cfeFormDescricao:"Conta QA",cfeFormValor:raw,cfeFormVencimento:"2026-12-27",cfeFormCategoria:"cat"}))node(id).value=value;
+    await app.saveAccount("qa");
+    assert.equal(patches.length,1,JSON.stringify(notices));
+    assert.equal(patches[0].patch.valorCentavos,expected,raw);
+    assert.equal("valor" in patches[0].patch,false);
+  }
+});

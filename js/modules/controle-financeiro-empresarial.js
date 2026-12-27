@@ -334,7 +334,8 @@
       if(!context)throw new Error("Sessão financeira não identificada.");
       if(!data.categoriaId)throw new Error("Categoria é obrigatória.");
       const raw=String(data.valor||"").trim(),amount=Number(raw.includes(",")?raw.replace(/\./g,"").replace(",","."):raw);
-      if(!data.descricao?.trim()||!Number.isFinite(amount)||amount<=0||!data.vencimento)
+      const amountCents=Math.round(amount*100);
+      if(!data.descricao?.trim()||!Number.isSafeInteger(amountCents)||amountCents<=0||!data.vencimento)
         throw new Error("Descrição, valor e vencimento são obrigatórios.");
       const mode=document.getElementById("cfeFormModo")?.value||"UNICA";
       const recurrence=mode==="RECORRENTE"?{
@@ -346,7 +347,7 @@
         dataFim:document.getElementById("cfeRecFim")?.value,
         limiteOcorrencias:Number(document.getElementById("cfeRecLimite")?.value||0)}:null;
       const parcelas=Number(document.getElementById("cfeFormParcelas")?.value||2);
-      if(mode==="PARCELADA"&&(!Number.isInteger(parcelas)||parcelas<2||parcelas>120||Math.round(amount*100)<parcelas))
+      if(mode==="PARCELADA"&&(!Number.isInteger(parcelas)||parcelas<2||parcelas>120||amountCents<parcelas))
         throw new Error("Informe de 2 a 120 parcelas, com ao menos R$ 0,01 em cada.");
       const signature=JSON.stringify([id,context,mode,data,parcelas,recurrence]);
       if(draft&&draft.signature!==signature)
@@ -355,7 +356,7 @@
       draft.busy=true;if(button)button.disabled=true;
       const stillCurrent=()=>loadContext()===context&&access().canEdit;
       if(id){
-        const patch={...data,valorCentavos:Math.round(Number(String(data.valor).replace(/\./g,"").replace(",","."))*100)};
+        const patch={...data,valorCentavos:amountCents};
         delete patch.valor;
         const result=draft.edited||await W().solicitarAlteracao(id,patch,"EDICAO");draft.edited=result;
         const previous=state.accounts.find(a=>a.id===id);

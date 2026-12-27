@@ -1433,3 +1433,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Cadastros exibe fornecedores, categorias, centros, empresas, bancos, recorrências e orçamento; abertura direta preserva a aba selecionada mesmo no primeiro carregamento. Sem alterações financeiras ou de permissões.
 - Regressão direcionada: 97 testes passaram, incluindo abertura inicial retardada, navegação e visibilidade do botão. Publicação aguarda autorização.
 - Chromium com CSS real do Master Local em 320/390/412/1440 reproduziu que o estilo global mantinha Novo lançamento visível apesar de hidden. Correção localizada preserva hidden em botão e abas. Cadastros, fornecedores, resumo, lista, calendário e relatórios passaram nas quatro larguras.
+
+### 27/12/2026 — M13: homologação da edição de lançamento (em homologação)
+- A edição convertia o ponto decimal como separador de milhares mesmo quando a criação aceitava ponto decimal: R$ 12.34 era enviado como 123400 centavos. Reprodução no controlador real com chamada de edição capturada; falha confirmada antes do ajuste.
+- A edição reutiliza a conversão validada do formulário em centavos inteiros positivos e seguros; parcelamento usa a mesma validação. Sem alterações em backend, regras ou dados reais. Regressão com 12.34, 12,34, 1.234,56 e 0,01; 41/41 testes empresariais/premium passaram.
+- A suíte legada da ponte empresarial (fora do fluxo oficial) ainda espera sua reativação, incompatível com a separação V27 aprovada; 8 falhas dessa suíte não serão corrigidas reativando a ponte. Homologação física e publicação da correção pendentes.
