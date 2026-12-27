@@ -178,7 +178,7 @@ test("interface entrega visão geral lançamentos calendário fornecedores cadas
 });
 
 test("filtros empresariais cobrem empresa fornecedor categoria centro de custo periodo e busca", () => {
-  for (const token of ["cfeEmpresaFiltro", "cfeFornecedorFiltro", "cfeCategoriaFiltro", "cfeCentroFiltro", "cfeInicio", "cfeFim", "cfeBusca"])
+  for (const token of ["Company", "Supplier", "Category", "CostCenter", "Responsible", "cfeOverviewStart", "cfeOverviewEnd", "cfeOverviewSearch"])
     assert.match(ui, new RegExp(token));
 });
 
@@ -194,7 +194,7 @@ test("relatorios agregam valores sem consultar ledger operacional", () => {
 });
 
 test("interface declara explicitamente que caixas operacionais não entram no controle empresarial", () => {
-  assert.match(ui, /Independente dos caixas operacionais/);
+  assert.match(ui, /independente dos caixas, vendas e movimentações operacionais/i);
   assert.match(ui, /independente dos caixas, vendas|não inclui movimentações de caixas|Independente dos caixas operacionais/i);
 });
 
@@ -258,8 +258,9 @@ test("indices compostos cobrem as consultas reais da abertura do controle empres
 
 
 test("relatorios usam os campos de periodo da aba ativa e pagamentos do conjunto filtrado", () => {
-  assert.match(ui, /state\.tab==="relatorios"\?document\.getElementById\("cfeReportInicio"\)/);
-  assert.match(ui, /state\.tab==="relatorios"\?document\.getElementById\("cfeReportFim"\)/);
+  assert.match(ui, /if\(state\.tab!=="relatorios"\)return/);
+  assert.match(ui, /document\.getElementById\("cfeReportInicio"\)/);
+  assert.match(ui, /document\.getElementById\("cfeReportFim"\)/);
   assert.match(ui, /const ids = new Set\(rows\.map\(account => account\.id\)\)/);
   assert.match(ui, /!ids\.has\(payment\.contaId\)/);
   assert.match(ui, /\(start \|\| end\) && !day/);
@@ -624,10 +625,12 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   const context=vm.createContext({Date:fakeDate,document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){},createElement:()=>({})},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u-a",clientePlataformaId:"tenant-a"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(title,subtitle,html)=>drawers.push({title,subtitle,html})}});
   context.window=context;vm.runInContext(service,context);
   const original=context.IntegroControleFinanceiro;
-  context.IntegroControleFinanceiro=new Proxy({...original,listarContas:async()=>{if(fail)throw Error("rede");return rows;}},{get:(target,key)=>String(key).startsWith("listar")&&key!=="listarContas"?async()=>[]:target[key]});
+  context.IntegroControleFinanceiro=new Proxy({...original,listarContas:async()=>{if(fail)throw Error("rede");return rows;},listarPagamentos:async()=>[{contaId:"paid",dataPagamento:"2026-12-27",valorEfetivoCentavos:10000}]},{get:(target,key)=>String(key).startsWith("listar")&&!["listarContas","listarPagamentos"].includes(key)?async()=>[]:target[key]});
   vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
   assert.equal(await app.load(),true);
-  app.openTab("calendario");const cal=node("cfeCalendario");
+  app.openTab("calendario");const cal=node("cfeDashboard");
+  assert.equal(app.state.tab,"dashboard");assert.match(cal.innerHTML,/cfe-overview-kpis/);assert.match(cal.innerHTML,/id="cfeCalendario"/);assert.doesNotMatch(cal.innerHTML,/id="cfeContas"/);
+  assert.doesNotMatch(cal.innerHTML,/title="Receita"/);app.setOverviewPeriod("MES");
   assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,31);
   assert.match(cal.innerHTML,/data-cfe-day="2026-12-01"/);assert.match(cal.innerHTML,/data-cfe-day="2026-12-31"/);
   assert.doesNotMatch(cal.innerHTML,/data-cfe-day="2027-01/);
@@ -639,8 +642,8 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   app.toggleCalendarZoom();assert.match(cal.innerHTML,/cfe-calendar-grid is-zoomed/);assert.match(cal.innerHTML,/>\+2</);
   app.moveCalendar(1);assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,31);assert.match(cal.innerHTML,/data-cfe-day="2027-01-01"/);assert.doesNotMatch(cal.innerHTML,/Compromisso 0/);
   app.moveCalendar(1);assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,28);
-  app.moveCalendar(0,true);app.selectFinanceView("contas");assert.equal(app.state.filters.start,"2026-12-01");assert.equal(app.state.filters.end,"2026-12-31");
-  assert.equal((node("cfeContas").innerHTML.match(/data-cfe-detail=/g)||[]).length,9);
+  app.moveCalendar(0,true);assert.equal(app.state.overview.period,"HOJE");app.setOverviewPeriod("MES");app.selectFinanceView("contas");assert.equal(app.state.tab,"dashboard");assert.equal(app.state.overview.period,"MES");
+  assert.equal((cal.innerHTML.match(/data-cfe-detail=/g)||[]).length,9);assert.doesNotMatch(cal.innerHTML,/id="cfeCalendario"/);
   app.selectFinanceView("relatorios");assert.match(node("cfeRelatorios").innerHTML,/Contas a pagar × a receber/);
   assert.match(node("cfeRelatorios").innerHTML,/R\$\s*630,00/);assert.match(node("cfeRelatorios").innerHTML,/R\$\s*80,00/);
   context.usuarioLogado.clientePlataformaId="tenant-b";app.openTab("calendario");
@@ -662,11 +665,11 @@ test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros sep
   assert.equal(app.state.tab,"cadastros");assert.match(node("cfeCadastros").innerHTML,/Gerenciar fornecedores/);assert.match(node("cfeCadastros").innerHTML,/Novo fornecedor/);assert.match(node("cfeCadastros").innerHTML,/Categorias/);assert.match(node("cfeCadastros").innerHTML,/Centros de custo/);
   assert.equal(node("cfeNovaConta").hidden,true);
   app.openTab("dashboard");assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('contas'\)/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('calendario'\)/);assert.equal(node("cfeNovaConta").hidden,false);
-  app.selectFinanceView("contas");assert.equal(node("cfeNovaConta").hidden,false);app.selectFinanceView("calendario");assert.equal(node("cfeNovaConta").hidden,false);
+  app.selectFinanceView("contas");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,false);app.selectFinanceView("calendario");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,false);assert.match(node("cfeDashboard").innerHTML,/id="cfeCalendario"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeContas"/);assert.doesNotMatch(node("controleFinanceiroEmpresarialRoot").innerHTML,/data-cfe-view="(contas|calendario)"/);
   app.openTab("relatorios");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeRelatorios").innerHTML,/Pagamentos realizados/);assert.match(node("cfeRelatorios").innerHTML,/Recebimentos realizados/);
   app.openTab("fornecedores");assert.match(node("cfeFornecedores").innerHTML,/Fornecedor QA/);
   const menu=fs.readFileSync(path.join(root,"js/integro-menu-categorias.js"),"utf8");
-  assert.match(menu,/\['dashboard','Visão geral','dashboard',\['dashboard','contas','calendario'\]\]/);assert.match(menu,/\['relatorios','Relatórios','monitoring',\['relatorios'\]\]/);
+  assert.match(menu,/\['dashboard','Visão geral','dashboard',\['dashboard'\]\]/);assert.match(menu,/\['relatorios','Relatórios','monitoring',\['relatorios'\]\]/);
 });
 
 test("edição de lançamento conserva o valor digitado com vírgula ou ponto decimal", async()=>{
@@ -724,7 +727,8 @@ test("resumo parte da data real, separa vencidas e pagas e combina período, tip
   app.setOverviewPeriod("CUSTOM");
   for(const [id,value] of Object.entries({Start:"2026-12-26",End:"2026-12-27",Type:"PAGAR",Category:"cat-a",Responsible:"u"}))node("cfeOverview"+id).value=value;
   app.applyOverviewFilters();assert.match(dashboard(),/Hoje pagar/);assert.match(dashboard(),/Amanhã pagar/);assert.doesNotMatch(dashboard(),/Hoje receber|Vencida novembro|Parcial atrasada|Sétimo dia/);
-  app.selectFinanceView("contas");assert.equal(app.state.filters.responsible,"u");assert.equal(app.state.filters.start,"2026-12-26");assert.match(node("cfeContas").innerHTML,/Hoje pagar/);assert.doesNotMatch(node("cfeContas").innerHTML,/Hoje receber/);
+  app.selectFinanceView("calendario");assert.equal(app.state.tab,"dashboard");assert.equal(app.state.overview.responsible,"u");assert.equal(app.state.overview.start,"2026-12-26");assert.match(dashboard(),/title="Hoje pagar"/);assert.doesNotMatch(dashboard(),/title="Hoje receber"/);assert.match(dashboard(),/id="cfeCalendario"/);assert.doesNotMatch(dashboard(),/id="cfeContas"/);
+  app.selectFinanceView("contas");assert.equal(app.state.overview.responsible,"u");assert.equal(app.state.overview.start,"2026-12-26");assert.match(dashboard(),/Hoje pagar/);assert.doesNotMatch(dashboard(),/Hoje receber/);assert.doesNotMatch(dashboard(),/id="cfeCalendario"/);
   app.openTab("dashboard");node("cfeOverviewStart").value="2026-12-28";app.applyOverviewFilters();assert.match(notices.at(-1)[0],/data inicial/);
   app.clearOverviewFilters();assert.equal(app.state.overview.period,"HOJE");assert.doesNotMatch(dashboard(),/Amanhã pagar/);
   context.usuarioLogado.clientePlataformaId="outro";app.openTab("dashboard");assert.match(dashboard(),/Aguardando dados financeiros/);assert.doesNotMatch(dashboard(),/Hoje pagar/);
