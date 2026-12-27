@@ -691,3 +691,41 @@ test("edição de lançamento conserva o valor digitado com vírgula ou ponto de
     assert.equal("valor" in patches[0].patch,false);
   }
 });
+
+test("resumo parte da data real, separa vencidas e pagas e combina período, tipo, categoria e responsável",async()=>{
+  const vm=require("node:vm"),nodes=new Map(),notices=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  const fakeDate=class extends Date{constructor(...args){super(...(args.length?args:["2026-12-27T02:59:00Z"]));}};
+  const base={clientePlataformaId:"t",saldoCentavos:10000,valorCentavos:10000,tipoMovimento:"PAGAR",categoriaId:"cat-a",responsavelAuthUid:"u",responsavelNome:"Responsável QA"};
+  const rows=[
+    {...base,id:"late",descricao:"Vencida novembro",vencimento:"2026-11-20"},
+    {...base,id:"partial",descricao:"Parcial atrasada",vencimento:"2026-12-24",saldoCentavos:3000,statusV27:"PAGAMENTO_PARCIAL"},
+    {...base,id:"today",descricao:"Hoje pagar",vencimento:"2026-12-26"},
+    {...base,id:"receive",descricao:"Hoje receber",vencimento:"2026-12-26",tipoMovimento:"RECEBER",responsavelAuthUid:"outro",responsavelNome:"Outro"},
+    {...base,id:"tomorrow",descricao:"Amanhã pagar",vencimento:"2026-12-27"},
+    {...base,id:"day7",descricao:"Sétimo dia",vencimento:"2027-01-01"},
+    {...base,id:"day8",descricao:"Oitavo dia",vencimento:"2027-01-02"},
+    {...base,id:"future",descricao:"Futura distante",vencimento:"2027-05-01"},
+    {...base,id:"paid",descricao:"Quitada hoje de outro vencimento",vencimento:"2026-11-01",saldoCentavos:0,statusV27:"PAGO"},
+    {...base,id:"oldpaid",descricao:"Quitada ontem",vencimento:"2026-12-26",saldoCentavos:0,statusV27:"PAGO"},
+    {...base,id:"cancel",descricao:"Cancelada",vencimento:"2026-12-26",statusV27:"CANCELADA"}
+  ];
+  const paid=[{contaId:"paid",dataPagamento:"2026-12-26",valorEfetivoCentavos:9000},{contaId:"paid",dataPagamento:"2026-12-26",valorEfetivoCentavos:1000,estornado:true},{contaId:"oldpaid",dataPagamento:"2026-12-25",valorEfetivoCentavos:10000}];
+  const context=vm.createContext({Date:fakeDate,document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"t"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{notify:(...x)=>notices.push(x)}});
+  context.window=context;vm.runInContext(service,context);
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,listarContas:async()=>rows,listarPagamentos:async()=>paid,listarCategorias:async()=>[{id:"cat-a",nome:"Categoria QA"}]},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarPagamentos","listarCategorias"].includes(k)?async()=>[]:o[k]});
+  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
+  assert.equal(await app.load(),true);const dashboard=()=>node("cfeDashboard").innerHTML;
+  assert.match(dashboard(),/26\/12\/2026/);assert.match(dashboard(),/Hoje pagar/);assert.match(dashboard(),/Hoje receber/);assert.match(dashboard(),/Vencida novembro/);assert.match(dashboard(),/Parcial atrasada/);assert.match(dashboard(),/Quitada hoje de outro vencimento/);
+  assert.match(dashboard(),/R\$\s*130,00/);assert.match(dashboard(),/R\$\s*90,00/);assert.doesNotMatch(dashboard(),/Amanhã pagar|Futura distante|Quitada ontem|data-cfe-detail="cancel"/);
+  app.setOverviewPeriod("7DIAS");assert.match(dashboard(),/01\/01\/2027/);assert.match(dashboard(),/Amanhã pagar|Sétimo dia/);assert.match(dashboard(),/Sétimo dia/);assert.doesNotMatch(dashboard(),/Oitavo dia|Futura distante/);
+  app.setOverviewPeriod("MES");assert.match(dashboard(),/01\/12\/2026 a 31\/12\/2026/);assert.match(dashboard(),/Amanhã pagar/);assert.doesNotMatch(dashboard(),/Sétimo dia/);
+  app.selectOverviewCard("PAGO");assert.match(dashboard(),/Quitada hoje/);assert.match(dashboard(),/Quitada ontem/);assert.doesNotMatch(dashboard(),/Hoje pagar/);
+  app.setOverviewPeriod("CUSTOM");
+  for(const [id,value] of Object.entries({Start:"2026-12-26",End:"2026-12-27",Type:"PAGAR",Category:"cat-a",Responsible:"u"}))node("cfeOverview"+id).value=value;
+  app.applyOverviewFilters();assert.match(dashboard(),/Hoje pagar/);assert.match(dashboard(),/Amanhã pagar/);assert.doesNotMatch(dashboard(),/Hoje receber|Vencida novembro|Parcial atrasada|Sétimo dia/);
+  app.selectFinanceView("contas");assert.equal(app.state.filters.responsible,"u");assert.equal(app.state.filters.start,"2026-12-26");assert.match(node("cfeContas").innerHTML,/Hoje pagar/);assert.doesNotMatch(node("cfeContas").innerHTML,/Hoje receber/);
+  app.openTab("dashboard");node("cfeOverviewStart").value="2026-12-28";app.applyOverviewFilters();assert.match(notices.at(-1)[0],/data inicial/);
+  app.clearOverviewFilters();assert.equal(app.state.overview.period,"HOJE");assert.doesNotMatch(dashboard(),/Amanhã pagar/);
+  context.usuarioLogado.clientePlataformaId="outro";app.openTab("dashboard");assert.match(dashboard(),/Aguardando dados financeiros/);assert.doesNotMatch(dashboard(),/Hoje pagar/);
+});

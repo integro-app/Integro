@@ -169,3 +169,39 @@ button.cfe-account-card {width:100%;box-sizing:border-box;display:grid;grid-temp
    de lançamentos no cadastro ou conteúdo de uma aba não selecionada. */
 html body [data-controle-financeiro-empresarial] #cfeNovaConta[hidden],
 html body [data-controle-financeiro-empresarial] > section[data-cfe-view][hidden] {display:none !important;}
+
+/* Resumo de planejamento: período e critérios sempre acima dos indicadores. */
+[data-controle-financeiro-empresarial] .cfe-overview-tools {display:grid;gap:8px;margin:0 0 14px;min-width:0}
+[data-controle-financeiro-empresarial] .cfe-overview-period {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:4px;border:1px solid #dce4ee;border-radius:12px;background:#f4f6fa}
+html body [data-controle-financeiro-empresarial] .cfe-overview-period button {display:flex;align-items:center;justify-content:center;white-space:normal;min-width:0;min-height:38px;padding:6px 4px;border:1px solid transparent;border-radius:8px;background:transparent;color:#42536a;font-size:12px;line-height:1.25;font-weight:700;box-shadow:none;text-align:center}
+html body [data-controle-financeiro-empresarial] .cfe-overview-period button[aria-pressed="true"] {background:#fff3e2;color:#753e0a;border-color:#ffb764}
+[data-controle-financeiro-empresarial] .cfe-overview-range {font-size:12px;font-weight:650;color:#526075;text-align:center}
+[data-controle-financeiro-empresarial] .cfe-overview-filters {border:1px solid #dce4ee;border-radius:12px;background:#fff;padding:0 12px}
+[data-controle-financeiro-empresarial] .cfe-overview-filters summary {display:flex;align-items:center;gap:7px;cursor:pointer;padding:10px 0;min-height:40px;font-size:13px;font-weight:750;color:#18304c}
+[data-controle-financeiro-empresarial] .cfe-overview-filters summary::after {content:"⌄";margin-left:auto;font-size:18px}
+[data-controle-financeiro-empresarial] .cfe-overview-filters[open] summary::after {transform:rotate(180deg)}
+[data-controle-financeiro-empresarial] .cfe-overview-filtergrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 0 12px}
+[data-controle-financeiro-empresarial] .cfe-overview-filtergrid label {display:grid;gap:5px;min-width:0;font-size:12px;font-weight:650;color:#34445b}
+[data-controle-financeiro-empresarial] .cfe-overview-filtergrid input,[data-controle-financeiro-empresarial] .cfe-overview-filtergrid select {width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:40px;border:1px solid #dce4ee;border-radius:8px;padding:7px;background:#fff;color:#142b46;font-size:14px}
+[data-controle-financeiro-empresarial] .cfe-overview-filteractions {grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+[data-controle-financeiro-empresarial] .cfe-overview-kpis {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+html body [data-controle-financeiro-empresarial] button.cfe-overview-kpi {display:grid;grid-template-columns:36px minmax(0,1fr) 18px;align-items:center;gap:10px;width:100%;min-width:0;min-height:92px;box-sizing:border-box;padding:12px;text-align:left;border:1px solid #dce4ee;border-left:4px solid var(--cfe-kpi-accent);border-radius:12px;background:#fff;color:#162c44;box-shadow:0 2px 8px #1027470b}
+[data-controle-financeiro-empresarial] .cfe-overview-pay {--cfe-kpi-accent:#a95568;--cfe-kpi-soft:#fbecef}
+[data-controle-financeiro-empresarial] .cfe-overview-receive {--cfe-kpi-accent:#397a71;--cfe-kpi-soft:#e7f4ef}
+[data-controle-financeiro-empresarial] .cfe-overview-late {--cfe-kpi-accent:#b46a26;--cfe-kpi-soft:#fff1e0}
+[data-controle-financeiro-empresarial] .cfe-overview-paid {--cfe-kpi-accent:#367956;--cfe-kpi-soft:#e7f4eb}
+html body [data-controle-financeiro-empresarial] button.cfe-overview-kpi[aria-pressed="true"] {background:var(--cfe-kpi-soft);border-color:var(--cfe-kpi-accent)}
+[data-controle-financeiro-empresarial] .cfe-overview-icon {display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--cfe-kpi-soft);color:var(--cfe-kpi-accent);font-size:23px}
+[data-controle-financeiro-empresarial] .cfe-overview-kpi-text {display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+[data-controle-financeiro-empresarial] .cfe-overview-kpi-text small {font-size:12px;font-weight:750;color:#415370}
+[data-controle-financeiro-empresarial] .cfe-overview-kpi-text strong {font-size:clamp(18px,2.3vw,26px);line-height:1.2;font-weight:800;color:#132a46}
+[data-controle-financeiro-empresarial] .cfe-overview-kpi-text>span {font-size:11px;font-weight:600;color:#526075}
+[data-controle-financeiro-empresarial] .cfe-overview-chevron {font-size:18px;color:#526075}
+[data-controle-financeiro-empresarial] .cfe-overview-more {margin-top:10px;width:100%}
+@media(max-width:620px){
+  [data-controle-financeiro-empresarial] .cfe-overview-period {grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-controle-financeiro-empresarial] .cfe-overview-filtergrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-controle-financeiro-empresarial] .cfe-overview-filteractions>* {flex:1;min-width:0}
+  [data-controle-financeiro-empresarial] .cfe-overview-kpis {grid-template-columns:minmax(0,1fr);gap:8px}
+  html body [data-controle-financeiro-empresarial] button.cfe-overview-kpi {min-height:76px;padding:10px}
+}
