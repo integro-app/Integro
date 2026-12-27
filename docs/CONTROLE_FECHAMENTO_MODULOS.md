@@ -1459,3 +1459,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Visão geral exclusivamente consultiva: indicadores, filtros compartilhados, Lista/Calendário/Gráficos e acesso aos relatórios. Detalhes e pagamentos somente leitura; sem criação/baixa/edição/estorno a partir da consulta. Lançamentos é a área de trabalho separada, com busca, situação, tipo, vencimentos e paginação, exibida somente a quem possui permissão operacional do financeiro.
 - Categoria continua obrigatória. Novo cadastro de categoria dentro do formulário só para quem pode editar e configurar; reutiliza serviço auditado com chave estável de confirmação, seleciona categoria confirmada e preserva descrição, valores, responsável e recorrência digitados. Sem alteração de regras, permissões, contas existentes ou caixa operacional.
 - 70/70 testes focados e 1.273/1.273 gerais; publicação e homologação física pendentes.
+
+### 27/12/2026 — M13: Visão geral por prioridade (em homologação)
+- Quatro indicadores únicos: Pago hoje (baixas efetivas não estornadas, inclusive parciais), Vence hoje, Próximos 7 dias (amanhã até D+7) e Vencido (saldo em aberto anterior a hoje). Sem duplicação premium. Critérios de conta filtram todos; datas alteram a exibição, preservando a referência diária dos indicadores.
+- Toque em indicador abre gaveta no mobile e exibe resultados abaixo no desktop. Filtros completos em gaveta, Cards/Lista/Calendário no mesmo espaço, Relatórios separados, Novo lançamento abre o formulário na área de lançamentos. Sem mudanças em regras, dados reais ou saldos.
+- Testes 70/70 focados e 1.273/1.273 gerais; Chromium 320/390/412/1440 com estilos do Master Local, conta fictícia R$25.200,00 sem corte e camada premium ativa. Publicação e homologação física pendentes.
+- Segurança reforçada para edição/cancelamento e edição em massa futura constitui etapa distinta, sem implantação nesta revisão.
