@@ -436,7 +436,7 @@ test("comprovante pré-baixa é de operação única, restrita a quem pode baixa
   await assertFails(uploadBytes(ref(ctx(profiles.viewer).storage(),path),bytes,params));
   await assertFails(uploadBytes(ref(ctx(profiles.financeB).storage(),path),bytes,params));
   await assertSucceeds(uploadBytes(ref(ctx(profiles.payer).storage(),path),bytes,params));
-  await assertFails(uploadBytes(ref(ctx(profiles.payer).storage(),path),bytes,params));
+  await assertFails(uploadBytes(ref(ctx(profiles.payer).storage(),path),new Uint8Array([37,80,68,71]),params));
   await assertFails(require("firebase/storage").deleteObject(ref(ctx(profiles.payer).storage(),path)));
   await env.withSecurityRulesDisabled(async context=>setDoc(doc(context.firestore(),"financeiro_pagamentos","protegido"),{...paymentData(),comprovanteProtegidoNaBaixa:true,comprovantes:[{path,comprovanteValidado:true}]}));
   await assertFails(updateDoc(doc(ctx(profiles.finance).firestore(),"financeiro_pagamentos","protegido"),{comprovantes:[]}));
@@ -451,5 +451,5 @@ test("novo lançamento salva lembrete junto, privado à empresa e com horário e
   assert.equal(reminder.data().dataLembrete,"2027-01-18");
   assert.equal(reminder.data().responsavelAuthUid,profiles.payer.uid);
   await assert.rejects(svc.criarConta({...input,lembreteDestinatarioAuthUid:profiles.financeB.uid},{id:"conta_lembrete_externo"}));
-  assert.equal((await getDoc(doc(db,"financeiro_contas","conta_lembrete_externo"))).exists(),false);
+  await env.withSecurityRulesDisabled(async admin=>assert.equal((await getDoc(doc(admin.firestore(),"financeiro_contas","conta_lembrete_externo"))).exists(),false));
 });

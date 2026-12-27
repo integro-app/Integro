@@ -151,7 +151,7 @@ service firebase.storage {
     }
     match /tenants/{tenantId}/financeiro-comprovantes/{contaId}/{operacaoId}/arquivo {
       allow get: if canReadEnterpriseFinance(tenantId);
-      allow create: if revisaoPermiteEscrita() && canUploadPaymentReceipt(tenantId, contaId) && allowedUpload() &&
+      allow create: if resource == null && revisaoPermiteEscrita() && canUploadPaymentReceipt(tenantId, contaId) && allowedUpload() &&
         request.resource.metadata.tenantId == tenantId &&
         request.resource.metadata.contaId == contaId &&
         request.resource.metadata.operacaoId == operacaoId &&
