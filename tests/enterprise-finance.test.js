@@ -637,8 +637,10 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   assert.match(cal.innerHTML,/cfe-tone-late/);assert.match(cal.innerHTML,/cfe-tone-today/);assert.match(cal.innerHTML,/cfe-tone-paid/);assert.match(cal.innerHTML,/>\+4</);
   app.openCalendarDay("2026-12-26");
   assert.equal((drawers.at(-1).html.match(/data-cfe-detail=/g)||[]).length,6);
-  assert.match(drawers.at(-1).html,/openAccount\('','2026-12-26'\)/);
-  app.openAccount("","2026-12-26");assert.match(drawers.at(-1).html,/id="cfeFormVencimento" type="date" value="2026-12-26"/);
+  assert.doesNotMatch(drawers.at(-1).html,/openAccount|Novo lançamento/);
+  app.openDetail("dia-0");assert.doesNotMatch(drawers.at(-1).html,/openPayment|openAccount|askCancel|openAttachment/);
+  app.openTab("lancamentos");app.openDetail("dia-0");assert.match(drawers.at(-1).html,/openPayment/);assert.match(drawers.at(-1).html,/openAccount/);
+  app.openAccount("","2026-12-26");assert.match(drawers.at(-1).html,/id="cfeFormVencimento" type="date" value="2026-12-26"/);app.openTab("calendario");
   app.toggleCalendarZoom();assert.match(cal.innerHTML,/cfe-calendar-grid is-zoomed/);assert.match(cal.innerHTML,/>\+2</);
   app.moveCalendar(1);assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,31);assert.match(cal.innerHTML,/data-cfe-day="2027-01-01"/);assert.doesNotMatch(cal.innerHTML,/Compromisso 0/);
   app.moveCalendar(1);assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,28);
@@ -664,12 +666,14 @@ test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros sep
   const pending=app.load();await Promise.resolve();await Promise.resolve();release([]);assert.equal(await pending,true);
   assert.equal(app.state.tab,"cadastros");assert.match(node("cfeCadastros").innerHTML,/Gerenciar fornecedores/);assert.match(node("cfeCadastros").innerHTML,/Novo fornecedor/);assert.match(node("cfeCadastros").innerHTML,/Categorias/);assert.match(node("cfeCadastros").innerHTML,/Centros de custo/);
   assert.equal(node("cfeNovaConta").hidden,true);
-  app.openTab("dashboard");assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('contas'\)/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('calendario'\)/);assert.equal(node("cfeNovaConta").hidden,false);
-  app.selectFinanceView("contas");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,false);app.selectFinanceView("calendario");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,false);assert.match(node("cfeDashboard").innerHTML,/id="cfeCalendario"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeContas"/);assert.doesNotMatch(node("controleFinanceiroEmpresarialRoot").innerHTML,/data-cfe-view="(contas|calendario)"/);
+  app.openTab("dashboard");assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('contas'\)/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('calendario'\)/);assert.equal(node("cfeNovaConta").hidden,true);
+  app.selectFinanceView("contas");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,true);app.selectFinanceView("calendario");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeDashboard").innerHTML,/id="cfeCalendario"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeContas"/);assert.doesNotMatch(node("controleFinanceiroEmpresarialRoot").innerHTML,/data-cfe-view="(contas|calendario)"/);
+  app.selectFinanceView("graficos");assert.equal(app.state.tab,"dashboard");assert.match(node("cfeDashboard").innerHTML,/id="cfeOverviewCharts"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/Novo lançamento|id="cfeContas"|id="cfeCalendario"/);
+  app.openTab("lancamentos");assert.equal(app.state.tab,"lancamentos");assert.match(node("cfeLancamentos").innerHTML,/Novo lançamento/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/Novo lançamento/);
   app.openTab("relatorios");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeRelatorios").innerHTML,/Pagamentos realizados/);assert.match(node("cfeRelatorios").innerHTML,/Recebimentos realizados/);
   app.openTab("fornecedores");assert.match(node("cfeFornecedores").innerHTML,/Fornecedor QA/);
   const menu=fs.readFileSync(path.join(root,"js/integro-menu-categorias.js"),"utf8");
-  assert.match(menu,/\['dashboard','Visão geral','dashboard',\['dashboard'\]\]/);assert.match(menu,/\['relatorios','Relatórios','monitoring',\['relatorios'\]\]/);
+  assert.match(menu,/\['dashboard','Visão geral','dashboard',\['dashboard'\]\]/);assert.match(menu,/\['relatorios','Relatórios','monitoring',\['relatorios'\]\]/);assert.match(menu,/\['lancamentos','Lançamentos','receipt_long',\['lancamentos'\]\]/);
 });
 
 test("edição de lançamento conserva o valor digitado com vírgula ou ponto decimal", async()=>{
@@ -776,4 +780,23 @@ test("novo lançamento envia seleção explícita de recorrência mensal ou sema
     await app.saveAccount();assert.equal(created.length,1,JSON.stringify(notices));
     assert.equal(created[0][key],chosen);assert.equal(original.recurrenceStart(created[0].dataInicio,created[0]),first);
   }
+});
+
+test("criação de categoria dentro do lançamento preserva campos, confirma ID e reutiliza chave após falha",async()=>{
+  const vm=require("node:vm"),nodes=new Map(),drawers=[],calls=[],notices=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  const user={tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"};
+  const context=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:user,IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(...args)=>drawers.push(args),notify:(...args)=>notices.push(args)}});
+  context.window=context;vm.runInContext(service,context);
+  let reject=true;
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,salvarCategoria:async(input,id,opts)=>{calls.push({input,id,opts});if(reject)throw Error("rede");return {id:opts.id,clientePlataformaId:"tenant",...input};}},{get:(o,k)=>String(k).startsWith("listar")?async()=>[]:o[k]});
+  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;assert.equal(await app.load(),true);app.openTab("lancamentos");app.openAccount();
+  assert.match(drawers.at(-1)[2],/Nova categoria/);
+  node("cfeFormDescricao").value="Internet residencial";node("cfeFormValor").value="100,00";node("cfeFormModo").value="RECORRENTE";node("cfeInlineCategoryName").value="Internet";
+  await app.saveInlineCategory();assert.equal(calls.length,1);assert.equal(node("cfeFormCategoria").value,undefined);assert.match(notices.at(-1)[0],/rede/);
+  reject=false;await app.saveInlineCategory();assert.equal(calls.length,2);assert.equal(calls[0].opts.id,calls[1].opts.id);assert.equal(node("cfeFormCategoria").value,calls[1].opts.id);assert.match(node("cfeFormCategoria").innerHTML,/Internet/);
+  assert.equal(node("cfeFormDescricao").value,"Internet residencial");assert.equal(node("cfeFormValor").value,"100,00");assert.equal(node("cfeFormModo").value,"RECORRENTE");assert.equal(drawers.length,1);
+  node("cfeInlineCategoryName").value="internet";await app.saveInlineCategory();assert.equal(calls.length,2);
+  context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:true,configurar:false}}};await app.load();app.openTab("lancamentos");app.openAccount();assert.doesNotMatch(drawers.at(-1)[2],/Nova categoria/);node("cfeInlineCategoryName").value="Outra";await app.saveInlineCategory();assert.equal(calls.length,2);
+  context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}};await app.load();assert.equal(app.canManageLaunches(),false);assert.equal(app.openTab("lancamentos"),false);assert.equal(app.state.tab,"dashboard");
 });
