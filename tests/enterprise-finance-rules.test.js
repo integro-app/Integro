@@ -409,3 +409,23 @@ test("gerente personalizado somente leitura não edita, anexa, configura ou expo
   await assertFails(setDoc(doc(db,"financeiro_auditoria","forged_audit"),{...audit,usuarioAuthUid:profiles.master.uid}));
   await assertFails(uploadBytes(ref(ctx(profile).storage(),"tenants/tenant_a/financeiro/contas/conta_a/blocked.pdf"),new Uint8Array([37,80,68,70]),{contentType:"application/pdf"}));
 });
+
+test("M13 recorrência explícita: gera e retoma mês curto sem perder dia 31, e semana no dia escolhido",async()=>{
+  const svc=browserFinance(profiles.master);
+  const base={descricao:"Recorrência ancorada QA",categoriaId:"qa-cat",categoriaNome:"Categoria QA",valorCentavos:1234,tipoMovimento:"PAGAR",intervalo:1,regraDia:"FIXO",ajusteFimSemana:"MANTER",limiteOcorrencias:4};
+  const monthly=await svc.criarRecorrencia({...base,dataInicio:"2028-02-01",unidade:"MES",diaMes:31},{id:"rec-dia31-curto"});
+  assert.equal(monthly.dataInicio,"2028-02-29");
+  const first=await svc.gerarOcorrenciasRecorrencia(monthly.id,{ate:"2028-06-30",max:2,operacaoId:"rec-dia31-1"});
+  assert.deepEqual(Array.from(first,r=>r.vencimento),["2028-02-29","2028-03-31"]);
+  const retry=await svc.gerarOcorrenciasRecorrencia(monthly.id,{ate:"2028-06-30",max:2,operacaoId:"rec-dia31-1"});
+  assert.deepEqual(Array.from(retry,r=>r.id),Array.from(first,r=>r.id));
+  const second=await svc.gerarOcorrenciasRecorrencia(monthly.id,{ate:"2028-06-30",max:2,operacaoId:"rec-dia31-2"});
+  assert.deepEqual(Array.from(second,r=>r.vencimento),["2028-04-30","2028-05-31"]);
+  const weekly=await svc.criarRecorrencia({...base,dataInicio:"2026-12-27",unidade:"SEMANA",diaSemana:1,intervalo:2,limiteOcorrencias:3},{id:"rec-segunda"});
+  assert.equal(weekly.dataInicio,"2026-12-28");
+  const weeks=await svc.gerarOcorrenciasRecorrencia(weekly.id,{ate:"2027-02-28",max:3,operacaoId:"rec-segunda-1"});
+  assert.deepEqual(Array.from(weeks,r=>r.vencimento),["2026-12-28","2027-01-11","2027-01-25"]);
+  const db=ctx(profiles.master).firestore();
+  assert.equal((await getDoc(doc(db,"financeiro_recorrencias",monthly.id))).data().diaMes,31);
+  assert.equal((await getDoc(doc(db,"financeiro_recorrencias",weekly.id))).data().diaSemana,1);
+});

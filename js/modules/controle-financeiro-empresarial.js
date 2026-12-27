@@ -420,10 +420,92 @@
   function renderAll(){renderDashboard();renderAccounts();renderCalendar();renderSuppliers();renderCatalogs();renderReminders();renderReports();renderApprovals();renderAudit();openTab(state.tab,false);}
   function openTab(tab,rerender=true){if(!access().canView)return false;state.tab=tab;const newEntry=document.getElementById("cfeNovaConta");if(newEntry)newEntry.hidden=!access().canEdit||financeGroup(tab)!=="dashboard";document.querySelectorAll("[data-cfe-view]").forEach(x=>x.hidden=x.dataset.cfeView!==tab);document.querySelectorAll("[data-cfe-tab]").forEach(x=>x.classList.toggle("active",x.dataset.cfeTab===financeGroup(tab)));if(rerender){({dashboard:renderDashboard,contas:renderAccounts,calendario:renderCalendar,fornecedores:renderSuppliers,cadastros:renderCatalogs,lembretes:renderReminders,relatorios:renderReports,aprovacoes:renderApprovals,auditoria:renderAudit}[tab]||(()=>{}))();}}
 
-  function accountForm(a={}){const centerEnabled=config().financeiro?.centroCustoAtivo===true,forms=(config().financeiro?.formasPagamento||[]).filter(x=>x.ativo!==false),currentResp=a.responsavelAuthUid||authUid();return`<div class="unified-filterbar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label style="grid-column:1/-1">Tipo<div style="display:flex;gap:8px"><label style="flex:1"><input type="radio" name="cfeTipo" value="PAGAR" ${(a.tipoMovimento||"PAGAR")!=="RECEBER"?"checked":""}> Conta a pagar</label><label style="flex:1"><input type="radio" name="cfeTipo" value="RECEBER" ${a.tipoMovimento==="RECEBER"?"checked":""}> Conta a receber</label></div></label><label style="grid-column:1/-1">Descrição *<input id="cfeFormDescricao" value="${esc(a.descricao||"")}"></label><label>Valor previsto *<input id="cfeFormValor" inputmode="decimal" value="${a.valorCentavos?String((a.valorCentavos/100).toFixed(2)).replace(".",","):""}"></label><label>Vencimento *<input id="cfeFormVencimento" type="date" value="${esc(a.vencimento||today())}"></label><label>Categoria *<select id="cfeFormCategoria"><option value="">Selecione</option>${optionList(state.categories,a.categoriaId)}</select></label>${centerEnabled?`<label>Centro de custo<select id="cfeFormCentro"><option value="">Sem centro</option>${optionList(state.costCenters,a.centroCustoId)}</select></label>`:""}<label>Responsável<select id="cfeFormResponsavel"><option value="">Criador</option>${optionList(state.responsibles,currentResp,u=>`${u.nome||u.nomeCompleto||u.email} • ${u.cargoNome||u.tipoUsuario||""}`)}</select></label><label>Fornecedor<select id="cfeFormFornecedor"><option value="">Opcional</option>${optionList(state.suppliers,a.fornecedorId)}</select></label><label>Empresa<select id="cfeFormEmpresa"><option value="">Empresa principal</option>${optionList(state.companies,a.empresaId)}</select></label><label>Competência<input id="cfeFormCompetencia" type="month" value="${esc(a.competencia||"")}"></label><label>Forma prevista<select id="cfeFormForma"><option value="">A definir</option>${forms.map(x=>`<option value="${esc(x.chave)}"${x.chave===a.formaPagamentoPrevista?" selected":""}>${esc(x.nome)}</option>`).join("")}</select></label><label>Conta/Banco<select id="cfeFormBanco"><option value="">A definir</option>${optionList(state.bankAccounts,a.bancoContaId)}</select></label><label style="grid-column:1/-1">PIX<input id="cfeFormPix" value="${esc(a.chavePix||"")}"></label><label style="grid-column:1/-1">Linha digitável<input id="cfeFormLinha" value="${esc(a.linhaDigitavel||"")}"></label><label style="grid-column:1/-1">Observação<textarea id="cfeFormObs">${esc(a.observacao||"")}</textarea></label>${a.id?"":`<label>Criação<select id="cfeFormModo" onchange="IntegroControleFinanceiroUI.toggleAccountMode()"><option value="UNICA">Única</option><option value="PARCELADA">Parcelada</option><option value="RECORRENTE">Recorrente</option></select></label><label id="cfeParcelasBox" hidden>Parcelas<input id="cfeFormParcelas" type="number" min="2" max="120" value="2"></label><div id="cfeRecBox" hidden style="grid-column:1/-1;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label>Frequência<select id="cfeRecUnidade"><option value="DIA">Diária</option><option value="SEMANA">Semanal</option><option value="QUINZENA">Quinzenal</option><option value="MES" selected>Mensal</option><option value="ANO">Anual</option></select></label><label>A cada<input id="cfeRecIntervalo" type="number" min="1" value="1"></label><label>Regra do vencimento<select id="cfeRecRegra"><option value="FIXO">Dia fixo</option><option value="NESIMO_DIA_UTIL">N-ésimo dia útil</option><option value="ULTIMO_DIA_UTIL">Último dia útil</option></select></label><label>Nº dia útil<input id="cfeRecNDia" type="number" min="1" max="23" value="1"></label><label>Fim de semana/feriado<select id="cfeRecAjuste"><option value="POSTERGAR">Próximo dia útil</option><option value="ANTECIPAR">Dia útil anterior</option><option value="MANTER">Manter data</option></select></label><label>Data final<input id="cfeRecFim" type="date"></label><label>Nº ocorrências<input id="cfeRecLimite" type="number" min="0" value="0"></label></div>`}</div>`;}
+  function accountForm(a={}){
+    const centerEnabled=config().financeiro?.centroCustoAtivo===true,forms=(config().financeiro?.formasPagamento||[]).filter(x=>x.ativo!==false),currentResp=a.responsavelAuthUid||authUid();
+    const due=a.vencimento||today(),initialMonthDay=Number(due.slice(8,10)),initialWeekDay=new Date(due+"T12:00:00Z").getUTCDay();
+    return `<div class="cfe-account-form">
+      <section class="cfe-form-section"><h3>Dados do lançamento</h3><div class="cfe-form-grid">
+        <fieldset class="cfe-form-full cfe-type-picker"><legend>Tipo de lançamento</legend>
+          <label><input type="radio" name="cfeTipo" value="PAGAR" ${(a.tipoMovimento||"PAGAR")!=="RECEBER"?"checked":""}><span>Conta a pagar</span></label>
+          <label><input type="radio" name="cfeTipo" value="RECEBER" ${a.tipoMovimento==="RECEBER"?"checked":""}><span>Conta a receber</span></label>
+        </fieldset>
+        <label class="cfe-form-full">Descrição *<input id="cfeFormDescricao" value="${esc(a.descricao||"")}" placeholder="Ex.: Aluguel"></label>
+        <label>Valor previsto *<input id="cfeFormValor" inputmode="decimal" value="${a.valorCentavos?String((a.valorCentavos/100).toFixed(2)).replace(".",","):""}" placeholder="0,00"></label>
+        <label>Vencimento / início *<input id="cfeFormVencimento" type="date" value="${esc(due)}" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()"></label>
+        <label>Categoria *<select id="cfeFormCategoria"><option value="">Selecione</option>${optionList(state.categories,a.categoriaId)}</select></label>
+        <label>Responsável<select id="cfeFormResponsavel"><option value="">Criador</option>${optionList(state.responsibles,currentResp,u=>[u.nome||u.nomeCompleto||u.email,u.cargoNome||u.tipoUsuario].filter(Boolean).join(" · "))}</select></label>
+      </div></section>
+      ${a.id?"":`<section class="cfe-form-section"><h3>Frequência e vencimento</h3><div class="cfe-form-grid">
+        <label class="cfe-form-full">Lançamento<select id="cfeFormModo" onchange="IntegroControleFinanceiroUI.toggleAccountMode()"><option value="UNICA">Único</option><option value="PARCELADA">Parcelado</option><option value="RECORRENTE">Recorrente</option></select></label>
+        <label id="cfeParcelasBox" class="cfe-form-full" hidden>Número de parcelas<input id="cfeFormParcelas" type="number" min="2" max="120" value="2"></label>
+        <div id="cfeRecBox" class="cfe-form-full cfe-form-grid" hidden>
+          <label>Frequência<select id="cfeRecUnidade" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()"><option value="DIA">Diária</option><option value="SEMANA">Semanal</option><option value="QUINZENA">A cada 15 dias</option><option value="MES" selected>Mensal</option><option value="ANO">Anual</option></select></label>
+          <label>Repetir a cada<input id="cfeRecIntervalo" type="number" min="1" value="1"><small id="cfeRecIntervaloTexto">mês(es)</small></label>
+          <label id="cfeRecRegraBox">Regra do vencimento<select id="cfeRecRegra" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()"><option value="FIXO">Dia fixo do mês</option><option value="NESIMO_DIA_UTIL">N-ésimo dia útil</option><option value="ULTIMO_DIA_UTIL">Último dia útil</option></select></label>
+          <label id="cfeRecDiaMesBox">Dia do mês<select id="cfeRecDiaMes" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()">${Array.from({length:31},(_,i)=>`<option value="${i+1}"${i+1===initialMonthDay?" selected":""}>${i+1}${i===30?" (último dia)":""}</option>`).join("")}</select></label>
+          <label id="cfeRecDiaSemanaBox" hidden>Dia da semana<select id="cfeRecDiaSemana" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()">${["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"].map((label,i)=>`<option value="${i}"${i===initialWeekDay?" selected":""}>${label}</option>`).join("")}</select></label>
+          <label id="cfeRecNDiaBox" hidden>Nº dia útil<input id="cfeRecNDia" type="number" min="1" max="23" value="1" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()"></label>
+          <p id="cfeRecMonthHint" class="cfe-form-full cfe-form-help">Se o mês não tiver o dia escolhido, vence no último dia desse mês.</p>
+          <label class="cfe-form-full">Fim de semana/feriado<select id="cfeRecAjuste" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()"><option value="MANTER" selected>Manter a data escolhida</option><option value="POSTERGAR">Próximo dia útil</option><option value="ANTECIPAR">Dia útil anterior</option></select></label>
+          <label>Data final (opcional)<input id="cfeRecFim" type="date"></label><label>Limite de ocorrências<input id="cfeRecLimite" type="number" min="0" value="0"><small>0 = sem limite</small></label>
+          <p class="cfe-form-full cfe-form-preview" id="cfeRecPreview" role="status"></p>
+        </div></div></section>`}
+      <details class="cfe-form-section cfe-form-optional"${a.id?" open":""}><summary>Mais detalhes <span>Opcional</span></summary><div class="cfe-form-grid">
+        ${centerEnabled?`<label>Centro de custo<select id="cfeFormCentro"><option value="">Sem centro</option>${optionList(state.costCenters,a.centroCustoId)}</select></label>`:""}
+        <label>Fornecedor<select id="cfeFormFornecedor"><option value="">Opcional</option>${optionList(state.suppliers,a.fornecedorId)}</select></label>
+        <label>Empresa<select id="cfeFormEmpresa"><option value="">Empresa principal</option>${optionList(state.companies,a.empresaId)}</select></label>
+        <label>Competência<input id="cfeFormCompetencia" type="month" value="${esc(a.competencia||"")}"></label>
+        <label>Forma prevista<select id="cfeFormForma"><option value="">A definir</option>${forms.map(x=>`<option value="${esc(x.chave)}"${x.chave===a.formaPagamentoPrevista?" selected":""}>${esc(x.nome)}</option>`).join("")}</select></label>
+        <label>Conta/Banco<select id="cfeFormBanco"><option value="">A definir</option>${optionList(state.bankAccounts,a.bancoContaId)}</select></label>
+        <label class="cfe-form-full">PIX<input id="cfeFormPix" value="${esc(a.chavePix||"")}"></label><label class="cfe-form-full">Linha digitável<input id="cfeFormLinha" value="${esc(a.linhaDigitavel||"")}"></label>
+        <label class="cfe-form-full">Observação<textarea id="cfeFormObs" rows="3">${esc(a.observacao||"")}</textarea></label>
+      </div></details>
+    </div>`;
+  }
   function payloadFromForm(){const company=selected(state.companies,document.getElementById("cfeFormEmpresa")?.value),supplier=selected(state.suppliers,document.getElementById("cfeFormFornecedor")?.value),category=selected(state.categories,document.getElementById("cfeFormCategoria")?.value),center=selected(state.costCenters,document.getElementById("cfeFormCentro")?.value),resp=state.responsibles.find(u=>String(u.authUid||u.id)===String(document.getElementById("cfeFormResponsavel")?.value));return{tipoMovimento:document.querySelector('input[name="cfeTipo"]:checked')?.value||"PAGAR",descricao:document.getElementById("cfeFormDescricao")?.value,valor:document.getElementById("cfeFormValor")?.value,vencimento:document.getElementById("cfeFormVencimento")?.value,competencia:document.getElementById("cfeFormCompetencia")?.value,empresaId:company?.id,empresaNome:company?.nome,fornecedorId:supplier?.id,fornecedorNome:supplier?.nome,categoriaId:category?.id,categoriaNome:category?.nome,centroCustoId:center?.id,centroCustoNome:center?.nome,responsavelAuthUid:resp?.authUid||resp?.id||authUid(),responsavelNome:resp?.nome||resp?.nomeCompleto||resp?.email||currentUser().nome,formaPagamentoPrevista:document.getElementById("cfeFormForma")?.value,bancoContaId:document.getElementById("cfeFormBanco")?.value,linhaDigitavel:document.getElementById("cfeFormLinha")?.value,chavePix:document.getElementById("cfeFormPix")?.value,observacao:document.getElementById("cfeFormObs")?.value};}
-  function openAccount(id="",day=""){if(!access().canEdit)return;const a=state.accounts.find(x=>x.id===id)||(!id&&/^\d{4}-\d{2}-\d{2}$/.test(day)?{vencimento:day}:{});U().openDrawer(id?"Editar lançamento":"Novo lançamento",id?"Alterações posteriores ao dia de criação seguem aprovação.":"Conta a pagar ou a receber",`${accountForm(a)}<div class="drawer-actions"><button id="cfeSalvarConta" class="primary-btn" onclick="IntegroControleFinanceiroUI.saveAccount('${esc(id)}')">${id?"Solicitar/Salvar alteração":"Criar lançamento"}</button></div>`);}
-  function toggleAccountMode(){const mode=document.getElementById("cfeFormModo")?.value,parcel=document.getElementById("cfeParcelasBox"),rec=document.getElementById("cfeRecBox");if(parcel)parcel.hidden=mode!=="PARCELADA";if(rec){rec.hidden=mode!=="RECORRENTE";rec.style.display=mode==="RECORRENTE"?"grid":"none";}}
+  function openAccount(id="",day=""){
+    if(!access().canEdit)return;
+    const a=state.accounts.find(x=>x.id===id)||(!id&&/^\d{4}-\d{2}-\d{2}$/.test(day)?{vencimento:day}:{});
+    U().openDrawer(id?"Editar lançamento":"Novo lançamento",id?"Alterações posteriores ao dia de criação seguem aprovação.":"Conta a pagar ou a receber",`${accountForm(a)}<div class="drawer-actions cfe-form-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.closeAccount()">Cancelar</button><button id="cfeSalvarConta" class="primary-btn" type="button" onclick="IntegroControleFinanceiroUI.saveAccount('${esc(id)}')">${id?"Solicitar/Salvar alteração":"Criar lançamento"}</button></div>`);
+    const close=document.querySelector?.("#drawer:has(.cfe-account-form) .drawer-close");
+    if(close){close.textContent="×";close.setAttribute("aria-label","Fechar lançamento");close.onclick=closeAccount;}
+    const overlay=document.querySelector?.("#drawer:has(.cfe-account-form) .drawer-overlay");if(overlay)overlay.onclick=closeAccount;
+  }
+  function closeAccount(){
+    const field=document.getElementById("cfeFormDescricao"),draft=field&&accountDrafts.get(field);
+    if(draft?.busy){notify("Aguarde a confirmação do lançamento antes de fechar.","err");return;}
+    U().closeDrawer();
+  }
+  function recurrenceForm(){
+    const val=id=>document.getElementById(id)?.value,unit=val("cfeRecUnidade")||"MES",rule=unit==="MES"?(val("cfeRecRegra")||"FIXO"):"FIXO";
+    const r={dataInicio:val("cfeFormVencimento"),unidade:unit,intervalo:Number(val("cfeRecIntervalo")||1),
+      regraDia:rule,nDiaUtil:Number(val("cfeRecNDia")||1),ajusteFimSemana:val("cfeRecAjuste")||"MANTER",
+      dataFim:val("cfeRecFim"),limiteOcorrencias:Number(val("cfeRecLimite")||0)};
+    if(unit==="MES"&&rule==="FIXO")r.diaMes=Number(val("cfeRecDiaMes")||String(r.dataInicio||"").slice(8,10));
+    if(unit==="SEMANA")r.diaSemana=Number(val("cfeRecDiaSemana")??new Date(r.dataInicio+"T12:00:00Z").getUTCDay());
+    return r;
+  }
+  function toggleRecurrenceOptions(){
+    const rec=document.getElementById("cfeRecBox");if(!rec||rec.hidden)return;
+    const r=recurrenceForm(),monthly=r.unidade==="MES",weekly=r.unidade==="SEMANA";
+    const show=(id,visible)=>{const el=document.getElementById(id);if(el)el.hidden=!visible;};
+    show("cfeRecRegraBox",monthly);show("cfeRecDiaMesBox",monthly&&r.regraDia==="FIXO");show("cfeRecDiaSemanaBox",weekly);
+    show("cfeRecNDiaBox",monthly&&r.regraDia==="NESIMO_DIA_UTIL");show("cfeRecMonthHint",monthly&&r.regraDia==="FIXO");
+    const label=document.getElementById("cfeRecIntervaloTexto");if(label)label.textContent=({DIA:"dia(s)",SEMANA:"semana(s)",QUINZENA:"quinzena(s) de 15 dias",MES:"mês(es)",ANO:"ano(s)"})[r.unidade]||"";
+    const preview=document.getElementById("cfeRecPreview");if(preview){try{
+      const first=S().recurrenceStart(r.dataInicio,r),date=S().recurrenceDate(first,r);
+      preview.textContent="Primeiro vencimento: "+dateLabel(date)+(date!==first?" (ajustado de "+dateLabel(first)+")":"");
+    }catch(_){preview.textContent="Selecione a data inicial e a frequência."}}
+  }
+  function toggleAccountMode(){
+    const mode=document.getElementById("cfeFormModo")?.value,parcel=document.getElementById("cfeParcelasBox"),rec=document.getElementById("cfeRecBox");
+    if(parcel)parcel.hidden=mode!=="PARCELADA";
+    if(rec){rec.hidden=mode!=="RECORRENTE";if(!rec.hidden&&!rec.dataset.inicializada){
+      const due=document.getElementById("cfeFormVencimento")?.value;
+      if(due){const month=document.getElementById("cfeRecDiaMes"),week=document.getElementById("cfeRecDiaSemana");if(month)month.value=String(Number(due.slice(8,10)));if(week)week.value=String(new Date(due+"T12:00:00Z").getUTCDay());}
+      rec.dataset.inicializada="1";
+    }toggleRecurrenceOptions();}
+  }
   const accountDrafts=new WeakMap();
   function accountCreationKey(){
     return "cfe_"+(global.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2));
@@ -442,14 +524,8 @@
       if(!data.descricao?.trim()||!Number.isSafeInteger(amountCents)||amountCents<=0||!data.vencimento)
         throw new Error("Descrição, valor e vencimento são obrigatórios.");
       const mode=document.getElementById("cfeFormModo")?.value||"UNICA";
-      const recurrence=mode==="RECORRENTE"?{
-        dataInicio:data.vencimento,unidade:document.getElementById("cfeRecUnidade")?.value,
-        intervalo:Number(document.getElementById("cfeRecIntervalo")?.value||1),
-        regraDia:document.getElementById("cfeRecRegra")?.value,
-        nDiaUtil:Number(document.getElementById("cfeRecNDia")?.value||1),
-        ajusteFimSemana:document.getElementById("cfeRecAjuste")?.value,
-        dataFim:document.getElementById("cfeRecFim")?.value,
-        limiteOcorrencias:Number(document.getElementById("cfeRecLimite")?.value||0)}:null;
+      const recurrence=mode==="RECORRENTE"?recurrenceForm():null;
+      if(recurrence){const first=S().recurrenceStart(recurrence.dataInicio,recurrence);if(!Number.isSafeInteger(recurrence.intervalo)||recurrence.intervalo<1||!Number.isSafeInteger(recurrence.limiteOcorrencias)||recurrence.limiteOcorrencias<0||recurrence.dataFim&&recurrence.dataFim<first)throw new Error("Confira a frequência, o limite e a data final da recorrência.");}
       const parcelas=Number(document.getElementById("cfeFormParcelas")?.value||2);
       if(mode==="PARCELADA"&&(!Number.isInteger(parcelas)||parcelas<2||parcelas>120||amountCents<parcelas))
         throw new Error("Informe de 2 a 120 parcelas, com ao menos R$ 0,01 em cada.");
@@ -478,7 +554,7 @@
           else if(mode==="RECORRENTE"){
             if(!draft.recurrence)draft.recurrence=await S().criarRecorrencia({...data,...recurrence},{id:draft.key});
             if(!stillCurrent())return;
-            draft.horizon ||= [addDays(today(),365*3),data.vencimento].sort().at(-1);
+            draft.horizon ||= [addDays(today(),365*3),draft.recurrence.dataInicio||data.vencimento].sort().at(-1);
             draft.created=await S().gerarOcorrenciasRecorrencia(draft.recurrence.id,{ate:draft.horizon,max:120,operacaoId:draft.key});
           }else draft.created=await S().criarConta(data,{id:draft.key});
         }
@@ -844,5 +920,5 @@
   function activate(){if(!access().canView){clearLoadedContext();return false;}if(!global.__integroFinanceiroModo)global.__integroFinanceiroModo="empresarial";if(isOperationalMode())return false;if(document.getElementById("financeiro")?.classList.contains("active"))return load();return mount();}
   function openEnterprise(tab="dashboard"){if(!access().canView)return false;global.__integroFinanceiroModo="empresarial";const navigate=global.abrirModuloNavegacaoIntegro||global.trocarTela;if(navigate?.("financeiro")===false)return false;const context=loadContext();if(context&&!isOperationalMode()){const pending=load(true);openTab(tab);void pending;}else setTimeout(()=>{if(loadContext()===context&&!isOperationalMode()){const pending=load(true);openTab(tab);void pending;}},0);return true;}
   document.addEventListener("usuario-validado",()=>setTimeout(activate,0));document.addEventListener("integro-painel-permissoes-aplicadas",()=>setTimeout(activate,0));document.addEventListener("integro-tela-alterada",e=>{if(e.detail?.tela==="financeiro"&&!isOperationalMode())setTimeout(()=>load(),0);});
-  global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,setOverviewPeriod,applyOverviewFilters,clearOverviewFilters,selectOverviewCard,moveCalendar,toggleCalendarZoom,selectFinanceView,openCalendarDay,openAccount,toggleAccountMode,saveAccount,openDetail,openPayment,togglePaymentMode,savePayment,askCancel,confirmCancel,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,generateRecurrence,configureReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,openBudget,saveBudget,openAudit,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
+  global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,setOverviewPeriod,applyOverviewFilters,clearOverviewFilters,selectOverviewCard,moveCalendar,toggleCalendarZoom,selectFinanceView,openCalendarDay,openAccount,closeAccount,toggleAccountMode,toggleRecurrenceOptions,saveAccount,openDetail,openPayment,togglePaymentMode,savePayment,askCancel,confirmCancel,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,generateRecurrence,configureReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,openBudget,saveBudget,openAudit,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
 })(window);

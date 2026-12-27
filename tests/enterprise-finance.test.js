@@ -729,3 +729,47 @@ test("resumo parte da data real, separa vencidas e pagas e combina período, tip
   app.clearOverviewFilters();assert.equal(app.state.overview.period,"HOJE");assert.doesNotMatch(dashboard(),/Amanhã pagar/);
   context.usuarioLogado.clientePlataformaId="outro";app.openTab("dashboard");assert.match(dashboard(),/Aguardando dados financeiros/);assert.doesNotMatch(dashboard(),/Hoje pagar/);
 });
+
+test("recorrência mensal explícita de 31 mantém a âncora após fevereiro curto; semanal alinha dia escolhido",()=>{
+  const vm=require("node:vm"),context=vm.createContext({});context.window=context;vm.runInContext(service,context);
+  const svc=context.IntegroControleFinanceiro;
+  for(const [year,first] of [[2026,"2026-02-28"],[2028,"2028-02-29"]]){
+    const r={unidade:"MES",regraDia:"FIXO",diaMes:31,intervalo:1, versaoOcorrenciaId:2,ajusteFimSemana:"MANTER"};
+    r.dataInicio=svc.recurrenceStart(year+"-02-01",r);
+    assert.equal(r.dataInicio,first);
+    assert.equal(svc.recurrenceDate(r.dataInicio,r),first);
+    assert.equal(svc.nextNominalDate(r,1,first),year+"-03-31");
+    assert.equal(svc.nextNominalDate(r,2,year+"-03-31"),year+"-04-30");
+    assert.equal(svc.nextNominalDate(r,3,year+"-04-30"),year+"-05-31");
+  }
+  assert.equal(svc.recurrenceStart("2026-12-27",{unidade:"MES",diaMes:15}),"2027-01-15");
+  assert.equal(svc.recurrenceStart("2026-12-30",{unidade:"MES",diaMes:31}),"2026-12-31");
+  assert.equal(svc.recurrenceStart("2026-12-27",{unidade:"SEMANA",diaSemana:1}),"2026-12-28");
+  assert.equal(svc.recurrenceStart("2026-12-28",{unidade:"SEMANA",diaSemana:1}),"2026-12-28");
+  assert.equal(svc.recurrenceStart("2026-12-28",{unidade:"SEMANA",diaSemana:0}),"2027-01-03");
+  assert.equal(svc.recurrenceNext("2026-12-28","SEMANA",2),"2027-01-11");
+  assert.throws(()=>svc.recurrenceStart("2026-02-30",{unidade:"MES",diaMes:31}),/Data inicial/);
+  assert.throws(()=>svc.recurrenceStart("2026-12-28",{unidade:"MES",diaMes:32}),/dia mensal/);
+  assert.throws(()=>svc.recurrenceStart("2026-12-28",{unidade:"SEMANA",diaSemana:7}),/dia da semana/);
+});
+
+test("novo lançamento envia seleção explícita de recorrência mensal ou semanal e preserva primeiro vencimento",async()=>{
+  const vm=require("node:vm");
+  for(const [unit,key,chosen,first] of [["MES","diaMes",31,"2028-02-29"],["SEMANA","diaSemana",1,"2028-02-07"]]){
+    const nodes=new Map(),created=[],drawers=[],notices=[];
+    const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},dataset:{},querySelectorAll:()=>[]});return nodes.get(id);};
+    const context=vm.createContext({document:{getElementById:node,querySelector:s=>s.includes("cfeTipo")?{value:"PAGAR"}:null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"t"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(...a)=>drawers.push(a),closeDrawer(){},notify:(...a)=>notices.push(a)}});
+    context.window=context;vm.runInContext(service,context);const original=context.IntegroControleFinanceiro;
+    context.IntegroControleFinanceiro=new Proxy({...original,listarCategorias:async()=>[{id:"cat",nome:"Cat"}],criarRecorrencia:async data=>{created.push(data);return{id:"rec",dataInicio:original.recurrenceStart(data.dataInicio,data)};},gerarOcorrenciasRecorrencia:async()=>[{id:"account"}]},{get:(o,k)=>String(k).startsWith("listar")&&k!=="listarCategorias"?async()=>[]:o[k]});
+    vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
+    assert.equal(await app.load(),true);app.openAccount("","2028-02-01");
+    assert.match(drawers.at(-1)[2],/Dia do mês/);assert.match(drawers.at(-1)[2],/Dia da semana/);assert.match(drawers.at(-1)[2],/Manter a data escolhida/);
+    const fields={cfeFormDescricao:"Conta QA",cfeFormValor:"12,50",cfeFormVencimento:"2028-02-01",cfeFormCategoria:"cat",cfeFormModo:"RECORRENTE",cfeRecUnidade:unit,cfeRecRegra:"FIXO",cfeRecAjuste:"MANTER",cfeRecIntervalo:"1",cfeRecDiaMes:"31",cfeRecDiaSemana:"1",cfeRecLimite:"3"};
+    for(const [id,v] of Object.entries(fields))node(id).value=v;
+    app.toggleRecurrenceOptions();
+    assert.equal(node("cfeRecDiaMesBox").hidden,unit!=="MES");assert.equal(node("cfeRecDiaSemanaBox").hidden,unit!=="SEMANA");
+    assert.match(node("cfeRecPreview").textContent,new RegExp(first.split("-").reverse().join("/")));
+    await app.saveAccount();assert.equal(created.length,1,JSON.stringify(notices));
+    assert.equal(created[0][key],chosen);assert.equal(original.recurrenceStart(created[0].dataInicio,created[0]),first);
+  }
+});
