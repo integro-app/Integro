@@ -175,7 +175,11 @@ function enterpriseLoad() {
     document: { dispatchEvent() {} }, CustomEvent: class {}, console: { error() {} }
   });
   const code = source("js/modules/controle-financeiro-empresarial.js");
-  vm.runInContext(code.slice(code.indexOf('  let loadScope='), code.indexOf('  function summary(')), context);
+  const start=code.indexOf('  let loadScope='),end=code.indexOf('  const kpi=');
+  assert.ok(start>=0&&end>start,"trecho do controlador de carga");
+  const overview=code.match(/  function newOverview\(\)\{[^\n]+\}/);
+  assert.ok(overview,"estado inicial do planejamento");
+  vm.runInContext(overview[0]+"\n"+code.slice(start,end), context);
   return { load: force => context.load(force), state, host, pending, statuses,
     change: () => { user = { ...user, clientePlataformaId: "B" }; }, leave: () => { active = false; }, deny: () => { allowed = false; },
     get rendered() { return rendered; }, get mounted() { return mounted; } };
@@ -227,10 +231,11 @@ test("carga empresarial que termina após sair da tela não redesenha o módulo"
 test("carga empresarial limpa contas e filtros após revogação de acesso", async () => {
   const app = enterpriseLoad();const first = app.load();await flushPromises();
   app.pending[0].resolve([{ id: "A" }]);await first;
-  app.state.filters.search = "antigo";app.deny();
+  app.state.filters.search = "antigo";app.state.overview.period="MES";app.state.overview.responsible="antigo";app.deny();
   assert.equal(await app.load(), false);
   assert.equal(app.state.accounts.length, 0);
   assert.equal(app.state.filters.search, "");
+  assert.equal(app.state.overview.period,"HOJE");assert.equal(app.state.overview.responsible,"");
   assert.equal(app.host.innerHTML, "");
 });
 

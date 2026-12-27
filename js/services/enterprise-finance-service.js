@@ -435,14 +435,46 @@
     return addMonths(date, amount);
   }
 
+  // Dias civis: a âncora escolhida continua valendo mesmo quando o
+  // primeiro mês não contém esse dia (ex.: 31 em fevereiro).
+  function nominalMonthDay(base,months,day){
+    const d=new Date(base+"T12:00:00Z"),year=d.getUTCFullYear(),month=d.getUTCMonth()+months;
+    const last=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+    return new Date(Date.UTC(year,month,Math.min(day,last))).toISOString().slice(0,10);
+  }
+  function recurrenceStart(base,rule={}){
+    const d=new Date(base+"T12:00:00Z");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(base)||!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==base)
+      throw new Error("Data inicial da recorrência inválida.");
+    if(rule.unidade==="MES"&&(!rule.regraDia||rule.regraDia==="FIXO")&&rule.diaMes!=null&&rule.diaMes!==""){
+      const day=Number(rule.diaMes);
+      if(!Number.isInteger(day)||day<1||day>31)throw new Error("Selecione um dia mensal de 1 a 31.");
+      const candidate=nominalMonthDay(base,0,day);
+      return candidate>=base?candidate:nominalMonthDay(base,1,day);
+    }
+    if(rule.unidade==="SEMANA"&&rule.diaSemana!=null&&rule.diaSemana!==""){
+      const day=Number(rule.diaSemana);
+      if(!Number.isInteger(day)||day<0||day>6)throw new Error("Selecione um dia da semana.");
+      d.setUTCDate(d.getUTCDate()+(day-d.getUTCDay()+7)%7);
+      return d.toISOString().slice(0,10);
+    }
+    // O comportamento legado é preservado quando não há escolha explícita.
+    return base;
+  }
+
   async function criarRecorrencia(input = {},options={}) {
-    assertBase(); const a=actor(); const start=text(input.dataInicio || input.vencimento); if(!start)throw new Error("Data inicial da recorrência é obrigatória.");
+    assertBase(); const a=actor(); const requestedStart=text(input.dataInicio || input.vencimento); if(!requestedStart)throw new Error("Data inicial da recorrência é obrigatória.");
+    const unit=text(input.unidade||"MES").toUpperCase(),rule=text(input.regraDia||"FIXO").toUpperCase();
+    const start=recurrenceStart(requestedStart,{unidade:unit,regraDia:rule,diaMes:input.diaMes,diaSemana:input.diaSemana});
     const data={
       clientePlataformaId:tenantId(), descricao:text(input.descricao), empresaId:text(input.empresaId), empresaNome:text(input.empresaNome), fornecedorId:text(input.fornecedorId), fornecedorNome:text(input.fornecedorNome), categoriaId:text(input.categoriaId), categoriaNome:text(input.categoriaNome), centroCustoId:text(input.centroCustoId), centroCustoNome:text(input.centroCustoNome),
       valorCentavos:Math.abs(cents(input.valorCentavos ?? input.valor)), tipoMovimento:["PAGAR","RECEBER"].includes(text(input.tipoMovimento).toUpperCase())?text(input.tipoMovimento).toUpperCase():"PAGAR", unidade:text(input.unidade || "MES").toUpperCase(), intervalo:Math.max(1,Number(input.intervalo||1)), dataInicio:start, dataFim:text(input.dataFim), limiteOcorrencias:Math.max(0,Number(input.limiteOcorrencias||0)), ocorrenciasGeradas:0, proximaGeracao:start, ativo:true,
       regraDia:["FIXO","NESIMO_DIA_UTIL","ULTIMO_DIA_UTIL"].includes(text(input.regraDia).toUpperCase())?text(input.regraDia).toUpperCase():"FIXO", nDiaUtil:Math.max(1,Math.min(23,Number(input.nDiaUtil||1))), ajusteFimSemana:["POSTERGAR","ANTECIPAR","MANTER"].includes(text(input.ajusteFimSemana).toUpperCase())?text(input.ajusteFimSemana).toUpperCase():"POSTERGAR", feriados:Array.isArray(input.feriados)?input.feriados.map(text).filter(Boolean).slice(0,100):[],
       formaPagamentoPrevista:text(input.formaPagamentoPrevista), bancoContaId:text(input.bancoContaId), observacao:text(input.observacao), versaoOcorrenciaId:2, criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),atualizadoEmTexto:nowIso(),criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()
     };
+    // Campos aditivos: não alteram as recorrências históricas ou a identidade das ocorrências.
+    if(unit==="MES"&&rule==="FIXO"&&input.diaMes!=null&&input.diaMes!=="")data.diaMes=Number(input.diaMes);
+    if(unit==="SEMANA"&&input.diaSemana!=null&&input.diaSemana!=="")data.diaSemana=Number(input.diaSemana);
     validateCreation(accountPayload({...input,vencimento:start}));
     if(!["DIA","SEMANA","QUINZENA","MES","ANO"].includes(data.unidade)||
       !Number.isSafeInteger(data.intervalo)||data.intervalo<1||!Number.isSafeInteger(data.limiteOcorrencias)||
@@ -474,6 +506,8 @@
   }
 
   function nextNominalDate(rec,generated,due){
+    if(rec.versaoOcorrenciaId===2&&rec.unidade==="MES"&&rec.regraDia==="FIXO"&&Number.isInteger(rec.diaMes)&&rec.diaMes>=1&&rec.diaMes<=31)
+      return nominalMonthDay(rec.dataInicio,generated*Number(rec.intervalo),rec.diaMes);
     if(rec.versaoOcorrenciaId===2&&["MES","ANO"].includes(rec.unidade))
       return addMonths(rec.dataInicio,generated*Number(rec.intervalo)*(rec.unidade==="ANO"?12:1));
     return recurrenceNext(due,rec.unidade,rec.intervalo);
@@ -681,6 +715,6 @@
   global.IntegroControleFinanceiro = Object.freeze({
     COLLECTIONS, MAX_FILE_BYTES, normalizeStatus, normalizeStatusV27, listarContas, listarPagamentos, listarFornecedores, listarCategorias, listarCentrosCusto, listarEmpresas, listarContasBancarias, listarRecorrencias, listarLembretes, listarAuditoria, listarSolicitacoes, listarOrcamentos, listarResponsaveis,
     criarConta, atualizarConta, registrarPagamento, cancelarConta, duplicarConta, salvarFornecedor, salvarCategoria, salvarCentroCusto, salvarEmpresa, salvarContaBancaria,
-    criarParcelamento, criarRecorrencia, gerarOcorrenciasRecorrencia, salvarLembretes, anexarArquivo, removerArquivo, resumoRelatorios, recurrenceNext, recurrenceDate, isBusinessDay, adjustBusinessDay, registrarExportacao, salvarOrcamento
+    criarParcelamento, criarRecorrencia, gerarOcorrenciasRecorrencia, salvarLembretes, anexarArquivo, removerArquivo, resumoRelatorios, recurrenceNext, recurrenceDate, recurrenceStart, nextNominalDate, isBusinessDay, adjustBusinessDay, registrarExportacao, salvarOrcamento
   });
 })(window);
