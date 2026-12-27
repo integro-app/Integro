@@ -24,16 +24,39 @@
   async function solicitarAtribuicao(contaId, responsavelAuthUid, responsavelNome) {
     return call("solicitarAtribuicaoFinanceiraV27", { contaId:text(contaId), responsavelAuthUid:text(responsavelAuthUid), responsavelNome:text(responsavelNome) });
   }
-  async function solicitarAlteracao(contaId, patch, tipo="EDICAO", motivo="") {
-    return call("solicitarAlteracaoFinanceiraV27", { contaId:text(contaId), patch:patch || {}, tipo:text(tipo).toUpperCase(), motivo:text(motivo) });
+  // A sessão principal usa um claim por login. A verificação por senha ocorre
+  // em uma instância temporária separada, sem substituir a sessão do painel.
+  async function confirmarSenha(password){
+    const sdk=global.firebase,primary=sdk?.auth?.().currentUser,uid=primary?.uid,scope=tenant();
+    if(!uid||!primary.email||!scope||typeof password!=="string"||!password)throw new Error("Informe a senha do usuário atual.");
+    let temporary;
+    try{
+      temporary=sdk.initializeApp(sdk.app().options,"cfe-confirmacao-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+      const auth=temporary.auth();
+      await auth.setPersistence(sdk.auth.Auth.Persistence.NONE);
+      const result=await auth.signInWithEmailAndPassword(primary.email,password);
+      if(result.user?.uid!==uid||sdk.auth().currentUser?.uid!==uid||tenant()!==scope)throw new Error("Sessão alterada. Reabra o lançamento.");
+      const token=await result.user.getIdToken(true);
+      if(sdk.auth().currentUser?.uid!==uid||tenant()!==scope)throw new Error("Sessão alterada. Reabra o lançamento.");
+      return token;
+    }catch(e){
+      if(e?.code==="auth/wrong-password"||e?.code==="auth/invalid-credential"||e?.code==="auth/invalid-login-credentials")throw new Error("Senha incorreta.");
+      throw new Error("Não foi possível confirmar a senha. Confira a sessão e tente novamente.");
+    }finally{password="";if(temporary){try{await temporary.auth().signOut();}catch(_){}try{await temporary.delete();}catch(_){}}}
   }
-  async function decidir(solicitacaoId, decisao, motivo="") {
-    return call("decidirSolicitacaoFinanceiraV27", { solicitacaoId:text(solicitacaoId), decisao:text(decisao).toUpperCase(), motivo:text(motivo) });
+  async function solicitarAlteracao(contaId, patch, tipo="EDICAO", motivo="",confirmation={}){
+    return call("solicitarAlteracaoFinanceiraV27",{contaId:text(contaId),patch:patch||{},tipo:text(tipo).toUpperCase(),motivo:text(motivo),confirmacaoToken:confirmation.token||"",operacaoId:confirmation.operacaoId||""});
+  }
+  async function editarLote(contaId,lote,confirmation={}){
+    return call("solicitarAlteracaoFinanceiraV27",{contaId:text(contaId),tipo:"EDICAO_LOTE",...lote,confirmacaoToken:confirmation.token||"",operacaoId:confirmation.operacaoId||""});
+  }
+  async function decidir(solicitacaoId, decisao, motivo="",confirmation={}){
+    return call("decidirSolicitacaoFinanceiraV27",{solicitacaoId:text(solicitacaoId),decisao:text(decisao).toUpperCase(),motivo:text(motivo),confirmacaoToken:confirmation.token||""});
   }
   async function estornarPagamento(pagamentoId, motivo) {
     if (!canReverse()) throw new Error("Somente Gerente ou Master Local pode estornar pagamento.");
     return call("estornarPagamentoFinanceiroEmpresarialV27", { pagamentoId:text(pagamentoId), motivo:text(motivo) });
   }
 
-  global.IntegroV27FinanceWorkflows = Object.freeze({ tenant, profile, canApprove, canReverse, canExport, listarResponsaveis, solicitarAtribuicao, solicitarAlteracao, decidir, estornarPagamento });
+  global.IntegroV27FinanceWorkflows = Object.freeze({ tenant, profile, canApprove, canReverse, canExport, listarResponsaveis, solicitarAtribuicao, confirmarSenha, solicitarAlteracao, editarLote, decidir, estornarPagamento });
 })(window);

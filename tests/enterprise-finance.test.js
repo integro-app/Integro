@@ -470,7 +470,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
     controleFinanceiroEmpresarialRoot:{},
     cfeAprovacoes:panel,
     cfeAprovacoesPendentes:badge,
-    cfeRejectReason:{value:" "}
+    cfeRejectReason:{value:" "},cfeApprovePassword:{value:"senha QA"}
   };
   let queueFails=false, release;
   const service = new Proxy({
@@ -484,7 +484,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
     CustomEvent:class {},console:{error(){}},
     usuarioLogado:{tipoUsuario:"master_local",authUid:"master-qa",clientePlataformaId:"tenant-qa"},
     IntegroControleFinanceiro:service,
-    IntegroV27FinanceWorkflows:{tenant:()=>"tenant-qa",decidir(...args){sent.push(args);return new Promise(resolve=>{release=resolve;});}},
+    IntegroV27FinanceWorkflows:{tenant:()=>"tenant-qa",confirmarSenha:async()=>"token-qa",decidir(...args){sent.push(args);return new Promise(resolve=>{release=resolve;});}},
     IntegroModuloUtils:{closeDrawer(){},notify(message){notice.push(message);}}
   });
   context.window=context;
@@ -497,6 +497,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
   assert.equal(sent.length,0,"motivo em branco não deve disparar a decisão");
   const approval=actions.decideRequest("req-1","APROVAR");
   const repeat=actions.decideRequest("req-1","APROVAR");
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(sent.length,1,"uma solicitação em andamento deve emitir uma única decisão");
   assert.match(panel.innerHTML,/Enviando decisão/);
   queueFails=true;
@@ -685,13 +686,13 @@ test("edição de lançamento conserva o valor digitado com vírgula ou ponto de
       document:{getElementById:node,querySelector:()=>({value:"PAGAR"}),querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},
       CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"},
       IntegroModuloUtils:{closeDrawer(){},notify:(m,t)=>notices.push([m,t])},
-      IntegroV27FinanceWorkflows:{solicitarAlteracao:async(id,patch)=>{patches.push({id,patch});return{aprovado:true};}}
+      IntegroV27FinanceWorkflows:{confirmarSenha:async()=>"token-qa",solicitarAlteracao:async(id,patch)=>{patches.push({id,patch});return{ok:true,aprovado:true};}}
     });
     context.window=context;vm.runInContext(service,context);
     context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,listarContas:async()=>[{id:"qa",clientePlataformaId:"tenant",responsavelAuthUid:"u",valorCentavos:100, saldoCentavos:100,vencimento:"2026-12-27"}],listarCategorias:async()=>[{id:"cat",nome:"Categoria QA"}]},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarCategorias"].includes(k)?async()=>[]:o[k]});
     vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
     assert.equal(await app.load(),true);
-    for(const [id,value] of Object.entries({cfeFormDescricao:"Conta QA",cfeFormValor:raw,cfeFormVencimento:"2026-12-27",cfeFormCategoria:"cat"}))node(id).value=value;
+    for(const [id,value] of Object.entries({cfeEditPassword:"senha QA",cfeFormDescricao:"Conta QA",cfeFormValor:raw,cfeFormVencimento:"2026-12-27",cfeFormCategoria:"cat"}))node(id).value=value;
     await app.saveAccount("qa");
     assert.equal(patches.length,1,JSON.stringify(notices));
     assert.equal(patches[0].patch.valorCentavos,expected,raw);
@@ -807,4 +808,17 @@ test("criação de categoria dentro do lançamento preserva campos, confirma ID 
   node("cfeInlineCategoryName").value="internet";await app.saveInlineCategory();assert.equal(calls.length,2);
   context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:true,configurar:false}}};await app.load();app.openTab("lancamentos");app.openAccount();assert.doesNotMatch(drawers.at(-1)[2],/Nova categoria/);node("cfeInlineCategoryName").value="Outra";await app.saveInlineCategory();assert.equal(calls.length,2);
   context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}};await app.load();assert.equal(app.canManageLaunches(),false);assert.equal(app.openTab("lancamentos"),false);assert.equal(app.state.tab,"dashboard");
+});
+
+test("senha é verificada em Auth secundário sem trocar sessão e nunca integra o payload de edição",async()=>{
+  const vm=require("node:vm"),workflowCode=fs.readFileSync(path.join(root,"js/services/v27-finance-workflows.js"),"utf8"),calls=[],cleanup=[];
+  const primary={uid:"uid",email:"qa@example.test"};
+  let fail=false;
+  const aux={setPersistence:async(p)=>assert.equal(p,"none"),signInWithEmailAndPassword:async(email,password)=>{assert.equal(email,primary.email);if(fail)throw Object.assign(Error("wrong"),{code:"auth/wrong-password"});assert.equal(password,"senha teste");return{user:{uid:"uid",getIdToken:async()=> "token-prova-qa"}};},signOut:async()=>cleanup.push("signOut")};
+  const firebase={auth:Object.assign(()=>({currentUser:primary}),{Auth:{Persistence:{NONE:"none"}}}),initializeApp:()=>({auth:()=>aux,delete:async()=>cleanup.push("delete")}),app:()=>({options:{projectId:"qa"},functions:()=>({httpsCallable:name=>async data=>{calls.push({name,data});return{data:{ok:true,aprovado:true}};}})}),functions:()=>{}};
+  const ctx=vm.createContext({firebase,usuarioLogado:{authUid:"uid",clientePlataformaId:"t",tipoUsuario:"master_local"}});ctx.window=ctx;vm.runInContext(workflowCode,ctx);
+  const flow=ctx.IntegroV27FinanceWorkflows;fail=true;await assert.rejects(flow.confirmarSenha("errada"),/Senha incorreta/);assert.equal(calls.length,0);
+  fail=false;const token=await flow.confirmarSenha("senha teste");assert.equal(token,"token-prova-qa");await flow.solicitarAlteracao("conta",{descricao:"QA"},"EDICAO","",{token,operacaoId:"op-qa-123"});
+  assert.equal(calls.length,1);assert.equal(calls[0].data.confirmacaoToken,token);assert.doesNotMatch(JSON.stringify(calls),/senha teste|errada/);
+  assert.deepEqual(cleanup,["signOut","delete","signOut","delete"]);assert.equal(firebase.auth().currentUser,primary);
 });
