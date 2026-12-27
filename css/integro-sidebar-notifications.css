@@ -62,8 +62,8 @@ html body[data-integro-page] [data-integro-sidebar-bell] [data-nc-sidebar-count]
   padding: 0 3px;
   border: 1px solid #122b47;
   border-radius: 20px;
-  color: #361b00 !important;
-  background: #ffaa68;
+  color: #fff !important;
+  background: #c73546;
   font: 800 9px/1 Inter, system-ui, sans-serif;
   letter-spacing: 0;
 }

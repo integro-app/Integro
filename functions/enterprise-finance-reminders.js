@@ -1,6 +1,6 @@
 "use strict";
 
-function criarProcessadorLembretesFinanceiros({ functions, admin, db }) {
+function criarProcessadorLembretesFinanceiros({ functions, admin, db, clock=()=>new Date() }) {
   function texto(value) { return String(value ?? "").trim(); }
   function dataSaoPaulo(date = new Date()) {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(date);
@@ -88,13 +88,14 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db }) {
         const user = snap.data() || {};
         if (ativo(user) && texto(user.clientePlataformaId) === texto(reminder.clientePlataformaId)) return [explicit];
       }
+      return []; // Não redirecionar um aviso individual a outros funcionários.
     }
     return destinatariosTenant(texto(reminder.clientePlataformaId), cache);
   }
 
   async function processar() {
-    const today = dataSaoPaulo();
-    const snap = await db.collection("financeiro_lembretes").where("dataLembrete", "<=", today).limit(1000).get();
+    const now=clock(),today=dataSaoPaulo(now),hora=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);
+    const snap = await db.collection("financeiro_lembretes").where("status","==","PENDENTE").where("dataLembrete", "<=", today).limit(1000).get();
     const cache = new Map();
     let remindersProcessed = 0;
     let notificationsWritten = 0;
@@ -102,6 +103,7 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db }) {
     for (const reminderDoc of snap.docs) {
       const reminder = { id: reminderDoc.id, ...reminderDoc.data() };
       if (texto(reminder.status).toUpperCase() !== "PENDENTE" || reminder.excluido === true) continue;
+      if(reminder.dataLembrete===today&&reminder.horaLembrete&&reminder.horaLembrete>hora)continue;
       const accountId = texto(reminder.contaId);
       if (!accountId) continue;
       const accountSnap = await db.collection("financeiro_contas").doc(accountId).get();
@@ -115,25 +117,35 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db }) {
 
       const recipients = await destinatarios({...reminder,responsavelAuthUid:reminder.responsavelAuthUid||account.responsavelAuthUid}, cache);
       if (!recipients.length) continue;
-      const batch = db.batch();
+      const deliveries=[];
       for (const uid of recipients) {
-        const id = notificationId(reminder.id, uid);
         const recipient=await db.collection("usuarios").doc(uid).get();
         const user=recipient.exists?recipient.data():null;
         if(!user||!ativo(user)||texto(user.clientePlataformaId)!==texto(reminder.clientePlataformaId))continue;
         const allowed=texto(user.tipoUsuario||user.cargoChave).toLowerCase()==="master_local"||(user.usarPermissoesPersonalizadas===true?user.permissoesUsuario:user.permissoes)?.controleFinanceiro?.ver===true;
         const payload=allowed?notificationPayload({ reminder, account, uid, today }):{clientePlataformaId:texto(reminder.clientePlataformaId),destinatarioAuthUid:uid,destinatarioId:uid,usuarioId:uid,tipo:"COMPROMISSO_LEMBRETE",titulo:"Lembrete de compromisso",mensagem:"Você tem um compromisso pendente. Consulte o responsável da empresa.",lida:false,ativo:true,criadoEm:admin.firestore.FieldValue.serverTimestamp()};
-        batch.set(db.collection("notificacoes").doc(id),payload, { merge: false });
-        notificationsWritten++;
+        deliveries.push({uid,ref:db.collection("notificacoes").doc(notificationId(reminder.id,uid)),payload});
       }
-      batch.set(reminderDoc.ref, {
-        status: "ENVIADO",
-        enviadoEmTexto: new Date().toISOString(),
-        enviadoEm: admin.firestore.FieldValue.serverTimestamp(),
-        destinatariosAuthUid: recipients,
-        atualizadoEm: admin.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
-      await batch.commit();
+      if(!deliveries.length)continue;
+      const written=await db.runTransaction(async tx=>{
+        const current=await tx.get(reminderDoc.ref),currentAccount=await tx.get(accountSnap.ref);
+        const r=current.data()||{},a=currentAccount.data()||{};
+        if(!current.exists||r.status!=="PENDENTE"||r.dataLembrete!==reminder.dataLembrete||texto(r.horaLembrete)!==texto(reminder.horaLembrete)||texto(r.responsavelAuthUid)!==texto(reminder.responsavelAuthUid)||r.clientePlataformaId!==reminder.clientePlataformaId||a.clientePlataformaId!==r.clientePlataformaId||a.vencimento!==account.vencimento||[ "PAGA","PAGO","CANCELADA"].includes(texto(a.status).toUpperCase())||Number(a.saldoCentavos||0)<=0)return 0;
+        if(deliveries.length>498)throw Error("Destinatários demais para uma entrega atômica.");
+        const currentUsers=await Promise.all(deliveries.map(d=>tx.get(db.collection("usuarios").doc(d.uid))));
+        const existing=await Promise.all(deliveries.map(d=>tx.get(d.ref)));
+        let count=0;const delivered=[];
+        for(let i=0;i<deliveries.length;i++){
+          const d=deliveries[i],user=currentUsers[i].data()||{};
+          if(!ativo(user)||texto(user.clientePlataformaId)!==r.clientePlataformaId)continue;
+          const allowed=texto(user.tipoUsuario||user.cargoChave).toLowerCase()==="master_local"||(user.usarPermissoesPersonalizadas===true?user.permissoesUsuario:user.permissoes)?.controleFinanceiro?.ver===true;
+          const payload=allowed?notificationPayload({reminder:{id:reminder.id,...r},account:a,uid:d.uid,today}):{clientePlataformaId:r.clientePlataformaId,destinatarioAuthUid:d.uid,destinatarioId:d.uid,usuarioId:d.uid,tipo:"COMPROMISSO_LEMBRETE",titulo:"Lembrete de compromisso",mensagem:"Você tem um compromisso pendente. Consulte o responsável da empresa.",lida:false,ativo:true,criadoEm:admin.firestore.FieldValue.serverTimestamp()};
+          if(!existing[i].exists){tx.set(d.ref,payload);count++;}delivered.push(d.uid);
+        }
+        if(delivered.length)tx.set(reminderDoc.ref,{status:"ENVIADO",enviadoEmTexto:new Date().toISOString(),enviadoEm:admin.firestore.FieldValue.serverTimestamp(),destinatariosAuthUid:delivered,atualizadoEm:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
+        return count;
+      });
+      notificationsWritten+=written;
       remindersProcessed++;
     }
 
@@ -143,7 +155,7 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db }) {
 
   return functions
     .region("southamerica-east1")
-    .pubsub.schedule("every 60 minutes")
+    .pubsub.schedule("0 * * * *")
     .timeZone("America/Sao_Paulo")
     .onRun(processar);
 }

@@ -72,6 +72,28 @@
     return (global.configuracoesEmpresa || global.configEmpresa || {})?.notificacoes?.somPadraoAtivo !== false;
   }
 
+  let notificationAudio=null;
+  const recentNotificationIds=new Set();
+  function unlockNotificationAudio(){
+    if(!soundAllowed())return;
+    const Audio=global.AudioContext||global.webkitAudioContext;if(!Audio)return;
+    try{notificationAudio ||= new Audio();if(notificationAudio.state==="suspended")notificationAudio.resume().catch(()=>{});}catch(_){}
+  }
+  if(typeof document!=="undefined"){
+    document.addEventListener("pointerdown",unlockNotificationAudio,{passive:true});
+    document.addEventListener("keydown",unlockNotificationAudio,{passive:true});
+  }
+  function playNotificationSound(){
+    if(!soundAllowed()||!notificationAudio||notificationAudio.state!=="running")return;
+    try{
+      const time=notificationAudio.currentTime,osc=notificationAudio.createOscillator(),gain=notificationAudio.createGain();
+      osc.type="sine";osc.frequency.setValueAtTime(760,time);osc.frequency.setValueAtTime(1040,time+0.09);
+      gain.gain.setValueAtTime(0.001,time);gain.gain.exponentialRampToValueAtTime(0.11,time+0.02);gain.gain.exponentialRampToValueAtTime(0.001,time+0.22);
+      osc.connect(gain);gain.connect(notificationAudio.destination);osc.start(time);osc.stop(time+0.23);
+      osc.onended=()=>{osc.disconnect();gain.disconnect();};
+    }catch(_){}
+  }
+
   function subscribe() {
     if (user()?.tipoUsuario === "master_global") { unsubscribe(); list().catch(e=>console.warn("[ÍNTEGRO] Avisos de assinatura indisponíveis.",e)); return function() {}; }
     const database = db();
@@ -90,12 +112,14 @@
         if (uid !== authUid() || tenant !== tenantId()) return;
         const added = snapshot.docChanges().filter(change => change.type === "added").map(change => ({ id: change.doc.id, ...change.doc.data() }));
         storeSet(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        // A primeira resposta do servidor é silenciosa; cache e releituras não
+        // disparam som para notificações antigas. Um lote novo produz um único aviso.
+        if(snapshot.metadata?.fromCache===true)return;
         if (initialSnapshotReceived) {
-          const newest = added.map(normalize).find(item => belongs(item) && !item.excluida && !item.lida);
-          if (newest && soundAllowed()) {
-            try { global.notificarIntegro?.(newest.titulo || "Nova notificação"); } catch (_) {}
-          }
+          const newest = added.map(normalize).find(item => belongs(item) && !item.excluida && !item.lida && !recentNotificationIds.has(item.id));
+          if(newest)playNotificationSound();
         }
+        for(const doc of snapshot.docs)recentNotificationIds.add(doc.id);
         initialSnapshotReceived = true;
       }, error => console.warn("[ÍNTEGRO] Listener de notificações falhou.", error));
     return unsubscribeRealtime;
@@ -107,6 +131,7 @@
     currentAuthUid = "";
     currentTenantId = "";
     initialSnapshotReceived = false;
+    recentNotificationIds.clear();
     global.IntegroNotificationStore?.clear?.();
     global.notificacoesLayout = [];
     global.notificacoesCache = [];

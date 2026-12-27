@@ -241,7 +241,7 @@
       },
       financeiro: {
         ...base.financeiro, ...financeiro,
-        comprovantePagamentoObrigatorio: financeiro.comprovantePagamentoObrigatorio === true || financeiro.comprovanteObrigatorio === true,
+        comprovantePagamentoObrigatorio: financeiro.comprovantePagamentoObrigatorio === true || (!Object.prototype.hasOwnProperty.call(financeiro, "comprovantePagamentoObrigatorio") && financeiro.comprovanteObrigatorio === true),
         baixaRetroativaExigeAprovacao: financeiro.baixaRetroativaExigeAprovacao === true,
         centroCustoAtivo: financeiro.centroCustoAtivo === true,
         proximoVencimentoDias: inteiro(financeiro.proximoVencimentoDias, 7, 1, 60),

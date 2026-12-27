@@ -557,6 +557,14 @@
       "collectionGroup": "financeiro_lembretes",
       "queryScope": "COLLECTION",
       "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "dataLembrete", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "financeiro_lembretes",
+      "queryScope": "COLLECTION",
+      "fields": [
         {
           "fieldPath": "clientePlataformaId",
           "order": "ASCENDING"

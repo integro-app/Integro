@@ -30,9 +30,9 @@
   const isOperationalMode=()=>!document.getElementById("financeiro")?.classList.contains("active") && document.getElementById("financeiro")?.style.display!=="block";
   const config=()=>global.configuracoesEmpresa||global.configEmpresa||{};
 
-  function mount(force=false){const host=root(),a=access();if(isOperationalMode())return false;if(!host||!a.canView){if(host)host.replaceChildren();return false;}const tabs=[["dashboard","dashboard","Visão geral"],...(canManageLaunches()?[["lancamentos","receipt_long","Lançamentos"]]:[]),["fornecedores","storefront","Fornecedores"],["cadastros","tune","Cadastros"],["lembretes","notifications_active","Lembretes"],["relatorios","monitoring","Relatórios"],["aprovacoes","approval","Aprovações"],["auditoria","policy","Histórico"]];host.innerHTML=`<div class="unified-profile-module integro-shared-module" data-controle-financeiro-empresarial><header class="unified-profile-head integro-shared-header"><div><h2>Controle Financeiro</h2><p>Financeiro empresarial independente dos caixas, vendas e movimentações operacionais.</p></div></header><nav class="unified-profile-tabs integro-shared-nav">${tabs.filter(([id])=>financeGroup(id)===id).map(([id,icon,label])=>`<button class="unified-profile-tab${id===financeGroup(state.tab)?" active":""}" type="button" data-cfe-tab="${id}" onclick="IntegroControleFinanceiroUI.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}${id==="aprovacoes"?' <b id="cfeAprovacoesPendentes" hidden></b>':""}</button>`).join("")}</nav><div id="cfeStatus" class="unified-status"></div>${tabs.map(([id])=>`<section id="cfe${id[0].toUpperCase()+id.slice(1)}" data-cfe-view="${id}"${id!==state.tab?" hidden":""}></section>`).join("")}</div>`;const button=document.getElementById("cfeNovaConta");if(button)button.hidden=!a.canEdit||financeGroup(state.tab)!=="lancamentos";state.mounted=true;return true;}
+  function mount(force=false){const host=root(),a=access();if(isOperationalMode())return false;if(!host||!a.canView){if(host)host.replaceChildren();return false;}const tabs=[["dashboard","dashboard","Visão geral"],...(canManageLaunches()?[["lancamentos","receipt_long","Lançamentos"]]:[]),["fornecedores","storefront","Fornecedores"],["cadastros","tune","Cadastros"],["lembretes","notifications_active","Lembretes"],["relatorios","monitoring","Relatórios"],["aprovacoes","approval","Aprovações"],["auditoria","policy","Histórico"]];host.innerHTML=`<div class="unified-profile-module integro-shared-module" data-controle-financeiro-empresarial><header class="unified-profile-head integro-shared-header"><div><h2>Controle Financeiro</h2><p>Financeiro empresarial independente dos caixas, vendas e movimentações operacionais.</p></div></header><nav class="unified-profile-tabs integro-shared-nav">${tabs.filter(([id])=>financeGroup(id)===id&&id!=="lembretes").map(([id,icon,label])=>`<button class="unified-profile-tab${id===financeGroup(state.tab)?" active":""}" type="button" data-cfe-tab="${id}" onclick="IntegroControleFinanceiroUI.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}${id==="aprovacoes"?' <b id="cfeAprovacoesPendentes" hidden></b>':""}</button>`).join("")}</nav><div id="cfeStatus" class="unified-status"></div>${tabs.map(([id])=>`<section id="cfe${id[0].toUpperCase()+id.slice(1)}" data-cfe-view="${id}"${id!==state.tab?" hidden":""}></section>`).join("")}</div>`;const button=document.getElementById("cfeNovaConta");if(button)button.hidden=!a.canEdit||financeGroup(state.tab)!=="lancamentos";state.mounted=true;return true;}
   function setStatus(message="",type="info"){const el=document.getElementById("cfeStatus");if(!el)return;el.textContent=message;el.className=`unified-status${message?` show ${type}`:""}`;}
-  async function ensureWorkflow(){if(global.IntegroV27FinanceWorkflows)return true;await new Promise((resolve,reject)=>{const existing=document.querySelector('script[data-cfe-workflow="1"]');if(existing){existing.addEventListener("load",resolve,{once:true});setTimeout(resolve,0);return;}const script=document.createElement("script");script.src="js/services/v27-finance-workflows.js?v=20260817-v27-2";script.dataset.cfeWorkflow="1";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});return Boolean(global.IntegroV27FinanceWorkflows);}
+  async function ensureWorkflow(){if(global.IntegroV27FinanceWorkflows)return true;await new Promise((resolve,reject)=>{const existing=document.querySelector('script[data-cfe-workflow="1"]');if(existing){existing.addEventListener("load",resolve,{once:true});setTimeout(resolve,0);return;}const script=document.createElement("script");script.src="js/services/v27-finance-workflows.js?v=20261227-confirmacao-v1";script.dataset.cfeWorkflow="1";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});return Boolean(global.IntegroV27FinanceWorkflows);}
   let loadScope="",currentLoad=null,reportConfirmation=null;
   const generationDrafts=new Map();
   function loadContext(){
@@ -76,7 +76,7 @@
 
   const kpi=(label,value,hint,onclick="")=>`<div class="unified-kpi"${onclick?` onclick="${onclick}" style="cursor:pointer"`:""}><small>${esc(label)}</small><strong>${money(value)}</strong><span>${esc(hint)}</span></div>`;
   // O resumo é uma agenda para planejamento, não uma soma de todos os vencimentos futuros.
-  function newOverview(){return {period:"HOJE",start:"",end:"",type:"",status:"",category:"",responsible:"",company:"",supplier:"",costCenter:"",search:"",section:"TODOS",all:false,view:"lista"};}
+  function newOverview(){return {period:"HOJE",dateExplicit:false,start:"",end:"",type:"",status:"",category:"",responsible:"",company:"",supplier:"",costCenter:"",search:"",section:"TODOS",all:false,view:"lista"};}
   function overviewPeriod(){
     const f=state.overview,t=today();
     if(f.period==="CUSTOM")return {start:f.start,end:f.end};
@@ -92,11 +92,17 @@
   }
   function overviewData(){
     const f=state.overview,t=today(),{start,end}=overviewPeriod(),inPeriod=d=>Boolean(d&&(!start||d>=start)&&(!end||d<=end));
-    const term=String(f.search||"").toLocaleLowerCase("pt-BR");
+    const normalizeSearch=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR");
+    const terms=normalizeSearch(f.search).trim().split(/\s+/).filter(Boolean);
+    const searchDates=new Map();
+    if(terms.length)for(const p of state.payments){if(p.estornado===true||!p.dataPagamento)continue;const date=String(p.dataPagamento).slice(0,10),dates=searchDates.get(p.contaId)||[];dates.push(date,dateLabel(date));searchDates.set(p.contaId,dates);}
+    const matchesSearch=a=>{if(!terms.length)return true;const status=overviewStatus(a,t),due=a.vencimento;
+      const text=normalizeSearch([a.descricao,a.fornecedorNome,a.categoriaNome,a.responsavelNome,a.empresaNome,a.tipoMovimento,a.tipoMovimento==="RECEBER"?"A receber entrada":"A pagar saída",status,labelStatus(status),eventTone(a)[1],due,dateLabel(due),!["PAGO","CANCELADA"].includes(status)?"em aberto pendente":"",status==="PAGO"?"paga quitada recebido":"",status==="PAGAMENTO_PARCIAL"?"parcial "+(due<t?"vencido atraso":due===t?"vence hoje":"" ):"",...(searchDates.get(a.id)||[])].join(" "));
+      return terms.every(term=>text.includes(term));};
     const rows=state.accounts.filter(a=>(!f.type||(a.tipoMovimento||"PAGAR")===f.type)&&(!f.status||overviewStatus(a,t)===f.status||(f.status==="VENCIDO"&&overviewStatus(a,t)==="PAGAMENTO_PARCIAL"&&a.vencimento<t)||(f.status==="VENCE_HOJE"&&overviewStatus(a,t)==="PAGAMENTO_PARCIAL"&&a.vencimento===t))&&
       (!f.category||a.categoriaId===f.category)&&(!f.responsible||a.responsavelAuthUid===f.responsible)&&(!f.company||a.empresaId===f.company)&&
       (!f.supplier||a.fornecedorId===f.supplier)&&(!f.costCenter||a.centroCustoId===f.costCenter)&&
-      (!term||[a.descricao,a.fornecedorNome,a.categoriaNome,a.responsavelNome,a.empresaNome].join(" ").toLocaleLowerCase("pt-BR").includes(term)));
+      matchesSearch(a));
     const active=rows.filter(a=>!["PAGO","CANCELADA"].includes(overviewStatus(a,t)));
     const due=active.filter(a=>inPeriod(a.vencimento));
     const payable=due.filter(a=>(a.tipoMovimento||"PAGAR")==="PAGAR"),receivable=due.filter(a=>a.tipoMovimento==="RECEBER");
@@ -117,7 +123,10 @@
     const paid=rows.filter(a=>overviewStatus(a,t)==="PAGO"&&inPeriod(paymentsByAccount.get(a.id)?.last));
     const paidTotal=paid.every(a=>paymentsByAccount.get(a.id).valid)?paid.reduce((n,a)=>n+paymentsByAccount.get(a.id).total,0):null;
     const sum=list=>list.every(a=>Number.isSafeInteger(a.saldoCentavos)&&a.saldoCentavos>=0)?list.reduce((n,a)=>n+a.saldoCentavos,0):null;
-    const all=[...new Map([...due,...overdue,...paid,...(f.status==="CANCELADA"?rows.filter(a=>inPeriod(a.vencimento)):[])].map(a=>[a.id,a])).values()];
+    // A pesquisa explícita no recorte padrão encontra contas de qualquer data;
+    // demais períodos selecionados continuam restringindo a consulta.
+    const found=terms.length?(f.period==="HOJE"&&!f.dateExplicit?rows:rows.filter(a=>inPeriod(a.vencimento)||inPeriod(paymentsByAccount.get(a.id)?.last))):null;
+    const all=found||[...new Map([...due,...overdue,...paid,...(f.status==="CANCELADA"?rows.filter(a=>inPeriod(a.vencimento)):[])].map(a=>[a.id,a])).values()];
     const paidToday=rows.filter(a=>todayPayments.has(a.id)),dueToday=active.filter(a=>a.vencimento===t),nextSeven=active.filter(a=>a.vencimento>t&&a.vencimento<=addDays(t,7)),late=active.filter(a=>a.vencimento&&a.vencimento<t);
     const paidTodayAmount=paidToday.every(a=>todayPayments.get(a.id).valid)?paidToday.reduce((total,a)=>total+todayPayments.get(a.id).value,0):null;
     return {start,end,payable,receivable,overdue,paid,all,sum,paidTotal,paidToday,dueToday,nextSeven,late,paidTodayAmount,todayPayments,paidDates:new Map(paid.map(a=>[a.id,paymentsByAccount.get(a.id).last]))};
@@ -128,20 +137,45 @@
     const f=state.overview,{start,end}=overviewPeriod(),responsibles=overviewResponsibles();
     const option=(v,label,current)=>`<option value="${esc(v)}"${v===current?" selected":""}>${esc(label)}</option>`;
     const select=(id,label,entries)=>`<label>${label}<select id="cfeOverview${id}">${entries}</select></label>`;
-    U().openDrawer("Filtros","Combine período e critérios de consulta",`<form id="cfeOverviewFilterDrawer" class="cfe-overview-filtergrid cfe-overview-drawer-fields" onsubmit="event.preventDefault();IntegroControleFinanceiroUI.applyOverviewFilters()">
-        <label class="cfe-filter-wide">Período da exibição<select id="cfeOverviewPeriod" onchange="IntegroControleFinanceiroUI.prepareOverviewPeriod(this.value)">${[["HOJE","Hoje"],["7DIAS","Próximos 7 dias"],["MES","Mês"],["CUSTOM","Personalizado"]].map(([id,label])=>option(id,label,f.period)).join("")}</select></label>
-        <label>De<input type="date" id="cfeOverviewStart" value="${esc(start)}"></label><label>Até<input type="date" id="cfeOverviewEnd" value="${esc(end)}"></label>
-        ${select("Type","Movimento",option("","Entradas e saídas",f.type)+option("PAGAR","Saídas · a pagar",f.type)+option("RECEBER","Entradas · a receber",f.type))}
+    U().openDrawer("Filtros","",`<form id="cfeOverviewFilterDrawer" class="cfe-overview-filtergrid cfe-overview-drawer-fields" onsubmit="event.preventDefault();IntegroControleFinanceiroUI.applyOverviewFilters()">
+        <h3 class="cfe-filter-wide cfe-filter-heading">Período</h3>
+        <input id="cfeOverviewPeriod" type="hidden" value="${esc(f.period)}">
+        <div class="cfe-filter-wide cfe-quick-dates" aria-label="Atalhos de período">${[["HOJE","Hoje"],["ONTEM","Ontem"],["ULTIMOS_7","Últimos 7 dias"],["7DIAS","Próximos 7 dias"],["MES","Este mês"]].map(([id,label])=>`<button type="button" aria-pressed="${f.period===id}" data-cfe-date-preset="${id}" onclick="IntegroControleFinanceiroUI.selectOverviewQuickDate('${id}')">${label}</button>`).join("")}</div>
+        <label>Data inicial<input type="date" id="cfeOverviewStart" value="${esc(start)}" onchange="IntegroControleFinanceiroUI.markOverviewCustomDate()"></label><label>Data final<input type="date" id="cfeOverviewEnd" value="${esc(end)}" onchange="IntegroControleFinanceiroUI.markOverviewCustomDate()"></label>
+        <h3 class="cfe-filter-wide cfe-filter-heading">Lançamentos</h3><div class="cfe-movement-filter"><span>Movimento</span><input type="hidden" id="cfeOverviewType" value="${esc(f.type)}"><details class="cfe-movement-options"><summary id="cfeMovementSummary">${f.type==="PAGAR"?"Saídas":f.type==="RECEBER"?"Entradas":"Entradas e saídas"}</summary><div><label><input type="checkbox" id="cfeMovementIn" ${f.type!=="PAGAR"?"checked":""} onchange="IntegroControleFinanceiroUI.updateOverviewMovement()">Entradas</label><label><input type="checkbox" id="cfeMovementOut" ${f.type!=="RECEBER"?"checked":""} onchange="IntegroControleFinanceiroUI.updateOverviewMovement()">Saídas</label></div></details></div>
         ${select("Status","Situação",option("","Todas",f.status)+["AGUARDANDO_VENCIMENTO","PROXIMO_VENCIMENTO","VENCE_HOJE","VENCIDO","PAGAMENTO_PARCIAL","PAGO","CANCELADA"].map(s=>option(s,labelStatus(s),f.status)).join(""))}
         ${select("Category","Categoria",option("","Todas",f.category)+optionList(state.categories,f.category))}
         ${select("Responsible","Responsável",option("","Todos",f.responsible)+optionList(responsibles,f.responsible))}
         ${select("Company","Empresa",option("","Todas",f.company)+optionList(state.companies,f.company))}
         ${select("Supplier","Fornecedor",option("","Todos",f.supplier)+optionList(state.suppliers,f.supplier))}
         ${select("CostCenter","Centro de custo",option("","Todos",f.costCenter)+optionList(state.costCenters,f.costCenter))}
-        <label>Busca<input type="search" id="cfeOverviewSearch" value="${esc(f.search)}" placeholder="Descrição, fornecedor…"></label>
-        <p class="cfe-filter-wide cfe-overview-filterhint">As datas filtram a exibição. Os quatro indicadores usam o dia real e os demais critérios.</p>
+
+
         <div class="cfe-overview-filteractions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.clearOverviewFilters()">Limpar</button><button type="submit" class="primary-btn">Aplicar filtros</button></div>
       </form>`);
+    const close=document.querySelector?.("#drawer:has(#cfeOverviewFilterDrawer) .drawer-close");
+    if(close){close.textContent="×";close.setAttribute("aria-label","Fechar filtros");close.type="button";}
+    const drawerBody=document.querySelector?.("#drawer:has(#cfeOverviewFilterDrawer) .drawer-side-body");
+    if(drawerBody)drawerBody.scrollTop=0;
+  }
+  function updateOverviewMovement(){
+    const incoming=document.getElementById("cfeMovementIn")?.checked===true,outgoing=document.getElementById("cfeMovementOut")?.checked===true;
+    const field=document.getElementById("cfeOverviewType"),summary=document.getElementById("cfeMovementSummary");
+    if(field)field.value=incoming&&outgoing?"":incoming?"RECEBER":outgoing?"PAGAR":"NENHUM";
+    if(summary)summary.textContent=incoming&&outgoing?"Entradas e saídas":incoming?"Entradas":outgoing?"Saídas":"Selecionar";
+  }
+  function markOverviewCustomDate(){
+    const input=document.getElementById("cfeOverviewPeriod");if(input)input.value="CUSTOM";
+    document.querySelectorAll?.("#cfeOverviewFilterDrawer [data-cfe-date-preset]").forEach(button=>button.setAttribute("aria-pressed","false"));
+  }
+  function selectOverviewQuickDate(period){
+    if(!["HOJE","ONTEM","ULTIMOS_7","7DIAS","MES"].includes(period))return;
+    const input=document.getElementById("cfeOverviewPeriod"),from=document.getElementById("cfeOverviewStart"),to=document.getElementById("cfeOverviewEnd");
+    if(!input||!from||!to)return;
+    if(period==="ONTEM"||period==="ULTIMOS_7"){
+      const t=today();from.value=addDays(t,period==="ONTEM"?-1:-6);to.value=period==="ONTEM"?from.value:t;input.value="CUSTOM";
+    }else{input.value=period;prepareOverviewPeriod(period);}
+    document.querySelectorAll?.("#cfeOverviewFilterDrawer [data-cfe-date-preset]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.cfeDatePreset===period)));
   }
   function prepareOverviewPeriod(period){
     if(!["HOJE","7DIAS","MES","CUSTOM"].includes(period)||period==="CUSTOM")return;
@@ -151,18 +185,19 @@
   }
   function setOverviewPeriod(period){
     if(!["HOJE","7DIAS","MES","CUSTOM"].includes(period))return;
-    const range=overviewPeriod();Object.assign(state.overview,{period,section:"TODOS",all:false});
+    const range=overviewPeriod();Object.assign(state.overview,{period,section:"TODOS",all:false,dateExplicit:true});
     if(period==="CUSTOM")Object.assign(state.overview,range);
     syncOverviewCalendar();renderDashboard();
   }
   function applyOverviewFilters(){
     const before=overviewPeriod(),get=(id,fallback)=>document.getElementById("cfeOverview"+id)?.value??fallback,f=state.overview;
     const start=get("Start",before.start),end=get("End",before.end),period=get("Period",f.period);
+    if(get("Type",f.type)==="NENHUM"){notify("Selecione Entradas, Saídas ou ambas.","err");return;}
     if(start&&end&&start>end){notify("A data inicial deve ser anterior ou igual à final.","err");return;}
     let expected=before;
     if(["HOJE","7DIAS","MES"].includes(period)){const t=today(),[y,m]=t.split("-").map(Number);expected=period==="MES"?{start:t.slice(0,7)+"-01",end:new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)}:{start:t,end:period==="7DIAS"?addDays(t,6):t};}
-    Object.assign(f,{period:period!=="CUSTOM"&&["HOJE","7DIAS","MES"].includes(period)&&start===expected.start&&end===expected.end?period:"CUSTOM",start,end});
-    for(const [key,id] of Object.entries({type:"Type",status:"Status",category:"Category",responsible:"Responsible",company:"Company",supplier:"Supplier",costCenter:"CostCenter",search:"Search"}))f[key]=get(id,f[key]);
+    Object.assign(f,{dateExplicit:true,period:period!=="CUSTOM"&&["HOJE","7DIAS","MES"].includes(period)&&start===expected.start&&end===expected.end?period:"CUSTOM",start,end});
+    for(const [key,id] of Object.entries({type:"Type",status:"Status",category:"Category",responsible:"Responsible",company:"Company",supplier:"Supplier",costCenter:"CostCenter"}))f[key]=get(id,f[key]);
     f.section="TODOS";f.all=false;syncOverviewCalendar();U()?.closeDrawer?.();renderDashboard();
   }
   function clearOverviewFilters(){const view=state.overview.view;state.overview=newOverview();state.overview.view=view;syncOverviewCalendar();U()?.closeDrawer?.();renderDashboard();}
@@ -180,15 +215,26 @@
   function overviewKpi(id,label,value,hint,icon,tone){
     return `<button type="button" class="cfe-overview-kpi cfe-overview-${tone}" aria-pressed="${state.overview.section===id}" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${id}')"><span class="cfe-overview-icon material-symbols-rounded" aria-hidden="true">${icon}</span><span class="cfe-overview-kpi-text"><small>${esc(label)}</small><strong>${value==null?"Não confirmado":money(value)}</strong><span>${esc(hint)}</span></span><span class="material-symbols-rounded cfe-overview-chevron" aria-hidden="true">chevron_right</span></button>`;
   }
+  function overviewDateLine(){
+    const f=state.overview,{start,end}=overviewPeriod(),period=start?dateLabel(start):"Sem início";
+    const range=period+(start===end?"":" a "+(end?dateLabel(end):"Sem fim"));
+    return `<div class="cfe-overview-dateline"><span><span class="material-symbols-rounded" aria-hidden="true">today</span> Hoje, ${dateLabel(today())}</span>${f.period!=="HOJE"?`<small>Período: ${range}</small>`:''}${f.search&&f.period==="HOJE"&&!f.dateExplicit?'<small>Busca em todas as datas</small>':''}</div>`;
+  }
   function overviewCommandbar(){
-    const f=state.overview,{start,end}=overviewPeriod();
-    const count=["type","status","category","responsible","company","supplier","costCenter","search"].filter(k=>f[k]).length+(f.period!=="HOJE"?1:0);
-    return `<div class="cfe-overview-command"><div class="cfe-overview-actions">
-      ${access().canEdit?`<button type="button" id="cfeOverviewNew" class="primary-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openOverviewNew()"><span class="material-symbols-rounded" aria-hidden="true">add</span>Novo lançamento</button>`:""}
-      <button type="button" class="ghost-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openOverviewFilters()"><span class="material-symbols-rounded" aria-hidden="true">tune</span>Filtros${count?" ("+count+")":""}</button>
-      </div><button type="button" class="ghost-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.selectFinanceView('relatorios')"><span class="material-symbols-rounded" aria-hidden="true">monitoring</span>Relatórios</button></div>
-      <div class="cfe-overview-display" aria-label="Modos de exibição">${[["cards","grid_view","Cards"],["contas","view_list","Lista"],["calendario","calendar_month","Calendário"]].map(([id,icon,label])=>`<button type="button" aria-pressed="${f.view===(id==="contas"?"lista":id)}" onclick="IntegroControleFinanceiroUI.selectFinanceView('${id}')"><span class="material-symbols-rounded" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</div>
-      <div class="cfe-overview-range">${start?dateLabel(start):"Sem início"}${start===end?"":" a "+(end?dateLabel(end):"Sem fim")}</div>`;
+    const f=state.overview;
+    const count=["type","status","category","responsible","company","supplier","costCenter"].filter(k=>f[k]).length+(f.period!=="HOJE"?1:0);
+    const choices=[["cards","grid_view","Cards"],["contas","view_list","Lista"],["calendario","calendar_month","Calendário"]];
+    const active=choices.find(([id])=>f.view===(id==="contas"?"lista":id))||choices[0];
+    return `<div class="cfe-overview-command cfe-overview-searchbar">
+      <label class="cfe-query"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="cfeOverviewQuickSearch" type="search" aria-label="Pesquisar por nome, data ou status" placeholder="Pesquisar contas" value="${esc(f.search)}" oninput="IntegroControleFinanceiroUI.setOverviewSearch(this.value)"></label>
+      <button type="button" class="ghost-btn cfe-compact-new cfe-query-action" aria-label="Filtros${count?" ("+count+")":""}" title="Filtros" onclick="IntegroControleFinanceiroUI.openOverviewFilters()"><span class="material-symbols-rounded" aria-hidden="true">tune</span><span class="cfe-action-label">Filtros</span>${count?`<b class="cfe-filter-count">${count}</b>`:""}</button>
+      ${access().canEdit?`<button type="button" id="cfeOverviewNew" class="primary-btn cfe-compact-new cfe-query-action" aria-label="Novo lançamento" title="Novo lançamento" onclick="IntegroControleFinanceiroUI.openOverviewNew()"><span class="material-symbols-rounded" aria-hidden="true">add</span><span class="cfe-action-label">Novo lançamento</span></button>`:""}
+      <details class="cfe-display-menu"><summary aria-label="Visualização: ${active[2]}" title="Visualização"><span class="material-symbols-rounded" aria-hidden="true">${active[1]}</span><span class="cfe-action-label">${active[2]}</span></summary><div class="cfe-display-options"><strong>Visualização</strong>${choices.map(([id,icon,label])=>`<button type="button" aria-pressed="${f.view===(id==="contas"?"lista":id)}" onclick="IntegroControleFinanceiroUI.selectFinanceView('${id}')"><span class="material-symbols-rounded" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</div></details>
+      </div>`;
+  }
+  function setOverviewSearch(value){
+    if(!financeConfirmed()||state.tab!=="dashboard")return;
+    state.overview.search=String(value??"");state.overview.section="TODOS";state.overview.all=false;renderDashboard(true);
   }
   function openOverviewNew(){if(access().canEdit&&financeConfirmed()){openTab("lancamentos");openAccount();}}
   function overviewSelection(d=overviewData(),section=state.overview.section){
@@ -199,17 +245,19 @@
     if(!rows.length)return '<div class="unified-empty"><strong>Nenhum lançamento encontrado.</strong></div>';
     return `<div class="cfe-overview-table"><div class="cfe-overview-listhead" aria-hidden="true"><span>Conta</span><span>Vencimento</span><span>Situação</span><span>${paidMap?"Pago hoje":"Saldo"}</span></div>${rows.map(a=>{const [tone,label]=eventTone(a),p=paidMap?.get(a.id),value=p?(p.valid?money(p.value):"Não confirmado"):(accountAmount(a)==null?"Não informado":money(accountAmount(a)));return `<button type="button" class="cfe-overview-listrow cfe-tone-${tone}" data-cfe-detail="${esc(a.id)}"><span><strong>${esc(a.descricao)}</strong><small>${a.tipoMovimento==="RECEBER"?"A receber":"A pagar"} · ${esc(a.categoriaNome||"Sem categoria")}</small></span><span>${dateLabel(a.vencimento)}</span><span class="cfe-urgency">${esc(label)}${statusOf(a)==="PAGAMENTO_PARCIAL"?" · Parcial":""}</span><strong>${value}</strong></button>`;}).join("")}</div>`;
   }
-  function renderDashboard(){
+  function renderDashboard(keepSearch=false){
     const h=document.getElementById("cfeDashboard");if(!h)return;
-    if(!financeConfirmed()){h.innerHTML=overviewCommandbar()+unavailableFinance()+(state.overview.view==="calendario"?`<div id="cfeCalendario">${calendarContent({paidDates:new Map()},[])}</div>`:"");return;}
+    if(!financeConfirmed()){h.innerHTML=overviewDateLine()+overviewCommandbar()+unavailableFinance()+(state.overview.view==="calendario"?`<div id="cfeCalendario">${calendarContent({paidDates:new Map()},[])}</div>`:"");return;}
     const d=overviewData(),f=state.overview,list=overviewSelection(d),paidMap=f.section==="PAGO_HOJE"?d.todayPayments:null,shown=f.all?list:list.slice(0,10);
-    h.innerHTML=`<div class="cfe-overview-kpis">
+    const kpis=`<div class="cfe-overview-kpis">
       ${overviewKpi("PAGO_HOJE","Pago hoje",d.paidTodayAmount,d.paidToday.length+" com baixa hoje","check_circle","paid")}
       ${overviewKpi("VENCE_HOJE","Vence hoje",d.sum(d.dueToday),d.dueToday.length+" vencimento(s)","schedule","today")}
       ${overviewKpi("PROXIMOS_7","Próximos 7 dias",d.sum(d.nextSeven),d.nextSeven.length+" compromisso(s)","calendar_month","soon")}
       ${overviewKpi("VENCIDO","Vencido",d.sum(d.late),d.late.length+" em atraso","warning","late")}
-      </div>${overviewCommandbar()}<div class="unified-panel cfe-overview-results" id="cfeDashboardResults"><div class="unified-panel-head"><div><h3>${overviewTitles[f.section]}</h3><p>${list.length} lançamento(s) · ${f.view==="calendario"?"Calendário":f.view==="graficos"?"Gráficos":f.view==="cards"?"Cards":"Lista"}</p></div>${f.section!=="TODOS"?'<button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.selectOverviewCard(\'TODOS\')">Todos</button>':""}</div>
+      </div>`;const results=`<div class="unified-panel cfe-overview-results" id="cfeDashboardResults"><div class="unified-panel-head"><div><h3>${f.search&&f.section==="TODOS"?"Resultados da pesquisa":overviewTitles[f.section]}</h3><p>${list.length} lançamento(s) · ${f.view==="calendario"?"Calendário":f.view==="graficos"?"Gráficos":f.view==="cards"?"Cards":"Lista"}</p></div>${f.section!=="TODOS"?'<button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.selectOverviewCard(\'TODOS\')">Todos</button>':""}</div>
       ${f.view==="calendario"?`<div id="cfeCalendario">${calendarContent(d,list)}</div>`:f.view==="graficos"?overviewCharts(d,list):`<div id="cfeContas"><div id="cfeTabelaContas">${f.view==="cards"?accountCards(shown,paidMap):overviewList(shown,paidMap)}</div>${!f.all&&list.length>10?`<button type="button" class="ghost-btn cfe-overview-more" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${f.section}',true)">Exibir todos (${list.length})</button>`:""}</div>`}</div>`;
+    const dateLine=overviewDateLine(),oldDate=h.querySelector?.(".cfe-overview-dateline"),oldKpis=h.querySelector?.(".cfe-overview-kpis"),oldResults=h.querySelector?.("#cfeDashboardResults");
+    if(keepSearch&&oldDate&&oldKpis&&oldResults){oldDate.outerHTML=dateLine;oldKpis.outerHTML=kpis;oldResults.outerHTML=results;}else h.innerHTML=dateLine+kpis+overviewCommandbar()+results;
     bindAccountCards(h);
     h.querySelectorAll?.("[data-cfe-day]").forEach(button=>button.onclick=()=>openCalendarDay(button.dataset.cfeDay));
   }
@@ -490,7 +538,7 @@
     const badge=document.getElementById("cfeAprovacoesPendentes");
     if(badge){const count=rows.filter(r=>r.status==="PENDENTE").length;badge.hidden=count===0;badge.textContent=count?String(count):"";}
     h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Aprovações</h3><p>Atribuições, edições e cancelamentos posteriores ao dia do lançamento.</p></div></div>${rows.length?rows.map(r=>{
-      const actions=pendingApproval?.id===r.id?'<span role="status">Enviando decisão…</span>':access().canApprove&&r.status==="PENDENTE"?`<div class="drawer-actions" style="flex-wrap:wrap"><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.decideRequest('${esc(r.id)}','APROVAR')">Aprovar</button><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.openReject('${esc(r.id)}')">Rejeitar</button></div>`:"";
+      const actions=pendingApproval?.id===r.id?'<span role="status">Enviando decisão…</span>':access().canApprove&&r.status==="PENDENTE"?`<div class="drawer-actions" style="flex-wrap:wrap"><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.openApprove('${esc(r.id)}')">Aprovar</button><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.openReject('${esc(r.id)}')">Rejeitar</button></div>`:"";
       return referenceCard(state.accounts.find(a=>a.id===r.contaId)?.descricao||r.contaId,[r.tipo,r.solicitanteNome||"-"],actions,r.status);
     }).join(""):'<div class="unified-empty"><strong>Nenhuma solicitação.</strong></div>'}</div>`;
   }
@@ -498,6 +546,23 @@
   function renderAll(){renderDashboard();renderLaunches();renderSuppliers();renderCatalogs();renderReminders();renderReports();renderApprovals();renderAudit();openTab(state.tab,false);}
   function openTab(tab,rerender=true){if(!access().canView)return false;if(tab==="lancamentos"&&!canManageLaunches())return false;if(["contas","calendario"].includes(tab)){state.overview.view=tab==="contas"?"lista":"calendario";syncOverviewCalendar();tab="dashboard";}state.tab=tab;const newEntry=document.getElementById("cfeNovaConta");if(newEntry)newEntry.hidden=!access().canEdit||financeGroup(tab)!=="lancamentos";document.querySelectorAll("[data-cfe-view]").forEach(x=>x.hidden=x.dataset.cfeView!==tab);document.querySelectorAll("[data-cfe-tab]").forEach(x=>x.classList.toggle("active",x.dataset.cfeTab===financeGroup(tab)));if(rerender){({dashboard:renderDashboard,lancamentos:renderLaunches,fornecedores:renderSuppliers,cadastros:renderCatalogs,lembretes:renderReminders,relatorios:renderReports,aprovacoes:renderApprovals,auditoria:renderAudit}[tab]||(()=>{}))();}}
 
+  const reminderHours=chosen=>Array.from({length:24},(_,i)=>{const hour=String(i).padStart(2,"0")+":00";return `<option value="${hour}"${hour===chosen?" selected":""}>${hour}</option>`;}).join("");
+  function initialReminderForm(){
+    const resp=authUid();
+    return `<section class="cfe-form-section"><div class="cfe-form-grid"><label class="cfe-form-full">Definir lembrete<select id="cfeFormReminderEnabled" onchange="IntegroControleFinanceiroUI.toggleInitialReminder()"><option value="NAO">Não</option><option value="SIM">Sim</option></select></label>
+      <div class="cfe-form-full cfe-form-grid" id="cfeFormReminderFields" hidden><label>Antecedência<select id="cfeFormReminderOffset" onchange="IntegroControleFinanceiroUI.toggleInitialReminder()"><option value="0">No vencimento</option><option value="1">1 dia antes</option><option value="3">3 dias antes</option><option value="7">7 dias antes</option><option value="CUSTOM">Outro prazo</option></select></label><label id="cfeFormReminderCustomBox" hidden>Quantos dias antes<input id="cfeFormReminderDays" type="number" min="0" max="365" value="2"></label>
+      <label>Horário (Brasília)<select id="cfeFormReminderHour">${reminderHours("09:00")}</select></label><label class="cfe-form-full">Notificar<select id="cfeFormReminderRecipient"><option value="${esc(resp)}">Eu</option>${optionList(state.responsibles.filter(u=>(u.authUid||u.id)!==resp),"",u=>u.nome||u.nomeCompleto||u.email)}</select></label><small class="cfe-form-full">A notificação será entregue pelo Íntegro no horário selecionado, conforme a execução do serviço de lembretes.</small></div></div></section>`;
+  }
+  function toggleInitialReminder(){
+    const enabled=document.getElementById("cfeFormReminderEnabled")?.value==="SIM",fields=document.getElementById("cfeFormReminderFields"),custom=document.getElementById("cfeFormReminderCustomBox");
+    if(fields)fields.hidden=!enabled;if(custom)custom.hidden=!enabled||document.getElementById("cfeFormReminderOffset")?.value!=="CUSTOM";
+  }
+  function initialReminderFromForm(){
+    if(document.getElementById("cfeFormReminderEnabled")?.value!=="SIM")return {};
+    const choice=document.getElementById("cfeFormReminderOffset")?.value,days=Number(choice==="CUSTOM"?document.getElementById("cfeFormReminderDays")?.value:choice),hora=document.getElementById("cfeFormReminderHour")?.value,uid=document.getElementById("cfeFormReminderRecipient")?.value;
+    if(!Number.isInteger(days)||days<0||days>365||!/^([01]\d|2[0-3]):00$/.test(hora||"")||!uid||![authUid(),...state.responsibles.map(u=>u.authUid||u.id)].includes(uid))throw Error("Confira a antecedência, o horário e quem receberá o lembrete.");
+    return {lembreteAtivo:true,lembreteDiasAntes:days,lembreteHora:hora,lembreteDestinatarioAuthUid:uid};
+  }
   function accountForm(a={}){
     const centerEnabled=config().financeiro?.centroCustoAtivo===true,forms=(config().financeiro?.formasPagamento||[]).filter(x=>x.ativo!==false),currentResp=a.responsavelAuthUid||authUid();
     const due=a.vencimento||today(),initialMonthDay=Number(due.slice(8,10)),initialWeekDay=new Date(due+"T12:00:00Z").getUTCDay();
@@ -528,6 +593,7 @@
           <label>Data final (opcional)<input id="cfeRecFim" type="date"></label><label>Limite de ocorrências<input id="cfeRecLimite" type="number" min="0" value="0"><small>0 = sem limite</small></label>
           <p class="cfe-form-full cfe-form-preview" id="cfeRecPreview" role="status"></p>
         </div></div></section>`}
+      ${a.id?"":initialReminderForm()}
       <details class="cfe-form-section cfe-form-optional"${a.id?" open":""}><summary>Mais detalhes <span>Opcional</span></summary><div class="cfe-form-grid">
         ${centerEnabled?`<label>Centro de custo<select id="cfeFormCentro"><option value="">Sem centro</option>${optionList(state.costCenters,a.centroCustoId)}</select></label>`:""}
         <label>Fornecedor<select id="cfeFormFornecedor"><option value="">Opcional</option>${optionList(state.suppliers,a.fornecedorId)}</select></label>
@@ -544,7 +610,7 @@
   function openAccount(id="",day=""){
     if(!access().canEdit)return;
     const a=state.accounts.find(x=>x.id===id)||(!id&&/^\d{4}-\d{2}-\d{2}$/.test(day)?{vencimento:day}:{});
-    U().openDrawer(id?"Editar lançamento":"Novo lançamento",id?"Alterações posteriores ao dia de criação seguem aprovação.":"Conta a pagar ou a receber",`${accountForm(a)}<div class="drawer-actions cfe-form-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.closeAccount()">Cancelar</button><button id="cfeSalvarConta" class="primary-btn" type="button" onclick="IntegroControleFinanceiroUI.saveAccount('${esc(id)}')">${id?"Solicitar/Salvar alteração":"Criar lançamento"}</button></div>`);
+    U().openDrawer(id?"Editar lançamento":"Novo lançamento",id?"Alterações posteriores ao dia de criação seguem aprovação.":"Conta a pagar ou a receber",`${accountForm(a)}${id?passwordPanel("cfeEditPassword","Confira os dados atualizados e confirme sua senha para salvar."):""}<div class="drawer-actions cfe-form-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.closeAccount()">Cancelar</button><button id="cfeSalvarConta" class="primary-btn" type="button" onclick="IntegroControleFinanceiroUI.saveAccount('${esc(id)}')">${id?"Solicitar/Salvar alteração":"Criar lançamento"}</button></div>`);
     const close=document.querySelector?.("#drawer:has(.cfe-account-form) .drawer-close");
     if(close){close.textContent="×";close.setAttribute("aria-label","Fechar lançamento");close.onclick=closeAccount;}
     const overlay=document.querySelector?.("#drawer:has(.cfe-account-form) .drawer-overlay");if(overlay)overlay.onclick=closeAccount;
@@ -583,6 +649,19 @@
       if(due){const month=document.getElementById("cfeRecDiaMes"),week=document.getElementById("cfeRecDiaSemana");if(month)month.value=String(Number(due.slice(8,10)));if(week)week.value=String(new Date(due+"T12:00:00Z").getUTCDay());}
       rec.dataset.inicializada="1";
     }toggleRecurrenceOptions();}
+  }
+  const sensitiveRequest=type=>["EDICAO","CANCELAMENTO","EXCLUSAO","EDICAO_LOTE"].includes(String(type||"").toUpperCase());
+  const passwordPanel=(id,hint)=>`<section class="cfe-account-form cfe-form-section"><h3>Confirmação de segurança</h3><p class="cfe-form-help">${esc(hint)}</p><label>Confirme sua senha<input id="${id}" type="password" autocomplete="current-password" required></label></section>`;
+  function guardSensitiveDrawer(busy){
+    const close=document.querySelector?.("#drawer .drawer-close"),overlay=document.querySelector?.("#drawer .drawer-overlay");
+    const handle=()=>{if(busy()){notify("Aguarde a confirmação antes de fechar.","err");return;}U()?.closeDrawer?.();};
+    if(close)close.onclick=handle;if(overlay)overlay.onclick=handle;
+  }
+  async function confirmPassword(id,context){
+    const field=document.getElementById(id);let password=field?.value||"";
+    if(!password){field?.focus?.();throw Error("Confirme sua senha para continuar.");}
+    try{if(field)field.value="";const token=await W().confirmarSenha(password);if(!token||loadContext()!==context)throw Error("Sessão alterada. Reabra o lançamento.");return token;}
+    finally{password="";}
   }
   const accountDrafts=new WeakMap(),inlineCategoryDrafts=new WeakMap();
   async function saveInlineCategory(){
@@ -633,6 +712,7 @@
       const parcelas=Number(document.getElementById("cfeFormParcelas")?.value||2);
       if(mode==="PARCELADA"&&(!Number.isInteger(parcelas)||parcelas<2||parcelas>120||amountCents<parcelas))
         throw new Error("Informe de 2 a 120 parcelas, com ao menos R$ 0,01 em cada.");
+      if(!id)Object.assign(data,initialReminderFromForm());
       const signature=JSON.stringify([id,context,mode,data,parcelas,recurrence]);
       if(draft&&draft.signature!==signature)
         throw new Error("Há um lançamento anterior em confirmação. Restaure os dados enviados ou confira o histórico antes de cadastrar outro.");
@@ -642,7 +722,12 @@
       if(id){
         const patch={...data,valorCentavos:amountCents};
         delete patch.valor;
-        const result=draft.edited||await W().solicitarAlteracao(id,patch,"EDICAO");draft.edited=result;
+        if(!draft.edited){
+          const token=await confirmPassword("cfeEditPassword",context);if(!stillCurrent())return;
+          draft.attempted=true;const confirmed=await W().solicitarAlteracao(id,patch,"EDICAO","",{token,operacaoId:draft.key});
+          if(confirmed?.ok!==true||typeof confirmed.aprovado!=="boolean")throw Error("Alteração não confirmada. Confira o histórico.");draft.edited=confirmed;
+        }
+        const result=draft.edited;
         const previous=state.accounts.find(a=>a.id===id);
         if(stillCurrent()&&data.responsavelAuthUid&&data.responsavelAuthUid!==previous?.responsavelAuthUid&&!draft.assigned.has(id)){
           await W().solicitarAtribuicao(id,data.responsavelAuthUid,data.responsavelNome);draft.assigned.add(id);
@@ -679,13 +764,36 @@
         if(document.getElementById("cfeFormDescricao")===field)U().closeDrawer();
         await load(state.forceAccess);
       }
-    }catch(e){if(!draft?.context||loadContext()===draft.context)notify(draft?.created?"Lançamento confirmado. Falta confirmar a atribuição. "+(e.message||""):e.message||"Não foi possível salvar.","err");}
+    }catch(e){if(id&&draft&&!draft.attempted)accountDrafts.delete(field);if(!draft?.context||loadContext()===draft.context)notify(draft?.created?"Lançamento confirmado. Falta confirmar a atribuição. "+(e.message||""):e.message||"Não foi possível salvar.","err");}
     finally{if(draft)draft.busy=false;if(button)button.disabled=draft?.finished===true;}
   }
 
   function paymentRows(accountId,readOnly=false){const rows=state.payments.filter(p=>p.contaId===accountId);if(!rows.length)return'<div class="unified-empty"><strong>Nenhum pagamento.</strong></div>';return`<div class="unified-table-wrap"><table class="unified-table"><tbody>${rows.map(p=>`<tr><td>${dateLabel(p.dataPagamento)}</td><td>${money(p.valorPagoCentavos)}</td><td>${esc(p.formaPagamento||"-")}</td><td>${p.estornado?'<span class="unified-badge erro">Estornado</span>':!readOnly&&access().canReverse?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openReversePayment('${esc(p.id)}')">Estornar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`;}
-  function openDetail(id){if(!financeConfirmed())return false;const readOnly=state.tab!=="lancamentos";const a=state.accounts.find(x=>x.id===id);if(!a)return;const final=["PAGO","CANCELADA"].includes(statusOf(a));U().openDrawer(a.descricao,`${labelStatus(statusOf(a))} • ${dateLabel(a.vencimento)}`,`<div class="unified-details"><div><strong>Tipo</strong><span>${a.tipoMovimento==="RECEBER"?"Conta a receber":"Conta a pagar"}</span></div><div><strong>Responsável</strong><span>${esc(a.responsavelNome||a.criadoPorNome||"-")}</span></div><div><strong>Categoria</strong><span>${esc(a.categoriaNome||"-")}</span></div><div><strong>Centro de custo</strong><span>${esc(a.centroCustoNome||"-")}</span></div><div><strong>Valor previsto</strong><span>${money(a.valorCentavos)}</span></div><div><strong>Valor pago</strong><span>${money(a.valorPagoCentavos)}</span></div><div><strong>Saldo</strong><span>${money(a.saldoCentavos)}</span></div><div><strong>Forma prevista</strong><span>${esc(a.formaPagamentoPrevista||"-")}</span></div></div><div class="drawer-actions">${!readOnly&&access().canPay&&!final?`<button class="primary-btn" onclick="IntegroControleFinanceiroUI.openPayment('${esc(id)}')">${a.tipoMovimento==="RECEBER"?"Registrar recebimento":"Registrar pagamento"}</button>`:""}${!readOnly&&access().canEdit&&!final?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openAccount('${esc(id)}')">Editar</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.configureReminders('${esc(id)}')">Configurar lembretes</button><button class="danger-btn" onclick="IntegroControleFinanceiroUI.askCancel('${esc(id)}')">Cancelar</button>`:""}${!readOnly&&access().canAttach?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openAttachment('${esc(id)}')">Anexar</button>`:""}</div><div class="unified-panel" style="margin-top:16px"><h3>Pagamentos</h3>${paymentRows(id,readOnly)}</div>`);}
-  function openPayment(id){const a=state.accounts.find(x=>x.id===id);if(!a||!access().canPay)return;const forms=(config().financeiro?.formasPagamento||[]).filter(x=>x.ativo!==false);U().openDrawer(a.tipoMovimento==="RECEBER"?"Registrar recebimento":"Registrar pagamento",a.descricao,`<div class="unified-filterbar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label>Valor real pago<input id="cfePagValor" inputmode="decimal" value="${(Number(a.saldoCentavos||0)/100).toFixed(2).replace(".",",")}"></label><label>Data<input id="cfePagData" type="date" value="${today()}"></label><label>Intenção<select id="cfePagModo" onchange="IntegroControleFinanceiroUI.togglePaymentMode()"><option value="NORMAL">Baixa normal</option><option value="QUITAR_VALOR_REAL">Quitar com o valor informado</option><option value="PARCIAL_REPROGRAMAR">Pagamento parcial + novo saldo</option></select></label><label id="cfePagNovoVencBox" hidden>Novo vencimento do saldo<input id="cfePagNovoVenc" type="date"></label><label>Forma<select id="cfePagForma"><option value="">Selecione</option>${forms.map(x=>`<option value="${esc(x.chave)}">${esc(x.nome)}</option>`).join("")}</select></label><label>Conta/Banco<select id="cfePagBanco"><option value="">Selecione</option>${optionList(state.bankAccounts)}</select></label><label>Juros<input id="cfePagJuros" inputmode="decimal"></label><label>Multa<input id="cfePagMulta" inputmode="decimal"></label><label>Desconto<input id="cfePagDesconto" inputmode="decimal"></label><label>Motivo da diferença<select id="cfePagMotivo"><option value="">Não se aplica</option><option value="JUROS">Juros</option><option value="MULTA">Multa</option><option value="DESCONTO">Desconto</option><option value="CORRECAO">Correção</option><option value="OUTRO">Outro</option></select></label><label style="grid-column:1/-1">Comprovante ${config().financeiro?.comprovantePagamentoObrigatorio?"*":""}<input id="cfePagArquivo" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"></label><label style="grid-column:1/-1">Observação<textarea id="cfePagObs"></textarea></label></div><div class="drawer-actions"><button id="cfeConfirmarBaixa" type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.savePayment('${esc(id)}')">Confirmar baixa</button></div>`);}
+  function openDetail(id){
+    if(!financeConfirmed())return false;
+    const readOnly=state.tab!=="lancamentos",a=state.accounts.find(x=>x.id===id);
+    if(!a)return;
+    const final=["PAGO","CANCELADA"].includes(statusOf(a)),[tone]=eventTone(a),label=labelStatus(overviewStatus(a,today()));
+    const displayAmount=v=>Number.isSafeInteger(v)?money(v):"Não informado";
+    const detail=(label,value)=>`<div><small>${esc(label)}</small><strong>${esc(value||"Não informado")}</strong></div>`;
+    U().openDrawer(a.descricao,"",`<div class="cfe-detail-view" id="cfeAccountDetail">
+      <div class="cfe-detail-identity cfe-tone-${tone}"><div><span>${a.tipoMovimento==="RECEBER"?"Conta a receber":"Conta a pagar"}</span><div class="cfe-detail-status"><span class="cfe-urgency">${esc(label)}</span></div></div><div class="cfe-detail-status"><small>Vencimento</small><strong>${dateLabel(a.vencimento)}</strong></div></div>
+      <div class="cfe-detail-amounts">${detail("Valor previsto",displayAmount(a.valorCentavos))}${detail(a.tipoMovimento==="RECEBER"?"Recebido":"Pago",displayAmount(a.valorPagoCentavos))}${detail("Saldo em aberto",displayAmount(a.saldoCentavos))}</div>
+      <section class="cfe-detail-section"><h4>Informações da conta</h4><div class="cfe-detail-fields">${detail("Responsável",a.responsavelNome||a.criadoPorNome)}${detail("Categoria",a.categoriaNome)}${detail("Centro de custo",a.centroCustoNome)}${detail("Forma prevista",a.formaPagamentoPrevista)}${detail("Fornecedor",a.fornecedorNome)}${detail("Empresa",a.empresaNome)}</div>${a.observacao?`<div class="cfe-detail-observation">${detail("Observação",a.observacao)}</div>`:""}</section>
+      <div class="drawer-actions cfe-detail-actions">${!readOnly&&access().canPay&&!final?`<button class="primary-btn" onclick="IntegroControleFinanceiroUI.openPayment('${esc(id)}')">${a.tipoMovimento==="RECEBER"?"Registrar recebimento":"Registrar pagamento"}</button>`:""}${!readOnly&&access().canAttach?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openAttachment('${esc(id)}')">Anexar comprovante</button>`:""}${!readOnly&&access().canEdit&&!final?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openAccount('${esc(id)}')">Editar conta</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.configureReminders('${esc(id)}')">Configurar lembretes</button>`:""}${!readOnly&&access().canEdit&&(a.recorrenciaId||a.parcelamentoId)?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openBatchEdit('${esc(id)}')">Editar contas futuras</button>`:""}${!readOnly&&access().canEdit&&!final&&Number(a.valorPagoCentavos||0)===0&&!state.payments.some(p=>p.contaId===id&&!p.estornado)?`<button class="danger-btn" onclick="IntegroControleFinanceiroUI.askCancel('${esc(id)}')">Cancelar lançamento</button>`:""}</div>
+      <section class="cfe-detail-section cfe-detail-history"><h4>${a.tipoMovimento==="RECEBER"?"Recebimentos":"Pagamentos"}</h4>${paymentRows(id,readOnly)}</section>
+      </div>`);
+    const close=document.querySelector?.("#drawer:has(#cfeAccountDetail) .drawer-close");
+    if(close){close.textContent="×";close.setAttribute("aria-label","Fechar detalhes da conta");close.type="button";}
+    const body=document.querySelector?.("#drawer:has(#cfeAccountDetail) .drawer-side-body");if(body)body.scrollTop=0;
+  }
+  function openPayment(id){const a=state.accounts.find(x=>x.id===id);if(!a||!access().canPay)return;const forms=(config().financeiro?.formasPagamento||[]).filter(x=>x.ativo!==false);U().openDrawer(a.descricao,"",`<div id="cfePaymentForm" class="cfe-payment-form"><h3>${a.tipoMovimento==="RECEBER"?"Registrar recebimento":"Registrar pagamento"}</h3><div class="cfe-payment-grid"><label>Valor real pago<input id="cfePagValor" inputmode="decimal" value="${(Number(a.saldoCentavos||0)/100).toFixed(2).replace(".",",")}"></label><label>Data de pagamento<input id="cfePagData" type="date" value="${today()}"></label><label>Tipo de baixa<select id="cfePagModo" onchange="IntegroControleFinanceiroUI.togglePaymentMode()"><option value="NORMAL">Pagamento normal</option><option value="QUITAR_VALOR_REAL">Quitar com valor diferente</option><option value="PARCIAL_REPROGRAMAR">Parcial e reagendar saldo</option></select></label><label id="cfePagNovoVencBox" hidden>Novo vencimento do saldo<input id="cfePagNovoVenc" type="date"></label><label>Forma<select id="cfePagForma"><option value="">Selecione</option>${forms.map(x=>`<option value="${esc(x.chave)}">${esc(x.nome)}</option>`).join("")}</select></label><label>Conta/Banco<select id="cfePagBanco"><option value="">Selecione</option>${optionList(state.bankAccounts)}</select></label><label>Juros<input id="cfePagJuros" inputmode="decimal"></label><label>Multa<input id="cfePagMulta" inputmode="decimal"></label><label>Desconto<input id="cfePagDesconto" inputmode="decimal"></label><label>Motivo da diferença<select id="cfePagMotivo"><option value="">Não se aplica</option><option value="JUROS">Juros</option><option value="MULTA">Multa</option><option value="DESCONTO">Desconto</option><option value="CORRECAO">Correção</option><option value="OUTRO">Outro</option></select></label><label style="grid-column:1/-1">Comprovante ${config().financeiro?.comprovantePagamentoObrigatorio?"(obrigatório)":"(opcional)"}<input id="cfePagArquivo" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"></label><label style="grid-column:1/-1">Observação<textarea id="cfePagObs"></textarea></label></div><div class="drawer-actions cfe-payment-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.backToAccount('${esc(id)}')">Voltar</button><button id="cfeConfirmarBaixa" type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.savePayment('${esc(id)}')">Confirmar baixa</button></div></div>`);
+    const close=document.querySelector?.("#drawer:has(#cfePaymentForm) .drawer-close");
+    if(close){close.textContent="×";close.setAttribute("aria-label","Voltar aos detalhes da conta");close.type="button";close.onclick=()=>backToAccount(id);}
+    const overlay=document.querySelector?.("#drawer:has(#cfePaymentForm) .drawer-overlay");if(overlay)overlay.onclick=()=>backToAccount(id);
+  }
+  function backToAccount(id){const field=document.getElementById("cfePagValor"),draft=field&&paymentDrafts.get(field);if(draft?.busy){notify("Aguarde a confirmação da baixa.","err");return;}if(draft?.sent&&!draft.finished){notify("Confirme a situação da baixa antes de sair desta operação.","err");return;}openDetail(id);}
+
   function togglePaymentMode(){const box=document.getElementById("cfePagNovoVencBox");if(box)box.hidden=document.getElementById("cfePagModo")?.value!=="PARCIAL_REPROGRAMAR";}
   const paymentDrafts = new WeakMap();
   async function savePayment(id) {
@@ -709,37 +817,38 @@
       quitarIntegralmente: mode === "QUITAR_VALOR_REAL", reprogramarSaldo: mode === "PARCIAL_REPROGRAMAR",
       novoVencimentoSaldo: value("cfePagNovoVenc"), motivoDiferenca: value("cfePagMotivo")
     };
-    const signature = JSON.stringify([id, authUid(), currentUser().clientePlataformaId, input]);
+    const signature = JSON.stringify([id, authUid(), currentUser().clientePlataformaId, input,receipt?[receipt.name,receipt.size,receipt.type,receipt.lastModified]:null]);
     if (draft && draft.signature !== signature) {
-      notify(draft.payment ? "A baixa já foi registrada. Reenvie apenas o comprovante." :
+      notify(draft.payment ? "A baixa já foi registrada. Confira o histórico antes de fazer outra." :
         "A baixa anterior ainda não foi confirmada. Restaure os dados enviados para tentar novamente ou confira o histórico da conta antes de lançar outra baixa.", "err");
       return;
     }
     // O serviço grava a chave no objeto enviado; conservar o objeto mantém a chave no reenvio.
     if (!draft) {
-      draft = { signature, input };
+      draft = { signature, input, context:loadContext() };
+      draft.input.operacaoId=global.IntegroEnterpriseFinancePaymentGuard?.operationId?.()||("pagemp_"+(global.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2)));
       paymentDrafts.set(field, draft);
     }
     draft.busy = true;
     if (button) button.disabled = true;
     try {
-      const p = draft.payment || await S().registrarPagamento(id, draft.input);
-      draft.payment = p;
-      if (!p?.pendente && receipt && p?.id) {
-        try {
-          await S().anexarArquivo(id, receipt, { pagamentoId: p.id, tipo: "COMPROVANTE_PAGAMENTO" });
-        } catch {
-          notify("Baixa registrada. Falhou apenas o envio do comprovante. Confirme novamente para reenviar o arquivo.", "err");
-          return;
-        }
+      if(receipt&&!draft.receipt){
+        if(typeof S().prepararComprovantePagamento!=="function")throw new Error("Envio seguro do comprovante indisponível.");
+        draft.receipt=await S().prepararComprovantePagamento(id,draft.input.operacaoId,receipt);
+        draft.input.comprovantes=[draft.receipt];
       }
+      if(loadContext()!==draft.context||!financeConfirmed())throw new Error("Sessão alterada; baixa não enviada.");
+      draft.sent=true;
+      const p = draft.payment || await S().registrarPagamento(id, draft.input);
+      if(!p?.id&&!p?.pendente)throw new Error("A baixa ainda não foi confirmada. Confira a situação antes de repetir.");
+      draft.payment = p;
       draft.finished = true;
       if (document.getElementById("cfePagValor") === field) U().closeDrawer();
       await load(state.forceAccess);
       notify(p?.pendente ? "Pagamento retroativo enviado para aprovação." : "Pagamento registrado.");
     } catch (e) {
       const code = String(e?.code || "").replace(/^functions\//, "");
-      if (!draft.payment && (!draft.input.operacaoId || ["invalid-argument", "failed-precondition", "permission-denied", "unauthenticated", "not-found"].includes(code))) {
+      if (!draft.payment && (!draft.sent || ["invalid-argument", "failed-precondition", "permission-denied", "unauthenticated", "not-found"].includes(code))) {
         paymentDrafts.delete(field);
       }
       notify(e.message || "Não foi possível confirmar a baixa.", "err");
@@ -748,8 +857,81 @@
       if (button) button.disabled = draft.finished === true;
     }
   }
-  function askCancel(id){U().openDrawer("Cancelar lançamento","No mesmo dia o criador pode cancelar; depois, a solicitação segue para aprovação.",`<label>Motivo<textarea id="cfeCancelMotivo" rows="4"></textarea></label><div class="drawer-actions"><button class="danger-btn" onclick="IntegroControleFinanceiroUI.confirmCancel('${esc(id)}')">Confirmar</button></div>`);}
-  async function confirmCancel(id){try{const reason=document.getElementById("cfeCancelMotivo")?.value||"";if(reason.trim().length<3)throw new Error("Informe o motivo.");const result=await W().solicitarAlteracao(id,{},"CANCELAMENTO",reason);U().closeDrawer();await load(state.forceAccess);notify(result.aprovado?"Lançamento cancelado.":"Cancelamento enviado para aprovação.");}catch(e){notify(e.message,"err");}}
+  const cancelDrafts=new WeakMap();
+  function askCancel(id){
+    const a=state.accounts.find(x=>x.id===id);if(!financeConfirmed()||!access().canEdit||!a||["PAGO","CANCELADA"].includes(statusOf(a)))return;
+    if(Number(a.valorPagoCentavos||0)>0){notify("Lançamento com pagamento não pode ser cancelado.","err");return;}
+    U().openDrawer("Cancelar lançamento",`${a.descricao} · ${money(a.valorCentavos)}`,`<label>Motivo<textarea id="cfeCancelMotivo" rows="4"></textarea></label>${passwordPanel("cfeCancelPassword","Confira a conta. O cancelamento será registrado na auditoria, sem excluir o histórico.")}<div class="drawer-actions"><button id="cfeCancelConfirm" class="danger-btn" onclick="IntegroControleFinanceiroUI.confirmCancel('${esc(id)}')">Confirmar cancelamento</button></div>`);
+    guardSensitiveDrawer(()=>cancelDrafts.get(document.getElementById("cfeCancelMotivo"))?.busy);
+  }
+  async function confirmCancel(id){
+    const field=document.getElementById("cfeCancelMotivo"),button=document.getElementById("cfeCancelConfirm"),context=loadContext(),reason=String(field?.value||"").trim();
+    if(!field||!context||!access().canEdit)return;
+    let draft=cancelDrafts.get(field);if(draft?.busy)return;
+    try{
+      if(reason.length<3)throw Error("Informe o motivo.");
+      if(draft&&draft.reason!==reason)throw Error("Cancelamento em confirmação. Restaure o motivo informado.");
+      if(!draft){draft={reason,key:accountCreationKey()};cancelDrafts.set(field,draft);}
+      draft.busy=true;if(button)button.disabled=true;
+      const token=await confirmPassword("cfeCancelPassword",context);
+      if(loadContext()!==context||!access().canEdit)return;
+      draft.attempted=true;
+      const result=await W().solicitarAlteracao(id,{},"CANCELAMENTO",reason,{token,operacaoId:draft.key});
+      if(result?.ok!==true||typeof result.aprovado!=="boolean")throw Error("Cancelamento não confirmado. Confira o histórico.");
+      if(loadContext()!==context)return;
+      U().closeDrawer();await load(state.forceAccess);notify(result.aprovado?"Lançamento cancelado.":"Cancelamento enviado para aprovação.");
+    }catch(e){if(draft&&!draft.attempted)cancelDrafts.delete(field);if(loadContext()===context)notify(e.message,"err");}
+    finally{if(draft)draft.busy=false;if(button)button.disabled=false;}
+  }
+  const batchDrafts=new WeakMap();
+  const batchFingerprint=a=>({id:String(a.id),vencimento:String(a.vencimento||"").trim(),descricao:String(a.descricao||"").trim(),observacao:String(a.observacao||"").trim(),valorCentavos:Number(a.valorCentavos),valorPagoCentavos:Number(a.valorPagoCentavos),atualizadoEmTexto:String(a.atualizadoEmTexto||"").trim()});
+  function futureGroup(anchor,from){
+    const key=anchor.recorrenciaId?"recorrenciaId":anchor.parcelamentoId?"parcelamentoId":"";
+    return key?state.accounts.filter(a=>a[key]===anchor[key]&&a.clientePlataformaId===anchor.clientePlataformaId&&a.vencimento>=from&&a.vencimento>today()&&!["PAGO","CANCELADA"].includes(statusOf(a))&&a.valorPagoCentavos===0&&Number.isSafeInteger(a.valorCentavos)&&a.valorCentavos>0&&a.saldoCentavos===a.valorCentavos).sort((a,b)=>String(a.id).localeCompare(String(b.id))):[];
+  }
+  function openBatchEdit(id){
+    const a=state.accounts.find(x=>x.id===id);
+    if(!financeConfirmed()||!access().canEdit||!a||!(a.recorrenciaId||a.parcelamentoId))return;
+    U().openDrawer("Editar contas futuras",a.descricao,`<div class="cfe-account-form"><section class="cfe-form-section"><p class="cfe-form-help">Altera apenas ocorrências futuras já geradas, sem pagamentos. As ocorrências ainda não geradas mantêm a regra atual da recorrência.</p><div class="cfe-form-grid">
+      <label>A partir de<input id="cfeBatchFrom" type="date" value="${addDays(today(),1)}" min="${addDays(today(),1)}"></label><label>Novo valor por conta (opcional)<input id="cfeBatchValue" inputmode="decimal" placeholder="Manter valor"></label>
+      <label class="cfe-form-full">Nova descrição (opcional)<input id="cfeBatchName" placeholder="Manter descrição"></label>
+      <label>Deslocar vencimentos (dias)<input id="cfeBatchShift" type="number" min="-365" max="365" value="0"></label>
+      <label class="cfe-form-full"><span><input id="cfeBatchChangeObs" type="checkbox" style="width:auto!important;min-height:0!important;display:inline!important"> Alterar observação (permite limpar)</span><textarea id="cfeBatchObs" placeholder="Nova observação"></textarea></label></div><button class="ghost-btn" type="button" onclick="IntegroControleFinanceiroUI.previewBatchEdit('${esc(id)}')">Conferir alterações</button></section><div id="cfeBatchReview"></div></div>`);
+    guardSensitiveDrawer(()=>batchDrafts.get(document.getElementById("cfeBatchReview"))?.busy);
+  }
+  function batchPayload(id){
+    const anchor=state.accounts.find(x=>x.id===id),from=fieldValue("cfeBatchFrom"),shift=Number(fieldValue("cfeBatchShift")||0),name=fieldValue("cfeBatchName").trim(),obs=fieldValue("cfeBatchObs"),raw=fieldValue("cfeBatchValue").trim(),patch={};
+    if(!anchor||!/^\d{4}-\d{2}-\d{2}$/.test(from)||from<=today()||!Number.isInteger(shift)||Math.abs(shift)>365)throw Error("Confira a data futura e o deslocamento.");
+    if(name)patch.descricao=name;if(document.getElementById("cfeBatchChangeObs")?.checked)patch.observacao=obs;
+    if(raw){const amount=Math.round(Number(raw.includes(",")?raw.replace(/\./g,"").replace(",","."):raw)*100);if(!Number.isSafeInteger(amount)||amount<=0)throw Error("Valor inválido.");patch.valorCentavos=amount;}
+    if(!Object.keys(patch).length&&!shift)throw Error("Informe pelo menos uma alteração.");
+    const rows=futureGroup(anchor,from);
+    if(!rows.length||rows.length>120)throw Error("Selecione um período com 1 a 120 ocorrências futuras elegíveis.");
+    if(rows.some(a=>addDays(a.vencimento,shift)<=today()))throw Error("Os vencimentos devem permanecer no futuro.");
+    return {rows,data:{aPartirDe:from,deslocamentoDias:shift,patch,alvos:rows.map(batchFingerprint)}};
+  }
+  function previewBatchEdit(id){
+    const host=document.getElementById("cfeBatchReview");if(!host||!financeConfirmed()||!access().canEdit)return;
+    const before=batchDrafts.get(host);if(before?.busy||before?.attempted){notify("Há uma alteração em confirmação. Aguarde ou confira o histórico.","err");return;}
+    try{
+      const {rows,data}=batchPayload(id),sig=JSON.stringify([id,data]);batchDrafts.set(host,{signature:sig,key:accountCreationKey()});
+      host.innerHTML=`<section class="cfe-form-section"><h3>${rows.length} conta(s) serão alteradas</h3><p class="cfe-form-help">Confira os valores, nomes, observações e vencimentos antes de confirmar. Pagas e parcialmente pagas não entram.</p><div class="cfe-account-list">${rows.map(a=>`<article class="unified-record-card"><strong>${esc(a.descricao)}${data.patch.descricao?" → "+esc(data.patch.descricao):""}</strong><p>${dateLabel(a.vencimento)} → ${dateLabel(addDays(a.vencimento,data.deslocamentoDias))} · ${money(a.valorCentavos)} → ${money(data.patch.valorCentavos??a.valorCentavos)}</p>${data.patch.observacao!==undefined?`<small>Observação: ${esc(a.observacao||"—")} → ${esc(data.patch.observacao)}</small>`:""}</article>`).join("")}</div></section>${passwordPanel("cfeBatchPassword","Confirme sua senha para aplicar ou solicitar aprovação do lote.")}<button id="cfeBatchConfirm" type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.confirmBatchEdit('${esc(id)}')">Confirmar ${rows.length} alterações</button>`;
+    }catch(e){host.innerHTML="";notify(e.message,"err");}
+  }
+  async function confirmBatchEdit(id){
+    const host=document.getElementById("cfeBatchReview"),button=document.getElementById("cfeBatchConfirm"),draft=host&&batchDrafts.get(host),context=loadContext();
+    if(!draft||draft.busy||!context||!access().canEdit)return;
+    try{
+      const {data}=batchPayload(id);if(JSON.stringify([id,data])!==draft.signature)throw Error("Confira novamente a prévia antes de continuar.");
+      draft.busy=true;if(button)button.disabled=true;
+      const token=await confirmPassword("cfeBatchPassword",context);if(loadContext()!==context||!access().canEdit)return;
+      draft.attempted=true;
+      const result=await W().editarLote(id,data,{token,operacaoId:draft.key});
+      if(result?.ok!==true||typeof result.aprovado!=="boolean")throw Error("Alteração não confirmada. Confira o histórico.");
+      if(loadContext()===context){U().closeDrawer();await load(state.forceAccess);notify(result.aprovado?"Contas futuras alteradas.":"Lote enviado para aprovação.");}
+    }catch(e){if(loadContext()===context)notify(e.message,"err");}
+    finally{draft.busy=false;if(button)button.disabled=false;}
+  }
 
   function openAttachment(id){U().openDrawer("Anexar documento","Boleto, nota fiscal, recibo ou comprovante — arquivos de até 10 MB.",`<label>Arquivo <small>até 10 MB</small><input id="cfeArqFile" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"></label><div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.uploadAttachment('${esc(id)}')">Enviar</button></div>`);}
   async function uploadAttachment(id){try{await S().anexarArquivo(id,document.getElementById("cfeArqFile")?.files?.[0],{tipo:"DOCUMENTO"});U().closeDrawer();await load(state.forceAccess);notify("Documento anexado.");}catch(e){notify(e.message,"err");}}
@@ -855,24 +1037,39 @@
     const account=state.accounts.find(a=>a.id===id);
     if(!access().canEdit||!belongs(account,id)||["PAGO","CANCELADA"].includes(statusOf(account))||Number(account.saldoCentavos)<=0)return;
     const records=state.reminders.filter(r=>r.contaId===id&&r.clientePlataformaId===currentUser().clientePlataformaId);
+    const pending=records.find(r=>r.status==="PENDENTE"),recipient=pending?.responsavelAuthUid||account.responsavelAuthUid||authUid(),hour=pending?.horaLembrete||"09:00";
     const days=[...new Set([7,3,1,0,...records.map(r=>Number(r.diasAntes)).filter(n=>Number.isInteger(n)&&n>=0&&n<=365)])].sort((a,b)=>b-a);
-    U().openDrawer("Configurar lembretes",account.descricao,`<div id="cfeReminderOptions" class="unified-details">${days.map(v=>{
+    U().openDrawer(account.descricao,"",`<div id="cfeReminderForm"><h3>Configurar lembretes</h3><p>Vencimento: ${dateLabel(account.vencimento)}</p><div id="cfeReminderOptions" class="cfe-reminder-options">${days.map(v=>{
       const r=records.find(x=>Number(x.diasAntes)===v),sent=r?.status==="ENVIADO",checked=!records.length||sent||r?.status==="PENDENTE";
-      return `<label><input type="checkbox" data-cfe-reminder="${v}"${checked?" checked":""}${sent?" disabled":""}> ${v===0?"No vencimento":`${v} dia(s) antes`}${sent?" — Enviado":""}</label>`;
-    }).join("")}</div><p>Desmarque para cancelar avisos pendentes. Avisos enviados ficam no histórico.</p><div class="drawer-actions"><button id="cfeRefSalvar" class="primary-btn" onclick="IntegroControleFinanceiroUI.saveReminders('${esc(id)}')">Salvar</button></div>`);
+      return `<label><input type="checkbox" data-cfe-reminder="${v}"${checked?" checked":""}${sent?" disabled":""}> <span>${v===0?"No vencimento":v===1?"1 dia antes":`${v} dias antes`}</span>${sent?'<small>Enviado</small>':""}</label>`;
+    }).join("")}</div><div class="cfe-payment-grid"><label>Outra antecedência (dias)<input id="cfeReminderCustom" type="number" min="0" max="365" placeholder="Opcional"></label><label>Horário (Brasília)<select id="cfeReminderHour">${reminderHours(hour)}</select></label><label style="grid-column:1/-1">Notificar<select id="cfeReminderRecipient"><option value="${esc(authUid())}"${recipient===authUid()?" selected":""}>Eu</option>${optionList(state.responsibles.filter(u=>(u.authUid||u.id)!==authUid()),recipient,u=>u.nome||u.nomeCompleto||u.email)}</select></label></div><p class="cfe-reminder-note">Desmarque avisos pendentes para cancelá-los. Os enviados ficam no histórico.</p><div class="drawer-actions cfe-reminder-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.backFromReminders('${esc(id)}')">Voltar</button><button id="cfeRefSalvar" class="primary-btn" onclick="IntegroControleFinanceiroUI.saveReminders('${esc(id)}')">Salvar lembretes</button></div></div>`);
+    const close=document.querySelector?.("#drawer:has(#cfeReminderForm) .drawer-close");if(close){close.textContent="×";close.setAttribute("aria-label","Voltar aos detalhes da conta");close.onclick=()=>backFromReminders(id);}
+    const overlay=document.querySelector?.("#drawer:has(#cfeReminderForm) .drawer-overlay");if(overlay)overlay.onclick=()=>backFromReminders(id);
+  }
+  function backFromReminders(id){const field=document.getElementById("cfeReminderOptions"),draft=field&&referenceDrafts.get(field);if(draft?.busy){notify("Aguarde a confirmação dos lembretes.","err");return;}openDetail(id);
   }
   async function saveReminders(id){
     const account=state.accounts.find(a=>a.id===id);
     if(!belongs(account,id)||["PAGO","CANCELADA"].includes(statusOf(account)))return;
     const diasAntes=[...document.querySelectorAll("[data-cfe-reminder]:checked")].map(x=>Number(x.dataset.cfeReminder));
-    return saveReferenceForm("cfeReminderOptions","lembretes",id,{diasAntes},async(input,accountId,opts)=>{
-      const ids=await S().salvarLembretes(accountId,input.diasAntes,"",opts);
+    const raw=document.getElementById("cfeReminderCustom")?.value;if(raw){const custom=Number(raw);if(!Number.isInteger(custom)||custom<0||custom>365){notify("Informe a antecedência entre 0 e 365 dias.","err");return;}diasAntes.push(custom);}
+    const hora=document.getElementById("cfeReminderHour")?.value||"",recipient=document.getElementById("cfeReminderRecipient")?.value||"";
+    return saveReferenceForm("cfeReminderOptions","lembretes",id,{diasAntes:[...new Set(diasAntes)],hora,recipient},async(input,accountId,opts)=>{
+      const ids=await S().salvarLembretes(accountId,input.diasAntes,input.recipient,{...opts,horaLembrete:input.hora});
       if(!Array.isArray(ids))throw Error("O servidor não confirmou os lembretes.");
       return {id:accountId,ids};},()=>access().canEdit);
   }
   function openRecurrence(id){const a=state.accounts.find(x=>x.id===id);if(a)openAccount(id);}
   async function saveRecurrence(){notify("Use a opção Recorrente no formulário do lançamento.");}
 
+  function openApprove(id){
+    const r=selected(state.requests,id);if(pendingApproval||!access().canApprove||r?.status!=="PENDENTE")return;
+    if(!sensitiveRequest(r.tipo))return decideRequest(id,"APROVAR");
+    const account=selected(state.accounts,r.contaId);
+    const details=r.lote?`<p>${r.lote.alvos?.length||0} contas futuras · deslocamento de ${Number(r.lote.deslocamentoDias||0)} dia(s)</p>${(r.lote.alvos||[]).map(a=>`<p>${esc(a.descricao)} · ${dateLabel(a.vencimento)} · ${money(a.valorCentavos)}</p>`).join("")}`:`<p>${esc(account?.descricao||r.contaId)} · ${money(account?.valorCentavos)} · ${dateLabel(account?.vencimento)}</p>`;
+    U().openDrawer("Confirmar aprovação",r.tipo,`${details}<p>${esc(r.motivo||"")}</p><div class="unified-details">${Object.entries(r.lote?.patch||r.patch||{}).map(([key,value])=>`<div><strong>${esc(({descricao:"Descrição",valorCentavos:"Valor",observacao:"Observação",vencimento:"Vencimento"})[key]||key)}</strong><span>${esc(key==="valorCentavos"?money(value):key==="vencimento"?dateLabel(value):value||"—")}</span></div>`).join("")}</div>${passwordPanel("cfeApprovePassword","Confira o impacto e confirme sua senha.")}<button id="cfeConfirmarAprovacao" type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.decideRequest('${esc(id)}','APROVAR')">Confirmar aprovação</button>`);
+    guardSensitiveDrawer(()=>Boolean(pendingApproval));
+  }
   function openReject(id){if(pendingApproval||!access().canApprove||selected(state.requests,id)?.status!=="PENDENTE")return;U().openDrawer("Rejeitar solicitação","Informe o motivo.",`<label>Motivo<textarea id="cfeRejectReason"></textarea></label><div class="drawer-actions"><button class="danger-btn" id="cfeConfirmarRejeicao" onclick="IntegroControleFinanceiroUI.decideRequest('${esc(id)}','REJEITAR')">Rejeitar</button></div>`);}
   async function decideRequest(id,decision){
     const request=selected(state.requests,id);
@@ -882,18 +1079,21 @@
     const flow=W(), uid=authUid(), tenant=flow?.tenant?.();
     if(!flow||!uid||!tenant){notify("Sessão do Financeiro indisponível. Reabra o módulo.","err");return;}
     const sameScope=()=>uid===authUid()&&tenant===W()?.tenant?.();
-    const button=document.getElementById("cfeConfirmarRejeicao");
+    const button=document.getElementById(decision==="APROVAR"?"cfeConfirmarAprovacao":"cfeConfirmarRejeicao");
     const approval={id:request.id};
     pendingApproval=approval;
     if(button)button.disabled=true;
     renderApprovals();
     try{
-      const confirmed=await flow.decidir(request.id,decision,reason);
+      const needsPassword=decision==="APROVAR"&&sensitiveRequest(request.tipo);
+      const token=needsPassword?await confirmPassword("cfeApprovePassword",loadContext()):"";
+      if(!sameScope())return;
+      const confirmed=await flow.decidir(request.id,decision,reason,{token});
       const expected=decision==="APROVAR"?"APROVADA":"REJEITADA";
       if(confirmed?.ok!==true||confirmed.status!==expected)throw new Error("O servidor não confirmou a decisão. Atualize a fila antes de tentar novamente.");
       if(!sameScope())return;
       request.status=expected;
-      if(decision==="REJEITAR")U()?.closeDrawer?.();
+      if(decision==="REJEITAR"||needsPassword)U()?.closeDrawer?.();
       const updated=await load(state.forceAccess);
       if(!sameScope())return;
       const displayed=selected(state.requests,request.id);
@@ -1024,5 +1224,5 @@
   function activate(){if(!access().canView){clearLoadedContext();return false;}if(!global.__integroFinanceiroModo)global.__integroFinanceiroModo="empresarial";if(isOperationalMode())return false;if(document.getElementById("financeiro")?.classList.contains("active"))return load();return mount();}
   function openEnterprise(tab="dashboard"){if(!access().canView)return false;global.__integroFinanceiroModo="empresarial";const navigate=global.abrirModuloNavegacaoIntegro||global.trocarTela;if(navigate?.("financeiro")===false)return false;const context=loadContext();if(context&&!isOperationalMode()){const pending=load(true);openTab(tab);void pending;}else setTimeout(()=>{if(loadContext()===context&&!isOperationalMode()){const pending=load(true);openTab(tab);void pending;}},0);return true;}
   document.addEventListener("usuario-validado",()=>setTimeout(activate,0));document.addEventListener("integro-painel-permissoes-aplicadas",()=>setTimeout(activate,0));document.addEventListener("integro-tela-alterada",e=>{if(e.detail?.tela==="financeiro"&&!isOperationalMode())setTimeout(()=>load(),0);});
-  global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,setOverviewPeriod,openOverviewFilters,prepareOverviewPeriod,openOverviewNew,applyOverviewFilters,clearOverviewFilters,selectOverviewCard,moveCalendar,toggleCalendarZoom,selectFinanceView,canManageLaunches,applyLaunchFilters,clearLaunchFilters,moreLaunches,openCalendarDay,openAccount,saveInlineCategory,closeAccount,toggleAccountMode,toggleRecurrenceOptions,saveAccount,openDetail,openPayment,togglePaymentMode,savePayment,askCancel,confirmCancel,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,generateRecurrence,configureReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,openBudget,saveBudget,openAudit,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
+  global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,setOverviewPeriod,openOverviewFilters,prepareOverviewPeriod,selectOverviewQuickDate,markOverviewCustomDate,updateOverviewMovement,openOverviewNew,setOverviewSearch,applyOverviewFilters,clearOverviewFilters,selectOverviewCard,moveCalendar,toggleCalendarZoom,selectFinanceView,canManageLaunches,applyLaunchFilters,clearLaunchFilters,moreLaunches,openCalendarDay,openAccount,saveInlineCategory,closeAccount,toggleAccountMode,toggleRecurrenceOptions,toggleInitialReminder,saveAccount,openDetail,openPayment,backToAccount,togglePaymentMode,savePayment,askCancel,confirmCancel,openBatchEdit,previewBatchEdit,confirmBatchEdit,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,generateRecurrence,configureReminders,backFromReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,openBudget,saveBudget,openAudit,openApprove,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
 })(window);
