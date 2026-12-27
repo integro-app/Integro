@@ -103,7 +103,7 @@
     if(parent==='financeiro'){
       document.querySelectorAll('[data-controle-financeiro-empresarial]>.unified-profile-tabs').forEach(b=>{if(!b.classList.contains('iv-in-sidebar'))b.classList.add('iv-in-sidebar');});
       const current=global.IntegroControleFinanceiroUI?.state?.tab||'dashboard';
-      return [['dashboard','Visão geral','dashboard',['dashboard']],['cadastros','Cadastros','tune',['cadastros','fornecedores']],['lembretes','Lembretes','notifications_active',['lembretes']],['relatorios','Relatórios','monitoring',['relatorios']],['aprovacoes','Aprovações','approval',['aprovacoes']],['auditoria','Histórico','policy',['auditoria']]].map(([id,name,icon,tabs])=>({key:'financeiro:'+id,label:name,icon,active:tabs.includes(current),run:()=>navigation().abrirFinanceiroEmpresarial(null,id)}));
+      return [['dashboard','Visão geral','dashboard',['dashboard']],...(global.IntegroControleFinanceiroUI?.canManageLaunches?.()?[['lancamentos','Lançamentos','receipt_long',['lancamentos']]]:[]),['cadastros','Cadastros','tune',['cadastros','fornecedores']],['lembretes','Lembretes','notifications_active',['lembretes']],['relatorios','Relatórios','monitoring',['relatorios']],['aprovacoes','Aprovações','approval',['aprovacoes']],['auditoria','Histórico','policy',['auditoria']]].map(([id,name,icon,tabs])=>({key:'financeiro:'+id,label:name,icon,active:tabs.includes(current),run:()=>navigation().abrirFinanceiroEmpresarial(null,id)}));
     }
     if(parent==='movimentacoes'){
       if(seller())return [];
