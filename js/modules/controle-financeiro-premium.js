@@ -39,7 +39,7 @@
   function injectDashboard() {
     const host=document.getElementById("cfeDashboard"); if(!host)return;
     // A versão oficial já tem KPIs conciliados; não sobrepor um segundo conjunto.
-    if(host.querySelector(".cfe-overview-command")){host.querySelector("[data-cfe-premium-summary]")?.remove();return;}
+    if(UI()||host.querySelector(".cfe-overview-command")){host.querySelector("[data-cfe-premium-summary]")?.remove();return;}
     if(host.querySelector(".unified-kpi-grid")){host.querySelector("[data-cfe-premium-summary]")?.remove();return;}
     const s=summary();
     const block=`<div class="cfe-premium-summary" data-cfe-premium-summary>${card("Em aberto",s.payable,`${s.openCount} compromisso(s) em aberto`,"info")}${card("Vencido",s.overdue,`${s.overdueCount} conta(s) exigem atenção`,"danger")}${card("Vence hoje",s.today,`${s.todayCount} vencimento(s) hoje`,"warn")}${card("Próximos 7 dias",s.seven,`${s.sevenCount} compromisso(s)`,"info")}${card("Pago hoje",s.paid,"Movimentação empresarial registrada","ok")}</div>`;
