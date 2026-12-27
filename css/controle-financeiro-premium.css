@@ -248,3 +248,25 @@ html body #drawer .cfe-form-actions button {min-height:44px!important;white-spac
   html:not([data-integro-keyboard-open]) body #drawer .cfe-form-actions {position:sticky;bottom:0;z-index:3;padding-bottom:max(10px,env(safe-area-inset-bottom))!important;box-shadow:0 -6px 15px #f4f6fa}
   html body #drawer .cfe-form-actions button {flex:1;min-width:0}
 }
+
+/* Uma única Visão geral: ações compactas, opções de visualização e filtros compartilhados. */
+[data-controle-financeiro-empresarial] .cfe-overview-command {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;min-width:0}
+[data-controle-financeiro-empresarial] .cfe-overview-command h3 {font-weight:800;font-size:16px;color:#142a46;margin:0}
+[data-controle-financeiro-empresarial] .cfe-overview-actions {display:flex;align-items:stretch;justify-content:flex-end;gap:8px;min-width:0}
+html body [data-controle-financeiro-empresarial] .cfe-compact-new {display:inline-flex!important;align-items:center;justify-content:center;gap:5px;min-width:0!important;width:auto!important;min-height:42px!important;padding:8px 12px!important;font-size:13px!important;border-radius:10px!important;white-space:normal!important;line-height:1.2}
+html body [data-controle-financeiro-empresarial] .cfe-compact-new[hidden] {display:none!important}
+[data-controle-financeiro-empresarial] .cfe-display-menu {position:relative;min-width:0}
+[data-controle-financeiro-empresarial] .cfe-display-menu summary {display:flex;align-items:center;justify-content:center;gap:4px;min-height:42px;box-sizing:border-box;cursor:pointer;padding:8px 11px;border:1px solid #dce4ee;border-radius:10px;background:#fff;font-weight:750;font-size:13px;color:#152c48;white-space:nowrap}
+[data-controle-financeiro-empresarial] .cfe-display-menu summary::-webkit-details-marker {display:none}
+[data-controle-financeiro-empresarial] .cfe-display-options {position:absolute;right:0;top:calc(100% + 5px);z-index:25;display:grid;gap:4px;min-width:190px;width:max-content;max-width:min(280px,calc(100vw - 32px));box-sizing:border-box;padding:9px;background:#fff;border:1px solid #dce4ee;border-radius:12px;box-shadow:0 8px 24px #10274725}
+[data-controle-financeiro-empresarial] .cfe-display-options strong {font-size:11px;color:#526075;padding:5px 7px;font-weight:750}
+html body [data-controle-financeiro-empresarial] .cfe-display-options button {display:flex;align-items:center;gap:8px;padding:8px 9px;min-height:40px;text-align:left;min-width:0;background:transparent;color:#203950;border:1px solid transparent;border-radius:8px;font-size:13px;font-weight:650;box-shadow:none}
+html body [data-controle-financeiro-empresarial] .cfe-display-options button[aria-pressed="true"] {background:#fff3e2;border-color:#ffb764;color:#753e0a}
+[data-controle-financeiro-empresarial] .cfe-calendar-outside {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px;background:#f3f6fa;border-radius:9px;font-size:12px;color:#526075}
+@media(max-width:620px){
+  [data-controle-financeiro-empresarial] .cfe-overview-command h3{display:none}
+  [data-controle-financeiro-empresarial] .cfe-overview-command{justify-content:flex-end;margin-bottom:8px}
+  [data-controle-financeiro-empresarial] .cfe-overview-actions{width:100%;justify-content:space-between}
+  [data-controle-financeiro-empresarial] .cfe-overview-actions:has(.cfe-compact-new) .cfe-compact-new{flex:1}
+  [data-controle-financeiro-empresarial] .cfe-overview-actions:not(:has(.cfe-compact-new)){justify-content:flex-end}
+}
