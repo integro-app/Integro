@@ -76,7 +76,7 @@
 
   const kpi=(label,value,hint,onclick="")=>`<div class="unified-kpi"${onclick?` onclick="${onclick}" style="cursor:pointer"`:""}><small>${esc(label)}</small><strong>${money(value)}</strong><span>${esc(hint)}</span></div>`;
   // O resumo é uma agenda para planejamento, não uma soma de todos os vencimentos futuros.
-  function newOverview(){return {period:"HOJE",start:"",end:"",type:"",status:"",category:"",responsible:"",company:"",supplier:"",costCenter:"",search:"",section:"TODOS",all:false,view:"lista"};}
+  function newOverview(){return {period:"HOJE",dateExplicit:false,start:"",end:"",type:"",status:"",category:"",responsible:"",company:"",supplier:"",costCenter:"",search:"",section:"TODOS",all:false,view:"lista"};}
   function overviewPeriod(){
     const f=state.overview,t=today();
     if(f.period==="CUSTOM")return {start:f.start,end:f.end};
@@ -92,11 +92,17 @@
   }
   function overviewData(){
     const f=state.overview,t=today(),{start,end}=overviewPeriod(),inPeriod=d=>Boolean(d&&(!start||d>=start)&&(!end||d<=end));
-    const term=String(f.search||"").toLocaleLowerCase("pt-BR");
+    const normalizeSearch=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR");
+    const terms=normalizeSearch(f.search).trim().split(/\s+/).filter(Boolean);
+    const searchDates=new Map();
+    if(terms.length)for(const p of state.payments){if(p.estornado===true||!p.dataPagamento)continue;const date=String(p.dataPagamento).slice(0,10),dates=searchDates.get(p.contaId)||[];dates.push(date,dateLabel(date));searchDates.set(p.contaId,dates);}
+    const matchesSearch=a=>{if(!terms.length)return true;const status=overviewStatus(a,t),due=a.vencimento;
+      const text=normalizeSearch([a.descricao,a.fornecedorNome,a.categoriaNome,a.responsavelNome,a.empresaNome,a.tipoMovimento,a.tipoMovimento==="RECEBER"?"A receber entrada":"A pagar saída",status,labelStatus(status),eventTone(a)[1],due,dateLabel(due),!["PAGO","CANCELADA"].includes(status)?"em aberto pendente":"",status==="PAGO"?"paga quitada recebido":"",status==="PAGAMENTO_PARCIAL"?"parcial "+(due<t?"vencido atraso":due===t?"vence hoje":"" ):"",...(searchDates.get(a.id)||[])].join(" "));
+      return terms.every(term=>text.includes(term));};
     const rows=state.accounts.filter(a=>(!f.type||(a.tipoMovimento||"PAGAR")===f.type)&&(!f.status||overviewStatus(a,t)===f.status||(f.status==="VENCIDO"&&overviewStatus(a,t)==="PAGAMENTO_PARCIAL"&&a.vencimento<t)||(f.status==="VENCE_HOJE"&&overviewStatus(a,t)==="PAGAMENTO_PARCIAL"&&a.vencimento===t))&&
       (!f.category||a.categoriaId===f.category)&&(!f.responsible||a.responsavelAuthUid===f.responsible)&&(!f.company||a.empresaId===f.company)&&
       (!f.supplier||a.fornecedorId===f.supplier)&&(!f.costCenter||a.centroCustoId===f.costCenter)&&
-      (!term||[a.descricao,a.fornecedorNome,a.categoriaNome,a.responsavelNome,a.empresaNome].join(" ").toLocaleLowerCase("pt-BR").includes(term)));
+      matchesSearch(a));
     const active=rows.filter(a=>!["PAGO","CANCELADA"].includes(overviewStatus(a,t)));
     const due=active.filter(a=>inPeriod(a.vencimento));
     const payable=due.filter(a=>(a.tipoMovimento||"PAGAR")==="PAGAR"),receivable=due.filter(a=>a.tipoMovimento==="RECEBER");
@@ -117,7 +123,10 @@
     const paid=rows.filter(a=>overviewStatus(a,t)==="PAGO"&&inPeriod(paymentsByAccount.get(a.id)?.last));
     const paidTotal=paid.every(a=>paymentsByAccount.get(a.id).valid)?paid.reduce((n,a)=>n+paymentsByAccount.get(a.id).total,0):null;
     const sum=list=>list.every(a=>Number.isSafeInteger(a.saldoCentavos)&&a.saldoCentavos>=0)?list.reduce((n,a)=>n+a.saldoCentavos,0):null;
-    const all=[...new Map([...due,...overdue,...paid,...(f.status==="CANCELADA"?rows.filter(a=>inPeriod(a.vencimento)):[])].map(a=>[a.id,a])).values()];
+    // A pesquisa explícita no recorte padrão encontra contas de qualquer data;
+    // demais períodos selecionados continuam restringindo a consulta.
+    const found=terms.length?(f.period==="HOJE"&&!f.dateExplicit?rows:rows.filter(a=>inPeriod(a.vencimento)||inPeriod(paymentsByAccount.get(a.id)?.last))):null;
+    const all=found||[...new Map([...due,...overdue,...paid,...(f.status==="CANCELADA"?rows.filter(a=>inPeriod(a.vencimento)):[])].map(a=>[a.id,a])).values()];
     const paidToday=rows.filter(a=>todayPayments.has(a.id)),dueToday=active.filter(a=>a.vencimento===t),nextSeven=active.filter(a=>a.vencimento>t&&a.vencimento<=addDays(t,7)),late=active.filter(a=>a.vencimento&&a.vencimento<t);
     const paidTodayAmount=paidToday.every(a=>todayPayments.get(a.id).valid)?paidToday.reduce((total,a)=>total+todayPayments.get(a.id).value,0):null;
     return {start,end,payable,receivable,overdue,paid,all,sum,paidTotal,paidToday,dueToday,nextSeven,late,paidTodayAmount,todayPayments,paidDates:new Map(paid.map(a=>[a.id,paymentsByAccount.get(a.id).last]))};
@@ -128,20 +137,45 @@
     const f=state.overview,{start,end}=overviewPeriod(),responsibles=overviewResponsibles();
     const option=(v,label,current)=>`<option value="${esc(v)}"${v===current?" selected":""}>${esc(label)}</option>`;
     const select=(id,label,entries)=>`<label>${label}<select id="cfeOverview${id}">${entries}</select></label>`;
-    U().openDrawer("Filtros","Combine período e critérios de consulta",`<form id="cfeOverviewFilterDrawer" class="cfe-overview-filtergrid cfe-overview-drawer-fields" onsubmit="event.preventDefault();IntegroControleFinanceiroUI.applyOverviewFilters()">
-        <label class="cfe-filter-wide">Período da exibição<select id="cfeOverviewPeriod" onchange="IntegroControleFinanceiroUI.prepareOverviewPeriod(this.value)">${[["HOJE","Hoje"],["7DIAS","Próximos 7 dias"],["MES","Mês"],["CUSTOM","Personalizado"]].map(([id,label])=>option(id,label,f.period)).join("")}</select></label>
-        <label>De<input type="date" id="cfeOverviewStart" value="${esc(start)}"></label><label>Até<input type="date" id="cfeOverviewEnd" value="${esc(end)}"></label>
-        ${select("Type","Movimento",option("","Entradas e saídas",f.type)+option("PAGAR","Saídas · a pagar",f.type)+option("RECEBER","Entradas · a receber",f.type))}
+    U().openDrawer("Filtros","",`<form id="cfeOverviewFilterDrawer" class="cfe-overview-filtergrid cfe-overview-drawer-fields" onsubmit="event.preventDefault();IntegroControleFinanceiroUI.applyOverviewFilters()">
+        <h3 class="cfe-filter-wide cfe-filter-heading">Período</h3>
+        <input id="cfeOverviewPeriod" type="hidden" value="${esc(f.period)}">
+        <div class="cfe-filter-wide cfe-quick-dates" aria-label="Atalhos de período">${[["HOJE","Hoje"],["ONTEM","Ontem"],["ULTIMOS_7","Últimos 7 dias"],["7DIAS","Próximos 7 dias"],["MES","Este mês"]].map(([id,label])=>`<button type="button" aria-pressed="${f.period===id}" data-cfe-date-preset="${id}" onclick="IntegroControleFinanceiroUI.selectOverviewQuickDate('${id}')">${label}</button>`).join("")}</div>
+        <label>Data inicial<input type="date" id="cfeOverviewStart" value="${esc(start)}" onchange="IntegroControleFinanceiroUI.markOverviewCustomDate()"></label><label>Data final<input type="date" id="cfeOverviewEnd" value="${esc(end)}" onchange="IntegroControleFinanceiroUI.markOverviewCustomDate()"></label>
+        <h3 class="cfe-filter-wide cfe-filter-heading">Lançamentos</h3><div class="cfe-movement-filter"><span>Movimento</span><input type="hidden" id="cfeOverviewType" value="${esc(f.type)}"><details class="cfe-movement-options"><summary id="cfeMovementSummary">${f.type==="PAGAR"?"Saídas":f.type==="RECEBER"?"Entradas":"Entradas e saídas"}</summary><div><label><input type="checkbox" id="cfeMovementIn" ${f.type!=="PAGAR"?"checked":""} onchange="IntegroControleFinanceiroUI.updateOverviewMovement()">Entradas</label><label><input type="checkbox" id="cfeMovementOut" ${f.type!=="RECEBER"?"checked":""} onchange="IntegroControleFinanceiroUI.updateOverviewMovement()">Saídas</label></div></details></div>
         ${select("Status","Situação",option("","Todas",f.status)+["AGUARDANDO_VENCIMENTO","PROXIMO_VENCIMENTO","VENCE_HOJE","VENCIDO","PAGAMENTO_PARCIAL","PAGO","CANCELADA"].map(s=>option(s,labelStatus(s),f.status)).join(""))}
         ${select("Category","Categoria",option("","Todas",f.category)+optionList(state.categories,f.category))}
         ${select("Responsible","Responsável",option("","Todos",f.responsible)+optionList(responsibles,f.responsible))}
         ${select("Company","Empresa",option("","Todas",f.company)+optionList(state.companies,f.company))}
         ${select("Supplier","Fornecedor",option("","Todos",f.supplier)+optionList(state.suppliers,f.supplier))}
         ${select("CostCenter","Centro de custo",option("","Todos",f.costCenter)+optionList(state.costCenters,f.costCenter))}
-        <label>Busca<input type="search" id="cfeOverviewSearch" value="${esc(f.search)}" placeholder="Descrição, fornecedor…"></label>
-        <p class="cfe-filter-wide cfe-overview-filterhint">As datas filtram a exibição. Os quatro indicadores usam o dia real e os demais critérios.</p>
+
+
         <div class="cfe-overview-filteractions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.clearOverviewFilters()">Limpar</button><button type="submit" class="primary-btn">Aplicar filtros</button></div>
       </form>`);
+    const close=document.querySelector?.("#drawer:has(#cfeOverviewFilterDrawer) .drawer-close");
+    if(close){close.textContent="×";close.setAttribute("aria-label","Fechar filtros");close.type="button";}
+    const drawerBody=document.querySelector?.("#drawer:has(#cfeOverviewFilterDrawer) .drawer-side-body");
+    if(drawerBody)drawerBody.scrollTop=0;
+  }
+  function updateOverviewMovement(){
+    const incoming=document.getElementById("cfeMovementIn")?.checked===true,outgoing=document.getElementById("cfeMovementOut")?.checked===true;
+    const field=document.getElementById("cfeOverviewType"),summary=document.getElementById("cfeMovementSummary");
+    if(field)field.value=incoming&&outgoing?"":incoming?"RECEBER":outgoing?"PAGAR":"NENHUM";
+    if(summary)summary.textContent=incoming&&outgoing?"Entradas e saídas":incoming?"Entradas":outgoing?"Saídas":"Selecionar";
+  }
+  function markOverviewCustomDate(){
+    const input=document.getElementById("cfeOverviewPeriod");if(input)input.value="CUSTOM";
+    document.querySelectorAll?.("#cfeOverviewFilterDrawer [data-cfe-date-preset]").forEach(button=>button.setAttribute("aria-pressed","false"));
+  }
+  function selectOverviewQuickDate(period){
+    if(!["HOJE","ONTEM","ULTIMOS_7","7DIAS","MES"].includes(period))return;
+    const input=document.getElementById("cfeOverviewPeriod"),from=document.getElementById("cfeOverviewStart"),to=document.getElementById("cfeOverviewEnd");
+    if(!input||!from||!to)return;
+    if(period==="ONTEM"||period==="ULTIMOS_7"){
+      const t=today();from.value=addDays(t,period==="ONTEM"?-1:-6);to.value=period==="ONTEM"?from.value:t;input.value="CUSTOM";
+    }else{input.value=period;prepareOverviewPeriod(period);}
+    document.querySelectorAll?.("#cfeOverviewFilterDrawer [data-cfe-date-preset]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.cfeDatePreset===period)));
   }
   function prepareOverviewPeriod(period){
     if(!["HOJE","7DIAS","MES","CUSTOM"].includes(period)||period==="CUSTOM")return;
@@ -151,18 +185,19 @@
   }
   function setOverviewPeriod(period){
     if(!["HOJE","7DIAS","MES","CUSTOM"].includes(period))return;
-    const range=overviewPeriod();Object.assign(state.overview,{period,section:"TODOS",all:false});
+    const range=overviewPeriod();Object.assign(state.overview,{period,section:"TODOS",all:false,dateExplicit:true});
     if(period==="CUSTOM")Object.assign(state.overview,range);
     syncOverviewCalendar();renderDashboard();
   }
   function applyOverviewFilters(){
     const before=overviewPeriod(),get=(id,fallback)=>document.getElementById("cfeOverview"+id)?.value??fallback,f=state.overview;
     const start=get("Start",before.start),end=get("End",before.end),period=get("Period",f.period);
+    if(get("Type",f.type)==="NENHUM"){notify("Selecione Entradas, Saídas ou ambas.","err");return;}
     if(start&&end&&start>end){notify("A data inicial deve ser anterior ou igual à final.","err");return;}
     let expected=before;
     if(["HOJE","7DIAS","MES"].includes(period)){const t=today(),[y,m]=t.split("-").map(Number);expected=period==="MES"?{start:t.slice(0,7)+"-01",end:new Date(Date.UTC(y,m,0)).toISOString().slice(0,10)}:{start:t,end:period==="7DIAS"?addDays(t,6):t};}
-    Object.assign(f,{period:period!=="CUSTOM"&&["HOJE","7DIAS","MES"].includes(period)&&start===expected.start&&end===expected.end?period:"CUSTOM",start,end});
-    for(const [key,id] of Object.entries({type:"Type",status:"Status",category:"Category",responsible:"Responsible",company:"Company",supplier:"Supplier",costCenter:"CostCenter",search:"Search"}))f[key]=get(id,f[key]);
+    Object.assign(f,{dateExplicit:true,period:period!=="CUSTOM"&&["HOJE","7DIAS","MES"].includes(period)&&start===expected.start&&end===expected.end?period:"CUSTOM",start,end});
+    for(const [key,id] of Object.entries({type:"Type",status:"Status",category:"Category",responsible:"Responsible",company:"Company",supplier:"Supplier",costCenter:"CostCenter"}))f[key]=get(id,f[key]);
     f.section="TODOS";f.all=false;syncOverviewCalendar();U()?.closeDrawer?.();renderDashboard();
   }
   function clearOverviewFilters(){const view=state.overview.view;state.overview=newOverview();state.overview.view=view;syncOverviewCalendar();U()?.closeDrawer?.();renderDashboard();}
@@ -180,15 +215,26 @@
   function overviewKpi(id,label,value,hint,icon,tone){
     return `<button type="button" class="cfe-overview-kpi cfe-overview-${tone}" aria-pressed="${state.overview.section===id}" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${id}')"><span class="cfe-overview-icon material-symbols-rounded" aria-hidden="true">${icon}</span><span class="cfe-overview-kpi-text"><small>${esc(label)}</small><strong>${value==null?"Não confirmado":money(value)}</strong><span>${esc(hint)}</span></span><span class="material-symbols-rounded cfe-overview-chevron" aria-hidden="true">chevron_right</span></button>`;
   }
+  function overviewDateLine(){
+    const f=state.overview,{start,end}=overviewPeriod(),period=start?dateLabel(start):"Sem início";
+    const range=period+(start===end?"":" a "+(end?dateLabel(end):"Sem fim"));
+    return `<div class="cfe-overview-dateline"><span><span class="material-symbols-rounded" aria-hidden="true">today</span> Hoje, ${dateLabel(today())}</span>${f.period!=="HOJE"?`<small>Período: ${range}</small>`:''}${f.search&&f.period==="HOJE"&&!f.dateExplicit?'<small>Busca em todas as datas</small>':''}</div>`;
+  }
   function overviewCommandbar(){
-    const f=state.overview,{start,end}=overviewPeriod();
-    const count=["type","status","category","responsible","company","supplier","costCenter","search"].filter(k=>f[k]).length+(f.period!=="HOJE"?1:0);
-    return `<div class="cfe-overview-command"><div class="cfe-overview-actions">
-      ${access().canEdit?`<button type="button" id="cfeOverviewNew" class="primary-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openOverviewNew()"><span class="material-symbols-rounded" aria-hidden="true">add</span>Novo lançamento</button>`:""}
-      <button type="button" class="ghost-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openOverviewFilters()"><span class="material-symbols-rounded" aria-hidden="true">tune</span>Filtros${count?" ("+count+")":""}</button>
-      </div><button type="button" class="ghost-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.selectFinanceView('relatorios')"><span class="material-symbols-rounded" aria-hidden="true">monitoring</span>Relatórios</button></div>
-      <div class="cfe-overview-display" aria-label="Modos de exibição">${[["cards","grid_view","Cards"],["contas","view_list","Lista"],["calendario","calendar_month","Calendário"]].map(([id,icon,label])=>`<button type="button" aria-pressed="${f.view===(id==="contas"?"lista":id)}" onclick="IntegroControleFinanceiroUI.selectFinanceView('${id}')"><span class="material-symbols-rounded" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</div>
-      <div class="cfe-overview-range">${start?dateLabel(start):"Sem início"}${start===end?"":" a "+(end?dateLabel(end):"Sem fim")}</div>`;
+    const f=state.overview;
+    const count=["type","status","category","responsible","company","supplier","costCenter"].filter(k=>f[k]).length+(f.period!=="HOJE"?1:0);
+    const choices=[["cards","grid_view","Cards"],["contas","view_list","Lista"],["calendario","calendar_month","Calendário"]];
+    const active=choices.find(([id])=>f.view===(id==="contas"?"lista":id))||choices[0];
+    return `<div class="cfe-overview-command cfe-overview-searchbar">
+      <label class="cfe-query"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="cfeOverviewQuickSearch" type="search" aria-label="Pesquisar por nome, data ou status" placeholder="Pesquisar contas" value="${esc(f.search)}" oninput="IntegroControleFinanceiroUI.setOverviewSearch(this.value)"></label>
+      <button type="button" class="ghost-btn cfe-compact-new cfe-query-action" aria-label="Filtros${count?" ("+count+")":""}" title="Filtros" onclick="IntegroControleFinanceiroUI.openOverviewFilters()"><span class="material-symbols-rounded" aria-hidden="true">tune</span><span class="cfe-action-label">Filtros</span>${count?`<b class="cfe-filter-count">${count}</b>`:""}</button>
+      ${access().canEdit?`<button type="button" id="cfeOverviewNew" class="primary-btn cfe-compact-new cfe-query-action" aria-label="Novo lançamento" title="Novo lançamento" onclick="IntegroControleFinanceiroUI.openOverviewNew()"><span class="material-symbols-rounded" aria-hidden="true">add</span><span class="cfe-action-label">Novo lançamento</span></button>`:""}
+      <details class="cfe-display-menu"><summary aria-label="Visualização: ${active[2]}" title="Visualização"><span class="material-symbols-rounded" aria-hidden="true">${active[1]}</span><span class="cfe-action-label">${active[2]}</span></summary><div class="cfe-display-options"><strong>Visualização</strong>${choices.map(([id,icon,label])=>`<button type="button" aria-pressed="${f.view===(id==="contas"?"lista":id)}" onclick="IntegroControleFinanceiroUI.selectFinanceView('${id}')"><span class="material-symbols-rounded" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</div></details>
+      </div>`;
+  }
+  function setOverviewSearch(value){
+    if(!financeConfirmed()||state.tab!=="dashboard")return;
+    state.overview.search=String(value??"");state.overview.section="TODOS";state.overview.all=false;renderDashboard(true);
   }
   function openOverviewNew(){if(access().canEdit&&financeConfirmed()){openTab("lancamentos");openAccount();}}
   function overviewSelection(d=overviewData(),section=state.overview.section){
@@ -199,17 +245,19 @@
     if(!rows.length)return '<div class="unified-empty"><strong>Nenhum lançamento encontrado.</strong></div>';
     return `<div class="cfe-overview-table"><div class="cfe-overview-listhead" aria-hidden="true"><span>Conta</span><span>Vencimento</span><span>Situação</span><span>${paidMap?"Pago hoje":"Saldo"}</span></div>${rows.map(a=>{const [tone,label]=eventTone(a),p=paidMap?.get(a.id),value=p?(p.valid?money(p.value):"Não confirmado"):(accountAmount(a)==null?"Não informado":money(accountAmount(a)));return `<button type="button" class="cfe-overview-listrow cfe-tone-${tone}" data-cfe-detail="${esc(a.id)}"><span><strong>${esc(a.descricao)}</strong><small>${a.tipoMovimento==="RECEBER"?"A receber":"A pagar"} · ${esc(a.categoriaNome||"Sem categoria")}</small></span><span>${dateLabel(a.vencimento)}</span><span class="cfe-urgency">${esc(label)}${statusOf(a)==="PAGAMENTO_PARCIAL"?" · Parcial":""}</span><strong>${value}</strong></button>`;}).join("")}</div>`;
   }
-  function renderDashboard(){
+  function renderDashboard(keepSearch=false){
     const h=document.getElementById("cfeDashboard");if(!h)return;
-    if(!financeConfirmed()){h.innerHTML=overviewCommandbar()+unavailableFinance()+(state.overview.view==="calendario"?`<div id="cfeCalendario">${calendarContent({paidDates:new Map()},[])}</div>`:"");return;}
+    if(!financeConfirmed()){h.innerHTML=overviewDateLine()+overviewCommandbar()+unavailableFinance()+(state.overview.view==="calendario"?`<div id="cfeCalendario">${calendarContent({paidDates:new Map()},[])}</div>`:"");return;}
     const d=overviewData(),f=state.overview,list=overviewSelection(d),paidMap=f.section==="PAGO_HOJE"?d.todayPayments:null,shown=f.all?list:list.slice(0,10);
-    h.innerHTML=`<div class="cfe-overview-kpis">
+    const kpis=`<div class="cfe-overview-kpis">
       ${overviewKpi("PAGO_HOJE","Pago hoje",d.paidTodayAmount,d.paidToday.length+" com baixa hoje","check_circle","paid")}
       ${overviewKpi("VENCE_HOJE","Vence hoje",d.sum(d.dueToday),d.dueToday.length+" vencimento(s)","schedule","today")}
       ${overviewKpi("PROXIMOS_7","Próximos 7 dias",d.sum(d.nextSeven),d.nextSeven.length+" compromisso(s)","calendar_month","soon")}
       ${overviewKpi("VENCIDO","Vencido",d.sum(d.late),d.late.length+" em atraso","warning","late")}
-      </div>${overviewCommandbar()}<div class="unified-panel cfe-overview-results" id="cfeDashboardResults"><div class="unified-panel-head"><div><h3>${overviewTitles[f.section]}</h3><p>${list.length} lançamento(s) · ${f.view==="calendario"?"Calendário":f.view==="graficos"?"Gráficos":f.view==="cards"?"Cards":"Lista"}</p></div>${f.section!=="TODOS"?'<button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.selectOverviewCard(\'TODOS\')">Todos</button>':""}</div>
+      </div>`;const results=`<div class="unified-panel cfe-overview-results" id="cfeDashboardResults"><div class="unified-panel-head"><div><h3>${f.search&&f.section==="TODOS"?"Resultados da pesquisa":overviewTitles[f.section]}</h3><p>${list.length} lançamento(s) · ${f.view==="calendario"?"Calendário":f.view==="graficos"?"Gráficos":f.view==="cards"?"Cards":"Lista"}</p></div>${f.section!=="TODOS"?'<button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.selectOverviewCard(\'TODOS\')">Todos</button>':""}</div>
       ${f.view==="calendario"?`<div id="cfeCalendario">${calendarContent(d,list)}</div>`:f.view==="graficos"?overviewCharts(d,list):`<div id="cfeContas"><div id="cfeTabelaContas">${f.view==="cards"?accountCards(shown,paidMap):overviewList(shown,paidMap)}</div>${!f.all&&list.length>10?`<button type="button" class="ghost-btn cfe-overview-more" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${f.section}',true)">Exibir todos (${list.length})</button>`:""}</div>`}</div>`;
+    const dateLine=overviewDateLine(),oldDate=h.querySelector?.(".cfe-overview-dateline"),oldKpis=h.querySelector?.(".cfe-overview-kpis"),oldResults=h.querySelector?.("#cfeDashboardResults");
+    if(keepSearch&&oldDate&&oldKpis&&oldResults){oldDate.outerHTML=dateLine;oldKpis.outerHTML=kpis;oldResults.outerHTML=results;}else h.innerHTML=dateLine+kpis+overviewCommandbar()+results;
     bindAccountCards(h);
     h.querySelectorAll?.("[data-cfe-day]").forEach(button=>button.onclick=()=>openCalendarDay(button.dataset.cfeDay));
   }
@@ -1024,5 +1072,5 @@
   function activate(){if(!access().canView){clearLoadedContext();return false;}if(!global.__integroFinanceiroModo)global.__integroFinanceiroModo="empresarial";if(isOperationalMode())return false;if(document.getElementById("financeiro")?.classList.contains("active"))return load();return mount();}
   function openEnterprise(tab="dashboard"){if(!access().canView)return false;global.__integroFinanceiroModo="empresarial";const navigate=global.abrirModuloNavegacaoIntegro||global.trocarTela;if(navigate?.("financeiro")===false)return false;const context=loadContext();if(context&&!isOperationalMode()){const pending=load(true);openTab(tab);void pending;}else setTimeout(()=>{if(loadContext()===context&&!isOperationalMode()){const pending=load(true);openTab(tab);void pending;}},0);return true;}
   document.addEventListener("usuario-validado",()=>setTimeout(activate,0));document.addEventListener("integro-painel-permissoes-aplicadas",()=>setTimeout(activate,0));document.addEventListener("integro-tela-alterada",e=>{if(e.detail?.tela==="financeiro"&&!isOperationalMode())setTimeout(()=>load(),0);});
-  global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,setOverviewPeriod,openOverviewFilters,prepareOverviewPeriod,openOverviewNew,applyOverviewFilters,clearOverviewFilters,selectOverviewCard,moveCalendar,toggleCalendarZoom,selectFinanceView,canManageLaunches,applyLaunchFilters,clearLaunchFilters,moreLaunches,openCalendarDay,openAccount,saveInlineCategory,closeAccount,toggleAccountMode,toggleRecurrenceOptions,saveAccount,openDetail,openPayment,togglePaymentMode,savePayment,askCancel,confirmCancel,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,generateRecurrence,configureReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,openBudget,saveBudget,openAudit,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
+  global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,setOverviewPeriod,openOverviewFilters,prepareOverviewPeriod,selectOverviewQuickDate,markOverviewCustomDate,updateOverviewMovement,openOverviewNew,setOverviewSearch,applyOverviewFilters,clearOverviewFilters,selectOverviewCard,moveCalendar,toggleCalendarZoom,selectFinanceView,canManageLaunches,applyLaunchFilters,clearLaunchFilters,moreLaunches,openCalendarDay,openAccount,saveInlineCategory,closeAccount,toggleAccountMode,toggleRecurrenceOptions,saveAccount,openDetail,openPayment,togglePaymentMode,savePayment,askCancel,confirmCancel,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,generateRecurrence,configureReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,openBudget,saveBudget,openAudit,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
 })(window);

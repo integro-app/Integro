@@ -178,7 +178,7 @@ test("interface entrega visão geral lançamentos calendário fornecedores cadas
 });
 
 test("filtros empresariais cobrem empresa fornecedor categoria centro de custo periodo e busca", () => {
-  for (const token of ["Company", "Supplier", "Category", "CostCenter", "Responsible", "cfeOverviewStart", "cfeOverviewEnd", "cfeOverviewSearch"])
+  for (const token of ["Company", "Supplier", "Category", "CostCenter", "Responsible", "cfeOverviewStart", "cfeOverviewEnd", "cfeOverviewQuickSearch"])
     assert.match(ui, new RegExp(token));
 });
 
@@ -727,7 +727,11 @@ test("resumo parte da data real, separa vencidas e pagas e combina período, tip
   assert.deepEqual(kpis().map(k=>k[0]),["Pago hoje","Vence hoje","Próximos 7 dias","Vencido"]);
   assert.match(kpis()[0][1],/110,00/);assert.match(kpis()[1][1],/200,00/);assert.match(kpis()[2][1],/300,00/);assert.match(kpis()[3][1],/130,00/);
   assert.doesNotMatch(dashboard(),/id="cfeOverviewStart"/);
-  app.openOverviewFilters();assert.match(drawers.at(-1)[2],/cfeOverviewFilterDrawer/);assert.match(drawers.at(-1)[2],/cfeOverviewCategory/);
+  app.openOverviewFilters();assert.match(drawers.at(-1)[2],/cfeOverviewFilterDrawer/);assert.match(drawers.at(-1)[2],/cfeOverviewCategory/);assert.doesNotMatch(drawers.at(-1)[2],/type="search"/);
+  app.selectOverviewQuickDate("ONTEM");assert.equal(node("cfeOverviewStart").value,"2026-12-25");assert.equal(node("cfeOverviewEnd").value,"2026-12-25");
+  app.selectOverviewQuickDate("ULTIMOS_7");assert.equal(node("cfeOverviewStart").value,"2026-12-20");assert.equal(node("cfeOverviewEnd").value,"2026-12-26");
+  node("cfeMovementIn").checked=true;node("cfeMovementOut").checked=false;app.updateOverviewMovement();assert.equal(node("cfeOverviewType").value,"RECEBER");
+  node("cfeMovementOut").checked=true;app.updateOverviewMovement();assert.equal(node("cfeOverviewType").value,"");
   context.matchMedia=()=>({matches:true});app.selectOverviewCard("PAGO_HOJE");assert.equal(drawers.at(-1)[0],"Pago hoje");assert.match(drawers.at(-1)[2],/Parcial atrasada/);assert.match(drawers.at(-1)[2],/90,00/);assert.doesNotMatch(drawers.at(-1)[2],/Quitada ontem/);
   context.matchMedia=()=>({matches:false});app.selectOverviewCard("PROXIMOS_7");assert.match(dashboard(),/Oitavo dia/);assert.doesNotMatch(dashboard(),/Futura distante/);
   app.selectOverviewCard("TODOS");app.selectFinanceView("cards");assert.match(dashboard(),/cfe-account-card/);app.selectFinanceView("contas");assert.match(dashboard(),/cfe-overview-listrow/);
@@ -743,6 +747,14 @@ test("resumo parte da data real, separa vencidas e pagas e combina período, tip
   app.selectFinanceView("contas");assert.equal(app.state.overview.responsible,"u");assert.equal(app.state.overview.start,"2026-12-26");assert.match(dashboard(),/Hoje pagar/);assert.doesNotMatch(dashboard(),/Hoje receber/);assert.doesNotMatch(dashboard(),/id="cfeCalendario"/);
   app.openTab("dashboard");node("cfeOverviewStart").value="2026-12-28";app.applyOverviewFilters();assert.match(notices.at(-1)[0],/data inicial/);
   app.clearOverviewFilters();assert.equal(app.state.overview.period,"HOJE");assert.doesNotMatch(dashboard(),/Amanhã pagar/);
+  assert.match(dashboard(),/id="cfeOverviewQuickSearch"/);
+  assert.match(dashboard(),/class="cfe-display-menu"/);
+  app.setOverviewSearch("futura distante");assert.match(dashboard(),/data-cfe-detail="future"/);assert.doesNotMatch(dashboard(),/data-cfe-detail="late"/);
+  app.setOverviewSearch("02/01/2027");assert.match(dashboard(),/data-cfe-detail="day8"/);assert.doesNotMatch(dashboard(),/data-cfe-detail="future"/);
+  app.setOverviewSearch("vencido");assert.match(dashboard(),/data-cfe-detail="late"/);assert.match(dashboard(),/data-cfe-detail="partial"/);assert.doesNotMatch(dashboard(),/data-cfe-detail="today"/);
+  app.setOverviewSearch("amanha");assert.match(dashboard(),/data-cfe-detail="tomorrow"/);app.setOverviewPeriod("MES");assert.match(dashboard(),/data-cfe-detail="tomorrow"/);
+  app.setOverviewSearch("futura distante");assert.doesNotMatch(dashboard(),/data-cfe-detail="future"/);
+  app.clearOverviewFilters();assert.doesNotMatch(dashboard(),/data-cfe-detail="future"/);
   context.usuarioLogado.clientePlataformaId="outro";app.openTab("dashboard");assert.match(dashboard(),/Aguardando dados financeiros/);assert.doesNotMatch(dashboard(),/Hoje pagar/);
 });
 

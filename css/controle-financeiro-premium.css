@@ -315,3 +315,70 @@ html body:has(#drawer.show :is(.cfe-overview-drawer-fields,.cfe-overview-card-dr
   #drawer .cfe-overview-filteractions>* {flex:1;min-width:0}
 }
 @media(max-width:350px){[data-controle-financeiro-empresarial] .cfe-overview-kpi-text strong{white-space:normal;overflow-wrap:normal;font-size:15px}}
+
+/* Visão geral: fundo contínuo, quatro tons semânticos e barra de consulta. */
+html body[data-integro-page] #financeiro > .section-card:has(#controleFinanceiroEmpresarialRoot),
+html body[data-integro-page] #controleFinanceiroEmpresarialRoot > [data-controle-financeiro-empresarial] {
+  background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;
+}
+html body[data-integro-page] #financeiro > .section-card:has(#controleFinanceiroEmpresarialRoot) {padding:0!important;overflow:visible!important}
+html body[data-integro-page] #controleFinanceiroEmpresarialRoot > [data-controle-financeiro-empresarial] {padding:0!important;min-width:0}
+[data-controle-financeiro-empresarial] .cfe-overview-paid {--cfe-kpi-accent:#30825c;--cfe-kpi-soft:#e7f5ec;--cfe-kpi-ink:#195d40}
+[data-controle-financeiro-empresarial] .cfe-overview-today {--cfe-kpi-accent:#ba7719;--cfe-kpi-soft:#fff3de;--cfe-kpi-ink:#835008}
+[data-controle-financeiro-empresarial] .cfe-overview-soon {--cfe-kpi-accent:#708093;--cfe-kpi-soft:#eef1f5;--cfe-kpi-ink:#445569}
+[data-controle-financeiro-empresarial] .cfe-overview-late {--cfe-kpi-accent:#bd4b56;--cfe-kpi-soft:#fcecef;--cfe-kpi-ink:#98323e}
+html body[data-integro-page] #cfeDashboard button.cfe-overview-kpi {
+  background:var(--cfe-kpi-soft)!important;border:1px solid var(--cfe-kpi-accent)!important;border-inline-start:4px solid var(--cfe-kpi-accent)!important;
+  color:var(--cfe-kpi-ink)!important;box-shadow:0 2px 6px #10274709!important;
+}
+html body[data-integro-page] #cfeDashboard button.cfe-overview-kpi :is(small,strong,.cfe-overview-kpi-text>span,.cfe-overview-icon,.cfe-overview-chevron){color:var(--cfe-kpi-ink)!important}
+html body[data-integro-page] #cfeDashboard button.cfe-overview-kpi[aria-pressed=true]{outline:2px solid var(--cfe-kpi-accent);outline-offset:1px}
+[data-controle-financeiro-empresarial] .cfe-overview-dateline {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px;color:#526075;font-size:12px;font-weight:650}
+.cfe-overview-dateline>span {display:flex;align-items:center;gap:5px}
+.cfe-overview-dateline .material-symbols-rounded {font-size:17px}
+.cfe-overview-dateline small {font-size:11px}
+html body[data-integro-page] #cfeDashboard .cfe-overview-searchbar {display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:7px;margin:0 0 12px;min-width:0}
+html body[data-integro-page] #cfeDashboard .cfe-query {display:flex;align-items:center;gap:6px;flex:1 1 0;min-width:0;margin:0;padding:0 9px;border:1px solid #dce4ee;border-radius:10px;background:#fff;min-height:44px}
+.cfe-query:focus-within {border-color:#ed900e!important;box-shadow:0 0 0 2px #ffcf8b}
+html body[data-integro-page] #cfeDashboard .cfe-query input {flex:1;min-width:0;width:100%;min-height:42px;margin:0!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;outline:0!important;font-size:16px!important}
+html body[data-integro-page] #cfeDashboard .cfe-query-action {flex:none;min-height:44px!important;white-space:nowrap!important;position:relative}
+html body[data-integro-page] #cfeDashboard .cfe-display-menu {flex:none}
+html body[data-integro-page] #cfeDashboard .cfe-display-menu summary {min-height:44px}
+.cfe-filter-count {font-size:10px;line-height:1;position:absolute;top:2px;right:3px;color:#9c5004}
+@media(max-width:760px){
+  html body[data-integro-page] #cfeDashboard .cfe-overview-searchbar {gap:6px}
+  html body[data-integro-page] #cfeDashboard :is(.cfe-query-action,.cfe-display-menu summary) {width:44px!important;min-width:44px!important;padding:0!important;justify-content:center!important}
+  #cfeDashboard .cfe-action-label {display:none}
+  #cfeDashboard .cfe-query {padding-inline:6px;gap:4px}
+  #cfeDashboard .cfe-query input::placeholder {font-size:12px}
+  #cfeDashboard .cfe-display-menu .cfe-display-options {z-index:100}
+}
+
+/* Gaveta de filtros: cabeçalho padrão, sem o botão de menu por cima. */
+html body[data-integro-page]:has(#drawer.show #cfeOverviewFilterDrawer) :is(.mobile-menu-btn,[data-integro-menu-trigger]){visibility:hidden!important;pointer-events:none!important}
+html body[data-integro-page] #drawer.show:has(#cfeOverviewFilterDrawer){z-index:12000!important}
+html body[data-integro-page] #drawer.show:has(#cfeOverviewFilterDrawer) .drawer-side{display:flex!important;flex-direction:column!important;max-width:100%!important;overflow:hidden!important;background:#fff!important}
+html body[data-integro-page] #drawer.show:has(#cfeOverviewFilterDrawer) .drawer-side-header{display:grid!important;grid-template-columns:40px minmax(0,1fr) 40px!important;align-items:center!important;gap:8px!important;min-height:62px!important;padding:10px 14px!important;flex:0 0 auto;background:linear-gradient(115deg,#071a33,#112c4c)!important;border-bottom:3px solid #ff8a00!important}
+html body[data-integro-page] #drawer.show:has(#cfeOverviewFilterDrawer) .drawer-side-header>div{grid-column:2;min-width:0;text-align:center}
+html body[data-integro-page] #drawer.show:has(#cfeOverviewFilterDrawer) .drawer-side-header h2{font-size:19px!important;color:#fff!important;margin:0!important;line-height:1.25!important}
+html body[data-integro-page] #drawer.show:has(#cfeOverviewFilterDrawer) .drawer-side-header p:empty{display:none!important}
+html body[data-integro-page] #drawer.show:has(#cfeOverviewFilterDrawer) .drawer-close{grid-column:3;grid-row:1;display:grid!important;place-items:center;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;font-size:27px!important;color:#fff!important;background:#ffffff1a!important;border-radius:10px!important}
+html body[data-integro-page] #drawer.show:has(#cfeOverviewFilterDrawer) .drawer-side-body {flex:1 1 auto;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:14px!important;background:#fff!important}
+html body[data-integro-page] #drawer #cfeOverviewFilterDrawer{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;padding:0;margin:0}
+#cfeOverviewFilterDrawer .cfe-filter-heading {font-size:13px;font-weight:800;color:#132a46;margin:2px 0 0;padding-block:4px;border-bottom:1px solid #e4eaf0}
+html body[data-integro-page] #drawer #cfeOverviewFilterDrawer label{min-width:0;font-size:12px!important;line-height:1.25!important}
+html body[data-integro-page] #drawer #cfeOverviewFilterDrawer :is(input,select){font-size:16px!important;font-weight:600!important;min-height:42px!important;padding:6px!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+html:not([data-integro-keyboard-open]) body[data-integro-page] #drawer #cfeOverviewFilterDrawer .cfe-overview-filteractions {position:sticky;bottom:0;z-index:4;display:flex;padding:10px 0 max(6px,env(safe-area-inset-bottom));background:#fff;box-shadow:0 -5px 12px #fff}
+#cfeOverviewFilterDrawer .cfe-overview-filteractions>*{flex:1;min-width:0}
+@media(max-width:340px){html body[data-integro-page] #drawer #cfeOverviewFilterDrawer{gap:10px 6px}html body[data-integro-page] #drawer #cfeOverviewFilterDrawer input[type=date]{font-size:14px!important}}
+#cfeOverviewFilterDrawer .cfe-quick-dates {display:flex;flex-wrap:wrap;gap:6px}
+html body[data-integro-page] #drawer #cfeOverviewFilterDrawer .cfe-quick-dates button {flex:1 1 auto;min-width:0;min-height:36px!important;padding:6px 8px!important;border:1px solid #dce4ee!important;border-radius:8px!important;background:#f4f6fa!important;color:#34465d!important;box-shadow:none!important;font-size:12px!important;font-weight:700;text-align:center}
+html body[data-integro-page] #drawer #cfeOverviewFilterDrawer .cfe-quick-dates button[aria-pressed=true] {background:#fff1df!important;border-color:#eaa33e!important;color:#86500a!important}
+#cfeOverviewFilterDrawer .cfe-movement-filter {display:grid;align-content:start;gap:5px;min-width:0;font-size:12px;color:#465874;font-weight:700}
+#cfeOverviewFilterDrawer .cfe-movement-options {position:relative;min-width:0}
+#cfeOverviewFilterDrawer .cfe-movement-options summary {display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:42px;box-sizing:border-box;border:1px solid #dce4ee;border-radius:9px;padding:6px;background:#fff;color:#132a46;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+#cfeOverviewFilterDrawer .cfe-movement-options summary::-webkit-details-marker{display:none}
+#cfeOverviewFilterDrawer .cfe-movement-options summary::after{content:"⌄";font-size:16px}
+#cfeOverviewFilterDrawer .cfe-movement-options>div{position:absolute;top:calc(100% + 3px);left:0;right:0;z-index:12;background:white;border:1px solid #dce4ee;border-radius:9px;box-shadow:0 5px 18px #10274720;padding:6px}
+html body[data-integro-page] #drawer #cfeOverviewFilterDrawer .cfe-movement-options label{display:flex;align-items:center;gap:8px;padding:5px 3px;min-height:36px;cursor:pointer;font-size:14px!important}
+html body[data-integro-page] #drawer #cfeOverviewFilterDrawer .cfe-movement-options input[type=checkbox]{appearance:auto!important;flex:0 0 17px;min-width:17px!important;width:17px!important;height:17px!important;min-height:17px!important;margin:0!important;padding:0!important;accent-color:#f28c28}
