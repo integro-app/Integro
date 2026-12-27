@@ -140,11 +140,30 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
+    // Comprovantes pré-baixa: objeto imutável e vinculado à operação.
+    function canUploadPaymentReceipt(tenantId, contaId) {
+      let cf = controlFinanceMap();
+      let account = firestore.get(/databases/(default)/documents/financeiro_contas/$(contaId)).data;
+      return canReadEnterpriseFinance(tenantId) && account.get("clientePlataformaId", "") == tenantId &&
+        (isMasterLocal() || cf.get("baixar", false) == true ||
+         (userDoc().get("usarPermissoesPersonalizadas", false) != true && !cf.keys().hasAny(["baixar"]) &&
+          (isFinanceiro() || userDoc().get("cargoChave", "") in ["gerente", "supervisor_financeiro"] || userDoc().get("tipoUsuario", "") in ["gerente", "supervisor_financeiro"])));
+    }
+    match /tenants/{tenantId}/financeiro-comprovantes/{contaId}/{operacaoId}/arquivo {
+      allow get: if canReadEnterpriseFinance(tenantId);
+      allow create: if revisaoPermiteEscrita() && canUploadPaymentReceipt(tenantId, contaId) && allowedUpload() &&
+        request.resource.metadata.tenantId == tenantId &&
+        request.resource.metadata.contaId == contaId &&
+        request.resource.metadata.operacaoId == operacaoId &&
+        request.resource.metadata.authUid == request.auth.uid;
+      allow list, update, delete: if false;
+    }
+
     match /tenants/{tenantId}/{categoria}/{arquivo=**} {
-      allow read: if categoria != "clientes-documentos" && (isMasterGlobal() ||
+      allow read: if !(categoria in ["clientes-documentos","financeiro-comprovantes"]) && (isMasterGlobal() ||
         (categoria == "financeiro" ? canReadEnterpriseFinance(tenantId) : isSameTenant(tenantId)));
       allow list: if false;
-      allow create: if revisaoPermiteEscrita() && (categoria != "clientes-documentos" && (
+      allow create: if revisaoPermiteEscrita() && (!(categoria in ["clientes-documentos","financeiro-comprovantes"]) && (
           isMasterGlobal() ||
           (categoria == "financeiro" ? canWriteEnterpriseFinance(tenantId) : isSameTenant(tenantId))
         ) &&

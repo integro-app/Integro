@@ -104,7 +104,7 @@ test("lembretes ficam em colecao própria e vinculados à conta", () => {
 });
 
 test("lembretes possuem processador backend idempotente e notificacao central", () => {
-  assert.match(reminderFunction, /pubsub\.schedule\("every 60 minutes"\)/);
+  assert.match(reminderFunction, /pubsub\.schedule\("0 \* \* \* \*"\)/);
   assert.match(reminderFunction, /timeZone\("America\/Sao_Paulo"\)/);
   assert.match(reminderFunction, /financeiro_lembretes/);
   assert.match(reminderFunction, /financeiro_contas/);
@@ -270,6 +270,7 @@ test("relatorios usam os campos de periodo da aba ativa e pagamentos do conjunto
 test("baixa empresarial bloqueia clique simultâneo e reutiliza a chave após resposta perdida", async () => {
   const vm = require("node:vm");
   const nodes = new Map([["cfePagValor", {value:"30,00"}], ["cfeConfirmarBaixa", {}]]);
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
   const payments = new Map();
   let sends = 0, credits = 0, ids = 0, closed = 0;
   const callable = async ({entrada}) => {
@@ -282,16 +283,19 @@ test("baixa empresarial bloqueia clique simultâneo e reutiliza a chave após re
     return {data:{pagamentoId:"pagamento-qa"}};
   };
   const context = vm.createContext({
-    document:{getElementById:id => nodes.get(id), addEventListener() {}},
+    document:{getElementById:node, querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},
+    console,CustomEvent:class{},usuarioLogado:{tipoUsuario:"master_local",authUid:"qa",clientePlataformaId:"tenant"},IntegroV27FinanceWorkflows:{},
     setTimeout() {},
     crypto:{randomUUID:() => String(++ids)},
     firebase:{functions() {}, app:() => ({functions:() => ({httpsCallable:() => callable})})},
     IntegroModuloUtils:{closeDrawer() { closed++; }, notify() {}},
-    IntegroControleFinanceiro:{registrarPagamento() {}}
+    IntegroControleFinanceiro:Object.assign({registrarPagamento() {}},Object.fromEntries(["listarContas","listarPagamentos","listarFornecedores","listarCategorias","listarCentrosCusto","listarEmpresas","listarContasBancarias","listarRecorrencias","listarLembretes","listarAuditoria","listarResponsaveis","listarSolicitacoes","listarOrcamentos"].map(k=>[k,async()=>[]])))
   });
   context.window=context;
+  const stub=context.IntegroControleFinanceiro;vm.runInContext(service,context);context.IntegroControleFinanceiro={...context.IntegroControleFinanceiro,...stub};
   vm.runInContext(paymentGuard, context);
   vm.runInContext(ui, context);
+  assert.equal(await context.IntegroControleFinanceiroUI.load(),true);
   const save=context.IntegroControleFinanceiroUI.savePayment;
   await Promise.all([save("conta-qa"),save("conta-qa")]);
   assert.equal(sends,1);
@@ -304,6 +308,20 @@ test("baixa empresarial bloqueia clique simultâneo e reutiliza a chave após re
   assert.equal(credits,3000);
   assert.equal(payments.size,1);
   assert.equal(closed,1);
+});
+
+test("comprovante obrigatório bloqueia a baixa; arquivo é confirmado antes do envio e uma falha não altera pagamento", async()=>{
+  const vm=require("node:vm"),nodes=new Map(),calls=[],notices=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  const methods=Object.fromEntries(["listarContas","listarPagamentos","listarFornecedores","listarCategorias","listarCentrosCusto","listarEmpresas","listarContasBancarias","listarRecorrencias","listarLembretes","listarAuditoria","listarResponsaveis","listarSolicitacoes","listarOrcamentos"].map(k=>[k,async()=>[]]));
+  let failUpload=true;
+  const context=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},console,CustomEvent:class{},usuarioLogado:{tipoUsuario:"master_local",authUid:"qa",clientePlataformaId:"tenant"},configuracoesEmpresa:{financeiro:{comprovantePagamentoObrigatorio:true}},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{notify:m=>notices.push(m),closeDrawer(){}},IntegroControleFinanceiro:{...methods,prepararComprovantePagamento:async(id,op,file)=>{calls.push("upload");if(failUpload)throw Error("Falha no upload");return {path:`tenants/tenant/financeiro-comprovantes/${id}/${op}/arquivo`};},registrarPagamento:async(id,input)=>{calls.push("pagamento");assert.match(input.comprovantes[0].path,/financeiro-comprovantes/);return {id:"qa"};}}});
+  context.window=context;const stub=context.IntegroControleFinanceiro;vm.runInContext(service,context);context.IntegroControleFinanceiro={...context.IntegroControleFinanceiro,...stub};vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
+  assert.equal(await app.load(),true);node("cfePagValor").value="10,00";
+  await app.savePayment("conta");assert.deepEqual(calls,[]);assert.match(notices.at(-1),/obrigatório/);
+  node("cfePagArquivo").files=[{name:"recibo.pdf",size:8,type:"application/pdf",lastModified:1}];
+  await app.savePayment("conta");assert.deepEqual(calls,["upload"]);assert.match(notices.at(-1),/Falha no upload/);
+  failUpload=false;await app.savePayment("conta");assert.deepEqual(calls,["upload","upload","pagamento"]);
 });
 
 test("PDF e Excel do Financeiro Empresarial registram a mesma empresa, período, responsável e totais", async () => {
@@ -470,7 +488,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
     controleFinanceiroEmpresarialRoot:{},
     cfeAprovacoes:panel,
     cfeAprovacoesPendentes:badge,
-    cfeRejectReason:{value:" "}
+    cfeRejectReason:{value:" "},cfeApprovePassword:{value:"senha QA"}
   };
   let queueFails=false, release;
   const service = new Proxy({
@@ -484,7 +502,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
     CustomEvent:class {},console:{error(){}},
     usuarioLogado:{tipoUsuario:"master_local",authUid:"master-qa",clientePlataformaId:"tenant-qa"},
     IntegroControleFinanceiro:service,
-    IntegroV27FinanceWorkflows:{tenant:()=>"tenant-qa",decidir(...args){sent.push(args);return new Promise(resolve=>{release=resolve;});}},
+    IntegroV27FinanceWorkflows:{tenant:()=>"tenant-qa",confirmarSenha:async()=>"token-qa",decidir(...args){sent.push(args);return new Promise(resolve=>{release=resolve;});}},
     IntegroModuloUtils:{closeDrawer(){},notify(message){notice.push(message);}}
   });
   context.window=context;
@@ -497,6 +515,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
   assert.equal(sent.length,0,"motivo em branco não deve disparar a decisão");
   const approval=actions.decideRequest("req-1","APROVAR");
   const repeat=actions.decideRequest("req-1","APROVAR");
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(sent.length,1,"uma solicitação em andamento deve emitir uma única decisão");
   assert.match(panel.innerHTML,/Enviando decisão/);
   queueFails=true;
@@ -685,13 +704,13 @@ test("edição de lançamento conserva o valor digitado com vírgula ou ponto de
       document:{getElementById:node,querySelector:()=>({value:"PAGAR"}),querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},
       CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"},
       IntegroModuloUtils:{closeDrawer(){},notify:(m,t)=>notices.push([m,t])},
-      IntegroV27FinanceWorkflows:{solicitarAlteracao:async(id,patch)=>{patches.push({id,patch});return{aprovado:true};}}
+      IntegroV27FinanceWorkflows:{confirmarSenha:async()=>"token-qa",solicitarAlteracao:async(id,patch)=>{patches.push({id,patch});return{ok:true,aprovado:true};}}
     });
     context.window=context;vm.runInContext(service,context);
     context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,listarContas:async()=>[{id:"qa",clientePlataformaId:"tenant",responsavelAuthUid:"u",valorCentavos:100, saldoCentavos:100,vencimento:"2026-12-27"}],listarCategorias:async()=>[{id:"cat",nome:"Categoria QA"}]},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarCategorias"].includes(k)?async()=>[]:o[k]});
     vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
     assert.equal(await app.load(),true);
-    for(const [id,value] of Object.entries({cfeFormDescricao:"Conta QA",cfeFormValor:raw,cfeFormVencimento:"2026-12-27",cfeFormCategoria:"cat"}))node(id).value=value;
+    for(const [id,value] of Object.entries({cfeEditPassword:"senha QA",cfeFormDescricao:"Conta QA",cfeFormValor:raw,cfeFormVencimento:"2026-12-27",cfeFormCategoria:"cat"}))node(id).value=value;
     await app.saveAccount("qa");
     assert.equal(patches.length,1,JSON.stringify(notices));
     assert.equal(patches[0].patch.valorCentavos,expected,raw);
@@ -819,4 +838,90 @@ test("criação de categoria dentro do lançamento preserva campos, confirma ID 
   node("cfeInlineCategoryName").value="internet";await app.saveInlineCategory();assert.equal(calls.length,2);
   context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:true,configurar:false}}};await app.load();app.openTab("lancamentos");app.openAccount();assert.doesNotMatch(drawers.at(-1)[2],/Nova categoria/);node("cfeInlineCategoryName").value="Outra";await app.saveInlineCategory();assert.equal(calls.length,2);
   context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}};await app.load();assert.equal(app.canManageLaunches(),false);assert.equal(app.openTab("lancamentos"),false);assert.equal(app.state.tab,"dashboard");
+});
+
+test("senha é verificada em Auth secundário sem trocar sessão e nunca integra o payload de edição",async()=>{
+  const vm=require("node:vm"),workflowCode=fs.readFileSync(path.join(root,"js/services/v27-finance-workflows.js"),"utf8"),calls=[],cleanup=[];
+  const primary={uid:"uid",email:"qa@example.test"};
+  let fail=false;
+  const aux={setPersistence:async(p)=>assert.equal(p,"none"),signInWithEmailAndPassword:async(email,password)=>{assert.equal(email,primary.email);if(fail)throw Object.assign(Error("wrong"),{code:"auth/wrong-password"});assert.equal(password,"senha teste");return{user:{uid:"uid",getIdToken:async()=> "token-prova-qa"}};},signOut:async()=>cleanup.push("signOut")};
+  const firebase={auth:Object.assign(()=>({currentUser:primary}),{Auth:{Persistence:{NONE:"none"}}}),initializeApp:()=>({auth:()=>aux,delete:async()=>cleanup.push("delete")}),app:()=>({options:{projectId:"qa"},functions:()=>({httpsCallable:name=>async data=>{calls.push({name,data});return{data:{ok:true,aprovado:true}};}})}),functions:()=>{}};
+  const ctx=vm.createContext({firebase,usuarioLogado:{authUid:"uid",clientePlataformaId:"t",tipoUsuario:"master_local"}});ctx.window=ctx;vm.runInContext(workflowCode,ctx);
+  const flow=ctx.IntegroV27FinanceWorkflows;fail=true;await assert.rejects(flow.confirmarSenha("errada"),/Senha incorreta/);assert.equal(calls.length,0);
+  fail=false;const token=await flow.confirmarSenha("senha teste");assert.equal(token,"token-prova-qa");await flow.solicitarAlteracao("conta",{descricao:"QA"},"EDICAO","",{token,operacaoId:"op-qa-123"});
+  assert.equal(calls.length,1);assert.equal(calls[0].data.confirmacaoToken,token);assert.doesNotMatch(JSON.stringify(calls),/senha teste|errada/);
+  assert.deepEqual(cleanup,["signOut","delete","signOut","delete"]);assert.equal(firebase.auth().currentUser,primary);
+});
+
+test("backend exige comprovante confirmado antes de gravar baixa, verifica vínculo e preserva idempotência",async()=>{
+  const {criarPagamentosFinanceirosEmpresariais}=require("../functions/enterprise-finance-payments");
+  const data=new Map(),tenant="tenant_qa",uid="qa",contaId="conta",op="op";
+  const makeAccount=()=>({clientePlataformaId:tenant,status:"A_VENCER",tipoMovimento:"PAGAR",valorCentavos:10000,valorPagoCentavos:0,saldoCentavos:10000});
+  data.set("usuarios/qa",{authUid:uid,acessoLiberado:true,tipoUsuario:"master_local",clientePlataformaId:tenant});
+  data.set("configuracoes_empresas/"+tenant,{financeiro:{comprovantePagamentoObrigatorio:true}});
+  data.set("financeiro_contas/"+contaId,makeAccount());
+  const snap=key=>({exists:data.has(key),data:()=>data.get(key)});
+  const db={collection(name){return {doc(id){return {id,key:name+"/"+id,get:async()=>snap(name+"/"+id)};}};},runTransaction:async fn=>{
+    const writes=[];const tx={get:async ref=>snap(ref.key),set:(ref,value)=>writes.push([ref.key,value]),update:(ref,value)=>writes.push([ref.key,{...data.get(ref.key),...value}])};
+    const result=await fn(tx);for(const [key,value] of writes)data.set(key,value);return result;
+  }};
+  const expectedPath=`tenants/${tenant}/financeiro-comprovantes/${contaId}/${op}/arquivo`;
+  let meta=null;
+  const admin={firestore:{FieldValue:{serverTimestamp:()=>null}},storage:()=>({bucket:()=>({file:path=>({getMetadata:async()=>{assert.equal(path,expectedPath);if(!meta)throw Error("missing");return [meta];}})})})};
+  class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
+  const api=criarPagamentosFinanceirosEmpresariais({admin,functions:{https:{HttpsError}},db});
+  const input={contaId,operacaoId:op,valorPagoCentavos:3000},ctx={auth:{uid}};
+  await assert.rejects(api.registrarPagamento(input,ctx),{code:"failed-precondition"});
+  await assert.rejects(api.registrarPagamento({...input,comprovantes:[{path:"tenants/other/financeiro-comprovantes/conta/op/arquivo"}]},ctx),{code:"permission-denied"});
+  await assert.rejects(api.registrarPagamento({...input,comprovantes:[{path:expectedPath}]},ctx),{code:"failed-precondition"});
+  meta={size:"100",contentType:"application/pdf",metadata:{tenantId:tenant,contaId,operacaoId:op,authUid:"outro",nome:"recibo.pdf"}};
+  await assert.rejects(api.registrarPagamento({...input,comprovantes:[{path:expectedPath}]},ctx),{code:"permission-denied"});
+  assert.equal(data.get("financeiro_contas/"+contaId).saldoCentavos,10000);assert.equal([...data.keys()].filter(k=>k.startsWith("financeiro_pagamentos/")).length,0);
+  meta.metadata.authUid=uid;
+  const result=await api.registrarPagamento({...input,comprovantes:[{path:expectedPath}]},ctx);
+  const payment=data.get("financeiro_pagamentos/"+result.pagamentoId);
+  assert.equal(payment.comprovantes[0].comprovanteValidado,true);assert.equal(payment.comprovantes[0].enviadoPorAuthUid,uid);
+  assert.equal(payment.comprovanteProtegidoNaBaixa,true);assert.equal(data.get("financeiro_contas/"+contaId).saldoCentavos,7000);
+  assert.equal((await api.registrarPagamento(input,ctx)).modo,"IDEMPOTENTE");assert.equal(data.get("financeiro_contas/"+contaId).saldoCentavos,7000);
+  data.set("configuracoes_empresas/"+tenant,{financeiro:{comprovantePagamentoObrigatorio:false,comprovanteObrigatorio:true}});
+  await api.registrarPagamento({...input,operacaoId:"op-opcional"},ctx);
+  assert.equal(data.get("financeiro_contas/"+contaId).saldoCentavos,4000);
+});
+
+test("lembrete inicial integra conta, auditoria e destinatário na mesma gravação",async()=>{
+  const vm=require("node:vm"),writes=[];
+  const database={collection:name=>({doc:id=>({id,path:name+"/"+id})}),batch:()=>({set:(ref,data)=>writes.push([ref.path,data]),commit:async()=>{}})};
+  const c=vm.createContext({db:database,firebase:{auth:()=>({currentUser:{uid:"qa"}}),firestore:{FieldValue:{serverTimestamp:()=>null}}},usuarioLogado:{authUid:"qa",clientePlataformaId:"tenant",nome:"QA"}});
+  c.window=c;vm.runInContext(service,c);
+  const result=await c.IntegroControleFinanceiro.criarConta({descricao:"Conta",categoriaId:"cat",valorCentavos:10000,vencimento:"2027-01-31",lembreteAtivo:true,lembreteDiasAntes:3,lembreteHora:"14:00",lembreteDestinatarioAuthUid:"operador"},{id:"conta"});
+  assert.equal(result.id,"conta");assert.equal(writes.length,3);
+  const r=writes.find(([path])=>path==="financeiro_lembretes/lem_conta_3")[1];
+  assert.equal(r.dataLembrete,"2027-01-28");assert.equal(r.horaLembrete,"14:00");assert.equal(r.responsavelAuthUid,"operador");
+  await assert.rejects(c.IntegroControleFinanceiro.criarConta({descricao:"Conta",categoriaId:"cat",valorCentavos:10000,vencimento:"2027-01-31",lembreteAtivo:true,lembreteDiasAntes:3,lembreteHora:"14:25"},{id:"invalido"}),/horário/);
+  assert.equal(writes.length,3);
+});
+
+test("lembretes respeitam hora, destinatário, sigilo e não duplicam a notificação",async()=>{
+  const {criarProcessadorLembretesFinanceiros}=require("../functions/enterprise-finance-reminders"),data=new Map();
+  const tenant="tenant_qa",due="2026-12-27";
+  const a={clientePlataformaId:tenant,vencimento:due,status:"A_VENCER",descricao:"Dado reservado",saldoCentavos:10000};
+  data.set("financeiro_contas/conta",a);
+  data.set("usuarios/operador",{authUid:"operador",clientePlataformaId:tenant,acessoLiberado:true,tipoUsuario:"vendedor"});
+  data.set("usuarios/externo",{authUid:"externo",clientePlataformaId:"externo",acessoLiberado:true,tipoUsuario:"financeiro"});
+  const base={clientePlataformaId:tenant,contaId:"conta",status:"PENDENTE",diasAntes:0,dataLembrete:due};
+  data.set("financeiro_lembretes/dia",{...base,horaLembrete:"14:00",responsavelAuthUid:"operador"});
+  data.set("financeiro_lembretes/depois",{...base,horaLembrete:"15:00",responsavelAuthUid:"operador"});
+  data.set("financeiro_lembretes/fora",{...base,horaLembrete:"14:00",responsavelAuthUid:"externo"});
+  const doc=(key)=>({id:key.split("/").at(-1),key,get:async()=>snap(key)});
+  const snap=key=>({id:key.split("/").at(-1),ref:{...doc(key),set:async(value)=>data.set(key,{...data.get(key),...value})},exists:data.has(key),data:()=>data.get(key)});
+  const db={collection(name){return {doc:id=>doc(name+"/"+id),where(){return this;},limit(){return this;},get:async()=>({docs:[...data.keys()].filter(k=>k.startsWith(name+"/")).map(snap)})};},runTransaction:async fn=>{
+    const changes=[],tx={get:async ref=>snap(ref.key),set:(ref,value,opt)=>changes.push([ref.key,opt?.merge?{...data.get(ref.key),...value}:value])};const r=await fn(tx);for(const [key,value] of changes)data.set(key,value);return r;
+  }};
+  const functions={region:()=>({pubsub:{schedule:()=>({timeZone:()=>({onRun:fn=>fn})})}})};
+  const run=criarProcessadorLembretesFinanceiros({functions,admin:{firestore:{FieldValue:{serverTimestamp:()=>null}}},db,clock:()=>new Date("2026-12-27T17:00:00Z")});
+  await run();const key="notificacoes/cfe_lembrete_dia_operador",notification=data.get(key);
+  assert.equal(notification.tipo,"COMPROMISSO_LEMBRETE");assert.doesNotMatch(JSON.stringify(notification),/Dado reservado|10000|contaFinanceiraId/);
+  assert.equal(data.get("financeiro_lembretes/depois").status,"PENDENTE");assert.equal(data.get("financeiro_lembretes/fora").status,"PENDENTE");
+  notification.lida=true;await run();assert.equal(data.get(key).lida,true);
+  assert.equal([...data.keys()].filter(k=>k.startsWith("notificacoes/")).length,1);
 });

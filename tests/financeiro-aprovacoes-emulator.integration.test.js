@@ -13,16 +13,25 @@ test.after(async()=>app.delete());
 class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
 const functions={https:{HttpsError}};
 const pagamentosFinanceirosEmpresariais=criarPagamentosFinanceirosEmpresariais({admin,functions,db});
-const workflow=criarFluxosFinanceirosV27({admin,functions,db,pagamentosFinanceirosEmpresariais});
+const financeAdmin={auth:()=>admin.auth(app),firestore:admin.firestore};
+const workflow=criarFluxosFinanceirosV27({admin:financeAdmin,functions,db,pagamentosFinanceirosEmpresariais});
 const tenant="tenant-aprovacao-atomica";
+const qaPassword="Senha-teste-isolada-2026";
 const profiles={gerente:"GERENTE",master:"MASTER_LOCAL",vendedor:"VENDEDOR",externo:"GERENTE"};
 test.before(async()=>{
   await Promise.all(Object.entries(profiles).map(([name,tipoUsuario])=>{
     const authUid="qa-aprovacao-"+name;
-    return db.collection("usuarios").doc(authUid).set({authUid,tipoUsuario,permissoes:{controleFinanceiro:{ver:true}},acessoLiberado:true,status:"ATIVO",clientePlataformaId:name==="externo"?"tenant-isolado-"+tenant:tenant});
+    return Promise.all([admin.auth(app).createUser({uid:authUid,email:authUid+"@example.test",password:qaPassword}),db.collection("usuarios").doc(authUid).set({authUid,tipoUsuario,permissoes:{controleFinanceiro:{ver:true}},acessoLiberado:true,status:"ATIVO",clientePlataformaId:name==="externo"?"tenant-isolado-"+tenant:tenant})]);
   }));
 });
 const context=name=>({auth:{uid:"qa-aprovacao-"+name}});
+async function proof(name="master"){
+  const host=process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  if(!/^(localhost|127\.0\.0\.1):\d+$/.test(host||""))throw Error("Auth Emulator local obrigatório.");
+  const response=await fetch("http://"+host+"/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:context(name).auth.uid+"@example.test",password:qaPassword,returnSecureToken:true})});
+  const payload=await response.json();assert.ok(payload.idToken,JSON.stringify(payload));return payload.idToken;
+}
+
 async function seed(key,tipo,amount=3000){
   const contaId="qa-aprovacao-conta-"+key, solicitacaoId="qa-aprovacao-solicitacao-"+key;
   const conta=db.collection("financeiro_contas").doc(contaId);
@@ -32,7 +41,7 @@ async function seed(key,tipo,amount=3000){
     request.set({clientePlataformaId:tenant,tipo,status:"PENDENTE",contaId,solicitanteAuthUid:context("vendedor").auth.uid,
       patch:{descricao:"Alterado QA",valorCentavos:12000},pagamentoEntrada:{contaId,operacaoId:"qa-operacao-"+key,valorPagoCentavos:amount,dataPagamento:"2026-11-30"}})
   ]);
-  return {conta,request,decide:(decisao,name="master")=>workflow.decidirSolicitacao({solicitacaoId,decisao,motivo:decisao==="REJEITAR"?"Motivo de teste":""},context(name))};
+  return {conta,request,decide:async(decisao,name="master")=>workflow.decidirSolicitacao({solicitacaoId,decisao,motivo:decisao==="REJEITAR"?"Motivo de teste":"",...(tipo==="EDICAO"&&decisao==="APROVAR"?{confirmacaoToken:await proof(name)}:{})},context(name))};
 }
 async function race(f){
   const results=await Promise.allSettled([f.decide("APROVAR"),f.decide("REJEITAR","gerente")]);
@@ -90,7 +99,7 @@ const core = require("../functions/financial-core");
 function protectedApi(database = db) {
   const guard = criarProtecaoSessao({ db: database, functions });
   const payments = criarPagamentosFinanceirosEmpresariais({ admin, functions, db: guard.db });
-  const fluxo = criarFluxosFinanceirosV27({ admin, functions, db: guard.db, pagamentosFinanceirosEmpresariais: payments });
+  const fluxo = criarFluxosFinanceirosV27({ admin:financeAdmin, functions, db: guard.db, pagamentosFinanceirosEmpresariais: payments });
   return {
     pagamento: guard.protect(payments.registrarPagamento),
     atribuir: guard.protect(fluxo.solicitarAtribuicao),
@@ -137,7 +146,7 @@ test("revogação concorrente entre autorização inicial e alteração direta i
       return typeof val==="function"?val.bind(target):val;
     }
   });
-  await assert.rejects(protectedApi(database).alterar({contaId:f.conta.id,patch:{descricao:"Indevida"}},ctx),{code:"permission-denied"});
+  await assert.rejects(protectedApi(database).alterar({contaId:f.conta.id,patch:{descricao:"Indevida"},operacaoId:"qa-revogacao-01",confirmacaoToken:await proof()},ctx),{code:"permission-denied"});
   assert.equal(disparou,true);
   assert.equal((await f.conta.get()).data().descricao,"Original QA");
   assert.equal((await db.collection("financeiro_auditoria").where("entidadeId","==",f.conta.id).get()).size,0);
@@ -382,4 +391,67 @@ test("personalização com ver somente bloqueia edição, pagamento por atribui�
   const list=await workflow.listarResponsaveis({},context("master"));
   const row=list.responsaveis.find(u=>u.authUid===uid);assert.deepEqual(row,{authUid:uid,nome:"QA"});
   assert.ok(!list.responsaveis.some(u=>u.authUid===context("externo").auth.uid));
+});
+
+test("senha secundária é obrigatória, vinculada ao próprio UID e consumida uma vez; edição idempotente e auditoria",async()=>{
+  const f=await seed("senha-dupla","EDICAO"),ctx=context("master");
+  await f.conta.set({criadoPorAuthUid:ctx.auth.uid,criadoEmTexto:core.hojeSP()+"T12:00:00Z"},{merge:true});
+  const data={contaId:f.conta.id,patch:{descricao:"Confirmada QA"},operacaoId:"qa-edicao-senha-01"};
+  await assert.rejects(workflow.solicitarAlteracao(data,ctx),{code:"failed-precondition"});
+  await assert.rejects(workflow.solicitarAlteracao({...data,confirmacaoToken:await proof("gerente")},ctx),{code:"permission-denied"});
+  const token=await proof("master");
+  const result=await workflow.solicitarAlteracao({...data,confirmacaoToken:token},ctx);
+  assert.deepEqual(result,{ok:true,aprovado:true});
+  assert.deepEqual(await workflow.solicitarAlteracao({...data,confirmacaoToken:token},ctx),result);
+  await assert.rejects(workflow.solicitarAlteracao({...data,operacaoId:"qa-edicao-senha-02",confirmacaoToken:token},ctx),{code:"failed-precondition"});
+  const account=(await f.conta.get()).data();assert.equal(account.descricao,"Confirmada QA");
+  const logs=await db.collection("financeiro_auditoria").where("entidadeId","==",f.conta.id).get();
+  assert.equal(logs.size,1);assert.equal(logs.docs[0].data().metadados.confirmacao,"SENHA");assert.equal(logs.docs[0].data().antes.descricao,"Original QA");assert.equal(logs.docs[0].data().depois.descricao,"Confirmada QA");
+  assert.doesNotMatch(JSON.stringify(logs.docs[0].data()),/confirmacaoToken|Senha-teste/);
+});
+test("aprovação de edição de conta já paga é bloqueada; senha não autoriza reescrita histórica",async()=>{
+  const f=await seed("paga-apos-pedido","EDICAO");await f.conta.set({status:"PAGA",statusV27:"PAGO",valorPagoCentavos:10000,saldoCentavos:0},{merge:true});
+  await assert.rejects(workflow.decidirSolicitacao({solicitacaoId:f.request.id,decisao:"APROVAR"},context("master")),{code:"failed-precondition"});
+  await new Promise(r=>setTimeout(r,1100));
+  await assert.rejects(f.decide("APROVAR"),{code:"failed-precondition"});
+  assert.equal((await f.conta.get()).data().saldoCentavos,0);assert.equal((await f.request.get()).data().status,"PENDENTE");
+});
+test("lote futuro atômico respeita série, tenant, saldo pago, alterações concorrentes e auditoria",async()=>{
+  const ctx=context("master"),group="qa-grupo-lote",now=core.hojeSP();
+  const day=n=>{const d=new Date(now+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  const refs=["a","b","paid","external"].map(id=>db.collection("financeiro_contas").doc("qa-lote-"+id));
+  const data={clientePlataformaId:tenant,recorrenciaId:group,descricao:"Original série",observacao:"Antiga",tipoMovimento:"PAGAR",status:"A_VENCER",valorCentavos:10000,saldoCentavos:10000,valorPagoCentavos:0,criadoPorAuthUid:ctx.auth.uid,criadoEmTexto:now+"T12:00:00Z",atualizadoEmTexto:now+"T12:00:00Z"};
+  await Promise.all([refs[0].set({...data,vencimento:day(1)}),refs[1].set({...data,vencimento:day(2)}),refs[2].set({...data,vencimento:day(3),valorPagoCentavos:100,saldoCentavos:9900,status:"PARCIALMENTE_PAGA"}),refs[3].set({...data,clientePlataformaId:"externo",vencimento:day(4)})]);
+  const fp=(ref,n)=>({id:ref.id,vencimento:day(n),descricao:data.descricao,observacao:data.observacao,valorCentavos:10000,valorPagoCentavos:0,atualizadoEmTexto:data.atualizadoEmTexto});
+  const request={contaId:refs[0].id,tipo:"EDICAO_LOTE",aPartirDe:day(1),deslocamentoDias:3,patch:{descricao:"Nova série",valorCentavos:13000,observacao:"Nova obs"},alvos:[fp(refs[0],1),fp(refs[1],2)],operacaoId:"qa-edicao-lote-01"};
+  await new Promise(r=>setTimeout(r,1100));const token=await proof();
+  await assert.rejects(workflow.solicitarAlteracao({...request,alvos:[request.alvos[0]],confirmacaoToken:token},ctx),{code:"failed-precondition"});
+  const result=await workflow.solicitarAlteracao({...request,confirmacaoToken:token},ctx);assert.equal(result.aprovado,true);
+  for(let i=0;i<2;i++){const row=(await refs[i].get()).data();assert.equal(row.valorCentavos,13000);assert.equal(row.saldoCentavos,13000);assert.equal(row.descricao,"Nova série");assert.equal(row.vencimento,day(i+4));assert.equal(row.recorrenciaId,group);}
+  assert.equal((await refs[2].get()).data().saldoCentavos,9900);assert.equal((await refs[3].get()).data().descricao,"Original série");
+  const logs=await db.collection("financeiro_auditoria").where("entidadeId","==",refs[0].id).get();assert.equal(logs.size,1);assert.equal(logs.docs[0].data().acao,"EDITAR_CONTA_LOTE");
+});
+
+test("lote de série histórica segue aprovação existente e exige nova senha, com trilha por conta",async()=>{
+  const ctx=context("master"),group="qa-grupo-lote-antigo",now=core.hojeSP();
+  const day=n=>{const d=new Date(now+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  const refs=["a","b"].map(id=>db.collection("financeiro_contas").doc("qa-lote-antigo-"+id));
+  const base={clientePlataformaId:tenant,parcelamentoId:group,descricao:"Original antigo",observacao:"",tipoMovimento:"PAGAR",status:"A_VENCER",valorCentavos:20000,saldoCentavos:20000,valorPagoCentavos:0,criadoPorAuthUid:ctx.auth.uid,criadoEmTexto:day(-1)+"T12:00:00Z",atualizadoEmTexto:day(-1)+"T12:00:00Z"};
+  await Promise.all(refs.map((ref,i)=>ref.set({...base,vencimento:day(i+1)})));
+  const alvos=refs.map((ref,i)=>({id:ref.id,vencimento:day(i+1),descricao:base.descricao,observacao:"",valorCentavos:20000,valorPagoCentavos:0,atualizadoEmTexto:base.atualizadoEmTexto}));
+  await new Promise(r=>setTimeout(r,1100));
+  const result=await workflow.solicitarAlteracao({contaId:refs[0].id,tipo:"EDICAO_LOTE",aPartirDe:day(1),deslocamentoDias:0,patch:{valorCentavos:21000},alvos,operacaoId:"qa-lote-antigo-01",confirmacaoToken:await proof()},ctx);
+  assert.equal(result.aprovado,false);assert.equal((await refs[0].get()).data().valorCentavos,20000);
+  const approve={solicitacaoId:result.solicitacaoId,decisao:"APROVAR"};
+  await assert.rejects(workflow.decidirSolicitacao(approve,context("gerente")),{code:"failed-precondition"});
+  const token=await proof("gerente");
+  await refs[1].set({valorPagoCentavos:500,saldoCentavos:19500,status:"PARCIALMENTE_PAGA"},{merge:true});
+  await assert.rejects(workflow.decidirSolicitacao({...approve,confirmacaoToken:token},context("gerente")),{code:"failed-precondition"});
+  assert.equal((await refs[0].get()).data().valorCentavos,20000);
+  // Reproduz somente no emulador retorno ao estado originalmente revisado.
+  await refs[1].set({valorPagoCentavos:0,saldoCentavos:20000,status:"A_VENCER"},{merge:true});
+  assert.deepEqual(await workflow.decidirSolicitacao({...approve,confirmacaoToken:token},context("gerente")),{ok:true,status:"APROVADA"});
+  assert.equal((await refs[0].get()).data().valorCentavos,21000);assert.equal((await refs[1].get()).data().valorCentavos,21000);
+  const audit=await db.collection("financeiro_auditoria").where("entidadeId","==",refs[0].id).get();assert.equal(audit.size,1);assert.equal(audit.docs[0].data().usuarioAuthUid,context("gerente").auth.uid);assert.equal(audit.docs[0].data().metadados.solicitacaoId,result.solicitacaoId);
+  const req=(await db.collection("financeiro_solicitacoes").doc(result.solicitacaoId).get()).data();assert.equal(req.solicitanteAuthUid,ctx.auth.uid);assert.equal(req.decisaoPorAuthUid,context("gerente").auth.uid);assert.equal(req.confirmacaoDecisao,"SENHA");
 });

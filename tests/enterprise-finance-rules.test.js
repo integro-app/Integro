@@ -429,3 +429,27 @@ test("M13 recorrência explícita: gera e retoma mês curto sem perder dia 31, e
   assert.equal((await getDoc(doc(db,"financeiro_recorrencias",monthly.id))).data().diaMes,31);
   assert.equal((await getDoc(doc(db,"financeiro_recorrencias",weekly.id))).data().diaSemana,1);
 });
+
+test("comprovante pré-baixa é de operação única, restrita a quem pode baixar e imutável",async()=>{
+  const path="tenants/tenant_a/financeiro-comprovantes/conta_a/op-qa/arquivo",bytes=new Uint8Array([37,80,68,70]);
+  const params={contentType:"application/pdf",customMetadata:{tenantId:"tenant_a",contaId:"conta_a",operacaoId:"op-qa",authUid:profiles.payer.uid,nome:"recibo.pdf"}};
+  await assertFails(uploadBytes(ref(ctx(profiles.viewer).storage(),path),bytes,params));
+  await assertFails(uploadBytes(ref(ctx(profiles.financeB).storage(),path),bytes,params));
+  await assertSucceeds(uploadBytes(ref(ctx(profiles.payer).storage(),path),bytes,params));
+  await assertFails(uploadBytes(ref(ctx(profiles.payer).storage(),path),bytes,params));
+  await assertFails(require("firebase/storage").deleteObject(ref(ctx(profiles.payer).storage(),path)));
+  await env.withSecurityRulesDisabled(async context=>setDoc(doc(context.firestore(),"financeiro_pagamentos","protegido"),{...paymentData(),comprovanteProtegidoNaBaixa:true,comprovantes:[{path,comprovanteValidado:true}]}));
+  await assertFails(updateDoc(doc(ctx(profiles.finance).firestore(),"financeiro_pagamentos","protegido"),{comprovantes:[]}));
+});
+
+test("novo lançamento salva lembrete junto, privado à empresa e com horário escolhido",async()=>{
+  const svc=browserFinance(profiles.finance),db=ctx(profiles.finance).firestore();
+  const input={descricao:"Conta lembrete QA",tipoMovimento:"PAGAR",valorCentavos:10000,vencimento:"2027-01-20",categoriaId:"cat_a",categoriaNome:"QA",lembreteAtivo:true,lembreteDiasAntes:2,lembreteHora:"14:00",lembreteDestinatarioAuthUid:profiles.payer.uid};
+  const created=await svc.criarConta(input,{id:"conta_lembrete_qa"});
+  const reminder=await getDoc(doc(db,"financeiro_lembretes",`lem_${created.id}_2`));
+  assert.equal(reminder.data().horaLembrete,"14:00");
+  assert.equal(reminder.data().dataLembrete,"2027-01-18");
+  assert.equal(reminder.data().responsavelAuthUid,profiles.payer.uid);
+  await assert.rejects(svc.criarConta({...input,lembreteDestinatarioAuthUid:profiles.financeB.uid},{id:"conta_lembrete_externo"}));
+  assert.equal((await getDoc(doc(db,"financeiro_contas","conta_lembrete_externo"))).exists(),false);
+});

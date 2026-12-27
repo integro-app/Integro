@@ -147,6 +147,17 @@
     return result.responsaveis;
   }
 
+  function normalizeInitialReminder(input={}){
+    if(input.lembreteAtivo!==true)return null;
+    const diasAntes=Number(input.lembreteDiasAntes),hora=text(input.lembreteHora||"09:00"),uid=text(input.lembreteDestinatarioAuthUid||authUid());
+    if(!Number.isInteger(diasAntes)||diasAntes<0||diasAntes>365||!/^([01]\d|2[0-3]):00$/.test(hora)||!uid||uid.includes("/"))throw Error("Informe uma antecedência de 0 a 365 dias, horário e destinatário.");
+    return {lembreteAtivo:true,lembreteDiasAntes:diasAntes,lembreteHora:hora,lembreteDestinatarioAuthUid:uid};
+  }
+  function writeInitialReminder(writer,database,ref,data,a){
+    const policy=normalizeInitialReminder(data);if(!policy)return;
+    const days=policy.lembreteDiasAntes,id=`lem_${ref.id}_${days}`,now=data.criadoEmTexto,stamp=data.criadoEm;
+    writer.set(database.collection(COLLECTIONS.lembretes).doc(id),{clientePlataformaId:data.clientePlataformaId,contaId:ref.id,diasAntes:days,dataLembrete:addDays(data.vencimento,-days),horaLembrete:policy.lembreteHora,vencimento:data.vencimento,descricao:data.descricao,valorCentavos:data.saldoCentavos,responsavelAuthUid:policy.lembreteDestinatarioAuthUid,status:"PENDENTE",motivoCancelamento:"",criadoEmTexto:now,atualizadoEmTexto:now,criadoEm:stamp,atualizadoEm:stamp});
+  }
   function accountPayload(input = {}) {
     const total = Math.abs(cents(input.valorCentavos ?? input.valor)); const a = actor();
     return {
@@ -164,7 +175,7 @@
       linhaDigitavel: text(input.linhaDigitavel), chavePix: text(input.chavePix), observacao: text(input.observacao),
       recorrenciaId: text(input.recorrenciaId), recorrente: Boolean(input.recorrente),
       parcelamentoId: text(input.parcelamentoId), parcelaNumero: Number(input.parcelaNumero || 0), parcelasTotal: Number(input.parcelasTotal || 0),
-      status: "A_VENCER", statusV27: "AGUARDANDO_VENCIMENTO", anexos: [],
+      status: "A_VENCER", statusV27: "AGUARDANDO_VENCIMENTO", anexos: [], ...(normalizeInitialReminder(input)||{}),
       criadoPorAuthUid: a.authUid, criadoPorId: a.usuarioId, criadoPorNome: a.nome,
       criadoEmTexto: nowIso(), atualizadoEmTexto: nowIso(), criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp()
     };
@@ -176,7 +187,7 @@
   const creationFields = ["clientePlataformaId","criadoPorAuthUid","descricao","tipoMovimento","empresaId","empresaNome",
     "fornecedorId","fornecedorNome","categoriaId","categoriaNome","centroCustoId","centroCustoNome",
     "responsavelAuthUid","responsavelNome","valorCentavos","vencimento","competencia","formaPagamentoPrevista",
-    "bancoContaId","linhaDigitavel","chavePix","observacao","recorrenciaId","recorrente","parcelamentoId","parcelaNumero","parcelasTotal"];
+    "bancoContaId","linhaDigitavel","chavePix","observacao","recorrenciaId","recorrente","parcelamentoId","parcelaNumero","parcelasTotal","lembreteAtivo","lembreteDiasAntes","lembreteHora","lembreteDestinatarioAuthUid"];
   function sameCreation(a,b){
     return creationFields.every(k => (a?.[k] ?? "") === (b?.[k] ?? ""));
   }
@@ -221,6 +232,7 @@
     const batch=database.batch();
     batch.set(ref,data);
     batch.set(auditRef,accountAuditData(data,ref,a,options.auditExtra||{}));
+    writeInitialReminder(batch,database,ref,data,a);
     readContext(data.clientePlataformaId,data.criadoPorAuthUid);
     try{await batch.commit();}
     catch(error){return confirmarCriacao(ref,auditRef,data,error);}
@@ -375,7 +387,7 @@
       const ref=database.collection(COLLECTIONS.contas).doc(`${groupId}_${String(i).padStart(3,"0")}`);
       const auditRef=database.collection(COLLECTIONS.auditoria).doc("criacao_"+ref.id);
       const extra={parcelamentoId:groupId,parcelaNumero:i,parcelasTotal:count};
-      batch.set(ref,data);batch.set(auditRef,accountAuditData(data,ref,a,extra));records.push({ref,auditRef,data});
+      batch.set(ref,data);batch.set(auditRef,accountAuditData(data,ref,a,extra));writeInitialReminder(batch,database,ref,data,a);records.push({ref,auditRef,data});
     }
     const groupRef=database.collection(COLLECTIONS.auditoria).doc("parcelamento_"+groupId);
     batch.set(groupRef,{clientePlataformaId:original.clientePlataformaId,acao:"CRIAR_PARCELAMENTO",entidadeTipo:"PARCELAMENTO",
@@ -470,7 +482,7 @@
       clientePlataformaId:tenantId(), descricao:text(input.descricao), empresaId:text(input.empresaId), empresaNome:text(input.empresaNome), fornecedorId:text(input.fornecedorId), fornecedorNome:text(input.fornecedorNome), categoriaId:text(input.categoriaId), categoriaNome:text(input.categoriaNome), centroCustoId:text(input.centroCustoId), centroCustoNome:text(input.centroCustoNome),
       valorCentavos:Math.abs(cents(input.valorCentavos ?? input.valor)), tipoMovimento:["PAGAR","RECEBER"].includes(text(input.tipoMovimento).toUpperCase())?text(input.tipoMovimento).toUpperCase():"PAGAR", unidade:text(input.unidade || "MES").toUpperCase(), intervalo:Math.max(1,Number(input.intervalo||1)), dataInicio:start, dataFim:text(input.dataFim), limiteOcorrencias:Math.max(0,Number(input.limiteOcorrencias||0)), ocorrenciasGeradas:0, proximaGeracao:start, ativo:true,
       regraDia:["FIXO","NESIMO_DIA_UTIL","ULTIMO_DIA_UTIL"].includes(text(input.regraDia).toUpperCase())?text(input.regraDia).toUpperCase():"FIXO", nDiaUtil:Math.max(1,Math.min(23,Number(input.nDiaUtil||1))), ajusteFimSemana:["POSTERGAR","ANTECIPAR","MANTER"].includes(text(input.ajusteFimSemana).toUpperCase())?text(input.ajusteFimSemana).toUpperCase():"POSTERGAR", feriados:Array.isArray(input.feriados)?input.feriados.map(text).filter(Boolean).slice(0,100):[],
-      formaPagamentoPrevista:text(input.formaPagamentoPrevista), bancoContaId:text(input.bancoContaId), observacao:text(input.observacao), versaoOcorrenciaId:2, criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),atualizadoEmTexto:nowIso(),criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()
+      formaPagamentoPrevista:text(input.formaPagamentoPrevista), bancoContaId:text(input.bancoContaId), observacao:text(input.observacao), ...(normalizeInitialReminder(input)||{}), versaoOcorrenciaId:2, criadoPorAuthUid:a.authUid,criadoPorNome:a.nome,criadoEmTexto:nowIso(),atualizadoEmTexto:nowIso(),criadoEm:serverTimestamp(),atualizadoEm:serverTimestamp()
     };
     // Campos aditivos: não alteram as recorrências históricas ou a identidade das ocorrências.
     if(unit==="MES"&&rule==="FIXO"&&input.diaMes!=null&&input.diaMes!=="")data.diaMes=Number(input.diaMes);
@@ -551,6 +563,7 @@
           records.push({ref:accountRef,data});
           tx.set(accountRef,data);
           tx.set(creationRef,accountAuditData(data,accountRef,a,{recorrenciaId,ocorrencia:occurrence,dataNominal:due}));
+          writeInitialReminder(tx,database,accountRef,data,a);
           generated++;
           const next=nextNominalDate(rec,generated,due);
           if(!next||next<=due)throw new Error("Frequência da recorrência não avançou.");
@@ -595,7 +608,8 @@
     const tenant=tenantId(),a=actor(),database=db(),accountRef=database.collection(COLLECTIONS.contas).doc(contaId);
     if(!Array.isArray(diasAntes)||diasAntes.some(v=>!Number.isInteger(Number(v))||Number(v)<0||Number(v)>365))
       throw Error("Informe dias de lembrete entre 0 e 365.");
-    const selected=[...new Set(diasAntes.map(Number))].sort((x,y)=>x-y);
+    const selected=[...new Set(diasAntes.map(Number))].sort((x,y)=>x-y),hora=text(options.horaLembrete||"");
+    if(hora&&!/^([01]\d|2[0-3]):00$/.test(hora))throw Error("Escolha um horário em hora cheia.");
     const key=text(options.operacaoId)||database.collection(COLLECTIONS.auditoria).doc().id,
       logRef=database.collection(COLLECTIONS.auditoria).doc(`lembretes_${contaId}_${key}`);
     async function recover(error){
@@ -605,7 +619,7 @@
       const log=snap.data();
       if(log.clientePlataformaId!==tenant||log.usuarioAuthUid!==a.authUid||log.acao!=="CONFIGURAR_LEMBRETES"||
         log.entidadeId!==contaId||JSON.stringify(log.depois?.diasAntes)!==JSON.stringify(selected)||
-        text(log.metadados?.responsavelSolicitado)!==text(responsavelAuthUid))
+        text(log.metadados?.responsavelSolicitado)!==text(responsavelAuthUid)||text(log.metadados?.horaLembrete)!==hora)
         throw Error("Esta configuração de lembretes já foi usada com outros dados.");
       return log.depois.lembretesIds;
     }
@@ -652,18 +666,45 @@
           const id=`lem_${contaId}_${days}`,ref=database.collection(COLLECTIONS.lembretes).doc(id),payload={
             clientePlataformaId:tenant,contaId,diasAntes:days,dataLembrete:addDays(account.vencimento,-days),vencimento:account.vencimento,
             descricao:account.descricao,valorCentavos:account.saldoCentavos??account.valorCentavos,responsavelAuthUid:text(responsavelAuthUid||account.responsavelAuthUid),
-            status:"PENDENTE",motivoCancelamento:"",atualizadoEmTexto:now,atualizadoEm:stamp};
+            status:"PENDENTE",motivoCancelamento:"",horaLembrete:hora||prev?.data.horaLembrete||"",atualizadoEmTexto:now,atualizadoEm:stamp};
           if(prev)tx.update(ref,payload);else tx.set(ref,{...payload,criadoEmTexto:now,criadoEm:stamp});
         }
         tx.set(logRef,{clientePlataformaId:tenant,acao:"CONFIGURAR_LEMBRETES",entidadeTipo:"CONTA",entidadeId:contaId,
           antes:{diasAntes:[...known].filter(([,r])=>r.data.status==="PENDENTE").map(([d])=>d)},
           depois:{diasAntes:selected,lembretesIds:ids,cancelados},
-          metadados:{responsavelSolicitado:text(responsavelAuthUid)},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
+          metadados:{responsavelSolicitado:text(responsavelAuthUid),horaLembrete:hora},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
           criadoEmTexto:now,criadoEm:stamp});
       });
     }catch(error){return recover(error);}
     readContext(tenant,a.authUid);
     return ids;
+  }
+
+  async function prepararComprovantePagamento(contaId,operacaoId,file) {
+    assertBase();if(!file||!storage())throw new Error("Selecione um comprovante válido.");
+    const tenant=tenantId(),uid=authUid(),mime=text(file.type),size=Number(file.size);
+    if(!contaId||String(contaId).includes("/")||!operacaoId||String(operacaoId).includes("/")||!Number.isSafeInteger(size)||size<=0||size>=MAX_FILE_BYTES)
+      throw new Error("O comprovante deve ter menos de 10 MB.");
+    if(!(mime.startsWith("image/")||ALLOWED_FILE_TYPES.includes(mime)))throw new Error("Tipo de comprovante não permitido.");
+    const account=await db().collection(COLLECTIONS.contas).doc(contaId).get();
+    readContext(tenant,uid);
+    if(!account.exists||account.data()?.clientePlataformaId!==tenant)throw new Error("Conta não encontrada.");
+    const path=`tenants/${tenant}/financeiro-comprovantes/${contaId}/${operacaoId}/arquivo`;
+    const ref=storage().ref(path),customMetadata={tenantId:tenant,contaId,operacaoId,authUid:uid,nome:text(file.name).slice(0,180),lastModified:String(file.lastModified||0)};
+    const verify=metadata=>{
+      const custom=metadata.customMetadata||{};
+      if(Number(metadata.size)!==size||metadata.contentType!==mime||Object.entries(customMetadata).some(([k,v])=>custom[k]!==v))
+        throw new Error("O arquivo não corresponde ao comprovante selecionado nesta tentativa.");
+      readContext(tenant,uid);return {path};
+    };
+    try{return verify(await ref.getMetadata());}
+    catch(error){if(error.code!=="storage/object-not-found")throw error;}
+    try{await ref.put(file,{contentType:mime,customMetadata});}
+    catch(error){
+      // Resposta de upload incerta: confirme o mesmo objeto antes de qualquer baixa.
+      try{return verify(await ref.getMetadata());}catch(_){throw error;}
+    }
+    return verify(await ref.getMetadata());
   }
 
   async function anexarArquivo(contaId, file, options = {}) {
@@ -715,6 +756,6 @@
   global.IntegroControleFinanceiro = Object.freeze({
     COLLECTIONS, MAX_FILE_BYTES, normalizeStatus, normalizeStatusV27, listarContas, listarPagamentos, listarFornecedores, listarCategorias, listarCentrosCusto, listarEmpresas, listarContasBancarias, listarRecorrencias, listarLembretes, listarAuditoria, listarSolicitacoes, listarOrcamentos, listarResponsaveis,
     criarConta, atualizarConta, registrarPagamento, cancelarConta, duplicarConta, salvarFornecedor, salvarCategoria, salvarCentroCusto, salvarEmpresa, salvarContaBancaria,
-    criarParcelamento, criarRecorrencia, gerarOcorrenciasRecorrencia, salvarLembretes, anexarArquivo, removerArquivo, resumoRelatorios, recurrenceNext, recurrenceDate, recurrenceStart, nextNominalDate, isBusinessDay, adjustBusinessDay, registrarExportacao, salvarOrcamento
+    criarParcelamento, criarRecorrencia, gerarOcorrenciasRecorrencia, salvarLembretes, prepararComprovantePagamento, anexarArquivo, removerArquivo, resumoRelatorios, recurrenceNext, recurrenceDate, recurrenceStart, nextNominalDate, isBusinessDay, adjustBusinessDay, registrarExportacao, salvarOrcamento
   });
 })(window);

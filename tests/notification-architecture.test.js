@@ -482,3 +482,21 @@ test("notificação de compromisso não abre Controle Financeiro sem permissão 
   window.usuarioLogado.permissoesUsuario.controleFinanceiro.ver=false;
   assert.equal(await window.IntegroNotificationRouter.open(notice),false);assert.equal(opened,1);
 });
+
+test("som de notificação respeita primeira carga, duplicatas e silenciamento sem popup",()=>{
+  const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path"),handlers={},seen=[],plays=[];
+  let listener,muted=false,popups=0;
+  const query={where(){return this;},orderBy(){return this;},limit(){return this;},onSnapshot(fn){listener=fn;return ()=>{};}};
+  const audio={state:"running",currentTime:0,destination:{},createOscillator(){return {frequency:{setValueAtTime(){}},connect(){},start(){plays.push(1);},stop(){},disconnect(){}};},createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}};}};
+  const user={authUid:"qa",clientePlataformaId:"tenant",tipoUsuario:"master_local"};
+  const context=vm.createContext({document:{addEventListener:(type,fn)=>handlers[type]=fn},usuarioLogado:user,db:{collection:()=>query},AudioContext:function(){return audio;},IntegroNotificationStore:{set:items=>seen.push(items),clear(){}},notificarIntegro:()=>popups++,console});
+  context.window=context;vm.runInContext(fs.readFileSync(path.join(__dirname,"../js/services/notification-service.js"),"utf8"),context);
+  context.IntegroNotifications.subscribe();handlers.pointerdown();
+  const doc=id=>({id,data:()=>({clientePlataformaId:"tenant",destinatarioAuthUid:"qa",titulo:"Aviso",lida:false})});
+  const send=ids=>listener({metadata:{fromCache:false},docs:ids.map(doc),docChanges:()=>ids.map(id=>({type:"added",doc:doc(id)}))});
+  send(["old"]);assert.equal(plays.length,0);
+  send(["old","new"]);assert.equal(plays.length,1);
+  send(["new"]);assert.equal(plays.length,1);
+  user.notificacoesSilenciadas=true;send(["another"]);assert.equal(plays.length,1);
+  assert.equal(popups,0);
+});

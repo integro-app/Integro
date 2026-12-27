@@ -1,6 +1,7 @@
 "use strict";
 
 const core = require("./financial-core");
+const {createHash}=require("node:crypto");
 
 function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceirosEmpresariais = null }) {
   const ts = () => admin.firestore.FieldValue.serverTimestamp();
@@ -59,7 +60,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     const ref = db.collection("financeiro_contas").doc(accountId);
     const snap = await (transaction ? transaction.get(ref) : ref.get());
     if (!snap.exists) error("not-found", "Conta financeira não encontrada.");
-    const account = { id: accountId, ...snap.data() };
+    const account = { ...snap.data(),id:accountId };
     if (text(account.clientePlataformaId) !== tenantId) error("permission-denied", "Conta fora da empresa atual.");
     return account;
   }
@@ -78,7 +79,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     const snap = await tx.get(db.collection("usuarios").where("clientePlataformaId", "==", tenantId).limit(1000));
     const targets = snap.docs.map(doc => ({ id:doc.id, ...doc.data() })).filter(u => active(u) && canApprove(u))
       .map(u => text(u.authUid || u.id)).filter(Boolean);
-    if (targets.length > 497) error("resource-exhausted", "Muitos aprovadores para registrar uma solicitação atômica.");
+    if (targets.length > 496) error("resource-exhausted", "Muitos aprovadores para registrar uma solicitação atômica.");
     return [...new Set(targets)];
   }
   function notifyApprovers(tx, targets, tenantId, requestId, title, message) {
@@ -123,44 +124,132 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     if (out.valorCentavos !== undefined && (!Number.isInteger(Number(out.valorCentavos)) || Number(out.valorCentavos) <= 0)) error("invalid-argument", "Valor inválido.");
     return out;
   }
-  function sameBusinessDay(iso) { return text(iso).slice(0,10) === core.hojeSP(); }
+  function sameBusinessDay(iso) { const d=new Date(text(iso));return Number.isFinite(d.getTime())&&new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(d)===core.hojeSP(); }
 
-  async function requestChange(data, context) {
-    const { uid, user, tenantId } = await session(context); if (!canEdit(user)) error("permission-denied", "Sem permissão para alterar lançamento.");
-    const requestType = norm(data?.tipo || "EDICAO"), safe = safePatch(data?.patch || {});
-    const isCancellation = ["CANCELAMENTO","EXCLUSAO"].includes(requestType);
-    if (!isCancellation && !Object.keys(safe).length) error("invalid-argument", "Nenhuma alteração válida informada.");
-    const now = Date.now(), nonce = db.collection("financeiro_solicitacoes").doc().id;
-    return db.runTransaction(async tx => {
-      const account = await accountById(data?.contaId, tenantId, tx);
-      const patch = { ...safe }; // reconstruir após cada retry da transação
-      if (["PAGA","PAGO","CANCELADA"].includes(norm(account.status))) error("failed-precondition", "Lançamento efetivado ou cancelado não pode ser editado.");
-      if (isCancellation && Number(account.valorPagoCentavos || 0) > 0) error("failed-precondition", "Lançamento com pagamento não pode ser cancelado.");
-      const isCreator = text(account.criadoPorAuthUid) === uid;
-      if (isCreator && sameBusinessDay(account.criadoEmTexto)) {
-        if (!isCancellation && patch.valorCentavos !== undefined) {
-          const paid = Number(account.valorPagoCentavos || 0);
-          if (Number(patch.valorCentavos) < paid) error("failed-precondition", "Valor não pode ser menor que o já pago.");
-          patch.saldoCentavos = Number(patch.valorCentavos) - paid;
-        }
-        const direct = isCancellation
-          ? {status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:text(data?.motivo || "Cancelamento pelo criador no mesmo dia"),canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText(),atualizadoEm:ts(),atualizadoEmTexto:nowText()}
-          : { ...patch, atualizadoEm:ts(), atualizadoEmTexto:nowText() };
-        tx.set(db.collection("financeiro_contas").doc(account.id),direct,{merge:true});
-        tx.set(db.collection("financeiro_auditoria").doc(), { clientePlataformaId:tenantId, acao:isCancellation?"CANCELAR_CONTA_MESMO_DIA":"EDITAR_CONTA_MESMO_DIA", entidadeTipo:"CONTA", entidadeId:account.id, antes:account, depois:{...account,...direct}, usuarioAuthUid:uid, usuarioNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts() });
-        return { ok:true, aprovado:true };
+  const sensitiveTypes=new Set(["EDICAO","CANCELAMENTO","EXCLUSAO","EDICAO_LOTE"]);
+  const digest=value=>createHash("sha256").update(value).digest("hex");
+  const canonical=value=>JSON.stringify(value,(_,v)=>v&&!Array.isArray(v)&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+  const finalAccount=a=>["PAGA","PAGO","CANCELADA","CANCELADO"].some(s=>[norm(a.status),norm(a.statusV27)].includes(s));
+  function validateChange(account,patch,cancel=false){
+    if(finalAccount(account))error("failed-precondition","Lançamento efetivado ou cancelado não pode ser alterado.");
+    const paid=Number(account.valorPagoCentavos||0);
+    if(!Number.isSafeInteger(paid)||paid<0)error("failed-precondition","Valor pago não confirmado.");
+    if(cancel&&paid>0)error("failed-precondition","Lançamento com pagamento não pode ser cancelado.");
+    if(patch.valorCentavos!==undefined){
+      if(!Number.isSafeInteger(Number(patch.valorCentavos))||Number(patch.valorCentavos)<paid||(paid>0&&Number(patch.valorCentavos)===paid))error("failed-precondition","Valor deve preservar um saldo em aberto; use a quitação para encerrar.");
+      patch.valorCentavos=Number(patch.valorCentavos);patch.saldoCentavos=patch.valorCentavos-paid;
+    }
+    if("vencimento" in patch&&!validCivilDate(patch.vencimento))error("invalid-argument","Data de vencimento inválida.");
+    return patch;
+  }
+  function validCivilDate(value){
+    const d=text(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;
+    const parsed=new Date(d+"T12:00:00Z");return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===d;
+  }
+  function shiftCivilDate(value,days){const d=new Date(value+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
+  async function passwordProof(data,uid){
+    const token=data?.confirmacaoToken;
+    if(typeof token!=="string"||token.length<20||token.length>16000)error("failed-precondition","Confirme sua senha antes de continuar.");
+    let verified;
+    try{verified=await admin.auth().verifyIdToken(token,true);}catch(_){error("permission-denied","Confirmação de senha inválida ou expirada.");}
+    const age=Math.floor(Date.now()/1000)-Number(verified?.auth_time);
+    if(verified?.uid!==uid||verified?.firebase?.sign_in_provider!=="password"||!Number.isSafeInteger(verified?.auth_time)||age< -5||age>120)
+      error("permission-denied","Confirme novamente a senha do usuário atual.");
+    return {hash:digest(token),authTime:verified.auth_time};
+  }
+  function confirmationRef(kind,key){return db.collection("financeiro_confirmacoes").doc(kind+"_"+digest(key));}
+  async function requireUnusedProof(tx,uid,tenantId,proof){
+    const ref=confirmationRef("senha",proof.hash),snap=await tx.get(ref);
+    if(snap.exists)error("failed-precondition","Esta confirmação já foi utilizada. Digite novamente a senha.");
+    return {ref,data:{clientePlataformaId:tenantId,usuarioAuthUid:uid,confirmadoEm:ts(),autenticadoEm:proof.authTime}};
+  }
+  function auditChange(tx,account,patch,actor,action,extra={}){
+    tx.set(db.collection("financeiro_auditoria").doc(),{clientePlataformaId:actor.tenantId,acao:action,entidadeTipo:"CONTA",entidadeId:account.id,antes:account,depois:{...account,...patch},usuarioAuthUid:actor.uid,usuarioNome:text(actor.user.nome||actor.user.email),metadados:extra,criadoEmTexto:nowText(),criadoEm:ts()});
+  }
+  function applyAccountChange(tx,account,patch,actor,action,extra={}){
+    const direct={...patch,atualizadoEm:ts(),atualizadoEmTexto:nowText()};
+    tx.set(db.collection("financeiro_contas").doc(account.id),direct,{merge:true});auditChange(tx,account,direct,actor,action,extra);
+  }
+  async function prepareReminderChanges(tx,items,tenantId,cancel=false){
+    const changed=items.filter(item=>cancel||item.patch?.vencimento&&item.patch.vencimento!==item.account.vencimento);
+    const snapshots=await Promise.all(changed.map(item=>tx.get(db.collection("financeiro_lembretes").where("clientePlataformaId","==",tenantId).where("contaId","==",item.account.id).limit(367))));
+    const updates=[];
+    snapshots.forEach((snap,i)=>{
+      if(snap.size>=367)error("resource-exhausted","Esta conta possui lembretes demais para reprogramar com segurança.");
+      const item=changed[i];
+      for(const doc of snap.docs){
+        const reminder=doc.data();if(reminder.status!=="PENDENTE")continue;
+        if(reminder.clientePlataformaId!==tenantId||reminder.contaId!==item.account.id||!Number.isInteger(reminder.diasAntes)||reminder.diasAntes<0||reminder.diasAntes>365)error("failed-precondition","Lembrete inconsistente; nenhuma alteração foi aplicada.");
+        const patch=cancel?{status:"CANCELADO",motivoCancelamento:"CONTA_CANCELADA"}:{vencimento:item.patch.vencimento,dataLembrete:shiftCivilDate(item.patch.vencimento,-reminder.diasAntes)};
+        updates.push({ref:doc.ref,patch:{...patch,atualizadoEm:ts(),atualizadoEmTexto:nowText()}});
       }
-      const targets = await approvers(tx, tenantId);
-      const requestId = `fe_${idSafe(account.id)}_${now}_${nonce}`;
-      const request = { clientePlataformaId:tenantId, tipo:requestType, status:"PENDENTE", contaId:account.id, patch, motivo:text(data?.motivo), solicitanteAuthUid:uid, solicitanteNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts() };
-      tx.set(db.collection("financeiro_solicitacoes").doc(requestId),request);
-      notifyApprovers(tx, targets, tenantId, requestId, "Alteração financeira pendente", `${request.solicitanteNome} solicitou alteração em ${account.descricao || "um lançamento"}.`);
-      return { ok:true, aprovado:false, solicitacaoId:requestId };
+    });
+    if(updates.length+items.length*2+6>490)error("resource-exhausted","Há muitos lembretes para esta alteração em lote. Selecione menos contas.");
+    return updates;
+  }
+  function writeReminderChanges(tx,updates){for(const u of updates)tx.set(u.ref,u.patch,{merge:true});}
+  function batchFingerprint(a){return {id:text(a.id),vencimento:text(a.vencimento),descricao:text(a.descricao),observacao:text(a.observacao),valorCentavos:Number(a.valorCentavos),valorPagoCentavos:Number(a.valorPagoCentavos),atualizadoEmTexto:text(a.atualizadoEmTexto)};}
+  function batchEligible(a,from){return validCivilDate(a.vencimento)&&a.vencimento>=from&&a.vencimento>core.hojeSP()&&!finalAccount(a)&&a.valorPagoCentavos===0&&Number.isSafeInteger(a.valorCentavos)&&a.valorCentavos>0&&a.saldoCentavos===a.valorCentavos;}
+  async function planBatch(tx,anchor,tenantId,data){
+    const field=text(anchor.recorrenciaId)?"recorrenciaId":text(anchor.parcelamentoId)?"parcelamentoId":"",group=text(anchor[field]);
+    if(!field||!group)error("failed-precondition","Esta conta não pertence a uma série recorrente ou parcelada.");
+    const from=text(data?.aPartirDe),shift=Number(data?.deslocamentoDias||0);
+    if(!validCivilDate(from)||from<=core.hojeSP()||!Number.isInteger(shift)||Math.abs(shift)>365)error("invalid-argument","Selecione uma data futura e um deslocamento de até 365 dias.");
+    const raw=data?.patch||{},patch=safePatch(Object.fromEntries(Object.entries(raw).filter(([k])=>["descricao","observacao","valorCentavos"].includes(k))));
+    if("descricao" in patch&&!text(patch.descricao))error("invalid-argument","Descrição obrigatória.");
+    if(!Object.keys(patch).length&&!shift)error("invalid-argument","Selecione pelo menos uma alteração.");
+    const expected=data?.alvos;
+    if(!Array.isArray(expected)||!expected.length||expected.length>120)error("invalid-argument","Confira até 120 lançamentos futuros.");
+    const snap=await tx.get(db.collection("financeiro_contas").where("clientePlataformaId","==",tenantId).where(field,"==",group).limit(1001));
+    if(snap.size>1000)error("resource-exhausted","Série excede o limite seguro de consulta.");
+    const rows=snap.docs.map(doc=>({...doc.data(),id:doc.id})).filter(a=>batchEligible(a,from)).sort((a,b)=>a.id.localeCompare(b.id));
+    if(rows.length>120||rows.length!==expected.length||canonical(rows.map(batchFingerprint))!==canonical([...expected].sort((a,b)=>text(a.id).localeCompare(text(b.id)))))
+      error("failed-precondition","A série foi alterada ou possui mais de 120 contas elegíveis. Atualize e confira novamente.");
+    return {alvos:rows.map(a=>({account:a,patch:validateChange(a,{...patch,...(shift?{vencimento:shiftCivilDate(a.vencimento,shift)}:{})})})).map(item=>{if(item.patch.vencimento&&item.patch.vencimento<=core.hojeSP())error("failed-precondition","O novo vencimento deve continuar no futuro.");return item;}),aPartirDe:from,deslocamentoDias:shift,patch,field,group};
+  }
+  async function requestChange(data, context) {
+    const actor=await session(context),{uid,user,tenantId}=actor;
+    if(!canEdit(user))error("permission-denied","Sem permissão para alterar lançamento.");
+    const requestType=norm(data?.tipo||"EDICAO");if(!sensitiveTypes.has(requestType))error("invalid-argument","Tipo de alteração inválido.");
+    const proof=await passwordProof(data,uid),operation=text(data?.operacaoId);
+    if(!/^[A-Za-z0-9_-]{8,150}$/.test(operation))error("invalid-argument","Identificador da alteração inválido.");
+    const isCancellation=["CANCELAMENTO","EXCLUSAO"].includes(requestType),batch=requestType==="EDICAO_LOTE",safe=safePatch(data?.patch||{}),reason=text(data?.motivo);
+    if(isCancellation&&reason.length<3)error("invalid-argument","Informe o motivo do cancelamento.");
+    if(!isCancellation&&!batch&&!Object.keys(safe).length)error("invalid-argument","Nenhuma alteração válida informada.");
+    const signature=digest(canonical({contaId:text(data?.contaId),tipo:requestType,patch:safe,motivo:reason,lote:batch?{aPartirDe:data.aPartirDe,deslocamentoDias:data.deslocamentoDias,alvos:data.alvos}:null}));
+    const opRef=confirmationRef("operacao",tenantId+"|"+uid+"|"+operation);
+    return db.runTransaction(async tx=>{
+      const previous=await tx.get(opRef);
+      if(previous.exists){const op=previous.data();if(op.assinatura!==signature||op.usuarioAuthUid!==uid||op.clientePlataformaId!==tenantId)error("failed-precondition","Identificador já utilizado com outros dados.");return op.resultado;}
+      const confirmation=await requireUnusedProof(tx,uid,tenantId,proof);
+      const account=await accountById(data?.contaId,tenantId,tx);
+      const plan=batch?await planBatch(tx,account,tenantId,data):null;
+      const items=plan?plan.alvos:[{account,patch:validateChange(account,{...safe},isCancellation)}];
+      const directAllowed=items.every(item=>text(item.account.criadoPorAuthUid)===uid&&sameBusinessDay(item.account.criadoEmTexto));
+      const requestId="fe_"+digest(tenantId+"|"+uid+"|"+operation);
+      const targets=directAllowed?[]:await approvers(tx,tenantId);
+      const reminders=directAllowed?await prepareReminderChanges(tx,items,tenantId,isCancellation):[];
+      const result=directAllowed?{ok:true,aprovado:true}:{ok:true,aprovado:false,solicitacaoId:requestId};
+      if(directAllowed){
+        writeReminderChanges(tx,reminders);
+        for(const item of items){
+          const patch=isCancellation?{status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:reason,canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText()}:item.patch;
+          applyAccountChange(tx,item.account,patch,actor,isCancellation?"CANCELAR_CONTA_MESMO_DIA":batch?"EDITAR_CONTA_LOTE":"EDITAR_CONTA_MESMO_DIA",{operacaoId:operation,confirmacao:"SENHA",autenticadoEm:proof.authTime});
+        }
+      }else{
+        const request={clientePlataformaId:tenantId,tipo:requestType,status:"PENDENTE",contaId:account.id,patch:safe,motivo:reason,solicitanteAuthUid:uid,solicitanteNome:text(user.nome||user.email),confirmacao:"SENHA",confirmadoEm:ts(),criadoEmTexto:nowText(),criadoEm:ts(),atualizadoEmTexto:nowText(),atualizadoEm:ts()};
+        if(plan)request.lote={aPartirDe:plan.aPartirDe,deslocamentoDias:plan.deslocamentoDias,patch:plan.patch,alvos:plan.alvos.map(i=>batchFingerprint(i.account))};
+        tx.set(db.collection("financeiro_solicitacoes").doc(requestId),request);
+        tx.set(db.collection("financeiro_auditoria").doc(),{clientePlataformaId:tenantId,acao:"SOLICITAR_ALTERACAO_COM_SENHA",entidadeTipo:"SOLICITACAO_FINANCEIRA",entidadeId:requestId,antes:null,depois:request,usuarioAuthUid:uid,usuarioNome:text(user.nome||user.email),criadoEmTexto:nowText(),criadoEm:ts()});
+        notifyApprovers(tx,targets,tenantId,requestId,"Alteração financeira pendente",`${request.solicitanteNome} solicitou alteração em ${account.descricao||"um lançamento"}.`);
+      }
+      tx.set(confirmation.ref,confirmation.data);tx.set(opRef,{clientePlataformaId:tenantId,usuarioAuthUid:uid,assinatura:signature,resultado:result,criadoEm:ts()});
+      return result;
     });
   }
 
   async function decide(data, context) {
-    const { uid, user, tenantId } = await session(context); if (!canApprove(user)) error("permission-denied", "Usuário sem permissão de aprovação financeira.");
+    const actor=await session(context),{uid,user,tenantId}=actor; if (!canApprove(user)) error("permission-denied", "Usuário sem permissão de aprovação financeira.");
     const requestId = text(data?.solicitacaoId); if (!requestId || requestId.includes("/")) error("invalid-argument", "Solicitação inválida.");
     const decision = norm(data?.decisao); if (!["APROVAR","REJEITAR"].includes(decision)) error("invalid-argument", "Decisão inválida.");
     const reason = text(data?.motivo); if (decision === "REJEITAR" && reason.length < 3) error("invalid-argument", "Informe o motivo da rejeição.");
@@ -169,8 +258,13 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
       const snap = await tx.get(ref); if (!snap.exists) error("not-found", "Solicitação não encontrada.");
       const req = { id:requestId, ...snap.data() }; if (text(req.clientePlataformaId) !== tenantId) error("permission-denied", "Solicitação fora da empresa atual."); if (norm(req.status) !== "PENDENTE") error("failed-precondition", "Solicitação já foi decidida.");
       const account = await accountById(req.contaId, tenantId, tx);
+      const kind=norm(req.tipo),sensitive=decision==="APROVAR"&&sensitiveTypes.has(kind);
+      const proof=sensitive?await passwordProof(data,uid):null,confirmation=proof?await requireUnusedProof(tx,uid,tenantId,proof):null;
+      const plan=sensitive&&kind==="EDICAO_LOTE"?await planBatch(tx,account,tenantId,req.lote):null;
+      if(sensitive&&!plan)validateChange(account,kind==="EDICAO"?safePatch(req.patch||{}):{},["CANCELAMENTO","EXCLUSAO"].includes(kind));
       const assigned = decision==="APROVAR" && norm(req.tipo)==="ATRIBUICAO" ? await targetUser(req.responsavelNovoAuthUid,tenantId,tx) : null;
       const requestActor = req.solicitanteAuthUid?await userByUid(req.solicitanteAuthUid,tx):null;
+      const reminders=sensitive?await prepareReminderChanges(tx,plan?.alvos||[{account,patch:kind==="EDICAO"?safePatch(req.patch||{}):{}}],tenantId,["CANCELAMENTO","EXCLUSAO"].includes(kind)):[];
       let pagamentoAprovado = null;
       const retroativo = norm(req.tipo) === "PAGAMENTO_RETROATIVO";
       if (retroativo && decision === "REJEITAR") {
@@ -186,21 +280,23 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
         });
       }
       if (decision === "APROVAR") {
+        writeReminderChanges(tx,reminders);
         if (norm(req.tipo) === "ATRIBUICAO") tx.set(db.collection("financeiro_contas").doc(account.id), { responsavelAuthUid:req.responsavelNovoAuthUid, responsavelNome:req.responsavelNovoNome, responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atribuicaoStatus:"APROVADA", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
-        else if (["CANCELAMENTO","EXCLUSAO"].includes(norm(req.tipo))) {
-          if(Number(account.valorPagoCentavos||0)>0)error("failed-precondition","Lançamento com pagamento não pode ser cancelado.");
-          tx.set(db.collection("financeiro_contas").doc(account.id),{status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:text(req.motivo||"Cancelamento aprovado"),canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText(),atualizadoEm:ts(),atualizadoEmTexto:nowText()},{merge:true});
+        else if (["CANCELAMENTO","EXCLUSAO"].includes(kind)) {
+          applyAccountChange(tx,account,{status:"CANCELADA",statusV27:"CANCELADA",motivoCancelamento:text(req.motivo||"Cancelamento aprovado"),canceladoPorAuthUid:uid,canceladoEm:ts(),canceladoEmTexto:nowText()},actor,"CANCELAR_CONTA_APROVADA",{solicitacaoId:requestId,confirmacao:"SENHA"});
+        } else if(kind==="EDICAO_LOTE"){
+          for(const item of plan.alvos)applyAccountChange(tx,item.account,item.patch,actor,"EDITAR_CONTA_LOTE_APROVADA",{solicitacaoId:requestId,confirmacao:"SENHA"});
         } else if (norm(req.tipo) === "PAGAMENTO_RETROATIVO") {
           // O pagamento foi preparado na mesma transação pelo serviço acima.
-        } else {
-          const patch = safePatch(req.patch || {}); if (patch.valorCentavos !== undefined) { const paid=Number(account.valorPagoCentavos||0); if(Number(patch.valorCentavos)<paid) error("failed-precondition","Valor não pode ser menor que o já pago."); patch.saldoCentavos=Number(patch.valorCentavos)-paid; }
-          tx.set(db.collection("financeiro_contas").doc(account.id), { ...patch, atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
-        }
+        } else if(kind==="EDICAO") {
+          applyAccountChange(tx,account,validateChange(account,safePatch(req.patch||{})),actor,"EDITAR_CONTA_APROVADA",{solicitacaoId:requestId,confirmacao:"SENHA"});
+        } else error("failed-precondition","Tipo de solicitação inválido.");
       } else if (norm(req.tipo) === "ATRIBUICAO") tx.set(db.collection("financeiro_contas").doc(account.id), { responsavelSolicitadoAuthUid:"", responsavelSolicitadoNome:"", atribuicaoStatus:"REJEITADA", atualizadoEm:ts(), atualizadoEmTexto:nowText() }, { merge:true });
-      tx.set(ref, { status:decision === "APROVAR" ? "APROVADA" : "REJEITADA", decisaoPorAuthUid:uid, decisaoPorNome:text(user.nome || user.email), motivoDecisao:reason, pagamentoId:text(pagamentoAprovado?.pagamentoId), decididoEmTexto:nowText(), decididoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts() }, { merge:true });
+      if(confirmation)tx.set(confirmation.ref,confirmation.data);
+      tx.set(ref, { ...(confirmation?{confirmacaoDecisao:"SENHA"}:{}),status:decision === "APROVAR" ? "APROVADA" : "REJEITADA", decisaoPorAuthUid:uid, decisaoPorNome:text(user.nome || user.email), motivoDecisao:reason, pagamentoId:text(pagamentoAprovado?.pagamentoId), decididoEmTexto:nowText(), decididoEm:ts(), atualizadoEmTexto:nowText(), atualizadoEm:ts() }, { merge:true });
       const requester = text(req.solicitanteAuthUid); if (requester && requestActor && active(requestActor) && text(requestActor.clientePlataformaId)===tenantId) tx.set(notifyRef(requester, `${requestId}_decision`), notification(tenantId, requester, canRead(requestActor)?{ tipo:decision === "APROVAR" ? "FINANCEIRO_APROVADO" : "FINANCEIRO_REJEITADO", titulo:decision === "APROVAR" ? "Solicitação aprovada" : "Solicitação rejeitada", mensagem:decision === "APROVAR" ? `A solicitação sobre ${account.descricao || "o lançamento"} foi aprovada.` : `A solicitação foi rejeitada: ${reason}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId }:{tipo:"COMPROMISSO_ATUALIZADO",titulo:"Compromisso atualizado",mensagem:"Uma solicitação foi atualizada. Consulte o responsável da empresa.",entidadeTipo:"COMPROMISSO",rota:{}}), { merge:false });
       if (assigned) tx.set(notifyRef(req.responsavelNovoAuthUid, `${requestId}_assigned`), notification(tenantId, req.responsavelNovoAuthUid, canRead(assigned)?{ tipo:"FINANCEIRO_ATRIBUIDO", titulo:"Lançamento atribuído a você", mensagem:"Existe um compromisso sob sua responsabilidade.", entidadeId:account.id }:{tipo:"COMPROMISSO_ATRIBUIDO",titulo:"Compromisso atribuído",mensagem:"Você tem um compromisso atribuído. Consulte o responsável da empresa.",entidadeTipo:"COMPROMISSO",rota:{}}), { merge:false });
-      tx.set(db.collection("financeiro_auditoria").doc(`audit_${idSafe(requestId)}_${Date.now()}`), { clientePlataformaId:tenantId, acao:`SOLICITACAO_${decision}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId, antes:req, depois:{...req,status:decision === "APROVAR" ? "APROVADA" : "REJEITADA"}, usuarioAuthUid:uid, usuarioNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts() });
+      tx.set(db.collection("financeiro_auditoria").doc(`audit_${idSafe(requestId)}_${Date.now()}`), { clientePlataformaId:tenantId, acao:`SOLICITACAO_${decision}`, entidadeTipo:"SOLICITACAO_FINANCEIRA", entidadeId:requestId, antes:req, depois:{...req,status:decision === "APROVAR" ? "APROVADA" : "REJEITADA",decisaoPorAuthUid:uid,decisaoPorNome:text(user.nome||user.email),...(confirmation?{confirmacaoDecisao:"SENHA"}:{})}, usuarioAuthUid:uid, usuarioNome:text(user.nome || user.email), criadoEmTexto:nowText(), criadoEm:ts() });
       return { ok:true, status:decision === "APROVAR" ? "APROVADA" : "REJEITADA" };
     });
   }

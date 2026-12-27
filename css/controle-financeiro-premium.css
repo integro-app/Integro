@@ -327,12 +327,12 @@ html body[data-integro-page] #controleFinanceiroEmpresarialRoot > [data-controle
 [data-controle-financeiro-empresarial] .cfe-overview-today {--cfe-kpi-accent:#ba7719;--cfe-kpi-soft:#fff3de;--cfe-kpi-ink:#835008}
 [data-controle-financeiro-empresarial] .cfe-overview-soon {--cfe-kpi-accent:#708093;--cfe-kpi-soft:#eef1f5;--cfe-kpi-ink:#445569}
 [data-controle-financeiro-empresarial] .cfe-overview-late {--cfe-kpi-accent:#bd4b56;--cfe-kpi-soft:#fcecef;--cfe-kpi-ink:#98323e}
-html body[data-integro-page] #cfeDashboard button.cfe-overview-kpi {
+html body[data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard button.cfe-overview-kpi {
   background:var(--cfe-kpi-soft)!important;border:1px solid var(--cfe-kpi-accent)!important;border-inline-start:4px solid var(--cfe-kpi-accent)!important;
   color:var(--cfe-kpi-ink)!important;box-shadow:0 2px 6px #10274709!important;
 }
-html body[data-integro-page] #cfeDashboard button.cfe-overview-kpi :is(small,strong,.cfe-overview-kpi-text>span,.cfe-overview-icon,.cfe-overview-chevron){color:var(--cfe-kpi-ink)!important}
-html body[data-integro-page] #cfeDashboard button.cfe-overview-kpi[aria-pressed=true]{outline:2px solid var(--cfe-kpi-accent);outline-offset:1px}
+html body[data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard button.cfe-overview-kpi :is(small,strong,.cfe-overview-kpi-text>span,.cfe-overview-icon,.cfe-overview-chevron){color:var(--cfe-kpi-ink)!important}
+html body[data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard button.cfe-overview-kpi[aria-pressed=true]{outline:2px solid var(--cfe-kpi-accent);outline-offset:1px}
 [data-controle-financeiro-empresarial] .cfe-overview-dateline {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px;color:#526075;font-size:12px;font-weight:650}
 .cfe-overview-dateline>span {display:flex;align-items:center;gap:5px}
 .cfe-overview-dateline .material-symbols-rounded {font-size:17px}
@@ -382,3 +382,66 @@ html body[data-integro-page] #drawer #cfeOverviewFilterDrawer .cfe-quick-dates b
 #cfeOverviewFilterDrawer .cfe-movement-options>div{position:absolute;top:calc(100% + 3px);left:0;right:0;z-index:12;background:white;border:1px solid #dce4ee;border-radius:9px;box-shadow:0 5px 18px #10274720;padding:6px}
 html body[data-integro-page] #drawer #cfeOverviewFilterDrawer .cfe-movement-options label{display:flex;align-items:center;gap:8px;padding:5px 3px;min-height:36px;cursor:pointer;font-size:14px!important}
 html body[data-integro-page] #drawer #cfeOverviewFilterDrawer .cfe-movement-options input[type=checkbox]{appearance:auto!important;flex:0 0 17px;min-width:17px!important;width:17px!important;height:17px!important;min-height:17px!important;margin:0!important;padding:0!important;accent-color:#f28c28}
+
+/* Detalhes de conta: valores e metadados legíveis, sem etiquetas coladas. */
+html body[data-integro-page]:has(#drawer.show :is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) :is(.mobile-menu-btn,[data-integro-menu-trigger]) {visibility:hidden!important;pointer-events:none!important}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)){z-index:12000!important}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) .drawer-side{display:flex!important;flex-direction:column!important;max-width:100%!important;overflow:hidden!important;background:#fff!important}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) .drawer-side-header{display:grid!important;grid-template-columns:40px minmax(0,1fr) 40px!important;align-items:center!important;min-height:62px!important;gap:8px!important;padding:10px 14px!important;background:linear-gradient(115deg,#071a33,#112c4c)!important;border-bottom:3px solid #ff8a00!important}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) .drawer-side-header>div{grid-column:2;text-align:center;min-width:0}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) .drawer-side-header h2{margin:0!important;font-size:18px!important;color:white!important}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) .drawer-side-header p:empty{display:none!important}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) .drawer-close{grid-column:3;grid-row:1;display:grid!important;place-items:center;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;font-size:27px!important;color:white!important;background:#ffffff1a!important;border-radius:10px!important}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) .drawer-side-body{flex:1 1 auto;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:14px!important;background:#fff!important}
+#cfeAccountDetail {display:grid;gap:13px;min-width:0}
+#cfeAccountDetail .cfe-detail-identity{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:11px 12px;border:1px solid #dce4ee;border-inline-start:4px solid var(--cfe-event-color,#708093);border-radius:12px;background:#fff;min-width:0}
+#cfeAccountDetail .cfe-detail-identity h3{font-size:17px;line-height:1.25;overflow-wrap:anywhere;margin:0 0 4px;color:#132a46}
+#cfeAccountDetail .cfe-detail-identity>div:first-child{min-width:0}
+#cfeAccountDetail .cfe-detail-status{display:grid;justify-items:end;text-align:right;gap:4px;flex:0 1 auto;min-width:0}
+#cfeAccountDetail .cfe-detail-identity :is(small,span){font-size:12px;color:#526075}
+#cfeAccountDetail .cfe-detail-status .cfe-urgency{padding:3px 6px;background:var(--cfe-event-soft,#eef2f6);border-radius:7px;color:var(--cfe-event-color,#40536a);font-weight:750}
+#cfeAccountDetail .cfe-detail-amounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#cfeAccountDetail .cfe-detail-amounts>div{padding:10px 7px;border:1px solid #dce4ee;background:#f4f6fa;border-radius:10px;min-width:0}
+#cfeAccountDetail .cfe-detail-amounts>div:last-child{background:#fff4e5;border-color:#f0c991}
+#cfeAccountDetail :is(.cfe-detail-amounts,.cfe-detail-fields,.cfe-detail-observation)>div{display:grid;gap:4px;min-width:0}
+#cfeAccountDetail :is(.cfe-detail-amounts,.cfe-detail-fields,.cfe-detail-observation) small{font-size:11px;color:#526075;font-weight:650}
+#cfeAccountDetail :is(.cfe-detail-amounts,.cfe-detail-fields,.cfe-detail-observation) strong{font-size:14px;color:#132a46;overflow-wrap:anywhere;line-height:1.3}
+#cfeAccountDetail .cfe-detail-section{border:1px solid #dce4ee;border-radius:12px;padding:12px;min-width:0}
+#cfeAccountDetail .cfe-detail-section h4{margin:0 0 12px;font-size:15px;color:#132a46}
+#cfeAccountDetail .cfe-detail-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 10px}
+#cfeAccountDetail .cfe-detail-observation{margin-top:12px}
+html body[data-integro-page] #drawer #cfeAccountDetail .cfe-detail-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;padding:0!important;margin:0!important}
+html body[data-integro-page] #drawer #cfeAccountDetail .cfe-detail-actions:empty{display:none!important}
+html body[data-integro-page] #drawer #cfeAccountDetail .cfe-detail-actions .primary-btn{grid-column:1/-1}
+html body[data-integro-page] #drawer #cfeAccountDetail .cfe-detail-actions button{min-width:0!important;min-height:42px!important;padding:8px!important;font-size:13px!important;white-space:normal!important}
+html body[data-integro-page] #drawer #cfeAccountDetail .cfe-detail-history .unified-empty{min-height:0!important;padding:12px!important;font-size:13px!important;border:0!important;background:#f4f6fa!important}
+html body[data-integro-page] #drawer.show:has(:is(#cfeAccountDetail,#cfePaymentForm,#cfeReminderForm)) .drawer-side-header h2{font-size:20px!important;overflow-wrap:anywhere!important;line-height:1.2!important}
+#cfeAccountDetail .cfe-detail-identity>div:first-child{display:grid;gap:5px}
+#cfeAccountDetail .cfe-detail-identity>div:first-child .cfe-detail-status{justify-items:start;text-align:left}
+#cfeAccountDetail .cfe-detail-identity .cfe-detail-status strong{font-size:14px;color:#132a46;white-space:nowrap}
+html body[data-integro-page] #drawer #cfeAccountDetail .cfe-detail-actions button:not(.primary-btn){grid-column:auto!important;width:100%!important}
+/* Registro de baixa: nome da conta no cabeçalho; formulário compacto e responsivo. */
+#cfePaymentForm {display:grid;gap:14px;min-width:0}
+#cfePaymentForm h3{margin:0;color:#132a46;font-size:16px}
+#cfePaymentForm .cfe-payment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;min-width:0}
+html body[data-integro-page] #drawer #cfePaymentForm label{display:grid;gap:5px;min-width:0;font-size:12px!important;font-weight:700;color:#465874}
+html body[data-integro-page] #drawer #cfePaymentForm label[hidden]{display:none!important}
+html body[data-integro-page] #drawer #cfePaymentForm :is(input,select,textarea){box-sizing:border-box;min-width:0!important;max-width:100%!important;width:100%!important;min-height:42px!important;border:1px solid #dce4ee!important;border-radius:9px!important;padding:7px!important;font-size:16px!important;color:#132a46;background:#fff}
+#cfePaymentForm input[type=file]::file-selector-button{padding:6px 9px;border:0;border-radius:7px;background:#eef2f6;color:#132a46;font-weight:700}
+html body[data-integro-page] #drawer #cfePaymentForm .cfe-payment-actions{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px!important;margin:0!important;padding:8px 0!important;background:#fff}
+html body[data-integro-page] #drawer #cfePaymentForm .cfe-payment-actions button{grid-column:auto!important;min-width:0!important;width:100%!important;min-height:44px!important}
+html:not([data-integro-keyboard-open]) body[data-integro-page] #drawer #cfePaymentForm .cfe-payment-actions{position:sticky;bottom:0;z-index:4;box-shadow:0 -4px 10px white}
+@media(max-width:340px){html body[data-integro-page] #drawer #cfePaymentForm input[type=date]{font-size:14px!important}}
+#cfeReminderForm{display:grid;gap:12px;min-width:0}
+#cfeReminderForm h3{font-size:16px;color:#132a46;margin:0}
+#cfeReminderForm p{font-size:13px;color:#526075;margin:0;line-height:1.4}
+#cfeReminderOptions{display:grid;gap:8px}
+html body[data-integro-page] #drawer #cfeReminderOptions label{display:flex!important;align-items:center!important;gap:12px;min-height:46px;min-width:0;padding:10px 12px;border:1px solid #dce4ee;border-radius:10px;background:#fff;font-size:14px;font-weight:650;color:#132a46;cursor:pointer}
+html body[data-integro-page] #drawer #cfeReminderOptions label:has(input:checked){background:#fff4e5;border-color:#e6b36b}
+html body[data-integro-page] #drawer #cfeReminderOptions input[type=checkbox]{appearance:auto!important;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;flex:0 0 18px!important;padding:0!important;margin:0!important;accent-color:#ff8a00}
+#cfeReminderOptions label small{margin-left:auto;color:#526075;font-size:11px}
+html body[data-integro-page] #drawer #cfeReminderForm .cfe-reminder-actions{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);padding:0!important;margin:0!important;gap:8px!important}
+html body[data-integro-page] #drawer #cfeReminderForm .cfe-reminder-actions button{grid-column:auto!important;width:100%!important;min-width:0!important;min-height:44px!important}
+#cfeReminderForm .cfe-payment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html body[data-integro-page] #drawer #cfeReminderForm .cfe-payment-grid label{display:grid;gap:5px;min-width:0;color:#465874;font-size:12px!important;font-weight:700}
+html body[data-integro-page] #drawer #cfeReminderForm .cfe-payment-grid :is(input,select){width:100%!important;min-width:0!important;min-height:42px!important;box-sizing:border-box!important;font-size:16px!important;padding:7px!important;border:1px solid #dce4ee;border-radius:9px;background:#fff}

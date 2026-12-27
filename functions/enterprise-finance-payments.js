@@ -54,6 +54,34 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
     return snap.exists ? (snap.data()?.financeiro || {}) : {};
   }
 
+  const comprovanteObrigatorio = cfg => cfg?.comprovantePagamentoObrigatorio === true ||
+    (!Object.prototype.hasOwnProperty.call(cfg || {}, "comprovantePagamentoObrigatorio") && cfg?.comprovanteObrigatorio === true);
+
+  // O cliente fornece somente um caminho de upload. Identidade, tipo e tamanho vêm
+  // do Storage; o objeto é vinculado à empresa, à conta, à operação e ao remetente.
+  async function validarComprovantes(entrada, { tenantId, contaId, operacaoId, uid, config }) {
+    const supplied = Array.isArray(entrada.comprovantes) ? entrada.comprovantes : [];
+    if (supplied.length === 0) {
+      if (comprovanteObrigatorio(config)) erro("failed-precondition", "Anexe o comprovante antes de confirmar a baixa.");
+      return [];
+    }
+    if (supplied.length !== 1) erro("invalid-argument", "Envie um comprovante por baixa.");
+    const path = `tenants/${tenantId}/financeiro-comprovantes/${contaId}/${operacaoId}/arquivo`;
+    if (texto(supplied[0]?.path) !== path) erro("permission-denied", "Comprovante não pertence a esta operação.");
+    let meta;
+    try {
+      [meta] = await admin.storage().bucket().file(path).getMetadata();
+    } catch (_) { erro("failed-precondition", "O comprovante não está confirmado no armazenamento. Tente enviar novamente."); }
+    const custom = meta?.metadata || {}, tamanho = Number(meta?.size), mime = texto(meta?.contentType);
+    const tipos = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/plain"];
+    if (custom.tenantId !== tenantId || custom.contaId !== contaId || custom.operacaoId !== operacaoId || custom.authUid !== uid)
+      erro("permission-denied", "O comprovante não pertence à empresa, conta, operação ou usuário.");
+    if (!Number.isSafeInteger(tamanho) || tamanho <= 0 || tamanho >= 10 * 1024 * 1024 || !(mime.startsWith("image/") || tipos.includes(mime)))
+      erro("invalid-argument", "Comprovante inválido ou maior que o limite permitido.");
+    return [{ id:operacaoId, path, nome:texto(custom.nome||"Comprovante").slice(0,180), mime, tamanho,
+      tipo:"COMPROVANTE_PAGAMENTO", enviadoPorAuthUid:uid, enviadoEmTexto:texto(meta.timeCreated), comprovanteValidado:true }];
+  }
+
   function sanitizarEntradaPagamento(entrada = {}) {
     return {
       contaId: texto(entrada.contaId), operacaoId: texto(entrada.operacaoId),
@@ -81,6 +109,8 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
         if (texto(dados.clientePlataformaId) !== tenantId || texto(dados.contaId) !== texto(entrada.contaId)) erro("already-exists", "Conflito na solicitação retroativa.");
         return { ok:true, pendente: String(dados.status || "PENDENTE").toUpperCase() === "PENDENTE", solicitacaoId:requestId, modo:"APROVACAO_PENDENTE", contaId:entrada.contaId };
       }
+      const configSnap = await tx.get(db.collection("configuracoes_empresas").doc(tenantId));
+      const comprovantes = await validarComprovantes(entrada, {tenantId, contaId:entrada.contaId, operacaoId:entrada.operacaoId, uid, config:configSnap.data()?.financeiro||{}});
       const usuarios = await tx.get(db.collection("usuarios").where("clientePlataformaId", "==", tenantId).limit(1000));
       const nome = texto(usuario.nome || usuario.nomeCompleto || usuario.email);
       const agoraTexto = new Date().toISOString();
@@ -101,7 +131,7 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
       if (notificacoes.length > 498) erro("resource-exhausted", "Muitos aprovadores para registrar uma solicitação atômica.");
       tx.set(ref, {
         clientePlataformaId:tenantId, tipo:"PAGAMENTO_RETROATIVO", status:"PENDENTE", contaId:texto(entrada.contaId),
-        pagamentoEntrada:sanitizarEntradaPagamento(entrada), solicitanteAuthUid:uid, solicitanteNome:nome,
+        pagamentoEntrada:sanitizarEntradaPagamento({...entrada,comprovantes}), solicitanteAuthUid:uid, solicitanteNome:nome,
         descricaoConta:texto(conta.descricao), criadoEmTexto:agoraTexto, criadoEm:ts(), atualizadoEmTexto:agoraTexto, atualizadoEm:ts()
       });
       notificacoes.forEach(([refNotificacao, conteudo]) => tx.set(refNotificacao, conteudo, { merge:true }));
@@ -155,6 +185,9 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
         return { ok: true, modo: "IDEMPOTENTE", pagamentoId, contaId, valorPagoCentavos, saldoCentavos: Number(conta.saldoCentavos || 0), status: texto(conta.status), saldoReprogramadoContaId: texto(existente.saldoReprogramadoContaId) };
       }
 
+      const configSnap = await transaction.get(db.collection("configuracoes_empresas").doc(tenantId));
+      const politica = configSnap.data()?.financeiro || {};
+      const comprovantes = await validarComprovantes(entrada, {tenantId, contaId, operacaoId, uid:opcoes.aprovacaoInterna===true?texto(opcoes.solicitanteOriginalAuthUid):uid,config:politica});
       if (status(conta.status) === "CANCELADA") erro("failed-precondition", "Conta cancelada não pode receber pagamento.");
       if (["PAGA", "PAGO"].includes(status(conta.status))) erro("failed-precondition", "Conta já está quitada.");
       const totalCentavos = Number(conta.valorCentavos || 0);
@@ -216,7 +249,7 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
         diferencaQuitacaoCentavos,
         motivoDiferenca,
         dataPagamento, formaPagamento: texto(entrada.formaPagamento), bancoContaId: texto(entrada.bancoContaId), observacao: texto(entrada.observacao),
-        comprovantes: Array.isArray(entrada.comprovantes) ? entrada.comprovantes.slice(0, 10) : [],
+        comprovantes, comprovanteObrigatorioNaBaixa:comprovanteObrigatorio(politica), comprovanteProtegidoNaBaixa:comprovantes.length>0,
         saldoReprogramadoContaId,
         pagoPorAuthUid: uid, pagoPorId: texto(usuario.id || usuario.usuarioId || uid), pagoPorNome: operadorNome,
         solicitadoPorAuthUid: texto(opcoes.solicitanteOriginalAuthUid), solicitadoPorNome: texto(opcoes.solicitanteOriginalNome),
