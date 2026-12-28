@@ -120,8 +120,10 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   const html=source("master-local.html");
   const a=html.indexOf("  function vendaAtivaParaConsultaCliente(");
   const b=html.indexOf("  async function carregarClientesEmpresa(",a);
+  const diaCivil=html.indexOf("  function diaCivilCadastroClientesSP(");
+  const hojeCivil=html.indexOf("  function dataHojeClientesMaster(",diaCivil);
   const c=html.indexOf("  window.definirPeriodoClientesMaster =");
-  const d=html.indexOf("  function dataCadastroClienteMaster",c);
+  const d=html.indexOf("  function montarTelaClientes(",c);
   const e=html.indexOf("  function saldoConsultaClienteCentavos(");
   const f=html.indexOf("  function renderResumoClientes",e);
   const ids={filtroClienteDataInicioMaster:{value:"2026-12-01"},filtroClienteDataFimMaster:{value:"2026-12-31"}};
@@ -138,9 +140,10 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
     normalizarTexto:s=>String(s||"").toLowerCase(),usuarioAtual:()=>({}),dataHojeClientesMaster:()=>"2026-12-18",
     nomeCliente:c=>c.id,documentoCliente:()=>"",telefoneCliente:()=>"",statusCliente:c=>c.status,
     clientePossuiVenda:c=>c.possuiHistoricoVenda===true,valoresFiltroCliente:id=>values[id]||[],
-    dataCadastroClienteMaster:c=>new Date(c.criadoEm),Date
+    Date
   });
-  vm.runInContext(html.slice(a,b)+html.slice(c,d)+html.slice(e,f),ctx);
+  assert.ok(diaCivil>=0&&hojeCivil>diaCivil);
+  vm.runInContext(html.slice(a,b)+html.slice(diaCivil,hojeCivil)+html.slice(c,d)+html.slice(e,f),ctx);
   const clients=await ctx.vincularHistoricoVendasAosClientes([
     {id:"c-antigo",status:"EM DIA",equipeId:"sul",criadoEm:"2026-10-01T16:00:00Z"},
     {id:"c-pago",status:"QUITADO",equipeId:"norte",criadoEm:"2026-10-01T16:00:00Z"},
