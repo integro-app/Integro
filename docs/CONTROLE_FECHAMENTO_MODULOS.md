@@ -1531,3 +1531,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Lista padrão do vendedor usa o ID exato da sessão de caixa, com filtro alternativo Hoje (data real), indicação explícita de outro caixa ou vínculo ausente e data civil separada. Fechamento exibe a data operacional. Não presume associação de vendas legadas sem caixa. Sem alterações no ledger, regras financeiras, segurança ou transações.
 - Venda diária pré-preenche dia seguinte da jornada operacional, limitado à data civil atual de São Paulo para respeitar validação de data retroativa. A data continua editável; frequência diária permanece padrão. Testes focados: 79/79, incluindo venda civil de hoje no caixa anterior, filtro, data operacional, caixa fechado e virada de dia.
 - Validação integrada local: 1.292/1.292 testes gerais, HTML/JS/Hosting/Functions aprovados; homologação física e implantação pendentes.
+
+- Calendário da primeira cobrança: atributo mínimo e validação de confirmação usam a maior entre a data civil e a operacional; não é possível confirmar datas anteriores à jornada nem retroativas no calendário real.

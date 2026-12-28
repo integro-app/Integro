@@ -468,6 +468,8 @@ test("nova venda e renovação diárias começam no dia seguinte do caixa sem da
   assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-28" required/);
   operacional="2026-12-24";api("c");
   assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-27" required/);
+  operacional="2026-12-28";api("c");
+  assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-28" value="2026-12-29" required/);
 });
 
 test("renovação rejeita data retroativa, vazia ou impossível e envia datas válidas sem mudar caixa histórico",async()=>{

@@ -3603,8 +3603,9 @@
     const tipo = clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA";
     // Padrão diário: dia seguinte à jornada operacional do caixa. A
     // validação oficial continua proibindo datas anteriores ao dia civil.
-    const dataMinima = hoje();
+    const hojeCivil = hoje();
     const operacional = dataCaixa();
+    const dataMinima = /^\d{4}-\d{2}-\d{2}$/.test(operacional) && operacional > hojeCivil ? operacional : hojeCivil;
     const diaSeguinte = /^\d{4}-\d{2}-\d{2}$/.test(operacional) ? new Date(operacional + "T12:00:00Z") : null;
     if (diaSeguinte && Number.isFinite(diaSeguinte.getTime())) diaSeguinte.setUTCDate(diaSeguinte.getUTCDate() + 1);
     const padrao = diaSeguinte && Number.isFinite(diaSeguinte.getTime()) ? diaSeguinte.toISOString().slice(0,10) : dataMinima;
@@ -3624,7 +3625,9 @@
     const campoPrimeiraCobranca = document.getElementById("novaVendaPrimeiraCobranca");
     const primeiraCobranca = texto(campoPrimeiraCobranca?.value);
     const dataAtualSP = hoje();
-    if (campoPrimeiraCobranca) campoPrimeiraCobranca.min = dataAtualSP;
+    const dataOperacional = dataCaixa();
+    const dataMinima = /^\d{4}-\d{2}-\d{2}$/.test(dataOperacional) && dataOperacional > dataAtualSP ? dataOperacional : dataAtualSP;
+    if (campoPrimeiraCobranca) campoPrimeiraCobranca.min = dataMinima;
     if (!Number.isFinite(valor) || valor <= 0 || !Number.isSafeInteger(parcelas) || parcelas < 1 || parcelas > 90)
       return UIHelpers?.alerta?.("Informe um valor positivo e de 1 a 90 parcelas inteiras.");
     if (!Number.isFinite(juros) || juros < 0 || juros > 1000)
@@ -3636,8 +3639,8 @@
     if (!dataCalendario || !Number.isFinite(dataCalendario.getTime()) ||
         dataCalendario.toISOString().slice(0,10) !== primeiraCobranca)
       return UIHelpers?.alerta?.("Informe uma data válida para a primeira cobrança.");
-    if (primeiraCobranca < dataAtualSP)
-      return UIHelpers?.alerta?.("A primeira cobrança não pode ser retroativa. Selecione hoje ou uma data futura.");
+    if (primeiraCobranca < dataMinima)
+      return UIHelpers?.alerta?.("A primeira cobrança não pode ser retroativa. Selecione " + dataMinima.split("-").reverse().join("/") + " ou uma data posterior.");
     const principalCentavos = Math.round(valor * 100);
     if (principalCentavos < 1) return UIHelpers?.alerta?.("Valor inferior a um centavo.");
     const total = Math.round(principalCentavos * (1 + juros / 100)) / 100;
