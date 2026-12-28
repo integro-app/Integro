@@ -44,7 +44,7 @@
     return {
       items,
       trashItems: platform ? [] : state.trashItems.filter(allowed),
-      unreadCount: items.filter(item => !isRead(item)).length
+      unreadCount: items.filter(item => !isRead(item)).length, confirmed: service?.status?.confirmed!==false, error: service?.status?.error===true
     };
   }
 
@@ -339,7 +339,7 @@
     categoryBox.value = category;
     searchBox.disabled = categoryBox.disabled = busy;
     root.querySelector("[data-nc-refresh]").disabled = loading || busy;
-    root.querySelector("[data-summary]").textContent = state.unreadCount === 1 ? "1 não lida" : `${state.unreadCount} não lidas`;
+    root.querySelector("[data-summary]").textContent = !state.confirmed?"Não confirmadas":(state.unreadCount===1?"1 não lida":`${state.unreadCount} não lidas`)+(state.error?" · última atualização":"");
 
     const counts = { TODAS: state.items.length, NAO_LIDAS: state.unreadCount, LIDAS: state.items.length - state.unreadCount, LIXEIRA: state.trashItems.length };
     root.querySelectorAll("[data-filter]").forEach(button => {
@@ -349,13 +349,13 @@
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", String(active));
       button.disabled = busy;
-      button.querySelector(".integro-nc-count").textContent = counts[id];
+      button.querySelector(".integro-nc-count").textContent = state.confirmed?counts[id]:"—";
     });
 
     const items = visibleItems(state);
     const focus = list.contains(document.activeElement) ? document.activeElement.dataset : null;
     const content = items.length ? items.map(card).join("") :
-      `<div class="integro-nc-empty">${loading ? "Carregando notificações…" : search || category ? "Nenhuma notificação corresponde aos filtros." :
+      `<div class="integro-nc-empty">${loading ? "Carregando notificações…" : !state.confirmed?"Não foi possível confirmar as notificações. Use Atualizar.": search || category ? "Nenhuma notificação corresponde aos filtros." :
         filter === "LIXEIRA" ? "A lixeira está vazia." : "Nenhuma notificação nesta visão."}</div>`;
     if (list.lastMarkup !== content) {
       list.innerHTML = content;
@@ -556,6 +556,7 @@
       }
     });
     global.IntegroNotificationStore?.subscribe?.(() => render());
+    document.addEventListener("integro-notification-status",()=>{const state=snapshot();if(state.error)feedback("Falha ao atualizar. Use Atualizar notificações para tentar novamente.");else if(state.confirmed&&!refreshRequest&&!batchRequest)feedback("");render();});
     ["integro-menu-unificado-renderizado", "integro-tela-alterada", "usuario-validado"].forEach(event =>
       document.addEventListener(event, syncSidebar));
     syncSidebar();
