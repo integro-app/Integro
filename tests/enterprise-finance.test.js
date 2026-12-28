@@ -656,7 +656,15 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   assert.match(cal.innerHTML,/cfe-tone-late/);assert.match(cal.innerHTML,/cfe-tone-today/);assert.match(cal.innerHTML,/cfe-tone-paid/);assert.match(cal.innerHTML,/>\+4</);
   app.openCalendarDay("2026-12-26");
   assert.equal((drawers.at(-1).html.match(/data-cfe-detail=/g)||[]).length,6);
-  assert.doesNotMatch(drawers.at(-1).html,/openAccount|Novo lançamento/);
+  assert.match(drawers.at(-1).html,/Novo lançamento/);
+  assert.match(drawers.at(-1).html,/openAccount\('', '2026-12-26'\)/);
+  assert.doesNotMatch(cal.innerHTML,/Mesmo filtro da Visão geral|Toque em um dia para ver os compromissos filtrados|Lançamentos do período/);
+  assert.match(cal.innerHTML,/aria-label="Mês anterior"/);assert.match(cal.innerHTML,/aria-label="Próximo mês"/);
+  app.openCalendarDay("2026-12-28");assert.match(drawers.at(-1).html,/Novo lançamento/);assert.match(drawers.at(-1).html,/Nenhum lançamento encontrado/);
+  context.usuarioLogado.tipoUsuario="financeiro";context.usuarioLogado.usarPermissoesPersonalizadas=true;context.usuarioLogado.permissoesUsuario={controleFinanceiro:{ver:true,editar:false}};
+  await app.load();app.openCalendarDay("2026-12-26");assert.doesNotMatch(drawers.at(-1).html,/Novo lançamento|openAccount/);
+  const readonlyDrawers=drawers.length;await app.openAccount("","2026-12-26");assert.equal(drawers.length,readonlyDrawers);
+  context.usuarioLogado.tipoUsuario="master_local";context.usuarioLogado.usarPermissoesPersonalizadas=false;await app.load();
   app.openDetail("dia-0");assert.match(drawers.at(-1).html,/openPayment/);assert.match(drawers.at(-1).html,/openAccount/);assert.match(drawers.at(-1).html,/openAttachment/);assert.match(drawers.at(-1).html,/configureReminders/);assert.match(drawers.at(-1).html,/askCancel/);
   app.openTab("lancamentos");app.openDetail("dia-0");assert.match(drawers.at(-1).html,/openPayment/);assert.match(drawers.at(-1).html,/openAccount/);
   await app.openAccount("","2026-12-26");assert.match(drawers.at(-1).html,/id="cfeFormVencimento" type="date" value="2026-12-26"/);app.openTab("calendario");
