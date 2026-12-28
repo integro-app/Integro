@@ -482,7 +482,7 @@
       </article>`;
   }
 
-  function dadosAtuais() {
+  function dadosAtuais(caixaConsulta) {
     return montarCarteira({
       clientes: obterCache("clientesCache"),
       vendas: obterCache("vendasCache"),
@@ -490,7 +490,7 @@
       pagamentosHoje: obterCache("pagamentosHojeCache"),
       historico: obterCache("historicoCobrancasCache"),
       usuario: obterUsuario(),
-      caixaId: global.obterCaixaAbertoVendedor?.()?.id || global.caixaAtual?.id || "",
+      caixaId: typeof caixaConsulta === "string" ? caixaConsulta : global.obterCaixaAbertoVendedor?.()?.id || global.caixaAtual?.id || "",
       hoje: (typeof global.obterDataCaixaVendedor === "function" ? global.obterDataCaixaVendedor() : hojeIso())
     }).filter(item => item.saldoDevedor > 0.01 || item.pagoHoje || item.naoPagoHoje);
   }
@@ -646,7 +646,8 @@
   function renderizar() {
     const listaEl = global.document?.getElementById("listaCobrancas");
     if (!listaEl) return [];
-    const carteira = dadosAtuais();
+    const caixaConsulta = id(global.obterCaixaAbertoVendedor?.()?.id || global.caixaAtual?.id || "");
+    const carteira = dadosAtuais(caixaConsulta);
     global.IntegroVendedorUnificado?.renderHoje?.(carteira);
     const lista = ordenar(aplicarFiltros(carteira));
     cobrancasRenderizadas = new Map(lista.filter(item => item.vendaId).map(item => [item.vendaId, item]));
@@ -662,7 +663,7 @@
     const tenant = tenantUsuario(usuario);
     const contexto = uid && tenant ? JSON.stringify([uid, tenant,
       global.IntegroV27Session?.sessionId?.() || "",
-      global.obterCaixaAbertoVendedor?.()?.id || global.caixaAtual?.id || ""]) : "";
+      caixaConsulta]) : "";
     reconciliarCartoes(listaEl, cartoes, html, contexto);
     try { global.atualizarEstadoBotaoFechamento?.(); } catch (_) {}
     try { global.aplicarBloqueioCaixaFechado?.(); } catch (_) {}

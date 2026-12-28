@@ -347,3 +347,35 @@ test("render de Cobranças não exibe a venda futura mesmo com busca, filtro car
  assert.equal(window.renderCobrancas().length,1);
  assert.match(elementos.listaCobrancas.innerHTML,/Dona Maria/);
 });
+
+test("baixa confirmada recompõe dados, filtros e ordenação sem recriar cartões vizinhos; nova sessão não reutiliza DOM",()=>{
+ const vm=require("node:vm");
+ const source=fs.readFileSync(path.join(__dirname,"..","js","vendedor-operacao.js"),"utf8");
+ const dados=base();
+ dados.clientes=[dados.clientes[0],{...dados.clientes[0],id:"cli-4",nome:"Outro próprio",apelido:"Outro próprio"}];
+ dados.vendas=[dados.vendas[0],{...dados.vendas[0],id:"venda-4",clienteId:"cli-4"}];
+ dados.parcelas=[dados.parcelas[1],{...dados.parcelas[1],id:"p4",vendaId:"venda-4"}];
+ let cartoes=[],sessao="S1",html="";
+ const novoCard=markup=>({markup,remove(){cartoes=cartoes.filter(no=>no!==this);}});
+ const host={
+   get children(){return cartoes;},
+   get innerHTML(){return html;},
+   set innerHTML(markup){html=markup;cartoes=Array.from(markup.matchAll(/<article[\s\S]*?<\/article>/g),m=>novoCard(m[0]));},
+   insertBefore(no,referencia){no.remove();const i=referencia?cartoes.indexOf(referencia):cartoes.length;cartoes.splice(i,0,no);}
+ };
+ const elementos={listaCobrancas:host,filtroCobrancaPago:{checked:false},ordenarCobrancas:{value:"prioridade_rota"}};
+ const window={document:{getElementById:id=>elementos[id]||null,querySelectorAll:()=>[],addEventListener(){},
+   createElement(){const template={content:{}};Object.defineProperty(template,"innerHTML",{set(markup){template.content.firstElementChild=novoCard(markup);}});return template;}},
+   clientesCache:dados.clientes,vendasCache:dados.vendas,parcelasCache:dados.parcelas,pagamentosHojeCache:[],
+   usuarioLogado:usuario,obterDataCaixaVendedor:()=>dados.hoje,caixaAtual:{id:"caixa-1"},IntegroV27Session:{sessionId:()=>sessao}};
+ vm.runInNewContext(source,{window});
+ window.renderCobrancas();
+ const primeiro=cartoes[0],vizinho=cartoes[1];
+ window.pagamentosHojeCache=[{vendaId:"venda-1",parcelaId:"p2",valorPago:60,data:"2026-08-03",vendedorId:"vend-1",clientePlataformaId:"tenant-1",caixaId:"caixa-1"}];
+ dados.vendas[0].saldoDevedor=120;dados.clientes[0].saldoDevedor=120;dados.parcelas[0].valorPago=60;dados.parcelas[0].status="PAGA";
+ const resultado=window.renderCobrancas();
+ assert.equal(cartoes.length,2);assert.equal(cartoes[0],vizinho);assert.notEqual(cartoes[1],primeiro);
+ assert.match(cartoes[1].markup,/is-paid/);assert.equal(resultado[1].saldoDevedor,120);
+ elementos.filtroCobrancaPago.checked=true;window.renderCobrancas();assert.equal(cartoes.length,1);
+ const pago=cartoes[0];sessao="S2";window.renderCobrancas();assert.notEqual(cartoes[0],pago);
+});
