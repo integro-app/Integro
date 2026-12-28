@@ -150,7 +150,7 @@
 
   const kpi=(label,value,hint,onclick="")=>`<div class="unified-kpi"${onclick?` onclick="${onclick}" style="cursor:pointer"`:""}><small>${esc(label)}</small><strong>${money(value)}</strong><span>${esc(hint)}</span></div>`;
   // O resumo é uma agenda para planejamento, não uma soma de todos os vencimentos futuros.
-  function newOverview(){return {period:"HOJE",dateExplicit:false,start:"",end:"",type:"",status:"",category:"",responsible:"",company:"",supplier:"",costCenter:"",search:"",section:"TODOS",all:false,view:"lista"};}
+  function newOverview(){return {period:"HOJE",dateExplicit:false,start:"",end:"",type:"",status:"",category:"",responsible:"",company:"",supplier:"",costCenter:"",search:"",section:"TODOS",all:false,view:"cards"};}
   function overviewPeriod(){
     const f=state.overview,t=today();
     if(f.period==="CUSTOM")return {start:f.start,end:f.end};
@@ -278,18 +278,39 @@
   }
   function clearOverviewFilters(){const view=state.overview.view;state.overview=newOverview();state.overview.view=view;syncOverviewCalendar();U()?.closeDrawer?.();renderDashboard();}
   const overviewTitles={TODOS:"Lançamentos do período",PAGAR:"Contas a pagar no período",RECEBER:"Contas a receber no período",VENCIDO:"Vencido",PAGO:"Contas pagas no período",PAGO_HOJE:"Pago hoje",VENCE_HOJE:"Vence hoje",PROXIMOS_7:"Próximos 7 dias"};
+  const overviewCardIds=["PAGO_HOJE","VENCE_HOJE","PROXIMOS_7","VENCIDO"];
   function selectOverviewCard(section,all=false){
     if(!Object.hasOwn(overviewTitles,section)||!financeConfirmed())return;
-    const d=overviewData(),rows=overviewSelection(d,section);
-    if(!all&&section!=="TODOS"&&global.matchMedia?.("(max-width: 760px)").matches){
-      U().openDrawer(overviewTitles[section],rows.length+" lançamento(s)",`<div id="cfeOverviewCardDrawer" class="cfe-overview-card-drawer">${accountCards(rows,section==="PAGO_HOJE"?d.todayPayments:null)}</div>`);
-      bindAccountCards(document.getElementById("cfeOverviewCardDrawer"));return;
+    const f=state.overview;
+    if(f.view==="cards"&&(overviewCardIds.includes(section)||section==="TODOS")){
+      f.section=!all&&f.section===section?"TODOS":section;f.all=all;renderDashboard(true);if(!all)document.querySelector?.(`[data-cfe-kpi="${section}"]`)?.focus?.({preventScroll:true});return;
     }
-    state.overview.section=section;state.overview.all=all;if(!all&&state.overview.view==="calendario")state.overview.view="lista";renderDashboard();
+    f.section=section;f.all=all;if(!all&&f.view==="calendario")f.view="lista";renderDashboard();
     document.getElementById("cfeDashboardResults")?.scrollIntoView?.({block:"start",behavior:"smooth"});
   }
   function overviewKpi(id,label,value,hint,icon,tone){
-    return `<button type="button" class="cfe-overview-kpi cfe-overview-${tone}" aria-pressed="${state.overview.section===id}" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${id}')"><span class="cfe-overview-icon material-symbols-rounded" aria-hidden="true">${icon}</span><span class="cfe-overview-kpi-text"><small>${esc(label)}</small><strong>${value==null?"Não confirmado":money(value)}</strong><span>${esc(hint)}</span></span><span class="material-symbols-rounded cfe-overview-chevron" aria-hidden="true">chevron_right</span></button>`;
+    const expanded=state.overview.section===id;
+    return `<button type="button" class="cfe-overview-kpi cfe-overview-${tone}" data-cfe-kpi="${id}" aria-expanded="${expanded}" aria-controls="cfeKpiPanel-${id}" aria-pressed="${expanded}" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${id}')"><span class="cfe-overview-icon material-symbols-rounded" aria-hidden="true">${icon}</span><span class="cfe-overview-kpi-text"><small>${esc(label)}</small><span>${esc(hint)}</span></span><strong class="cfe-overview-kpi-value">${value==null?"Não confirmado":money(value)}</strong><span class="material-symbols-rounded cfe-overview-chevron" aria-hidden="true">${expanded?"expand_less":"chevron_right"}</span></button>`;
+  }
+  function overviewCardGroups(d){
+    const f=state.overview,restrict=f.dateExplicit||f.period!=="HOJE";
+    const range=day=>!restrict||Boolean(day&&(!d.start||day>=d.start)&&(!d.end||day<=d.end));
+    const paid=d.paidToday.filter(()=>range(today())),due=d.dueToday.filter(a=>range(a.vencimento)),soon=d.nextSeven.filter(a=>range(a.vencimento)),late=d.late.filter(a=>range(a.vencimento));
+    const paidValue=paid.every(a=>d.todayPayments.get(a.id)?.valid)?paid.reduce((n,a)=>n+d.todayPayments.get(a.id).value,0):null;
+    return [
+      ["PAGO_HOJE","Pago hoje",paidValue,paid,"check_circle","paid"],
+      ["VENCE_HOJE","Vence hoje",d.sum(due),due,"schedule","today"],
+      ["PROXIMOS_7","Próximos 7 dias",d.sum(soon),soon,"calendar_month","soon"],
+      ["VENCIDO","Vencido",d.sum(late),late,"warning","late"]
+    ];
+  }
+  function overviewCards(d){
+    const f=state.overview,groups=overviewCardGroups(d);
+    return `<div class="cfe-overview-kpis">${groups.map(([id,label,value,rows,icon,tone])=>{
+      const expanded=f.section===id,ordered=[...rows].sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento))),shown=f.all?ordered:ordered.slice(0,10);
+      return overviewKpi(id,label,value,rows.length+" lançamento(s)",icon,tone)+
+        (expanded?`<div id="cfeKpiPanel-${id}" class="cfe-overview-expanded" data-cfe-expanded="${id}">${accountCards(shown,id==="PAGO_HOJE"?d.todayPayments:null)}${!f.all&&rows.length>10?`<button type="button" class="ghost-btn cfe-overview-more" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${id}',true)">Exibir todos (${rows.length})</button>`:""}</div>`:"");
+    }).join("")}</div>`;
   }
   function overviewDateLine(){
     const f=state.overview,{start,end}=overviewPeriod(),period=start?dateLabel(start):"Sem início";
@@ -304,13 +325,14 @@
     return `<div class="cfe-overview-command cfe-overview-searchbar" data-ig-native-query>
       <label class="cfe-query"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="cfeOverviewQuickSearch" type="search" aria-label="Pesquisar por nome, data ou status" placeholder="Pesquisar" value="${esc(f.search)}" oninput="IntegroControleFinanceiroUI.setOverviewSearch(this.value)"></label>
       <button type="button" class="ghost-btn cfe-compact-new cfe-query-action" aria-label="Filtros${count?" ("+count+")":""}" title="Filtros" onclick="IntegroControleFinanceiroUI.openOverviewFilters()"><span class="material-symbols-rounded" aria-hidden="true">tune</span><span class="cfe-action-label">Filtros</span>${count?`<b class="cfe-filter-count">${count}</b>`:""}</button>
-      ${access().canEdit?`<button type="button" id="cfeOverviewNew" class="primary-btn cfe-compact-new cfe-query-action" aria-label="Novo lançamento" title="Novo lançamento" onclick="IntegroControleFinanceiroUI.openOverviewNew()"><span class="material-symbols-rounded" aria-hidden="true">add</span><span class="cfe-action-label">Novo lançamento</span></button>`:""}
-      <details class="cfe-display-menu"><summary aria-label="Visualização: ${active[2]}" title="Visualização"><span class="material-symbols-rounded" aria-hidden="true">${active[1]}</span><span class="cfe-action-label">${active[2]}</span></summary><div class="cfe-display-options"><strong>Visualização</strong>${choices.map(([id,icon,label])=>`<button type="button" aria-pressed="${f.view===(id==="contas"?"lista":id)}" onclick="IntegroControleFinanceiroUI.selectFinanceView('${id}')"><span class="material-symbols-rounded" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</div></details>
+      <details class="cfe-display-menu"><summary aria-label="Visualização: ${active[2]}" title="Visualização"><span class="material-symbols-rounded" aria-hidden="true">${active[1]}</span><span class="cfe-action-label">${active[2]}</span></summary><div class="cfe-display-options"><strong>Visualização</strong>${choices.map(([id,icon,label])=>`<button type="button" aria-pressed="${f.view===(id==="contas"?"lista":id)}" onclick="IntegroControleFinanceiroUI.selectFinanceView('${id}')"><span class="material-symbols-rounded" aria-hidden="true">${icon}</span>${label}</button>`).join("")}${access().canExport?'<button type="button" class="cfe-overview-export" onclick="IntegroControleFinanceiroUI.openExport(\'overview\')"><span class="material-symbols-rounded" aria-hidden="true">download</span>Exportar PDF ou Excel</button>':""}</div></details>
       </div>`;
   }
   function setOverviewSearch(value){
     if(!financeConfirmed()||state.tab!=="dashboard")return;
-    state.overview.search=String(value??"");state.overview.section="TODOS";state.overview.all=false;renderDashboard(true);
+    state.overview.search=String(value??"");state.overview.section="TODOS";state.overview.all=false;
+    if(state.overview.view==="cards"&&state.overview.search.trim()){const matching=overviewCardGroups(overviewData()).filter(g=>g[3].length);if(matching.length===1)state.overview.section=matching[0][0];}
+    renderDashboard(true);
   }
   function openOverviewNew(){if(access().canEdit&&financeConfirmed()){openTab("lancamentos");openAccount();}}
   function overviewSelection(d=overviewData(),section=state.overview.section){
@@ -319,21 +341,26 @@
   }
   function overviewList(rows,paidMap){
     if(!rows.length)return '<div class="unified-empty"><strong>Nenhum lançamento encontrado.</strong></div>';
-    return `<div class="cfe-overview-table"><div class="cfe-overview-listhead" aria-hidden="true"><span>Conta</span><span>Vencimento</span><span>Situação</span><span>${paidMap?"Pago hoje":"Saldo"}</span></div>${rows.map(a=>{const [tone,label]=eventTone(a),p=paidMap?.get(a.id),value=p?(p.valid?money(p.value):"Não confirmado"):(accountAmount(a)==null?"Não informado":money(accountAmount(a)));return `<button type="button" class="cfe-overview-listrow cfe-tone-${tone}" data-cfe-detail="${esc(a.id)}"><span><strong>${esc(a.descricao)}</strong><small>${a.tipoMovimento==="RECEBER"?"A receber":"A pagar"} · ${esc(a.categoriaNome||"Sem categoria")}</small></span><span>${dateLabel(a.vencimento)}</span><span class="cfe-urgency">${esc(label)}${statusOf(a)==="PAGAMENTO_PARCIAL"?" · Parcial":""}</span><strong>${value}</strong></button>`;}).join("")}</div>`;
+    return `<div class="cfe-overview-table" role="region" aria-label="Lista de lançamentos" tabindex="0"><table class="cfe-overview-spreadsheet"><thead><tr><th scope="col">Conta</th><th scope="col">Vencimento</th><th scope="col">Situação</th><th scope="col">${paidMap?"Pago hoje":"Saldo"}</th></tr></thead><tbody>${rows.map(a=>{const [tone,label]=eventTone(a),p=paidMap?.get(a.id),value=p?(p.valid?money(p.value):"Não confirmado"):(accountAmount(a)==null?"Não informado":money(accountAmount(a)));return `<tr class="cfe-overview-listrow cfe-tone-${tone}" tabindex="0" data-cfe-detail="${esc(a.id)}" aria-label="Ver detalhes: ${esc(a.descricao)}"><td><strong>${esc(a.descricao)}</strong><small>${a.tipoMovimento==="RECEBER"?"A receber":"A pagar"} · ${esc(a.categoriaNome||"Sem categoria")}</small></td><td>${dateLabel(a.vencimento)}</td><td><span class="cfe-urgency">${esc(label)}${statusOf(a)==="PAGAMENTO_PARCIAL"?" · Parcial":""}</span></td><td><strong>${value}</strong></td></tr>`;}).join("")}</tbody></table></div>`;
   }
   function renderDashboard(keepSearch=false){
     const h=document.getElementById("cfeDashboard");if(!h)return;
-    if(!financeConfirmed()){h.innerHTML=overviewDateLine()+overviewCommandbar()+unavailableFinance()+(state.overview.view==="calendario"?`<div id="cfeCalendario">${calendarContent({paidDates:new Map()},[])}</div>`:"");return;}
+    if(!financeConfirmed()){h.innerHTML=overviewCommandbar()+overviewDateLine()+unavailableFinance()+(state.overview.view==="calendario"?`<div id="cfeCalendario">${calendarContent({paidDates:new Map()},[])}</div>`:"");return;}
     const d=overviewData(),f=state.overview,list=overviewSelection(d),paidMap=f.section==="PAGO_HOJE"?d.todayPayments:null,shown=f.all?list:list.slice(0,10);
-    const kpis=`<div class="cfe-overview-kpis">
-      ${overviewKpi("PAGO_HOJE","Pago hoje",d.paidTodayAmount,d.paidToday.length+" com baixa hoje","check_circle","paid")}
-      ${overviewKpi("VENCE_HOJE","Vence hoje",d.sum(d.dueToday),d.dueToday.length+" vencimento(s)","schedule","today")}
-      ${overviewKpi("PROXIMOS_7","Próximos 7 dias",d.sum(d.nextSeven),d.nextSeven.length+" compromisso(s)","calendar_month","soon")}
-      ${overviewKpi("VENCIDO","Vencido",d.sum(d.late),d.late.length+" em atraso","warning","late")}
-      </div>`;const results=`<div class="unified-panel cfe-overview-results" id="cfeDashboardResults"><div class="unified-panel-head"><div><h3>${f.search&&f.section==="TODOS"?"Resultados da pesquisa":overviewTitles[f.section]}</h3><p>${list.length} lançamento(s) · ${f.view==="calendario"?"Calendário":f.view==="graficos"?"Gráficos":f.view==="cards"?"Cards":"Lista"}</p></div>${f.section!=="TODOS"?'<button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.selectOverviewCard(\'TODOS\')">Todos</button>':""}</div>
-      ${f.view==="calendario"?`<div id="cfeCalendario">${calendarContent(d,list)}</div>`:f.view==="graficos"?overviewCharts(d,list):`<div id="cfeContas"><div id="cfeTabelaContas">${f.view==="cards"?accountCards(shown,paidMap):overviewList(shown,paidMap)}</div>${!f.all&&list.length>10?`<button type="button" class="ghost-btn cfe-overview-more" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${f.section}',true)">Exibir todos (${list.length})</button>`:""}</div>`}</div>`;
+    const isCards=f.view==="cards";
+    let kpis=isCards?overviewCards(d):'<div class="cfe-overview-kpis" hidden></div>';
+    let results;
+    if(isCards){
+      const covered=new Set(overviewCardGroups(d).flatMap(g=>g[3]).map(a=>a.id));
+      const explicit=f.search||f.dateExplicit||f.period!=="HOJE"||["type","status","category","responsible","company","supplier","costCenter"].some(k=>f[k]);
+      const residual=explicit?d.all.filter(a=>!covered.has(a.id)):[],rest=f.all&&f.section==="TODOS"?residual:residual.slice(0,10);
+      results=`<div class="cfe-overview-results" id="cfeDashboardResults">${residual.length?`<div class="unified-panel-head"><div><h3>Outros resultados</h3><p>${residual.length} lançamento(s)</p></div></div>${accountCards(rest)}${rest.length<residual.length?`<button type="button" class="ghost-btn cfe-overview-more" onclick="IntegroControleFinanceiroUI.selectOverviewCard('TODOS',true)">Exibir todos (${residual.length})</button>`:""}`:""}</div>`;
+    }else{
+      results=`<div class="unified-panel cfe-overview-results" id="cfeDashboardResults"><div class="unified-panel-head"><div><h3>${f.search&&f.section==="TODOS"?"Resultados da pesquisa":overviewTitles[f.section]}</h3><p>${list.length} lançamento(s) · ${f.view==="calendario"?"Calendário":f.view==="graficos"?"Gráficos":"Lista"}</p></div>${f.section!=="TODOS"?'<button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.selectOverviewCard(\'TODOS\')">Todos</button>':""}</div>
+        ${f.view==="calendario"?`<div id="cfeCalendario">${calendarContent(d,list)}</div>`:f.view==="graficos"?overviewCharts(d,list):`<div id="cfeContas"><div id="cfeTabelaContas">${overviewList(shown,paidMap)}</div>${!f.all&&list.length>10?`<button type="button" class="ghost-btn cfe-overview-more" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${f.section}',true)">Exibir todos (${list.length})</button>`:""}</div>`}</div>`;
+    }
     const dateLine=overviewDateLine(),oldDate=h.querySelector?.(".cfe-overview-dateline"),oldKpis=h.querySelector?.(".cfe-overview-kpis"),oldResults=h.querySelector?.("#cfeDashboardResults");
-    if(keepSearch&&oldDate&&oldKpis&&oldResults){oldDate.outerHTML=dateLine;oldKpis.outerHTML=kpis;oldResults.outerHTML=results;}else h.innerHTML=dateLine+kpis+overviewCommandbar()+results;
+    if(keepSearch&&oldDate&&oldKpis&&oldResults){oldDate.outerHTML=dateLine;oldKpis.outerHTML=kpis;oldResults.outerHTML=results;}else h.innerHTML=overviewCommandbar()+dateLine+kpis+results;
     bindAccountCards(h);
     h.querySelectorAll?.("[data-cfe-day]").forEach(button=>button.onclick=()=>openCalendarDay(button.dataset.cfeDay));
   }
@@ -400,7 +427,7 @@
       for(const k of ["status","type","company","supplier","category","costCenter","responsible","search"])state.filters[k]=state.overview[k];
       Object.assign(state.filters,{start,end});openTab("relatorios");return;
     }
-    state.overview.view=tab==="calendario"?"calendario":tab==="graficos"?"graficos":tab==="cards"?"cards":"lista";syncOverviewCalendar();openTab("dashboard");
+    const next=tab==="calendario"?"calendario":tab==="graficos"?"graficos":tab==="cards"?"cards":"lista";if(next!==state.overview.view){state.overview.section="TODOS";state.overview.all=false;}state.overview.view=next;syncOverviewCalendar();openTab("dashboard");
   }
   function eventTone(a){
     const status=statusOf(a),due=String(a.vencimento||"");
@@ -421,7 +448,7 @@
     }).join("")+'</div>';
   }
   function bindAccountCards(host){
-    host?.querySelectorAll?.("[data-cfe-detail]").forEach(button=>button.onclick=()=>{if(financeConfirmed())openDetail(button.dataset.cfeDetail);});
+    host?.querySelectorAll?.("[data-cfe-detail]").forEach(button=>{button.onclick=()=>{if(financeConfirmed())openDetail(button.dataset.cfeDetail);};if(button.tagName==="TR")button.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();button.click();}};});
   }
   function overviewCalendarDate(a,d){return state.overview.section==="PAGO_HOJE"?today():d.paidDates.get(a.id)||a.vencimento;}
   function calendarRows(day){
@@ -1213,36 +1240,76 @@
 
   async function ensurePdf(){if(global.IntegroSimplePdf)return;await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="js/utils/simple-pdf.js?v=20260817-v27-2";s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}
   async function ensureExcel(){if(global.ExcelJS)return;await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src="js/vendor/exceljs.min.js";s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}
-  function openExport(){if(!access().canExport){notify("Exportação disponível ao Responsável Financeiro, Gerente ou Master Local.","err");return;}U().openDrawer("Exportar relatório","Escolha o formato.",`<div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportPdf()">PDF</button><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportExcel()">Excel</button></div>`);}
-  function exportSnapshot() {
-    if (!access().canExport) throw new Error("Exportação disponível ao Responsável Financeiro, Gerente ou Master Local.");
-    const user = currentUser();
-    const tenant = String(user.clientePlataformaId || "").trim();
-    const uid = authUid();
-    if (!uid || !tenant) throw new Error("Abra o relatório com uma empresa e uma sessão válidas.");
-    if (!reportConfirmation || reportConfirmation.context !== loadContext() || currentLoad || isOperationalMode())
-      throw new Error("Atualize o relatório e aguarde os dados confirmados da empresa ativa antes de exportar.");
-    const confirmation = reportConfirmation;
-    const filters = { ...state.filters };
-    const rows = filteredAccounts().map(account => ({ ...account }));
-    const { payments, r } = reportData(rows);
-    if ([...rows, ...payments].some(item => item.clientePlataformaId !== tenant)) {
-      throw new Error("A empresa ativa mudou. Atualize o relatório antes de exportar.");
+  let overviewExportIntent=null;
+  function openExport(source="reports"){
+    if(!access().canExport){notify("Sem permissão para exportar.","err");return;}
+    if(source==="overview"&&(!financeConfirmed()||state.tab!=="dashboard")){notify("Aguarde os dados confirmados da Visão geral.","err");return;}
+    const mode=source==="overview"?"overview":"reports";
+    let subtitle="Escolha o formato.",preview="";
+    if(mode==="overview"){
+      const filters=overviewExportFilters(),selection=overviewExportData(filters);
+      overviewExportIntent={query:JSON.stringify(filters),context:loadContext(),confirmation:reportConfirmation,view:state.overview.view};
+      subtitle="Dados confirmados • recorte completo, sem limite da página";
+      preview=`<div class="unified-details cfe-export-preview"><div><strong>Recorte</strong><span>${esc(selection.description)}</span></div><div><strong>Período</strong><span>${esc(selection.period)}</span></div><div><strong>Lançamentos</strong><span>${selection.rows.length}</span></div>${selection.filterLines.map(line=>`<div><strong>Filtro</strong><span>${esc(line)}</span></div>`).join("")}</div>`;
     }
-    return {
-      uid, tenant, filters, rows, total: r, confirmation,
-      operator: user.nome || user.nomeCompleto || user.email || uid,
-      issued: new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
-      period: `${filters.start || "Sem data inicial"} a ${filters.end || "Sem data final"}`
-    };
+    document.querySelector?.("#cfeDashboard .cfe-display-menu[open]")?.removeAttribute?.("open");
+    U().openDrawer("Exportar relatório",subtitle,`${preview}<div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportPdf('${mode}')">PDF</button><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportExcel('${mode}')">Excel</button></div>`);
   }
-
-  function assertExportScope(snapshot) {
-    if (!access().canExport || authUid() !== snapshot.uid || currentUser().clientePlataformaId !== snapshot.tenant ||
-        reportConfirmation !== snapshot.confirmation || loadContext() !== snapshot.confirmation.context ||
-        currentLoad || isOperationalMode() || JSON.stringify(state.filters) !== JSON.stringify(snapshot.filters)) {
-      throw new Error("A sessão ou empresa mudou. Atualize o relatório antes de exportar.");
+  function overviewExportFilters(){
+    const f=state.overview,{start,end}=overviewPeriod();
+    return {origem:"VISAO_GERAL",period:f.period,dateExplicit:f.dateExplicit,start,end,
+      type:f.type,status:f.status,category:f.category,responsible:f.responsible,company:f.company,supplier:f.supplier,costCenter:f.costCenter,search:f.search,section:f.section};
+  }
+  function overviewExportData(filters){
+    const d=overviewData(),f=state.overview,t=today();
+    const group=f.view==="cards"?overviewCardGroups(d).find(g=>g[0]===filters.section):null;
+    const rows=group?group[3]:overviewSelection(d,filters.section);
+    let start=filters.start,end=filters.end;
+    if(!filters.dateExplicit&&filters.period==="HOJE"){
+      if(group?.[0]==="PROXIMOS_7"){start=addDays(t,1);end=addDays(t,7);}
+      else if(group?.[0]==="VENCIDO"){start="";end=addDays(t,-1);}
+      else if(filters.search.trim()){start="";end="";}
     }
+    const period=start||end?`${start||"Sem data inicial"} a ${end||"Sem data final"}`:"Todas as datas";
+    const names=[["type","Movimento"],["status","Situação"],["category","Categoria"],["responsible","Responsável"],["company","Empresa"],["supplier","Fornecedor"],["costCenter","Centro de custo"],["search","Pesquisa"]];
+    const description=overviewTitles[filters.section]+(filters.section==="TODOS"&&filters.period!=="CUSTOM"?" (inclui vencidas conforme a consulta)":"");
+    const catalogs={category:state.categories,responsible:overviewResponsibles(),company:state.companies,supplier:state.suppliers,costCenter:state.costCenters};
+    const display=(key,val)=>key==="type"?({PAGAR:"Saídas",RECEBER:"Entradas"}[val]||val):key==="status"?labelStatus(val):catalogs[key]?.find(x=>(x.id||x.authUid)===val)?.nome||val;
+    const filterLines=names.filter(([k])=>filters[k]).map(([k,label])=>`${label}: ${display(k,filters[k])}`);
+    return {rows,period,start,end,description,filterLines};
+  }
+  function exportSnapshot(source="reports") {
+    if (!access().canExport) throw new Error("Sem permissão para exportar.");
+    const user=currentUser(),tenant=String(user.clientePlataformaId||"").trim(),uid=authUid();
+    if(!uid||!tenant)throw new Error("Abra o relatório com uma empresa e uma sessão válidas.");
+    if(!reportConfirmation||reportConfirmation.context!==loadContext()||currentLoad||isOperationalMode())
+      throw new Error("Atualize o relatório e aguarde os dados confirmados da empresa ativa antes de exportar.");
+    const overview=source==="overview";
+    if(overview&&state.tab!=="dashboard")throw Error("Abra a Visão geral para exportar este recorte.");
+    const confirmation=reportConfirmation,queryFilters=overview?overviewExportFilters():{...state.filters};
+    if(overview&&(!overviewExportIntent||overviewExportIntent.query!==JSON.stringify(queryFilters)||overviewExportIntent.context!==loadContext()||overviewExportIntent.confirmation!==confirmation||overviewExportIntent.view!==state.overview.view))
+      throw Error("O recorte mudou. Reabra Exportar para conferir o período e os filtros.");
+    const filters=queryFilters;
+    const selection=overview?overviewExportData(filters):{rows:filteredAccounts(),start:filters.start,end:filters.end,period:`${filters.start||"Sem data inicial"} a ${filters.end||"Sem data final"}`,description:"",filterLines:[]};
+    const rows=selection.rows.map(account=>({...account}));
+    const {payments,r}=reportData(rows,{start:selection.start,end:selection.end});
+    if([...rows,...payments].some(item=>item.clientePlataformaId!==tenant))
+      throw new Error("A empresa ativa mudou. Atualize o relatório antes de exportar.");
+    if(overview&&([...rows].some(a=>[a.valorCentavos,a.valorPagoCentavos,a.saldoCentavos].some(v=>!Number.isSafeInteger(v)||v<0))||
+       payments.some(p=>!Number.isSafeInteger(p.valorEfetivoCentavos??p.valorPagoCentavos)||(p.valorEfetivoCentavos??p.valorPagoCentavos)<0)))
+      throw Error("Existem valores não confirmados neste recorte; confira os lançamentos antes de exportar.");
+    const total=overview?S().resumoRelatorios(rows,payments.map(p=>({...p,valorEfetivoCentavos:p.valorEfetivoCentavos??p.valorPagoCentavos}))):r;
+    if(overview&&reportTotals(total).some(([,v])=>!Number.isSafeInteger(v)))throw Error("Totais não confirmados para exportação.");
+    const auditFilters=overview?{...queryFilters,effectiveStart:selection.start,effectiveEnd:selection.end,recorte:selection.description}:filters;
+    return {uid,tenant,filters:auditFilters,queryFilters,rows,total,confirmation,overview,view:state.overview.view,description:selection.description,filterLines:selection.filterLines,
+      operator:user.nome||user.nomeCompleto||user.email||uid,issued:new Date().toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}),period:selection.period};
+  }
+  function assertExportScope(snapshot) {
+    const current=snapshot.overview?overviewExportFilters():state.filters;
+    if(!access().canExport||authUid()!==snapshot.uid||currentUser().clientePlataformaId!==snapshot.tenant||
+       reportConfirmation!==snapshot.confirmation||loadContext()!==snapshot.confirmation.context||currentLoad||isOperationalMode()||
+       (snapshot.overview&&(state.tab!=="dashboard"||state.overview.view!==snapshot.view))||JSON.stringify(current)!==JSON.stringify(snapshot.queryFilters))
+      throw new Error("A sessão, empresa ou filtros mudaram. Atualize o relatório antes de exportar.");
   }
 
   async function auditExport(snapshot, format) {
@@ -1258,14 +1325,14 @@
     ];
   }
 
-  async function exportPdf() {
+  async function exportPdf(source="reports") {
     try {
-      const snapshot = exportSnapshot();
+      const snapshot = exportSnapshot(source);
       await ensurePdf();
       const pdfMoney = value => money(value).replace(/\s/g, " ");
       const lines = [
         `Empresa: ${snapshot.tenant}`, `Responsável: ${snapshot.operator}`,
-        `Emitido em: ${snapshot.issued}`, `Período: ${snapshot.period}`, "",
+        `Emitido em: ${snapshot.issued}`, `Período: ${snapshot.period}`, ...(snapshot.overview?[`Recorte: ${snapshot.description}`,...snapshot.filterLines]:[]), "",
         ...reportTotals(snapshot.total).map(([label, value]) => `${label}: ${pdfMoney(value)}`), "",
         ...snapshot.rows.flatMap(account => [
           `${account.tipoMovimento === "RECEBER" ? "RECEBER" : "PAGAR"} | ${account.vencimento || "-"} | ${labelStatus(statusOf(account))}`,
@@ -1279,9 +1346,9 @@
     } catch (e) { notify(e.message, "err"); }
   }
 
-  async function exportExcel() {
+  async function exportExcel(source="reports") {
     try {
-      const snapshot = exportSnapshot();
+      const snapshot = exportSnapshot(source);
       await ensureExcel();
       const wb = new global.ExcelJS.Workbook();
       const summary = wb.addWorksheet("Resumo"), details = wb.addWorksheet("Detalhado");
@@ -1289,7 +1356,7 @@
         ["ÍNTEGRO - Controle Financeiro"],
         ["Empresa", snapshot.tenant], ["Responsável", snapshot.operator],
         ["Emitido em", snapshot.issued], ["Período", snapshot.period],
-        ...reportTotals(snapshot.total).map(([label, value]) => [label, Number(value || 0) / 100])
+        ...reportTotals(snapshot.total).map(([label, value]) => [label, Number(value || 0) / 100]), ...(snapshot.overview?[["Recorte",snapshot.description],...snapshot.filterLines.map(line=>["Filtro",line])]:[])
       ].forEach((row, index) => row.forEach((value, column) => { summary.getCell(index + 1, column + 1).value = value; }));
       summary.getColumn(1).width = 27;
       summary.getColumn(2).width = 38;
