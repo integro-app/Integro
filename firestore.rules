@@ -1827,11 +1827,11 @@ service cloud.firestore {
       allow create: if revisaoPermiteEscrita() && (canEditEnterpriseFinance(request.resource.data) && request.resource.data.get("status", "") == "PENDENTE" && validReminder(request.resource.data));
       // O job privilegiado marca ENVIADO. O navegador não pode rearmar avisos
       // entregues nem alterar a identidade da ocorrência.
-      allow update: if revisaoPermiteEscrita() && (isTenantImmutable() && isSameTenantRead() && isSameTenantWrite() &&
+      allow update: if revisaoPermiteEscrita() && (hasTenant() && resourceTenantId() == requestTenantId() &&
         canEditEnterpriseFinance(request.resource.data) && resource.data.get("status", "") != "ENVIADO" &&
         request.resource.data.get("status", "") in ["PENDENTE","CANCELADO"] &&
         (request.resource.data.get("status", "") == "CANCELADO" || validReminder(request.resource.data)) &&
-        (resource.data.get("responsavelAuthUid", "") == "" || unchanged(["responsavelAuthUid"])) && unchanged(["contaId","diasAntes","criadoEm","criadoEmTexto"]));
+        (resource.data.get("responsavelAuthUid", "") == "" || resource.data.get("responsavelAuthUid", "") == request.resource.data.get("responsavelAuthUid", "")) && unchanged(["contaId","diasAntes","criadoEm","criadoEmTexto"]));
       allow delete: if false;
     }
 
