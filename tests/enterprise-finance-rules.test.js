@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
-const { collection, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, where } = require("firebase/firestore");
+const { collection, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, where, writeBatch } = require("firebase/firestore");
 const { ref, uploadBytes } = require("firebase/storage");
 
 const projectId = "integro-novo";
@@ -452,4 +452,29 @@ test("novo lançamento salva lembrete junto, privado à empresa e com horário e
   assert.equal(reminder.data().responsavelAuthUid,profiles.payer.uid);
   await assert.rejects(svc.criarConta({...input,lembreteDestinatarioAuthUid:profiles.financeB.uid},{id:"conta_lembrete_externo"}));
   await env.withSecurityRulesDisabled(async admin=>assert.equal((await getDoc(doc(admin.firestore(),"financeiro_contas","conta_lembrete_externo"))).exists(),false));
+});
+
+
+test("export-only: par atômico de exportação e auditoria, sem outros privilégios",async()=>{
+  const uid="qa-export-only",profile={uid,tenant:"tenant_a",role:"administrativo"};
+  await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),"usuarios",uid),{...userData(profile),usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,exportar:true}}}));
+  const db=ctx(profile).firestore();
+  const make=(id,recordOverrides={},auditOverrides={})=>{
+    const data={clientePlataformaId:"tenant_a",usuarioAuthUid:uid,formato:"PDF",quantidade:3,filtros:{origem:"VISAO_GERAL"},...recordOverrides};
+    const audit={clientePlataformaId:"tenant_a",usuarioAuthUid:uid,acao:"EXPORTAR_RELATORIO",entidadeTipo:"EXPORTACAO",entidadeId:id,antes:null,depois:data,...auditOverrides};
+    const batch=writeBatch(db);batch.set(doc(db,"financeiro_exportacoes",id),data);batch.set(doc(db,"financeiro_auditoria","audit_"+id),audit);return batch;
+  };
+  await assertSucceeds(make("export_pair").commit());
+  const loose={clientePlataformaId:"tenant_a",usuarioAuthUid:uid,acao:"EXPORTAR_RELATORIO",entidadeTipo:"EXPORTACAO",entidadeId:"ausente",antes:null,depois:{}};
+  await assertFails(setDoc(doc(db,"financeiro_auditoria","audit_ausente"),loose));
+  const old=(await getDoc(doc(db,"financeiro_exportacoes","export_pair"))).data();
+  await assertFails(setDoc(doc(db,"financeiro_auditoria","audit_solto"),{...loose,entidadeId:"export_pair",depois:old}));
+  await assertFails(make("export_other",{}, {acao:"CRIAR_CONTA"}).commit());
+  await assertFails(make("export_tenant",{clientePlataformaId:"tenant_b"},{clientePlataformaId:"tenant_b"}).commit());
+  await assertFails(make("export_uid",{usuarioAuthUid:profiles.master.uid},{usuarioAuthUid:profiles.master.uid}).commit());
+  await assertFails(make("export_mismatch",{},{entidadeId:"missing-other"}).commit());
+  await assertFails(setDoc(doc(db,"financeiro_contas","blocked_export_edit"),accountData(profile)));
+  await assertFails(setDoc(doc(db,"financeiro_categorias","blocked_export_config"),{clientePlataformaId:"tenant_a",nome:"QA"}));
+  await assertFails(setDoc(doc(db,"financeiro_pagamentos","blocked_export_pay"),paymentData(profile)));
+  await assertFails(uploadBytes(ref(ctx(profile).storage(),"tenants/tenant_a/financeiro/contas/conta_a/export-only.pdf"),new Uint8Array([37,80,68,70]),{contentType:"application/pdf"}));
 });
