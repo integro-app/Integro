@@ -1569,6 +1569,16 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Gaveta do dia, inclusive vazio, oferece Novo lançamento só para perfil com permissão de editar; reutiliza formulário existente com vencimento pré-preenchido, sem alterar fluxo de gravação, validações, regras ou dados reais.
 - 54/54 testes focados; Chromium isolado em 320/390/412/1440 com dados fictícios: navegação mensal, zoom, dia com conta e vazio, data pré-preenchida e perfil somente leitura, sem rolagem horizontal da página. Homologação física e publicação aguardam autorização.
 
+### 28/12/2026 — Controle Financeiro: cabeçalho da gaveta do dia (em homologação)
+- Gaveta de compromissos passa a usar o cabeçalho já aprovado, título/data centralizados, botão × funcional, sem sobreposição do menu. Fechar restaura foco na data e cancela abertura assíncrona pendente. Estado vazio compacto; lançamento pelo dia e acesso de consulta preservados.
+- 54 testes focados e Chromium isolado com construtor real de gaveta Master Local em 320/390/412/1440: geometria central, menu oculto, fechamento e retorno ao calendário, novo lançamento e ausência de overflow. Dados fictícios, sem mudança de regras ou publicação.
+
+- Variante de cabeçalho secundário aprovada pelo proprietário: âmbar #FFF1E0, texto marinho #13263E, detalhe #FF8A00. DS-01 cobre gavetas reconhecidas e filtros dos oito painéis; sobrescritas locais do Financeiro usam os mesmos tokens. Cabeçalho principal permanece marinho, sem alterações em ações, geometria ou dados. Contrato visual Chromium 32/32 (8 perfis × 4 larguras) e gaveta real em 4 larguras; regressão focada 63/63.
+
+### 28/12/2026 — M13: data, minutos e múltiplos destinatários (em homologação)
+- Novo lançamento aceita data explícita, convertida em antecedência civil de 0–365 dias (mantida para parcelas/recorrência), e hora HH:mm de Brasília. Configuração de lançamento existente permite data adicional, minutos e escolha múltipla de funcionários ativos. Cada combinação tem registro próprio; IDs legados e avisos enviados são preservados, reenvio idempotente, destinatários revalidados no servidor e aviso genérico sem acesso financeiro.
+- Frequência de 5 minutos autorizada pelo proprietário: 24→288 invocações/dia (12× frequência); selecione HH:mm livre, com atraso esperado de até cerca de 5 minutos mais processamento. A consulta status/data existente pode reler pendentes antes do horário, até 1.000 registros/run; custo depende da quantidade e duração, não mensurado em produção. Nenhum job foi ativado. Lotes grandes respeitam limites de escrita atômica; não altera caixa, saldo ou dados reais.
+
 ### 28/12/2026 — Vendas Master Local: recorte diário e seleção compacta de equipes (em homologação)
 - Data inicial/final iniciam na data civil de São Paulo; limpar filtros restaura hoje, mudança de perfil/sessão reinicia o padrão, consulta histórica segue disponível sob demanda. A busca padrão usa igualdade tenant + dataVenda canônica do dia no servidor (índice aditivo), reduzindo leitura de histórico; datas históricas/sem datas mantêm o fluxo legado e filtros completos. Não altera dados de venda ou permissões.
 - Gaveta de equipes usa multisseletor recolhível com resumo (todas, nome ou quantidade), checkboxes e lista rolável, preservando seleção/aplicar/limpar; só a busca de vendas Master Local é alterada.
