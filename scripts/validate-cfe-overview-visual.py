@@ -48,6 +48,10 @@ with sync_playwright() as p:
   page.evaluate('()=>IntegroModuloUtils.closeDrawer()')
   page.locator('#cfeDashboard .cfe-overview-listrow').click()
   for label in ['Registrar pagamento','Anexar comprovante','Editar conta','Configurar lembretes','Cancelar lançamento']:assert page.locator('#cfeAccountDetail').get_by_role('button',name=label).count()==1,label
+  page.locator('#cfeAccountDetail').get_by_role('button',name='Registrar pagamento').click()
+  assert page.locator('#cfePaymentForm #cfePagBanco').is_visible()
+  page.locator('#cfePaymentForm').get_by_role('button',name='Voltar').click()
+  assert page.locator('#cfeAccountDetail').is_visible()
   page.evaluate('()=>IntegroModuloUtils.closeDrawer()')
   # Reenter with consult-only profile, no mutating actions.
   page.evaluate('''()=>{usuarioLogado={tipoUsuario:'financeiro',authUid:'read-only',clientePlataformaId:'t',usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}}}''')

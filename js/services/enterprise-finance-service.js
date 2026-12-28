@@ -33,7 +33,8 @@
   function tenantId() { const u = user(); return String(global.State?.getTenantId?.() || u.clientePlataformaId || u.tenantId || "").trim(); }
   function text(v) { return String(v ?? "").trim(); }
   function nowIso() { return new Date().toISOString(); }
-  function todayIso() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); }
+  const civilFormatter=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"});
+  function todayIso() { return civilFormatter.format(new Date()); }
   function cents(value) {
     if (Number.isInteger(value)) return value;
     const raw = String(value ?? 0).trim();
@@ -55,7 +56,7 @@
   function tenantRef(name) { return db().collection(name).where("clientePlataformaId", "==", tenantId()); }
   function slug(value) { return text(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120) || "arquivo"; }
   function dateAtNoon(iso) { return new Date(`${iso}T12:00:00-03:00`); }
-  function isoDate(date) { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(date); }
+  function isoDate(date) { return civilFormatter.format(date); }
   function addDays(iso, amount) { const d = dateAtNoon(iso); d.setDate(d.getDate() + Number(amount || 0)); return isoDate(d); }
   function addMonths(iso, amount) {
     const d = dateAtNoon(iso); const originalDay = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + Number(amount || 0));
@@ -92,10 +93,10 @@
     });
   }
 
-  function normalizeStatus(account) {
+  function normalizeStatus(account, options={}) {
     const stored = text(account.status).toUpperCase();
     if (["PAGA", "PARCIALMENTE_PAGA", "CANCELADA"].includes(stored)) return stored;
-    const due = text(account.vencimento); const today = todayIso();
+    const due = text(account.vencimento); const today = options.today||todayIso();
     if (!due) return "A_VENCER";
     if (due < today) return "VENCIDA";
     if (due === today) return "VENCE_HOJE";
@@ -111,13 +112,14 @@
     if (!due) return "AGUARDANDO_VENCIMENTO";
     if (due < today) return "VENCIDO";
     if (due === today) return "VENCE_HOJE";
-    if (due <= addDays(today, nearDays)) return "PROXIMO_VENCIMENTO";
+    if (due <= (options.nearDate||addDays(today, nearDays))) return "PROXIMO_VENCIMENTO";
     return "AGUARDANDO_VENCIMENTO";
   }
 
   async function listarContas() {
     const rows = await list(COLLECTIONS.contas, { orderBy: "vencimento", direction: "asc", limit: 3000, requireComplete: true });
-    return rows.map(row => ({ ...row, statusV27: normalizeStatusV27(row), statusCalculado: normalizeStatus(row) }));
+    const today=todayIso(),nearDate=addDays(today,Math.max(1,Number(global.configuracoesEmpresa?.financeiro?.proximoVencimentoDias||7)));
+    return rows.map(row => ({ ...row, statusV27: normalizeStatusV27(row,{today,nearDate}), statusCalculado: normalizeStatus(row,{today}) }));
   }
   async function listarPagamentos() { return list(COLLECTIONS.pagamentos, { orderBy: "dataPagamento", direction: "desc", limit: 3000, requireComplete: true }); }
   async function listarFornecedores() { return list(COLLECTIONS.fornecedores, { orderBy: "nome", direction: "asc", limit: 1500 }); }

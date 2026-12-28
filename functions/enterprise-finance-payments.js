@@ -171,7 +171,10 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
     }
 
     const gravarPagamento = async transaction => {
-      const [contaSnap, pagamentoSnap] = await Promise.all([transaction.get(contaRef), transaction.get(pagamentoRef)]);
+      // Um único lote de leituras da mesma transação, sem adiar a única leitura da política.
+      const refs = [contaRef, pagamentoRef, db.collection("configuracoes_empresas").doc(tenantId)];
+      const [contaSnap, pagamentoSnap, configSnap] = typeof transaction.getAll === "function"
+        ? await transaction.getAll(...refs) : await Promise.all(refs.map(ref => transaction.get(ref)));
       if (!contaSnap.exists) erro("not-found", "Conta empresarial não encontrada.");
       const conta = { id: contaId, ...contaSnap.data() };
       validarTenant(conta, tenantId);
@@ -185,7 +188,6 @@ function criarPagamentosFinanceirosEmpresariais({ admin, functions, db }) {
         return { ok: true, modo: "IDEMPOTENTE", pagamentoId, contaId, valorPagoCentavos, saldoCentavos: Number(conta.saldoCentavos || 0), status: texto(conta.status), saldoReprogramadoContaId: texto(existente.saldoReprogramadoContaId) };
       }
 
-      const configSnap = await transaction.get(db.collection("configuracoes_empresas").doc(tenantId));
       const politica = configSnap.data()?.financeiro || {};
       const comprovantes = await validarComprovantes(entrada, {tenantId, contaId, operacaoId, uid:opcoes.aprovacaoInterna===true?texto(opcoes.solicitanteOriginalAuthUid):uid,config:politica});
       if (status(conta.status) === "CANCELADA") erro("failed-precondition", "Conta cancelada não pode receber pagamento.");
