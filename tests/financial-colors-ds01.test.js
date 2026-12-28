@@ -90,3 +90,38 @@ test("Dashboard do vendedor usa paleta clara e comparações com contraste legí
   const firebase=JSON.parse(fs.readFileSync(path.join(root,"firebase.json"),"utf8"));
   assert.ok(firebase.hosting.headers.some(entry=>entry.source==="/css/integro-financial-colors.css"&&entry.headers.some(header=>header.key==="Cache-Control"&&header.value.includes("no-cache"))));
 });
+
+test("DS-01.5: padrão Executivo carregado após a paleta nos oito perfis",()=>{
+ const arquivo="css/integro-cards-executivo.css";
+ const executivo=fs.readFileSync(path.join(root,arquivo),"utf8");
+ for(const role of roles){
+   const html=fs.readFileSync(path.join(root,role+".html"),"utf8");
+   assert.equal(html.split(arquivo+"?v=20261228-executivo-01").length-1,1,role);
+   assert.ok(html.indexOf(arquivo)>html.indexOf("css/integro-financial-colors.css"),role);
+ }
+ assert.match(executivo,/linear-gradient\(108deg,var\(--dsf-light/);
+ assert.match(executivo,/box-shadow:inset 4px 0 0 var\(--dsf-main/);
+ assert.match(executivo,/grid-template-columns:minmax\(0,1fr\) minmax\(0,54%\)/);
+ assert.match(executivo,/font-variant-numeric:tabular-nums/);
+ assert.match(executivo,/dashboard-kpis-primary\.dashboard-kpis-clean\{grid-template-columns:minmax\(0,1fr\)!important/);
+ assert.match(executivo,/\[hidden\]\{\s*display:none!important/);
+ assert.match(executivo,/\.kpi-sparkline\{\s*position:static!important/);
+ for(const grupo of [".mgd-stat",".unified-kpi",".clientes-kpi-card",".indicacao-kpi-v2",".cx-approved-value",".mgui-card",".mgdp-card",".mg-empresa-card",".vendas-master-card",".cobranca-card-operacional",".rc-case",".cfe-overview-kpi",".cfe-account-card",".vendedor-mov-kpis"])
+   assert.ok(executivo.includes(grupo),grupo);
+ assert.match(executivo,/:not\(:is\(#drawer \*,dialog \*,\[role="dialog"\] \*/);
+ assert.doesNotMatch(executivo,/\bz-index\s*:|\.cfe-overview-kpi\[aria-pressed|\.cfe-overview-kpi\[open\]/);
+});
+test("DS-01.6: abas explicitamente identificadas, paleta exata, movimento reduzido e cache nos 8 perfis",()=>{
+ const arquivo="css/integro-tabs-ds01.css",tabs=fs.readFileSync(path.join(root,arquivo),"utf8");
+ for(const role of roles){
+   const html=fs.readFileSync(path.join(root,role+".html"),"utf8");
+   assert.equal(html.split(arquivo+"?v=20261228-abas-executivo").length-1,1,role);
+   assert.ok(html.indexOf(arquivo)>html.indexOf("css/integro-cards-executivo.css"),role);
+ }
+ for(const cor of ["#FFF1E0","#13263E","#FF8A00","#F1F5F9"])assert.ok(tabs.includes(cor),cor);
+ for(const s of [".vendedor-operacao-tabs",".cliente-form-tabs",".vendedor-cliente-drawer-tabs",".cliente360-tabs",".usuarios-permissoes-tabs",".cx-individual-tabs",".cx-journey-client-tabs",".movu-tabs",".cfe-detail-tabs",".cfe-overview-display",".indicacoes-view-switch",".config-module-nav",'[role="tablist"]','[aria-selected="true"]','[aria-current="page"]','[aria-pressed="true"]',':not(:disabled)','[hidden]{display:none!important}','prefers-reduced-motion:reduce'])assert.ok(tabs.includes(s),s);
+ assert.match(tabs,/box-shadow:inset 0 -3px 0 var\(--ds01-tab-accent\)/);
+ assert.doesNotMatch(tabs,/\.cfe-overview-kpi|\.primary-btn|\bz-index\s*:/);
+ const firebase=JSON.parse(fs.readFileSync(path.join(root,"firebase.json"),"utf8"));
+ for(const asset of ["integro-cards-executivo.css","integro-tabs-ds01.css"])assert.ok(firebase.hosting.headers.some(e=>e.source==="/css/"+asset&&e.headers.some(h=>h.key==="Cache-Control"&&h.value.includes("no-cache"))));
+});
