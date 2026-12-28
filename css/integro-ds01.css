@@ -8,11 +8,12 @@ html body[data-integro-page]:not([data-integro-page="login"]) {
   --ds01-navy-soft: #11233d;
   --ds01-orange: #ff8a00;
   --ds01-orange-soft: #ffb25c;
-  --ds01-drawer-bg: linear-gradient(125deg, transparent 0 42%, #11233d 42%, #071428 100%) right / 96px 100% no-repeat, linear-gradient(135deg, #c04f00, #a23a00);
-  --ds01-drawer-ink: #ffffff;
-  --ds01-drawer-muted: #ffffff;
-  --ds01-drawer-close: #8f3000;
-  --ds01-drawer-border: #8f3000;
+  --ds01-drawer-bg: linear-gradient(125deg, transparent 0 42%, #11233d 42%, #071428 100%) right / 72px 100% no-repeat, linear-gradient(135deg, #ffbf3c, #ffaa24);
+  --ds01-drawer-ink: #13263e;
+  --ds01-drawer-muted: #13263e;
+  --ds01-drawer-close: #13263e;
+  --ds01-drawer-close-ink: #ffffff;
+  --ds01-drawer-border: #13263e;
   --ds01-canvas: #f4f6fa;
   --ds01-border: #dce4ee;
   --ds01-muted: #64748b;
@@ -192,7 +193,7 @@ html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge
 html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.aviso,.cx-state.divergent,[data-integro-ui-component="badge"][data-variant="warning"]) {background:var(--ds01-attention-bg)!important;color:var(--ds01-attention)!important;}
 html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.erro,.unified-badge.debito,[data-integro-ui-component="badge"][data-variant="danger"]) {background:var(--ds01-danger-bg)!important;color:var(--ds01-danger)!important;}
 
-/* Gavetas secundárias: laranja intenso em degradê, sem mudar geometria, eventos ou visibilidade. */
+/* Gavetas secundárias: âmbar dourado em degradê, sem mudar geometria, eventos ou visibilidade. */
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) {
   background:var(--ds01-drawer-bg)!important;color:var(--ds01-drawer-ink)!important;
   border-bottom:3px solid var(--ds01-orange)!important;
@@ -200,7 +201,7 @@ html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawe
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) :is(h1,h2,h3,strong) {color:var(--ds01-drawer-ink)!important;}
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) :is(p,small) {color:var(--ds01-drawer-muted)!important;}
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) :is(.drawer-close,.close-btn,button[aria-label="Fechar"]) {
-  color:var(--ds01-drawer-ink)!important;background:var(--ds01-drawer-close)!important;border-color:var(--ds01-drawer-border)!important;
+  color:var(--ds01-drawer-close-ink)!important;background:var(--ds01-drawer-close)!important;border-color:var(--ds01-drawer-border)!important;
 }
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-actions,.drawer-side .drawer-actions,.modal-content .modal-actions,.modal-card .modal-actions) {gap:8px;border-color:var(--ds01-border);}
 
@@ -327,7 +328,7 @@ html body[data-integro-page]:not([data-integro-page="login"])
  :is(.ig-filter-head,.vendedor-filtros-head) :is(small,p){color:var(--ds01-drawer-muted)!important;}
 html body[data-integro-page]:not([data-integro-page="login"])
  :is(.ig-filter-head,.vendedor-filtros-head) :is(.ig-filter-close,button[aria-label="Fechar"]){
-  background:var(--ds01-drawer-close)!important;color:var(--ds01-drawer-ink)!important;border-color:var(--ds01-drawer-border)!important;
+  background:var(--ds01-drawer-close)!important;color:var(--ds01-drawer-close-ink)!important;border-color:var(--ds01-drawer-border)!important;
 }
 @media(max-width:760px){
   html body[data-integro-page]:not([data-integro-page="login"])
@@ -521,7 +522,7 @@ html body[data-integro-page] :is(#vendedorOperacaoModal:has(.vendedor-pagamento-
   color:var(--ds01-drawer-ink)!important;
 }
 html body[data-integro-page] :is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head button{
-  background:var(--ds01-drawer-close)!important;
+  background:var(--ds01-drawer-close)!important;color:var(--ds01-drawer-close-ink)!important;
 }
 html body[data-integro-page] :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header,.ig-filter-head,.vendedor-filtros-head) :is(.drawer-close,.close-btn,.ig-filter-close,button[aria-label="Fechar"],button[aria-label="Voltar"]):focus-visible,
 html body[data-integro-page] :is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head button:focus-visible {
@@ -583,3 +584,117 @@ html body[data-integro-page] #integroNotificationCenter .integro-nc-head-actions
     grid-column:1/-1!important;grid-row:1!important;width:100%!important;justify-self:stretch!important;
   }
 }
+
+/* DS-01.8 — famílias legadas encontradas na auditoria de rotas.
+   Não mudar o fluxo, os callbacks ou as condições de visibilidade. */
+html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal-head{
+  background:var(--ds01-drawer-bg)!important;color:var(--ds01-drawer-ink)!important;border-bottom:3px solid var(--ds01-orange)!important;
+  box-sizing:border-box;margin:0 0 16px!important;padding:10px 12px!important;min-height:62px;
+  display:grid!important;grid-template-columns:68px minmax(0,1fr) 68px;gap:4px;align-items:center!important;border-radius:12px 12px 0 0;
+}
+html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal-head>div{grid-column:2;min-width:0;text-align:center}
+html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal-head :is(h2,p){color:var(--ds01-drawer-ink)!important;overflow-wrap:anywhere;line-height:1.3!important;margin:0!important}
+html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal-head h2{font-size:clamp(16px,4.5vw,20px)!important}
+html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal-head p{font-size:12px!important;margin-top:4px!important}
+html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal-head>button[aria-label="Fechar"]{
+  grid-column:3;grid-row:1;justify-self:end;min-height:40px!important;max-width:68px;padding:0 6px!important;background:var(--ds01-drawer-close)!important;color:#fff!important;border:0!important;box-shadow:none!important;
+}
+html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea):focus:not(:disabled):not([readonly]){
+  outline:2px solid var(--ds01-orange)!important;outline-offset:1px;border-color:var(--ds01-orange)!important;box-shadow:var(--ds01-focus)!important;
+}
+html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal-head>button:focus-visible{outline:2px solid #fff!important;outline-offset:2px}
+html body[data-integro-page] :is(.integro-module-nav>button.integro-module-create,.clientes-submenu-integro>button.clientes-submenu-acao):not(:disabled):not([aria-disabled="true"]){
+  background:var(--ds01-action-accent)!important;color:var(--ds01-navy)!important;border:1px solid transparent!important;box-shadow:none!important;border-radius:10px!important;
+}
+html body[data-integro-page] :is(.integro-module-nav>button.integro-module-create,.clientes-submenu-integro>button.clientes-submenu-acao):is(:disabled,[aria-disabled="true"]){
+  background:#eff2f5!important;color:#617083!important;border:1px solid #dce4ee!important;box-shadow:none!important;cursor:not-allowed;
+}
+html body[data-integro-page] :is(.integro-module-nav>button.integro-module-create,.clientes-submenu-integro>button.clientes-submenu-acao):focus-visible{outline:2px solid #13263e!important;outline-offset:2px}
+html body[data-integro-page] :is(.integro-module-nav>button.integro-module-create,.clientes-submenu-integro>button.clientes-submenu-acao):is(.is-active,.active,[aria-selected="true"]):not(:disabled):not([aria-disabled="true"]){box-shadow:inset 0 -3px #13263e!important}
+html body[data-integro-page] .clientes-submenu-integro>button:not(.clientes-submenu-acao):not(:disabled):not([aria-disabled="true"]),
+html body[data-integro-page] .clientes-submenu-integro>.integro-clientes-dropdown-wrap>button:not(:disabled):not([aria-disabled="true"]){background:#f1f5f9!important;color:#50647a!important;box-shadow:none!important}
+html body[data-integro-page] .clientes-submenu-integro>button:not(.clientes-submenu-acao).is-active:not(:disabled):not([aria-disabled="true"]),
+html body[data-integro-page] .clientes-submenu-integro>.integro-clientes-dropdown-wrap>button.is-active:not(:disabled):not([aria-disabled="true"]){background:#fff1e0!important;color:#13263e!important;box-shadow:inset 0 -3px #ff8a00!important}
+@media(max-width:760px){
+  html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal-head{margin-inline:-18px!important;margin-top:-18px!important;border-radius:0!important;grid-template-columns:62px minmax(0,1fr) 62px;padding-inline:8px!important}
+  html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor,#filtrosClientesSupervisorDrawer) .cliente-modal :is(input,select,textarea){font-size:16px}
+  html body[data-integro-page] :is(.integro-module-nav:has(>button.integro-module-create),.clientes-submenu-integro:has(>button.clientes-submenu-acao)){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;min-width:0!important;width:100%!important;overflow:visible!important}
+  html body[data-integro-page] :is(.integro-module-nav:has(>button.integro-module-create),.clientes-submenu-integro:has(>button.clientes-submenu-acao))>:is(.integro-module-nav-spacer,.clientes-submenu-spacer){grid-column:1/-1;grid-row:2;min-width:0!important;min-height:0!important;height:0!important;overflow:hidden!important}
+  html body[data-integro-page] :is(.integro-module-nav:has(>button.integro-module-create),.clientes-submenu-integro:has(>button.clientes-submenu-acao))>:is(button,.integro-clientes-dropdown-wrap),html body[data-integro-page] .clientes-submenu-integro>.integro-clientes-dropdown-wrap>button{min-width:0!important;width:100%!important;max-width:100%!important;white-space:normal!important;justify-content:center!important}
+  html body[data-integro-page] :is(.integro-module-nav>button.integro-module-create,.clientes-submenu-integro>button.clientes-submenu-acao){grid-column:1/-1;grid-row:3;margin-inline:0!important;min-height:44px!important}
+  html body[data-integro-page="vendedor"] #btnNovaVendaOperacao.nova-venda-clean{width:auto!important;max-width:calc(100vw - 32px)!important;left:auto!important;right:16px!important}
+}
+
+/* Recuperação de crédito: modal de detalhes e de negociação usa a mesma
+   identidade da gaveta, sem trocar a modalidade, editor ou foco de retorno. */
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog header{
+  display:grid!important;grid-template-columns:42px minmax(0,1fr) 42px!important;gap:4px!important;align-items:center!important;
+  margin:-18px -18px 0!important;padding:10px 12px!important;min-height:60px;box-sizing:border-box;
+  background:var(--ds01-drawer-bg)!important;color:var(--ds01-drawer-ink)!important;border-bottom:3px solid var(--ds01-orange)!important;border-radius:14px 14px 0 0;
+}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog header>h4{grid-column:2;text-align:center!important;color:var(--ds01-drawer-ink)!important;min-width:0;margin:0!important;font-size:clamp(15px,4.5vw,20px)!important;overflow-wrap:anywhere}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog header>button[data-close]{
+  grid-column:3;grid-row:1;background:var(--ds01-drawer-close)!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:none!important;min-width:42px!important;min-height:42px!important;padding:0!important;
+}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog header>button[data-close]:focus-visible{outline:2px solid #fff!important;outline-offset:2px}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea):focus:not(:disabled):not([readonly]){border-color:var(--ds01-orange)!important;outline:2px solid var(--ds01-orange)!important;outline-offset:1px;box-shadow:var(--ds01-focus)!important}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog form button.clientes-btn.buscar:not(:disabled):not([aria-disabled="true"]){background:var(--ds01-action-accent)!important;color:var(--ds01-navy)!important;border-color:transparent!important}
+@media(max-width:760px){html body[data-integro-page="master-local"] #rcPanel .rc-dialog :is(input,select,textarea){font-size:16px!important}}
+
+/* Central de Notificações: mesma linguagem Executivo, sem alterar estados,
+   visibilidade, ordenação, áudio ou permissão das ações. */
+html body[data-integro-page] #integroNotificationCenter .integro-nc-panel{font-family:var(--it-font,Inter,Arial,sans-serif)}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-head{
+  grid-template-columns:90px minmax(0,1fr) 90px!important;min-height:60px;
+  gap:4px!important;padding:8px 6px!important;
+}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-head h2{font-size:clamp(16px,4.2vw,20px)!important;line-height:1.15!important}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-head [data-summary]{font-size:11px!important;line-height:1.2;margin-top:3px}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-head-actions{gap:2px!important}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-head-actions .integro-nc-icon:not(:disabled):not([aria-disabled="true"]){
+  width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;
+  border:0!important;background:transparent!important;color:#fff!important;box-shadow:none!important;position:relative;
+}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-head-actions .integro-nc-icon>.material-symbols-rounded{
+  display:grid;place-items:center;width:32px;height:32px;font-size:20px;line-height:1;border-radius:9px;
+  background:#13263e;color:#fff;border:1px solid rgba(255,255,255,.24);
+}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-head-actions .integro-nc-icon:focus-visible{outline:2px solid #13263e!important;outline-offset:1px!important;box-shadow:inset 0 0 0 2px #fff!important}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-tabs{
+  display:grid;grid-auto-columns:minmax(max-content,1fr);grid-auto-flow:column;gap:4px;
+  padding:10px 12px 0!important;overflow-x:auto;scrollbar-width:thin;min-width:0;
+}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-tabs>button{
+  display:flex!important;flex-wrap:nowrap!important;white-space:nowrap!important;min-width:0;
+  gap:3px!important;padding:4px 5px!important;min-height:44px!important;font-size:clamp(10px,2.8vw,12px)!important;
+}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-tabs .integro-nc-count{
+  flex:0 0 auto;white-space:nowrap;min-width:16px;padding:2px 4px;font-size:10px;line-height:1.1;background:#e0e8f1;color:#324961;
+}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-tabs .active .integro-nc-count{background:#ffd990;color:#13263e}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-consulta{gap:7px!important;padding:9px 12px 4px!important;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-consulta label{font-size:11px;gap:3px}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-consulta :is(input,select){font-size:16px;min-height:44px;padding-inline:9px;border-color:#dce4ee;border-radius:10px}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-consulta :is(input,select):focus-visible{outline:2px solid #ff8a00;outline-offset:1px}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-bulk{padding:0 12px 6px!important;gap:4px!important}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-selection{font-size:11px}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-actions{gap:6px;align-items:stretch}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-actions button{min-height:44px!important;font-size:12px!important;white-space:normal;line-height:1.2;padding:6px 8px}
+html body[data-integro-page] #integroNotificationCenter [data-empty-trash]:not(:disabled):not([aria-disabled="true"]){
+  background:#fff0ef!important;color:#b12a40!important;border:1px solid #efb7be!important;border-radius:10px!important;min-height:44px!important;font-weight:650;
+}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-list{padding:8px 12px 14px!important}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-item{border-radius:12px;border:1px solid #dce4ee;border-inline-start:3px solid #dce4ee;margin-bottom:7px;box-shadow:0 2px 6px rgba(19,38,62,.04)}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-item.unread{border-inline-start-color:#ffad24;background:#fffaf0}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-title{font-size:14px;font-weight:650;line-height:1.3;color:#13263e}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-message{font-size:13px;line-height:1.4;color:#334862}
+html body[data-integro-page] #integroNotificationCenter .integro-nc-meta{margin-top:6px;gap:4px 6px;font-size:11px}
+html body[data-integro-page] #integroEmptyTrashDialog.integro-nc-confirm{
+  width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #dce4ee;border-radius:14px;padding:16px;color:#13263e;background:#fff
+}
+html body[data-integro-page] #integroEmptyTrashDialog.integro-nc-confirm::backdrop{background:rgba(7,20,40,.55)}
+html body[data-integro-page] #integroEmptyTrashDialog.integro-nc-confirm :is([data-empty-trash-no],[data-empty-trash-yes]){min-height:44px;padding:6px 12px;border:1px solid #dce4ee;border-radius:10px;font:inherit;font-weight:650}
+html body[data-integro-page] #integroEmptyTrashDialog.integro-nc-confirm [data-empty-trash-yes]:not(:disabled):not([aria-disabled="true"]){background:#b12a40!important;color:#fff!important;border-color:#b12a40!important}
+html body[data-integro-page] #integroEmptyTrashDialog.integro-nc-confirm [data-empty-trash-no]:not(:disabled):not([aria-disabled="true"]){background:#f1f5f9!important;color:#13263e!important}
+html body[data-integro-page] #integroEmptyTrashDialog.integro-nc-confirm :is(button:disabled,button[aria-disabled="true"]){background:#eff2f5!important;color:#617083!important;border-color:#dce4ee!important}
+html body[data-integro-page] #integroEmptyTrashDialog.integro-nc-confirm [role="alert"]{color:#b12a40;font-size:13px}
