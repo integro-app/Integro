@@ -1572,3 +1572,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 28/12/2026 — Controle Financeiro: cabeçalho da gaveta do dia (em homologação)
 - Gaveta de compromissos passa a usar o cabeçalho já aprovado, título/data centralizados, botão × funcional, sem sobreposição do menu. Fechar restaura foco na data e cancela abertura assíncrona pendente. Estado vazio compacto; lançamento pelo dia e acesso de consulta preservados.
 - 54 testes focados e Chromium isolado com construtor real de gaveta Master Local em 320/390/412/1440: geometria central, menu oculto, fechamento e retorno ao calendário, novo lançamento e ausência de overflow. Dados fictícios, sem mudança de regras ou publicação.
+
+- Variante de cabeçalho secundário aprovada pelo proprietário: âmbar #FFF1E0, texto marinho #13263E, detalhe #FF8A00. DS-01 cobre gavetas reconhecidas e filtros dos oito painéis; sobrescritas locais do Financeiro usam os mesmos tokens. Cabeçalho principal permanece marinho, sem alterações em ações, geometria ou dados. Contrato visual Chromium 32/32 (8 perfis × 4 larguras) e gaveta real em 4 larguras; regressão focada 63/63.
