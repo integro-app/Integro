@@ -20,7 +20,8 @@
     enviando: false,
     rascunhos: new Map(),
     mensagensVersao: 0,
-    selecaoVersao: 0
+    selecaoVersao: 0,
+    atualizacaoContatos: null
   };
 
   function el(id) { return document.getElementById(id); }
@@ -47,6 +48,8 @@
   function nomeUsuario(usuario) { return usuario?.nome || usuario?.nomeCompleto || usuario?.displayName || usuario?.email || "Usuário"; }
 
   function encerrarDetalhesChat() {
+    // A lista pendente pode terminar depois da troca de tela/conta.
+    estado.atualizacaoContatos = null;
     estado.mensagensVersao++;
     estado.selecaoVersao++;
     if (estado.unsubMensagens) { try { estado.unsubMensagens(); } catch (_) {} }
@@ -491,11 +494,16 @@
     montarCompositorSeNecessario(root);
     atualizarPermissaoCompositor();
     const escopo = estado.resumoEscopo;
+    if(!escopo)return;
+    if(estado.atualizacaoContatos?.escopo===escopo)return estado.atualizacaoContatos.promessa;
+    const tentativa={escopo,promessa:null};
+    estado.atualizacaoContatos=tentativa;
+    tentativa.promessa=(async()=>{
     try {
       const usuarios = await global.IntegroChatService.listarUsuariosDisponiveis();
       // Não renderizar contatos de outra empresa se a seleção mudou
       // durante a leitura assíncrona.
-      if (!escopo || escopo !== estado.resumoEscopo ||
+      if (estado.atualizacaoContatos!==tentativa || !chatEstaAtivo() || escopo !== estado.resumoEscopo ||
           escopo !== String(global.IntegroChatService.tenantAtual?.() || "") + ":" +
             String(global.IntegroChatService.usuarioId?.() || "")) return;
       estado.usuarios = usuarios;
@@ -511,8 +519,12 @@
       if (estado.conversaAtual) atualizarCabecalho(estado.conversas.find(c => c.id === estado.conversaAtual));
       if(estado.conversaAtual && !estado.unsubMensagens) await selecionar(estado.conversaAtual);
     } catch (erro) {
-      if (el("chatStatus")) el("chatStatus").textContent = erro.message || "Falha ao iniciar chat.";
+      if (estado.atualizacaoContatos===tentativa && chatEstaAtivo() && el("chatStatus")) el("chatStatus").textContent = erro.message || "Falha ao iniciar chat.";
+    } finally {
+      if(estado.atualizacaoContatos===tentativa)estado.atualizacaoContatos=null;
     }
+    })();
+    return tentativa.promessa;
   }
 
   async function abrirDiretaPorId(id) {
