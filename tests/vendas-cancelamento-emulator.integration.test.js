@@ -422,7 +422,10 @@ test("supervisor estorna venda de caixa fechado exclusivamente no caixa atual do
   await assert.rejects(()=>cancellation.cancelar(payload,seller),rejection("failed-precondition"));
   await assert.rejects(()=>cancellation.cancelar(payload,manager),rejection("failed-precondition"),"sem caixa atual");
   await atualRef.set({...baseBox,status:"ABERTO",dataOperacional:core.hojeSP(),saldoInicialCentavos:25000,saldoAtualCentavos:25000});
-  const list=await cancellation.cancelar({acao:"LISTAR"},supervisor);
+  const listToday=await cancellation.cancelar({acao:"LISTAR"},supervisor);
+  assert.ok(listToday.vendas.every(x=>x.dataVenda===core.hojeSP()&&x.equipeId==="equipe-a1"&&x.clientePlataformaId==="tenant-a"));
+  assert.ok(!listToday.vendas.some(x=>x.id===v.vendaId),"consulta padrão não busca contrato histórico");
+  const list=await cancellation.cancelar({acao:"LISTAR",dataInicio:yesterday,dataFim:yesterday},supervisor);
   assert.ok(list.vendas.some(x=>x.id===v.vendaId&&x.equipeId==="equipe-a1"));
   assert.ok(list.vendas.every(x=>x.equipeId==="equipe-a1"&&x.clientePlataformaId==="tenant-a"));
   const consulta=await cancellation.cancelar({acao:"CONSULTAR",vendaId:v.vendaId},supervisor);

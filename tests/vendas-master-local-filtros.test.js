@@ -9,7 +9,7 @@ const script=html.slice(start,html.indexOf("</script>",start));
 const el=(extra={})=>({value:"",innerHTML:"",className:"",style:{},classList:{add(){},remove(){}},
  setAttribute(){},removeAttribute(){},...extra});
 const sale=(id,more={})=>({id,clienteNome:id,clientePlataformaId:"empresa-a",equipeId:"norte",clienteId:"cliente-"+id,
- statusVenda:"ATIVA",ativo:true,saldoDevedorCentavos:12000,...more});
+ statusVenda:"ATIVA",ativo:true,saldoDevedorCentavos:12000,dataVenda:"2026-12-28",...more});
 function app(rows,related={},options={}){
  const selectors=new Map(),events=new Map(),teams=[],calls=[],redirects=[];
  const list=el({querySelector:()=>null}),search=el(),status=el(),begin=el(),end=el(),vendedor=el(),tipo=el(),horaInicio=el(),horaFim=el(),documento=el(),telefone=el();
@@ -37,7 +37,7 @@ function app(rows,related={},options={}){
  const FixedDate=class extends Date{constructor(...args){super(...(args.length?args:["2026-12-29T02:59:00Z"]));}};
  vm.runInNewContext(script,{window,document,Intl,Date:FixedDate,setTimeout(){},notificarIntegro(){}});
  window.prepararDatasFiltroVendasMasterLocal();
- if(!options.defaultToday)begin.value=end.value="";
+ if(!options.defaultToday){begin.value="2000-01-01";end.value="2100-12-31";}
  function click(dataset,hasAttribute=()=>false){return events.get("click")({target:{closest:()=>({dataset,hasAttribute})}});}
  return {window,list,search,status,begin,end,teams,calls,redirects,click,horaInicio,horaFim,documento,telefone};
 }
@@ -62,8 +62,8 @@ test("Vendas do Master Local combina equipe, faixa de dias de São Paulo e statu
  assert.doesNotMatch(x.list.innerHTML,/Norte ativa/);
  assert.deepEqual(x.calls[0],{name:"vendas",field:"clientePlataformaId",op:"==",value:"empresa-a",sort:"__name__",max:81});
 });
-test("sem datas explicitamente selecionadas consulta o histórico e pagina além de 80 registros",async()=>{
- const rows=Array.from({length:81},(_,i)=>sale("Venda "+i,{dataVenda:i===0?"2018-06-01":""}));
+test("período histórico explicitamente selecionado pagina além de 80 registros",async()=>{
+ const rows=Array.from({length:81},(_,i)=>sale("Venda "+i,{dataVenda:i===0?"2018-06-01":"2026-12-28"}));
  const x=app(rows);
  await x.window.buscarVendasMasterLocal();
  assert.match(x.list.innerHTML,/Venda 0/);
@@ -155,6 +155,7 @@ test("supervisor consulta vendas somente de suas equipes, sem ação de encaminh
  assert.match(x.list.innerHTML,/Norte/);
  assert.doesNotMatch(x.list.innerHTML,/Sul|Fora|data-vendas-inadimplente/);
  assert.equal(listaChamadas[0].acao,"LISTAR");
+ assert.equal(listaChamadas[0].dataInicio,"2026-12-28");assert.equal(listaChamadas[0].dataFim,"2026-12-28");
  assert.ok(!x.calls.some(c=>c.name==="vendas"),"supervisor usa servidor, não consulta ampla no SDK");
  x.window.IntegroAcesso.acessoUsuario=()=>({perfil:"supervisor",tenantId:"empresa-a",equipeIds:[]});
  await x.window.buscarVendasMasterLocal();
@@ -224,9 +225,9 @@ test("Master Local preenche hoje civil de São Paulo e consulta somente dataVend
  assert.equal(x.calls[0].field,"dataVenda");assert.equal(x.calls[0].value,"2026-12-28");
  x.begin.value=x.end.value="2026-12-27";await x.window.buscarVendasMasterLocal();
  assert.match(x.list.innerHTML,/Ontem/);assert.doesNotMatch(x.list.innerHTML,/Hoje|Amanhã/);
- x.begin.value=x.end.value="";await x.window.buscarVendasMasterLocal();assert.match(x.list.innerHTML,/Ontem/);assert.match(x.list.innerHTML,/Hoje/);
+ x.begin.value=x.end.value="";await x.window.buscarVendasMasterLocal();assert.doesNotMatch(x.list.innerHTML,/Ontem/);assert.match(x.list.innerHTML,/Hoje/);
  const index=JSON.parse(fs.readFileSync("firestore.indexes.json","utf8"));
  assert.ok(index.indexes.some(i=>i.collectionGroup==="vendas"&&i.fields.map(f=>f.fieldPath).join(",")==="clientePlataformaId,dataVenda"));
  const drawer=fs.readFileSync("js/integro-filter-drawer.js","utf8");
- assert.match(drawer,/ig-vendas-equipes-picker/);assert.match(drawer,/equipes selecionadas/);assert.match(drawer,/profile==='master_local'/);
+ assert.match(drawer,/ig-vendas-equipes-picker/);assert.match(drawer,/equipes selecionadas/);assert.match(drawer,/'master_local','gerente','supervisor'/);
 });
