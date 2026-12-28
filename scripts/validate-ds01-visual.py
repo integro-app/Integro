@@ -12,7 +12,7 @@ root=Path(__file__).resolve().parents[1]
 roles=['master-global','master-local','vendedor','supervisor','financeiro','auditor','captador','usuario-integro']
 wrappers=['ig-query-field','vendedor-operacao-busca','mg-clientes-search','mgui-search','movu-search','cx-searchbar']
 tabgroups=['integro-shared-nav','unified-profile-tabs','clientes-module-nav','config-module-nav','vendedor-operacao-tabs','vendedor-clientes-tabs','cx-tabs','movu-tabs']
-fixture='''<main><section class="screen active" id="ds01-probe"><div class="section-card integro-shared-surface" style="padding:12px;margin:0 auto;max-width:100%;box-sizing:border-box"><h2>Controle visual DS-01</h2>'''
+fixture='''<main><div class="topbar"><div><h1>Dashboard</h1></div><div class="actions"><button class="btn primary">Exportar</button></div></div><section class="screen active" id="ds01-probe"><div class="section-card integro-shared-surface" style="padding:12px;margin:0 auto;max-width:100%;box-sizing:border-box"><h2>Controle visual DS-01</h2><button id="dsPrimary" class="primary-btn">Confirmar</button><button id="dsDanger" class="danger-btn">Excluir</button><button id="dsSuccess" class="success-btn">Aprovar</button><button id="dsDisabled" class="btn primary" disabled>Bloqueado</button><input id="dsReadonly" readonly data-integro-ui-component="field">'''
 for i,w in enumerate(wrappers):
     interior=f'<span class="material-symbols-rounded">search</span><input id="s{i}" type="search" value="Busca de teste" data-integro-ui-component="field">'
     fixture+=f'<div class="ds-probe-search" style="margin:8px 0"><div class="{w}"><label>{interior}</label></div></div>' if w=='cx-searchbar' else f'<div class="ds-probe-search" style="margin:8px 0"><label class="{w}">{interior}</label></div>'
@@ -55,7 +55,10 @@ with sync_playwright() as p:
     let searches=[...document.querySelectorAll(".ds-probe-search input")].map(e=>({id:e.id,border:cs(e).borderLeftWidth,wrapper:cs(e.parentElement).borderLeftWidth,outline:cs(e).outlineStyle}));
     let tabs=[...document.querySelectorAll("nav[role=tablist]")].map(e=>({cls:e.className,active:cs(e.firstElementChild).backgroundColor,inactive:cs(e.lastElementChild).backgroundColor,text:cs(e.firstElementChild).color,idleText:cs(e.lastElementChild).color,accent:cs(e.firstElementChild).boxShadow,idleShadow:cs(e.lastElementChild).boxShadow}));
     let draws=[...document.querySelectorAll(".ig-filter-head,.vendedor-filtros-head,.drawer-side-header,.drawer-header,.drawer-head,.vendedor-operacao-modal-head")].map(e=>({bg:cs(e).backgroundColor,image:cs(e).backgroundImage,text:cs(e.querySelector("h2,h3")).color,close:cs(e.querySelector("button")).color,closeBg:cs(e.querySelector("button")).backgroundColor,sub:e.querySelector("p,small")?cs(e.querySelector("p,small")).color:null,accent:cs(e).borderBottomColor}));
-    return{searches,tabs,draws,main:cs(document.querySelector(".integro-global-header")).backgroundImage,standalone:cs(document.querySelector("#standalone")).borderLeftWidth};
+    const probe=id=>cs(document.querySelector(id));
+    const action={primary:probe('#dsPrimary').backgroundImage,export:probe('.topbar .btn.primary').backgroundImage,danger:probe('#dsDanger').color,success:probe('#dsSuccess').color,disabled:probe('#dsDisabled').backgroundColor,readOnly:probe('#dsReadonly').backgroundColor};
+    const dedicated={gradient:probe('.topbar>div:first-child').backgroundImage,diagonal:getComputedStyle(document.querySelector('.topbar>div:first-child'),'::after').backgroundColor};
+    return{searches,tabs,draws,action,dedicated,main:cs(document.querySelector(".integro-global-header")).backgroundImage,standalone:cs(document.querySelector("#standalone")).borderLeftWidth};
    }''')
    bad=[]
    for a in stat['searches']:
@@ -70,6 +73,9 @@ with sync_playwright() as p:
    for a in stat['draws']:
     if (('linear-gradient(125deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 42%, rgb(17, 35, 61) 42%, rgb(7, 20, 40) 100%)' not in a['image'] or 'linear-gradient(135deg, rgb(192, 79, 0), rgb(162, 58, 0))' not in a['image']) or a['text']!='rgb(255, 255, 255)' or a['close']!='rgb(255, 255, 255)' or a['closeBg']!='rgb(143, 48, 0)' or a['sub'] not in (None,'rgb(255, 255, 255)') or a['accent']!='rgb(255, 138, 0)'):bad.append(a)
    if 'gradient' not in stat['main']:bad.append({'main':stat['main']})
+   act=stat['action']
+   if ('rgb(255, 159, 26)' not in act['primary'] or 'rgb(255, 159, 26)' not in act['export'] or act['danger']!='rgb(177, 42, 64)' or act['success']!='rgb(19, 122, 72)' or act['disabled']!='rgb(239, 242, 245)' or act['readOnly']!='rgb(241, 244, 247)'):bad.append(act)
+   if role in ['supervisor','financeiro','auditor','captador'] and width<761 and ('rgb(7, 26, 51)' not in stat['dedicated']['gradient'] or stat['dedicated']['diagonal']!='rgb(255, 138, 0)'):bad.append(stat['dedicated'])
    if stat['standalone']!='1px':bad.append({'standalone':stat['standalone']})
    for i in range(len(wrappers)):
     state=page.evaluate("""id=>{
