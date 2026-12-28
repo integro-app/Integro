@@ -1568,3 +1568,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Calendário preserva busca, filtros, data real, legenda, navegação/zoom e eventos; remove título/contagem redundantes, subtítulo e instrução extensa, compacta a navegação em uma linha e usa a largura disponível no mobile.
 - Gaveta do dia, inclusive vazio, oferece Novo lançamento só para perfil com permissão de editar; reutiliza formulário existente com vencimento pré-preenchido, sem alterar fluxo de gravação, validações, regras ou dados reais.
 - 54/54 testes focados; Chromium isolado em 320/390/412/1440 com dados fictícios: navegação mensal, zoom, dia com conta e vazio, data pré-preenchida e perfil somente leitura, sem rolagem horizontal da página. Homologação física e publicação aguardam autorização.
+
+### 28/12/2026 — Controle Financeiro: cabeçalho da gaveta do dia (em homologação)
+- Gaveta de compromissos passa a usar o cabeçalho já aprovado, título/data centralizados, botão × funcional, sem sobreposição do menu. Fechar restaura foco na data e cancela abertura assíncrona pendente. Estado vazio compacto; lançamento pelo dia e acesso de consulta preservados.
+- 54 testes focados e Chromium isolado com construtor real de gaveta Master Local em 320/390/412/1440: geometria central, menu oculto, fechamento e retorno ao calendário, novo lançamento e ausência de overflow. Dados fictícios, sem mudança de regras ou publicação.

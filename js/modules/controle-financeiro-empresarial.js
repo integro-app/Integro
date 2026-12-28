@@ -476,6 +476,11 @@
     const rows=calendarRows(day),d=overviewData();
     U().openDrawer("Compromissos do dia",dateLabel(day),`<div id="cfeCalendarDay" class="cfe-calendar-day-detail">${access().canEdit?`<div class="cfe-calendar-day-actions"><button type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.openAccount('', '${day}')"><span class="material-symbols-rounded" aria-hidden="true">add</span>Novo lançamento</button></div>`:""}${accountCards(rows,state.overview.section==="PAGO_HOJE"?d.todayPayments:null)}</div>`);
     bindAccountCards(document.getElementById("cfeCalendarDay"));
+    const back=()=>{actionSequence++;U().closeDrawer();document.querySelector?.(`[data-cfe-day="${day}"]`)?.focus?.({preventScroll:true});};
+    const close=document.querySelector?.("#drawer:has(#cfeCalendarDay) .drawer-close");
+    if(close){close.textContent="×";close.setAttribute("aria-label","Fechar compromissos do dia");close.type="button";close.onclick=back;}
+    const overlay=document.querySelector?.("#drawer:has(#cfeCalendarDay) .drawer-overlay");if(overlay)overlay.onclick=back;
+    const body=document.querySelector?.("#drawer:has(#cfeCalendarDay) .drawer-side-body");if(body)body.scrollTop=0;
   }
   function toggleCalendarZoom(){state.calendarZoom=!state.calendarZoom;renderDashboard();}
   function moveCalendar(delta,reset=false){
