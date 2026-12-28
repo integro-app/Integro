@@ -56,3 +56,33 @@ with sync_playwright() as p:
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(role,w)
    print(role,w,'PASS',flush=True);page.close()
  b.close()
+
+# Recuperação de crédito: template real e rota de consulta mockada.
+s=(root/'master-local.html').read_text();head=s[s.index('<head'):s.index('</head>')+7];head=re.sub(r'<script\b[^>]*>.*?</script>','',head,flags=re.S|re.I)
+template=html.tostring(html.fromstring(s).get_element_by_id('rcTemplate'),encoding='unicode')
+fixture=f'<!doctype html><html data-perfil-integro="master_local">{head}<body data-integro-page="master-local" class="integro-mobile-app-mode"><main class="main"><section id="recuperacaoCredito" class="screen active"><div class="section-card"></div></section>{template}</main></body></html>'
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'])
+ for w in [320,390,412,1440]:
+  page=b.new_page(viewport={'width':w,'height':844},is_mobile=w<760,has_touch=w<760)
+  def route(r):
+   u=urlparse(r.request.url)
+   if u.hostname!='integro.qa':return r.abort()
+   if u.path=='/':return r.fulfill(body=fixture,content_type='text/html')
+   f=root/u.path.lstrip('/')
+   if f.is_file() and f.suffix in ['.css','.woff2','.svg','.png']:return r.fulfill(path=f)
+   return r.abort()
+  page.route('**/*',route);page.goto('http://integro.qa/')
+  page.evaluate('''()=>{const u={clientePlataformaId:'t',authUid:'u'},c={id:'c',clienteNome:'Cliente fictício',equipeNome:'Norte',vendedorNome:'Vendedor fictício',status:'A_NEGOCIAR',parcelasVencidas:1,saldoDevedorCentavos:12300,diaEncaminhamento:'2026-12-28'};window.State={getUsuario:()=>u};window.IntegroAcesso={acessoUsuario:()=>({tenantId:'t',perfil:'master_local'})};window.trocarTela=()=>true;window.firebase={auth:()=>({currentUser:{uid:'u'},onAuthStateChanged:()=>{}}),app:()=>({functions:()=>({httpsCallable:()=>async ({acao})=>({data:acao==='LISTAR'?{itens:[c]}:acao==='RESUMO'?{saldoCentavos:12300,clientes:1,propostas:0,efetivados:0}:acao==='DETALHE'?{cliente:{nome:'Cliente fictício',score:60},caso:c}:{itens:[]}})})})}}''')
+  page.add_script_tag(path=root/'js/modules/recuperacao-credito.js')
+  assert page.evaluate('()=>IntegroRecuperacaoCredito.abrirModulo()')
+  page.locator('.rc-case-face').click(timeout=5000);page.get_by_role('button',name='Ver cliente').click()
+  h=page.locator('.rc-dialog header');assert h.is_visible();assert page.get_by_text('Cliente: Cliente fictício').is_visible()
+  stat=h.evaluate("""e=>({image:getComputedStyle(e).backgroundImage,bg:getComputedStyle(e).backgroundColor,title:getComputedStyle(e.querySelector('h4')).color})""")
+  assert "rgb(7, 20, 40)" in stat["image"] and stat["title"]=="rgb(255, 255, 255)",stat
+  print("recuperacaoCredito",w,"PASS",flush=True)
+  if w==390 and args.output:page.screenshot(path=str(args.output/'recuperacao-390.png'))
+  page.get_by_role('button',name='Fechar detalhes').click();assert not h.is_visible()
+  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  page.close()
+ b.close()

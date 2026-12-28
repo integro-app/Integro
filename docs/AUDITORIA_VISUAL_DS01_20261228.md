@@ -38,3 +38,5 @@ Perfis gerente/administrativo: herdam o Master Local conforme permissões atribu
 ## Reproduzir regressões
 python scripts/validate-ds01-visual.py --chromium /caminho/chromium (oito shells).
 python scripts/validate-ds01-legacy-visual.py --chromium /caminho/chromium (Playwright e lxml; usa entradas de filtro/detalhe Supervisor e markup real das ações de vendedor/captador).
+
+Complemento dinâmico: Gestão de Equipes reexecutada no conjunto integrado em 4 larguras com casos fictícios. Recuperação de Crédito aberta pela entrada JS e lista real com caso fictício; cabeçalho de detalhes branco/sem degradê comprovado, corrigido com o token DS-01 e foco do editor. Regressão de entrada/fechamento em 4 larguras incorporada ao script legado. Conciliação permanece tela legada fora do menu; não foi reativada.

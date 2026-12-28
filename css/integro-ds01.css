@@ -623,3 +623,19 @@ html body[data-integro-page] .clientes-submenu-integro>.integro-clientes-dropdow
   html body[data-integro-page] :is(.integro-module-nav>button.integro-module-create,.clientes-submenu-integro>button.clientes-submenu-acao){grid-column:1/-1;grid-row:3;margin-inline:0!important;min-height:44px!important}
   html body[data-integro-page="vendedor"] #btnNovaVendaOperacao.nova-venda-clean{width:auto!important;max-width:calc(100vw - 32px)!important;left:auto!important;right:16px!important}
 }
+
+/* Recuperação de crédito: modal de detalhes e de negociação usa a mesma
+   identidade da gaveta, sem trocar a modalidade, editor ou foco de retorno. */
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog header{
+  display:grid!important;grid-template-columns:42px minmax(0,1fr) 42px!important;gap:4px!important;align-items:center!important;
+  margin:-18px -18px 0!important;padding:10px 12px!important;min-height:60px;box-sizing:border-box;
+  background:var(--ds01-drawer-bg)!important;color:#fff!important;border-bottom:3px solid var(--ds01-orange)!important;border-radius:14px 14px 0 0;
+}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog header>h4{grid-column:2;text-align:center!important;color:#fff!important;min-width:0;margin:0!important;font-size:clamp(15px,4.5vw,20px)!important;overflow-wrap:anywhere}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog header>button[data-close]{
+  grid-column:3;grid-row:1;background:var(--ds01-drawer-close)!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:none!important;min-width:42px!important;min-height:42px!important;padding:0!important;
+}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog header>button[data-close]:focus-visible{outline:2px solid #fff!important;outline-offset:2px}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea):focus:not(:disabled):not([readonly]){border-color:var(--ds01-orange)!important;outline:2px solid var(--ds01-orange)!important;outline-offset:1px;box-shadow:var(--ds01-focus)!important}
+html body[data-integro-page="master-local"] #rcPanel .rc-dialog form button.clientes-btn.buscar:not(:disabled):not([aria-disabled="true"]){background:var(--ds01-action-accent)!important;color:var(--ds01-navy)!important;border-color:transparent!important}
+@media(max-width:760px){html body[data-integro-page="master-local"] #rcPanel .rc-dialog :is(input,select,textarea){font-size:16px!important}}
