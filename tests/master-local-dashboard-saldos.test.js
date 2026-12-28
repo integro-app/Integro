@@ -30,7 +30,7 @@ function painel({vendas, clientes=[], caixas, pagamentos=[], lancamentos=[], per
   return elements;
 }
 
-test("Master Local usa carteira em aberto e soma caixas ativos pela data operacional",()=>{
+test("Master Local não usa a carteira de cache parcial e soma caixas ativos pela data operacional",()=>{
   const vendas=[
     {clientePlataformaId:"a",equipeId:"a1",status:"ATIVA",saldoDevedorCentavos:9000,saldoDevedor:120},
     {clientePlataformaId:"a",equipeId:"a2",status:"ATIVA",saldoDevedor:75},
@@ -45,14 +45,14 @@ test("Master Local usa carteira em aberto e soma caixas ativos pela data operaci
     {id:"arquivado",clientePlataformaId:"a",status:"ABERTO",ativo:false,dataCaixa:today,saldoAtualCentavos:49900}
   ];
   const atual=painel({vendas,caixas});
-  assert.equal(atual.kpiCarteira.textContent,money(165));
+  assert.equal(atual.kpiCarteira.textContent,"—");
   assert.equal(atual.kpiCaixaAtual.textContent,money(655));
   assert.match(atual.kpiCaixaAtualSub.textContent,/^2 caixa/);
   const passado=painel({vendas,caixas,dia:yesterday});
-  assert.equal(passado.kpiCarteira.textContent,money(195));
+  assert.equal(passado.kpiCarteira.textContent,"—");
 });
 
-test("saldo zero confirmado não restaura carteira antiga nem saldo legado",()=>{
+test("saldo zero no cache não comprova carteira ou restaura saldo legado",()=>{
   const vendas=[{clientePlataformaId:"a",status:"ATIVA",saldoDevedorCentavos:0,saldoDevedor:90}];
   const clientes=[{clientePlataformaId:"a",saldoDevedor:90}];
   const caixas=[
@@ -60,7 +60,7 @@ test("saldo zero confirmado não restaura carteira antiga nem saldo legado",()=>
     {id:"zerado",clientePlataformaId:"a",status:"ABERTO",dataOperacional:today,saldoAtualCentavos:0,valorAtual:99}
   ];
   const data=painel({vendas,clientes,caixas});
-  assert.equal(data.kpiCarteira.textContent,money(0));
+  assert.equal(data.kpiCarteira.textContent,"—");
   assert.equal(data.kpiCaixaAtual.textContent,money(0));
 });
 
@@ -126,7 +126,7 @@ test("dashboard: os seis indicadores mantêm títulos simples e ícones próprio
   }
 });
 
-test("Master Local consolida Norte e Sul fechados no dia: R$ 730, carteira R$ 5.670",()=>{
+test("Master Local consolida Norte e Sul fechados no dia: R$ 730; carteira parcial aguarda confirmação",()=>{
   const tenant="a";
   const caixas=[
     {id:"norte",clientePlataformaId:tenant,vendedorAuthUid:"v1",equipeId:"norte",status:"FECHADO",ativo:false,dataOperacional:today,saldoAtualCentavos:35000,valorRealFechamentoCentavos:35800,carteiraFinalCentavos:324200},
@@ -142,7 +142,7 @@ test("Master Local consolida Norte e Sul fechados no dia: R$ 730, carteira R$ 5.
   ];
   const d=painel({vendas,caixas,lancamentos});
   assert.equal(d.kpiCaixaAtual.textContent,money(730));
-  assert.equal(d.kpiCarteira.textContent,money(5670));
+  assert.equal(d.kpiCarteira.textContent,"—");
   assert.equal(d.kpiRecebidoHoje.textContent,money(730));
   assert.equal(d.kpiVendasHoje.textContent,money(1300));
   assert.match(d.kpiCaixaAtualSub.textContent,/2 fechado\(s\)/);
@@ -188,23 +188,24 @@ test("alias de UID não duplica sessão e abertura anterior pendente não ressus
 });
 
 test("Dashboard renderiza os valores dos fechamentos confirmados e não a previsão bruta da carteira",async()=>{
- const dia=today,tenant="a",uid="uid-a";
+ const dia=today,tenant="a";let uid="uid-a",sessao="sessao-a";
+ // Divisão de carteira fictícia para reproduzir o total de R$ 7.388.
  const caixas=[
   {id:"norte",clientePlataformaId:tenant,vendedorAuthUid:"gu",dataOperacional:dia,status:"FECHADO",valorRealFechamentoCentavos:4800,carteiraFinalCentavos:383200,fechamentoId:"fechamento_norte"},
   {id:"sul",clientePlataformaId:tenant,vendedorAuthUid:"leo",dataOperacional:dia,status:"FECHADO",valorRealFechamentoCentavos:400,carteiraFinalCentavos:355600,fechamentoId:"fechamento_sul"}
  ];
- const snap=(c,novas,renovadas,recebido,previsto)=>({caixaId:c.id,clientePlataformaId:tenant,vendedorAuthUid:c.vendedorAuthUid,dataOperacional:dia,statusFechamento:"FECHADO",conferenciaId:"conf-"+c.id,versaoCalculo:"fechamento_backend_v1",
-  totalVendasCentavos:novas+renovadas,totalVendasNovasCentavos:novas,totalVendasRenovadasCentavos:renovadas,totalPagamentosCentavos:recebido,totalPrevistoCentavos:previsto,totalGastosCentavos:0,totalRetiradasCentavos:0,totalRecolhimentosCentavos:0});
+ const snap=(c,novas,renovadas,recebido,previsto)=>({caixaId:c.id,clientePlataformaId:tenant,vendedorAuthUid:c.vendedorAuthUid,dataOperacional:c.dataOperacional,statusFechamento:c.status,conferenciaId:"conf-"+c.id,versaoCalculo:"fechamento_backend_v1",
+  carteiraFinalCentavos:c.carteiraFinalCentavos,totalVendasCentavos:novas+renovadas,totalVendasNovasCentavos:novas,totalVendasRenovadasCentavos:renovadas,totalPagamentosCentavos:recebido,totalPrevistoCentavos:previsto,totalGastosCentavos:0,totalRetiradasCentavos:0,totalRecolhimentosCentavos:0});
  const docs={fechamento_norte:snap(caixas[0],30000,0,28500,19300),fechamento_sul:snap(caixas[1],0,90000,80500,7700)};
  let reads=[];
  const database={collection:name=>{assert.equal(name,"fechamentos_caixa");return {doc:id=>({get:async opts=>{assert.equal(opts.source,"server");reads.push(id);return {exists:!!docs[id],data:()=>docs[id]};}})};}};
- const elements=Object.fromEntries(["dashboardDataInicio","dashboardDataFim","kpiCarteira","kpiCaixaAtual","kpiCaixaAtualSub","kpiRecebidoHoje","kpiVendasHoje","kpiVendasNovas","kpiVendasRenovadas","kpiGastosHoje","recebidoProgressFill","recebidoProgressPct","recebidoProgressLabel","recebidoProgressSub"].map(id=>[id,{value:dia,dataset:{},style:{}}]));
+ const elements=Object.fromEntries(["dashboardDataInicio","dashboardDataFim","kpiCarteira","kpiCarteiraFonte","kpiCaixaAtual","kpiCaixaAtualSub","kpiRecebidoHoje","kpiVendasHoje","kpiVendasNovas","kpiVendasRenovadas","kpiGastosHoje","recebidoProgressFill","recebidoProgressPct","recebidoProgressLabel","recebidoProgressSub"].map(id=>[id,{value:dia,dataset:{},style:{}}]));
  const vendas=[{id:"v1",clientePlataformaId:tenant,caixaId:"norte",tipoVenda:"NOVA"},{id:"v2",clientePlataformaId:tenant,caixaId:"sul",tipoVenda:"RENOVACAO"}];
  const ledger=[{id:"l1",clientePlataformaId:tenant,caixaId:"norte",origemId:"v1",tipoLancamento:"VENDA",valorCentavos:30000,dataOperacional:dia},{id:"l2",clientePlataformaId:tenant,caixaId:"sul",origemId:"v2",tipoLancamento:"VENDA",valorCentavos:90000,dataOperacional:dia}];
  const firebase={auth:()=>({currentUser:{uid}}),firestore:()=>database};
  const window={firebase,usuarioLogado:{tipoUsuario:"master_local",clientePlataformaId:tenant,authUid:uid},State:{
   getVendas:()=>vendas,getClientes:()=>[],getCaixas:()=>caixas,getPagamentos:()=>[],getLancamentosFinanceiros:()=>ledger,getParcelas:()=>[{clientePlataformaId:tenant,dataVencimento:dia,valor:4730}]
- },IntegroMasterLocalMetrics:metrics,IntegroRuntime:{contextoValidado:()=>true,permiteConsultaAmpla:()=>true},
+ },IntegroMasterLocalMetrics:metrics,IntegroRuntime:{contextoValidado:()=>true,permiteConsultaAmpla:()=>true},IntegroV27Session:{sessionId:()=>sessao},
  __integroDashboardRealData:{tenantId:tenant,authUid:uid,caixasAbertosConferencia:"CONFIRMADA",caixasAbertosConfirmados:caixas}};
  const document={getElementById:id=>elements[id],querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}};
  const ctx={window,document,firebase,localStorage:{getItem:()=>null},console,CustomEvent:class{},Intl,Date:class extends Date{constructor(...args){super(...(args.length?args:[dia+"T12:00:00"]));}}};
@@ -214,11 +215,15 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  vm.runInNewContext(instrumentado,ctx);
  window.renderizarDashboardGerencialComCache();
  assert.match(elements.recebidoProgressLabel.textContent,/aguardando conferência/);
+ assert.equal(elements.kpiCarteira.textContent,"—");
+ assert.equal(elements.kpiCarteiraFonte.textContent,"Aguardando conferência da carteira");
  await window.__testConferir();
  window.__testRender();
  assert.deepEqual(reads.sort(),["fechamento_norte","fechamento_sul"]);
  assert.equal(elements.kpiRecebidoHoje.textContent,money(1090));
  assert.equal(elements.kpiCaixaAtual.textContent,money(52));
+ assert.equal(elements.kpiCarteira.textContent,money(7388));
+ assert.equal(elements.kpiCarteiraFonte.hidden,true);
  assert.equal(elements.kpiVendasHoje.textContent,money(1200));
  assert.equal(elements.kpiVendasNovas.textContent,money(300));
  assert.equal(elements.kpiVendasRenovadas.textContent,money(900));
@@ -227,4 +232,86 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  assert.equal(elements.recebidoProgressFill.style.width,"100.0%");
  await window.__testConferir();
  assert.equal(reads.length,2);
+ // Duas sessões na jornada: um caixa aberto conferido, outro já fechado.
+ const ontem={...caixas[0],id:"norte-ontem",dataOperacional:yesterday,fechamentoId:"fechamento_ontem",carteiraFinalCentavos:400000};
+ caixas.push(ontem);docs.fechamento_ontem=snap(ontem,0,0,0,0);
+ const hojeAberto={...caixas[0],status:"ABERTO",carteiraFinalCentavos:380000,atualizadoEm:"rev1"};
+ caixas[0]=hojeAberto;
+ let chamadasAbertas=0;
+ window.IntegroFinanceiroOperacional={prepararSnapshotFechamentoCaixa:async({caixaId,clientePlataformaId})=>{
+  assert.equal(clientePlataformaId,tenant);assert.equal(caixaId,"norte");chamadasAbertas++;
+  return snap(caixas[0],30000,0,28500,19300);
+ }};
+ window.renderizarDashboardGerencialComCache();
+ await window.__testConferir();window.__testRender();
+ assert.equal(elements.kpiCarteira.textContent,money(7356));
+ assert.equal(chamadasAbertas,1);
+ caixas[0]={...hojeAberto,carteiraFinalCentavos:379000,atualizadoEm:"rev2"};
+ window.renderizarDashboardGerencialComCache();
+ await window.__testConferir();window.__testRender();
+ assert.equal(elements.kpiCarteira.textContent,money(7346));
+ assert.equal(chamadasAbertas,2);
+ // Consulta ontem não usa dados atuais, e intervalo não soma estoque de dias.
+ elements.dashboardDataInicio.value=yesterday;elements.dashboardDataFim.value=yesterday;
+ window.__testRender();await window.__testConferir();window.__testRender();
+ assert.equal(elements.kpiCarteira.textContent,money(4000));
+ elements.dashboardDataFim.value=dia;
+ window.__testRender();await window.__testConferir();window.__testRender();
+ assert.equal(elements.kpiCarteira.textContent,money(7346));
+ // Mesmo UID, nova sessão: não reutiliza carteira confirmada de outra sessão.
+ sessao="sessao-b";window.__testRender();
+ assert.equal(elements.kpiCarteira.textContent,"—");
+ uid="uid-b";window.usuarioLogado={...window.usuarioLogado,authUid:uid,clientePlataformaId:"b"};
+ window.__testRender();assert.equal(elements.kpiCarteira.textContent,"—");
+});
+
+test("Carteira é estoque por vendedor com última sessão até a data de corte; sem antecipar, duplicar ou ressuscitar saldos",()=>{
+ const tenantId="a",hoje="2026-12-28",fim="2026-12-27";
+ const usuarios=[{clientePlataformaId:"a",id:"legado",authUid:"uid1"}];
+ const base={clientePlataformaId:"a",equipeId:"N",status:"FECHADO"};
+ const caixas=[
+  {...base,id:"norte26",vendedorId:"legado",dataOperacional:"2026-12-26"},
+  {...base,id:"norte27",vendedorAuthUid:"uid1",dataOperacional:fim},
+  {...base,id:"norte28",vendedorAuthUid:"uid1",dataOperacional:hoje,status:"ABERTO"},
+  {...base,id:"sul27",vendedorAuthUid:"uid2",equipeId:"S",dataOperacional:fim},
+  {...base,id:"sul27",vendedorAuthUid:"uid2",equipeId:"S",dataOperacional:fim},
+  {...base,id:"sem-caixa-no-dia",vendedorAuthUid:"uid3",dataOperacional:"2026-12-25"},
+  {...base,id:"extrat",vendedorAuthUid:"uid9",clientePlataformaId:"b",dataOperacional:fim},
+  {...base,id:"futuro",vendedorAuthUid:"uid3",dataOperacional:"2026-12-29"}
+ ];
+ const valores={norte26:400000,norte27:383200,norte28:400000,sul27:355600,"sem-caixa-no-dia":0,futuro:500000};
+ const snapshots=Object.fromEntries(caixas.filter(c=>c.clientePlataformaId===tenantId).map(c=>[c.id,{
+  caixaId:c.id,clientePlataformaId:tenantId,vendedorAuthUid:c.vendedorAuthUid||c.vendedorId,dataOperacional:c.dataOperacional,
+  statusFechamento:c.status,conferenciaId:"conf_"+c.id,versaoCalculo:"fechamento_backend_v1",carteiraFinalCentavos:valores[c.id],
+  totalVendasCentavos:0,totalVendasNovasCentavos:0,totalVendasRenovadasCentavos:0,totalPagamentosCentavos:0,totalPrevistoCentavos:0,totalGastosCentavos:0,totalRetiradasCentavos:0,totalRecolhimentosCentavos:0
+ }]));
+ const select=(date,extra={})=>metrics.selecionarSessoesCarteira({tenantId,caixas,usuarios,fim:date,hoje,...extra});
+ const total=(date,extra={})=>metrics.somarCarteirasConferidas(select(date,extra),snapshots,tenantId);
+ assert.equal(total(fim),738800);
+ assert.equal(total(hoje),755600);
+ assert.equal(total("2026-12-26"),400000);
+ assert.equal(total("2026-12-25"),0); // zero oficial
+ assert.equal(total("2026-12-24"),null);
+ assert.equal(total("2026-12-29"),null);
+ assert.equal(total(fim,{equipeIds:["N"]}),383200);
+ assert.equal(total(fim,{vendedorIds:["legado"]}),383200);
+ assert.equal(total(hoje,{usuarios:[...usuarios,{clientePlataformaId:"a",authUid:"uid2",ativo:false}]}),400000);
+ assert.equal(total(fim,{usuarios:[...usuarios,{clientePlataformaId:"a",authUid:"uid2",ativo:false}]}),738800);
+ assert.equal(total(hoje,{caixas:caixas.map(c=>c.id==="norte28"?{...c,status:"EM_REVISAO"}:c)}),null);
+ assert.equal(total(fim,{caixas:[...caixas,{...caixas[1],id:"duplicado"}]}),null);
+ // Um caixa ainda aberto na data histórica não substitui o último fechamento.
+ assert.equal(total(fim,{caixas:caixas.map(c=>c.id==="norte27"?{...c,status:"ABERTO"}:c)}),755600);
+ assert.equal(total(fim,{caixas:caixas.filter(c=>c.id!=="norte26").map(c=>c.id==="norte27"?{...c,status:"ABERTO"}:c)}),null);
+ // Fechamento civil dia 28 pertence à jornada 27.
+ assert.equal(total(fim,{caixas:caixas.map(c=>c.id==="norte27"?{...c,fechadoEmTexto:"2026-12-28T04:00:00Z"}:c)}),738800);
+ const snapshot=snapshots.norte27;delete snapshots.norte27;
+ assert.equal(total(fim),null);
+ snapshots.norte27={...snapshot,carteiraFinalCentavos:undefined};
+ assert.equal(total(fim),null);
+ snapshots.norte27={...snapshot,snapshotAuditoria:{carteiraFinalCentavos:1}};
+ assert.equal(total(fim),null);
+ snapshots.norte27={...snapshot,clientePlataformaId:"b"};
+ assert.equal(total(fim),null);
+ snapshots.norte27=snapshot;
+ assert.equal(total(fim),738800);
 });

@@ -207,7 +207,7 @@ test("dashboard: observador de caixas substitui fotografia vazia com saldo confi
   const win={IntegroRuntime:{contextoValidado:()=>true,permiteConsultaAmpla:()=>true},IntegroMasterLocalMetrics:M,
     __integroDashboardRealData:{tenantId:tenant,authUid:uid,caixasAbertosConfirmados:[],caixasAbertosConferencia:"CONFIRMADA"}};
   const q={where(field,op,v){assert.equal(field,"clientePlataformaId");assert.equal(v,tenant);return this;},limit(){return this;},onSnapshot(_,cb){callbacks.set("ALL",cb);return ()=>stops++;}};
-  const ctx=vm.createContext({window:win,LOG_PREFIX:"dashboard",console:{warn(){}},tenantPrincipal:()=>tenant,authUid:()=>uid,role:()=>"MASTER_LOCAL",isVendedor:()=>false,
+  const ctx=vm.createContext({window:win,LOG_PREFIX:"dashboard",console:{warn(){}},tenantPrincipal:()=>tenant,authUid:()=>uid,role:()=>"MASTER_LOCAL",currentUser:()=>({authUid:uid,clientePlataformaId:tenant}),arr:x=>Array.isArray(x)?x:[],isVendedor:()=>false,
     byId:()=>({classList:{contains:()=>ativo}}),db:()=>({collection:()=>Object.create(q)}),COLLECTIONS:{caixas:["caixas"]},CACHES:{caixas:"caixasCache"},sincronizarPeriodoPadraoGerencial:()=>false,
     dadosDoEstadoPorEscopo:()=>({equipes:[],usuarios:[]}),computeAllowedEquipes:()=>[],idOf:c=>c.id,norm:v=>String(v),
     nomeEquipe:()=>"",tenantOf:c=>c.clientePlataformaId,userCanSeeRecord:c=>c.clientePlataformaId===tenant,
