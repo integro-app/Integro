@@ -255,3 +255,34 @@ test("cadastro com confirmação demorada informa etapa e impede reenvio mesmo a
   assert.ok(mensagens.some(m=>m.includes("Cliente cadastrado com sucesso.")));
   assert.equal(botao.textContent,"Salvar cliente","tentativa anterior não muda o formulário remontado");
 });
+
+test("Master Local Consultar não cria clientes; CTA só em Leads e Captação", () => {
+  const vm=require("node:vm"), html=source("master-local.html");
+  const fonte=html.slice(html.indexOf("  window.abrirCriacaoClienteLeadsMasterLocal"),html.indexOf("  function garantirAbasLeadsMasterLocal"));
+  const cadastro={dataset:{}};
+  let perfil=true,ativa="clientes",destino="";
+  const contexto={window:null,document:{getElementById:id=>id==="adicionarCliente"?cadastro:{classList:{contains:()=>id===ativa}}},
+    leadsMenuMasterLocal:()=>perfil,navegarModuloClientesMasterLocal:id=>{destino=id},
+    IntegroNavegacaoUnificada:{abrirPorId:id=>{destino=id}}};
+  contexto.window=contexto;vm.createContext(contexto);vm.runInContext(fonte,contexto);
+  contexto.abrirCriacaoClienteLeadsMasterLocal();assert.equal(destino,"");
+  ativa="indicacoes";contexto.abrirCriacaoClienteLeadsMasterLocal();assert.equal(destino,"adicionarCliente");assert.equal(cadastro.dataset.origemCriacaoCliente,"indicacoes");
+  contexto.voltarCriacaoClienteLeadsMasterLocal();assert.equal(destino,"indicacoes");
+  ativa="captacao";contexto.abrirCriacaoClienteLeadsMasterLocal();assert.equal(destino,"adicionarCliente");assert.equal(cadastro.dataset.origemCriacaoCliente,"captacao");
+  contexto.voltarCriacaoClienteLeadsMasterLocal();assert.equal(destino,"captacao");
+  perfil=false;destino="";contexto.abrirCriacaoClienteLeadsMasterLocal();assert.equal(destino,"");
+  const tela=html.slice(html.indexOf('<section id="clientes"'),html.indexOf('<section id="adicionarCliente"'));
+  assert.doesNotMatch(tela,/clientes-header-create/);
+  assert.match(html,/perfilConsulta && perfilConsulta !== "master_local"/);
+});
+
+test("consulta usa valores inteiros, status visual e controles acessíveis no Executivo 01", () => {
+  const html=source("master-local.html"),css=source("css/cliente-gestao-final.css");
+  assert.match(html,/data-cliente-kpi="\$\{chave\}"/);
+  assert.match(html,/data-cliente-status="\$\{esc\(status\)\}"/);
+  for(const rotulo of ["Filtros","Buscar","Exportar"]) assert.match(html,new RegExp('aria-label="'+rotulo+'" title="'+rotulo+'"'));
+  assert.match(css,/grid-template-columns:minmax\(0,1fr\) repeat\(3,44px\)/);
+  assert.match(css,/data-cliente-kpi="saldoEmAberto"\]\{grid-column:1\/-1!important/);
+  assert.match(css,/data-cliente-status="ATIVO"\]/);
+  assert.match(css,/data-cliente-status="INADIMPLENTE"\]/);
+});
