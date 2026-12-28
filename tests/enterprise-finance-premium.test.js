@@ -59,7 +59,8 @@ test("gaveta empresarial acompanha viewport móvel e pan do teclado sem alterar 
  assert.match(css,/height:var\(--integro-keyboard-height\) !important/);
  assert.match(css,/overflow-y:auto !important/);
  assert.match(viewport,/const financeDrawer = field\?\.closest\?\.\(financeDrawerSelector\)/);
- assert.match(viewport,/if \(saleModal \|\| financeDrawer\) schedule\(\)/);
+ assert.match(viewport,/const baixaModal = field\?\.closest\?\.\("#vendedorOperacaoModal\.open:has\(\.vendedor-pagamento-form\),#integroCorrecaoBaixaDialog\[open\]"\)/);
+ assert.match(viewport,/if \(saleModal \|\| financeDrawer \|\| baixaModal\) schedule\(\)/);
 });
 
 test("ações e seções financeiras ocultas prevalecem sobre display do padrão visual",()=>{
