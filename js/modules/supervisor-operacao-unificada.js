@@ -62,25 +62,41 @@
     host=document.createElement("section");host.id="gestaoDesempenhoRoot";host.className="unified-profile-module";
     base.before(host);
     host.innerHTML=`<style>
-      #gestaoDesempenhoRoot #gestaoResultado .gestao-equipe-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-      #gestaoDesempenhoRoot .gestao-equipe-head h3{margin:0;font-size:1.05rem;overflow-wrap:anywhere}
-      #gestaoDesempenhoRoot .gestao-equipe-head p{margin:4px 0;font-size:.83rem}
-      #gestaoDesempenhoRoot .gestao-ranking{white-space:nowrap;color:#16365f;font-size:.85rem}
-      #gestaoDesempenhoRoot .gestao-metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
-      #gestaoDesempenhoRoot .gestao-metric{background:#f7f9fc;border:1px solid #dbe5f1;border-radius:10px;padding:8px;min-width:0;overflow-wrap:anywhere;display:grid;gap:3px;align-content:start}
-      #gestaoDesempenhoRoot .gestao-metric strong{font-size:1rem;color:#132947}
-      #gestaoDesempenhoRoot .gestao-metric span,#gestaoDesempenhoRoot .gestao-metric small{font-size:.72rem;color:#475569;line-height:1.25}
-      #gestaoDesempenhoRoot .gestao-primary{background:#0e1e36;color:#fff;border-radius:10px;padding:10px;display:grid;gap:3px;margin:8px 0;overflow-wrap:anywhere}
-      #gestaoDesempenhoRoot .gestao-primary strong{font-size:1.15rem;color:#fff}
-      #gestaoDesempenhoRoot .gestao-primary small{font-size:.78rem;color:#dce7f6}
-      #gestaoDesempenhoRoot details summary{cursor:pointer;background:#f3f6fb;color:#19385e;border-radius:9px;padding:10px;font-weight:700}
-      #gestaoDesempenhoRoot label{display:grid;gap:4px;font-size:.85rem;font-weight:600}
+      #gestaoDesempenhoRoot{min-width:0;color:#13263E}
+      #gestaoDesempenhoRoot .gestao-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+      #gestaoDesempenhoRoot #gestaoConsultar{grid-column:1/-1;min-height:42px}
+      #gestaoDesempenhoRoot .gestao-resumo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
+      #gestaoDesempenhoRoot .gestao-resumo>div{display:grid;gap:3px;background:#fff;border:1px solid #dbe5f1;border-radius:12px;padding:9px;min-width:0}
+      #gestaoDesempenhoRoot .gestao-resumo strong{font-size:1.2rem;line-height:1}
+      #gestaoDesempenhoRoot .gestao-resumo span{font-size:11px;color:#50647A;line-height:1.25}
+      #gestaoDesempenhoRoot .gestao-context,#gestaoDesempenhoRoot .gestao-ref{font-size:12px;color:#50647A;margin:10px 0;line-height:1.4}
+      #gestaoDesempenhoRoot .gestao-metodo{margin:6px 0 12px;font-size:12px}
+      #gestaoDesempenhoRoot .gestao-metodo summary{padding:4px 0;color:#50647A;background:none}
+      #gestaoDesempenhoRoot .gestao-equipes-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px;align-items:start}
+      #gestaoDesempenhoRoot .gestao-equipe-card{padding:12px;border:1px solid #dce4ee;border-left:4px solid #93a4b7;border-radius:14px;background:#fff;min-width:0}
+      #gestaoDesempenhoRoot .gestao-equipe-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+      #gestaoDesempenhoRoot .gestao-equipe-head h3{margin:0;font-size:15px;overflow-wrap:anywhere}
+      #gestaoDesempenhoRoot .gestao-equipe-head p{margin:4px 0;font-size:11px;color:#50647A}
+      #gestaoDesempenhoRoot .gestao-ranking{white-space:nowrap;font-size:11px;font-weight:600;color:#50647A}
+      #gestaoDesempenhoRoot .gestao-metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0}
+      #gestaoDesempenhoRoot .gestao-metric{background:#f7f9fc;border:1px solid #dbe5f1;border-radius:12px;padding:8px;min-width:0;overflow-wrap:anywhere;display:grid;gap:3px;align-content:start}
+      #gestaoDesempenhoRoot .gestao-metric strong{font-size:14px;color:#13263E;font-variant-numeric:tabular-nums}
+      #gestaoDesempenhoRoot .gestao-metric span,#gestaoDesempenhoRoot .gestao-metric small{font-size:11px;color:#50647A;line-height:1.25}
+      #gestaoDesempenhoRoot .gestao-primary{background:#f7f9fc;border:1px solid #dce4ee;border-radius:12px;padding:10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:5px;margin:8px 0;overflow-wrap:anywhere}
+      #gestaoDesempenhoRoot .gestao-primary strong{font-size:16px;font-variant-numeric:tabular-nums;text-align:right;color:#13263E}
+      #gestaoDesempenhoRoot .gestao-primary small{font-size:12px;font-weight:600}
+      #gestaoDesempenhoRoot .gestao-primary span{grid-column:1/-1;font-size:11px;color:#50647A}
+      #gestaoDesempenhoRoot details summary{cursor:pointer;background:#f1f5f9;color:#13263E;border-radius:9px;padding:9px;font-size:12px;font-weight:650}
+      #gestaoDesempenhoRoot details[open]>summary{background:#fff1e0;box-shadow:inset 0 -2px #ff8a00}
+      #gestaoDesempenhoRoot .gestao-feedback{font-size:12px;line-height:1.5;padding:8px;background:#fff8ec;border-radius:10px}
+      #gestaoDesempenhoRoot .gestao-feedback ul{margin:6px 0;padding-left:18px}
+      #gestaoDesempenhoRoot label{display:grid;gap:4px;font-size:12px;font-weight:600;min-width:0}
       #gestaoDesempenhoRoot label input,#gestaoDesempenhoRoot label select{width:100%;min-width:0;min-height:42px;border:1px solid #dbe5f1;background:#fff;padding:6px 8px;border-radius:9px;box-sizing:border-box;font:inherit}
-      #gestaoDesempenhoRoot label input:focus,#gestaoDesempenhoRoot label select:focus{outline:2px solid #f59e0b;outline-offset:1px}
-      @media(min-width:850px){#gestaoDesempenhoRoot .gestao-metric-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      #gestaoDesempenhoRoot label input:focus,#gestaoDesempenhoRoot label select:focus{outline:2px solid #ff8a00;outline-offset:1px}
+      @media(min-width:850px){#gestaoDesempenhoRoot .gestao-controls{grid-template-columns:repeat(4,minmax(0,1fr))}#gestaoDesempenhoRoot #gestaoConsultar{grid-column:auto;grid-row:2;grid-column:1/-1}}
       </style><header class="unified-profile-head"><div><h2>Gestão de Equipes</h2><p>Desempenho e comparativo por dia operacional</p></div></header>
       <div class="unified-panel" data-ig-native-query>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;align-items:end">
+        <div class="gestao-controls">
           <label>Data analisada<input type="date" id="gestaoDia"></label>
           <label>Comparar com<input type="date" id="gestaoComparar"></label>
           <button type="button" class="primary-btn" id="gestaoConsultar">Consultar</button>
@@ -115,10 +131,15 @@
     const pct=before>0?` (${(Math.abs(diff)/before*100).toLocaleString("pt-BR",{maximumFractionDigits:1})}%)`:" (base anterior zero)";
     return (diff>0?"↑ +":"↓ −")+amount+pct;
   }
+  const closedDay=(row)=>Number.isSafeInteger(row?.caixas)&&row.caixas>0&&row.caixasFechados===row.caixas;
+  const eligible=(row,partial,key)=>!partial&&closedDay(row)&&Number.isSafeInteger(row[key]);
+  const compare=(a,b,partial,key)=>eligible(a,partial,key)&&closedDay(b)&&Number.isSafeInteger(b[key]);
   function attention(current,previous,partial){
     if(!previous||!current)return [];
     if(partial)return ["Dia em andamento: compare novamente após o fechamento."];
-    if(!current.caixas||!previous.caixas)return ["Uma das datas não tem caixa registrado; não avalie produtividade sem confirmar o contexto."];
+    if(!current.caixas||!previous.caixas)return ["Confira os caixas das duas datas antes de comparar o desempenho."];
+    if(!closedDay(current)||!closedDay(previous))return ["Confira o fechamento ou a situação dos caixas pendentes antes de avaliar o desempenho."];
+    if(current.caixas!==previous.caixas)return ["A quantidade de caixas mudou; compare os volumes por caixa e confirme a escala da operação."];
     const notes=[];
     for(const [key,label] of [["vendas","vendas"],["recebido","recebimentos"]]){
       if(Number.isSafeInteger(current[key])&&Number.isSafeInteger(previous[key])&&previous[key]>0&&current[key]<previous[key])
@@ -127,6 +148,8 @@
     if(Number.isSafeInteger(current.gastos)&&Number.isSafeInteger(previous.gastos)&&current.gastos>previous.gastos)notes.push("Gastos aumentaram; confira a justificativa dos lançamentos.");
     if(Number.isSafeInteger(current.inadimplencia)&&Number.isSafeInteger(previous.inadimplencia)&&current.inadimplencia>previous.inadimplencia)notes.push("Maior valor encaminhado para recuperação; acompanhe a carteira.");
     if(Number.isSafeInteger(current.recuperacao)&&Number.isSafeInteger(previous.recuperacao)&&previous.recuperacao>0&&current.recuperacao<previous.recuperacao)notes.push("Recuperação recebeu menos; confira a agenda dos acordos.");
+    if(Number.isSafeInteger(current.recebido)&&Number.isSafeInteger(previous.recebido)&&current.recebido>previous.recebido)notes.push("Recolhido aumentou; identifique práticas de cobrança que funcionaram e compartilhe com a equipe.");
+    if(Number.isSafeInteger(current.vendas)&&Number.isSafeInteger(previous.vendas)&&current.vendas>previous.vendas)notes.push("Vendas aumentaram; revise a qualidade da carteira antes de ampliar metas.");
     return notes;
   }
   function render(){
@@ -134,32 +157,34 @@
     if(!container||!result||scope()!==state.scope)return;
     const current=result.dia,ref=result.compararCom,partial=result.hoje===current;
     const rows=[...result.equipes].sort((a,b)=>{
-      const x=a.dias[current]?.[state.metric],y=b.dias[current]?.[state.metric];
-      if(!Number.isSafeInteger(x))return Number.isSafeInteger(y)?1:a.nome.localeCompare(b.nome,"pt-BR");
-      if(!Number.isSafeInteger(y))return -1;
-      return (state.direction==="asc"?x-y:y-x)||a.nome.localeCompare(b.nome,"pt-BR");
+      const x=a.dias[current],y=b.dias[current],kx=eligible(x,partial,state.metric),ky=eligible(y,partial,state.metric);
+      if(kx!==ky)return kx?-1:1;
+      return (kx?(state.direction==="asc"?x[state.metric]-y[state.metric]:y[state.metric]-x[state.metric]):0)||a.nome.localeCompare(b.nome,"pt-BR");
     });
+    const ranked=rows.filter(t=>eligible(t.dias[current],partial,state.metric)).length;
+    const comparable=rows.filter(t=>compare(t.dias[current],t.dias[ref],partial,state.metric)).length;
     let rank=0,previousRanking=null,position=0;
-    container.innerHTML=`<p><strong>${escape(displayDay(current))}</strong> × ${escape(displayDay(ref))}${partial?" · Dia atual, números parciais.":""}</p>
-    <p style="font-size:.85rem;color:var(--muted,#667085)">Lançamentos confirmados: vendas pelo principal, não juros e sem dedução de cancelamentos por estorno separado; recebido de clientes, recolhimento e retirada de caixa são distintos. Ranking por volume, não por produtividade. Inadimplência é o valor encaminhado no dia, não o estoque de atrasos. Recuperação usa recebimentos não estornados atribuídos à equipe original.</p>
+    const dayLabel=(r)=>!r||!Number.isSafeInteger(r.caixas)?"Caixas não confirmados":!r.caixas?"Sem caixa registrado":closedDay(r)?r.caixas+" caixa(s) fechado(s)":r.caixas+" caixa(s) · fechamento pendente";
+    const trend=(a,b,k)=>compare(a,b,partial,k)?delta(a[k],b[k]):"Não comparável";
+    container.innerHTML=`<div class="gestao-resumo"><div><strong>${rows.length}</strong><span>Equipes no escopo</span></div><div><strong>${ranked}</strong><span>Com posição</span></div><div><strong>${comparable}</strong><span>Comparáveis</span></div></div>
+    <div class="gestao-context"><strong>${escape(displayDay(current))}</strong> × ${escape(displayDay(ref))}${partial?" · Dia em andamento; sem ranking definitivo.":""}</div>
+    <details class="gestao-metodo"><summary>Como interpretar os indicadores</summary><p>Valores confirmados no período. Vendas pelo principal, sem dedução de estornos separados. Recolhido de clientes, recolhimentos e retiradas de caixa são distintos. Inadimplência é o valor encaminhado, não o estoque. Recuperação liquida estornos e atribui à equipe original. Ranking por volume entre caixas fechados, não produtividade; dias em andamento, sem caixa ou fechamento não confirmado não recebem posição. A tendência compara somente dias encerrados, com dados confirmados.</p></details>
     ${result.recuperacaoCompleta===false?'<p class="unified-status show info">Recuperações excedem o limite da consulta. Indicador indisponível para evitar valores parciais.</p>':''}
-    ${rows.length?rows.map(team=>{
-      const a=team.dias[current],b=team.dias[ref],metric=a?.[state.metric],known=Number.isSafeInteger(metric);
+    <div class="gestao-equipes-list">${rows.length?rows.map(team=>{
+      const a=team.dias[current],b=team.dias[ref],metric=a?.[state.metric],known=eligible(a,partial,state.metric);
       if(known){position++;if(previousRanking!==metric)rank=position;previousRanking=metric;}
-      const notes=attention(a,b,partial), total=a?.caixas;
-      return `<article class="unified-panel" style="margin:12px 0;border-left:4px solid ${notes.length&&!partial?"#f59e0b":"#64748b"}">
-        <div class="gestao-equipe-head"><div><h3>${escape(team.nome)} ${team.ativa===false?'<small>· Inativa</small>':""}</h3><p>${Number.isSafeInteger(total)?total:"—"} caixa(s) · ${b?.caixas??"—"} anterior</p></div><strong class="gestao-ranking">${known?"#"+rank:"Sem posição"}</strong></div>
-        <div class="gestao-primary"><small>${escape(metrics.find(([k])=>k===state.metric)?.[1]||"")}</small><strong>${money(metric)}</strong><small>Anterior: ${money(b?.[state.metric])} · ${escape(delta(metric,b?.[state.metric]))}</small></div>
-        ${notes.length?`<p style="font-size:.82rem"><strong>${partial?"Acompanhamento":"Atenção"}:</strong> ${escape(notes[0])}${notes.length>1?" (+"+(notes.length-1)+")":""}</p>`:'<p style="font-size:.82rem">Sem alerta comparativo.</p>'}
-        <details><summary>Ver indicadores e feedback</summary>
-          <div class="gestao-metric-grid">
-          ${metrics.map(([k,label])=>`<div class="gestao-metric"><small>${label}</small><strong>${money(a?.[k])}</strong><span>Anterior: ${money(b?.[k])}</span><small>${escape(delta(a?.[k],b?.[k]))}</small></div>`).join("")}
-          </div>
-          <p><small>Vendas por caixa: ${total>0&&Number.isSafeInteger(a?.vendas)?money(Math.round(a.vendas/total)):"—"} · Recolhido por caixa: ${total>0&&Number.isSafeInteger(a?.recebido)?money(Math.round(a.recebido/total)):"—"} · Encaminhados no dia: ${a?.inadimplentes??"—"}</small></p>
-          <div><strong>${partial?"Acompanhamento":"Pontos para feedback"}</strong>${notes.length?`<ul>${notes.map(note=>`<li>${escape(note)}</li>`).join("")}</ul>`:'<p>Sem alerta comparativo pelos critérios atuais. Revise o contexto antes de avaliar a equipe.</p>'}</div>
+      const notes=attention(a,b,partial),total=a?.caixas,confirmed=closedDay(a)&&!partial;
+      return `<article class="gestao-equipe-card">
+        <div class="gestao-equipe-head"><div><h3>${escape(team.nome)} ${team.ativa===false?'<small>· Inativa</small>':""}</h3><p>${escape(dayLabel(a))}</p></div><strong class="gestao-ranking">${known?"#"+rank:"Sem posição"}</strong></div>
+        <div class="gestao-primary"><small>${escape(metrics.find(([k])=>k===state.metric)?.[1]||"")}</small><strong>${money(metric)}</strong><span>${escape(trend(a,b,state.metric))}</span></div>
+        <div class="gestao-ref">Anterior: ${money(b?.[state.metric])} · ${escape(dayLabel(b))}</div>
+        <details class="gestao-expand"><summary>Indicadores e recomendações</summary>
+          <div class="gestao-metric-grid">${metrics.map(([k,label])=>`<div class="gestao-metric"><small>${label}</small><strong>${money(a?.[k])}</strong><span>Anterior: ${money(b?.[k])}</span><small>${escape(trend(a,b,k))}</small></div>`).join("")}</div>
+          <div class="gestao-metric-grid"><div class="gestao-metric"><small>Vendas por caixa</small><strong>${confirmed&&Number.isSafeInteger(a?.vendas)?money(Math.round(a.vendas/total)):"Não disponível"}</strong></div><div class="gestao-metric"><small>Recolhido por caixa</small><strong>${confirmed&&Number.isSafeInteger(a?.recebido)?money(Math.round(a.recebido/total)):"Não disponível"}</strong></div><div class="gestao-metric"><small>Encaminhados no dia</small><strong>${Number.isSafeInteger(a?.inadimplentes)?a.inadimplentes:"Não disponível"}</strong></div></div>
+          <div class="gestao-feedback"><strong>Próximos passos</strong>${notes.length?`<ul>${notes.map(note=>`<li>${escape(note)}</li>`).join("")}</ul>`:'<p>Sem alerta pelos critérios comparáveis. Confirme o contexto antes de avaliar a equipe.</p>'}</div>
         </details>
       </article>`;
-    }).join(""):'<p class="unified-empty">Nenhuma equipe disponível no seu escopo.</p>'}`;
+    }).join(""):'<p class="unified-empty">Nenhuma equipe disponível no seu escopo.</p>'}</div>`;
   }
   async function load(){
     if(!active()||!scope())return;
@@ -185,5 +210,5 @@
     else if(state.scope){state.request++;state.result=null;const host=el("gestaoResultado");if(host)host.textContent="";}
   });
   document.addEventListener("usuario-validado",()=>{reset();if(active())update();});
-  global.IntegroGestaoEquipes=Object.freeze({load,render,attention,delta});
+  global.IntegroGestaoEquipes=Object.freeze({load,render,attention,delta,eligible,compare});
 })(window);
