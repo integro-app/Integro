@@ -201,7 +201,7 @@
   }
 
   function documentoDeSnapshot(doc) {
-    return { id: doc.id, ...doc.data() };
+    return { ...doc.data(), id: doc.id };
   }
 
   async function executarConsultasUnicas(consultas) {
@@ -347,7 +347,7 @@
   async function obterCliente(db, clienteId) {
     const snap = await db.collection(COLECAO_CLIENTES).doc(clienteId).get();
     if (!snap.exists) throw new Error("Cliente operacional nao encontrado.");
-    return { id: snap.id || clienteId, ...snap.data() };
+    return { ...snap.data(), id: snap.id || clienteId };
   }
 
   async function criarCliente(entrada = {}) {
@@ -456,24 +456,70 @@
     return { clienteOperacionalId: operacionalRef.id, clienteLegadoId: legadoRef.id, cliente: operacional, legado };
   }
 
+  function dadosEdicaoCliente(atual, alteracoes, somenteAlteracoes) {
+    const entrada = { ...atual, ...alteracoes };
+    if (somenteAlteracoes && Array.isArray(alteracoes.telefones)) {
+      // A lista do formulário é a nova lista completa, não um acréscimo às
+      // versões obsoletas dos aliases e índices. Um número removido não pode
+      // continuar associado ao cliente por um campo normalizado antigo.
+      entrada.telefone = entrada.telefonePrincipal || "";
+      entrada.telefoneSecundario = entrada.telefoneAdicional || "";
+      entrada.telefonesNormalizados = [];
+      entrada.telefoneNormalizado = "";
+    }
+    return montarDadosNormalizados(entrada);
+  }
+
+  function payloadEdicaoCliente(atual, alteracoes, usuario, somenteAlteracoes) {
+    const dados = dadosEdicaoCliente(atual, alteracoes, somenteAlteracoes);
+    const payload = somenteAlteracoes
+      ? Object.fromEntries(Object.keys(alteracoes).map(campo => [campo, dados[campo]]))
+      : { ...dados };
+    if (somenteAlteracoes) {
+      if ("nome" in alteracoes || "nomeCompleto" in alteracoes) {
+        Object.assign(payload, { nome: dados.nome, nomeCompleto: dados.nomeCompleto, nomeBusca: dados.nomeBusca });
+      }
+      if ("documento" in alteracoes) payload.documentoNormalizado = dados.documentoNormalizado;
+      if (["telefonePrincipal","telefoneAdicional","telefones","telefone","telefoneSecundario"].some(campo => campo in alteracoes)) {
+        payload.telefoneNormalizado = dados.telefoneNormalizado;
+        payload.telefonesNormalizados = dados.telefonesNormalizados;
+        if (Array.isArray(alteracoes.telefones)) {
+          if ("telefone" in atual) payload.telefone = dados.telefonePrincipal || "";
+          if ("telefoneSecundario" in atual) payload.telefoneSecundario = dados.telefoneAdicional || "";
+        }
+      }
+    }
+    // O caminho do documento é a identidade, não um campo de dados.
+    ["id", "clienteOperacionalId", "clienteLegadoId", "clientePlataformaId", "tenantId", "empresaId",
+      "criadoEm", "criadoPor", "saldoDevedor", "saldoDevedorCentavos", "vendaAtivaId", "possuiVendaAtiva"]
+      .forEach(campo => delete payload[campo]);
+    return { ...payload, atualizadoPor: idUsuario(usuario), atualizadoEm: serverTimestamp() };
+  }
+
+  async function validarEdicaoCliente(db, atual, alteracoes, usuario, opcoes, id) {
+    const dados = dadosEdicaoCliente(atual, alteracoes, opcoes.somenteAlteracoes);
+    // Foto/anexos e metadados não alteram a identidade nem os telefones.
+    if (opcoes.somenteAlteracoes && dados.documentoNormalizado === normalizarDocumento(atual.documento || atual.cpf || atual.cnpj) &&
+        JSON.stringify(dados.telefonesNormalizados) === JSON.stringify(telefonesNormalizados(atual))) return;
+    const duplicidades = await buscarDuplicidades(db, tenantUsuario(usuario), dados, id);
+    await validarDuplicidades(duplicidades, dados, opcoes.permitirTelefoneDuplicado === true && usuarioPodeAdministrarClientes(usuario), usuario);
+  }
+
   async function atualizarCliente(clienteId, alteracoes = {}, usuario = {}, opcoes = {}) {
     const db = opcoes.db || getDb();
     const atual = await obterCliente(db, clienteId);
     if (!clienteNoEscopo(usuario, atual, "editar")) throw new Error("Usuario sem permissao para editar este cliente.");
-    const dados = montarDadosNormalizados({ ...atual, ...alteracoes });
-    const duplicidades = await buscarDuplicidades(db, tenantUsuario(usuario), dados, clienteId);
-    await validarDuplicidades(duplicidades, dados, opcoes.permitirTelefoneDuplicado === true && usuarioPodeAdministrarClientes(usuario), usuario);
-
-    const camposProtegidos = ["clientePlataformaId", "criadoEm", "criadoPor", "saldoDevedor", "saldoDevedorCentavos", "vendaAtivaId", "possuiVendaAtiva"];
-    const payload = { ...dados };
-    camposProtegidos.forEach(campo => delete payload[campo]);
-    payload.atualizadoPor = idUsuario(usuario);
-    payload.atualizadoEm = serverTimestamp();
-    await db.collection(COLECAO_CLIENTES).doc(clienteId).set(payload, { merge: true });
-
+    await validarEdicaoCliente(db, atual, alteracoes, usuario, opcoes, clienteId);
+    const payload = payloadEdicaoCliente(atual, alteracoes, usuario, opcoes.somenteAlteracoes);
     const alterados = Object.keys(alteracoes).filter(campo => JSON.stringify(atual[campo]) !== JSON.stringify(alteracoes[campo]));
-    await registrarLog(db, "CLIENTE_EDITADO", usuario, { clienteId, camposAlterados: alterados });
-    return { ...atual, ...payload };
+    const batch = db.batch();
+    batch.update(db.collection(COLECAO_CLIENTES).doc(clienteId), payload);
+    batch.set(db.collection("logs").doc(), payloadAuditoria(usuario, {
+      tipo: "CLIENTE_EDITADO", tipoAcao: "CLIENTE_EDITADO", origem: "clientes-service", clienteId,
+      dados: { clienteId, camposAlterados: alterados }
+    }));
+    await batch.commit();
+    return { ...atual, ...payload, id: clienteId };
   }
 
   async function atualizarClienteComLegado(clienteOperacionalId, clienteLegadoId, alteracoes = {}, usuario = {}, opcoes = {}) {
@@ -481,16 +527,19 @@
     if (typeof db.batch !== "function") throw new Error("Firestore Batch indisponivel para edicao atomica.");
     const atual = await obterCliente(db, clienteOperacionalId);
     if (!clienteNoEscopo(usuario, atual, "editar")) throw new Error("Usuario sem permissao para editar este cliente.");
-    const dados = montarDadosNormalizados({ ...atual, ...alteracoes });
-    const duplicidades = await buscarDuplicidades(db, tenantUsuario(usuario), dados, clienteOperacionalId);
-    await validarDuplicidades(duplicidades, dados, false, usuario);
-    const camposProtegidos = ["clientePlataformaId", "criadoEm", "criadoPor", "saldoDevedor", "saldoDevedorCentavos", "vendaAtivaId", "possuiVendaAtiva"];
-    const payload = { ...dados, atualizadoPor: idUsuario(usuario), atualizadoEm: serverTimestamp() };
-    camposProtegidos.forEach(campo => delete payload[campo]);
+    const legadoRef = db.collection(COLECAO_LEGADA).doc(clienteLegadoId);
+    const legadoSnap = await legadoRef.get();
+    if (!legadoSnap.exists || texto(atual.clienteLegadoId) !== texto(clienteLegadoId) ||
+        texto(legadoSnap.data().clienteOperacionalId) !== texto(clienteOperacionalId) ||
+        !clienteNoEscopo(usuario, legadoSnap.data(), "editar")) {
+      throw new Error("Vínculo do cadastro com o registro legado não confirmado. Solicite revisão do cadastro.");
+    }
+    await validarEdicaoCliente(db, atual, alteracoes, usuario, { ...opcoes, permitirTelefoneDuplicado: false }, clienteOperacionalId);
+    const payload = payloadEdicaoCliente(atual, alteracoes, usuario, opcoes.somenteAlteracoes);
     const logRef = db.collection("logs").doc();
     const batch = db.batch();
-    batch.set(db.collection(COLECAO_CLIENTES).doc(clienteOperacionalId), payload, { merge: true });
-    batch.set(db.collection(COLECAO_LEGADA).doc(clienteLegadoId), { ...payload, clienteOperacionalId }, { merge: true });
+    batch.update(db.collection(COLECAO_CLIENTES).doc(clienteOperacionalId), payload);
+    batch.update(legadoRef, payload);
     batch.set(logRef, payloadAuditoria(usuario, {
       tipo: "CLIENTE_EDITADO",
       tipoAcao: "CLIENTE_EDITADO",
@@ -499,7 +548,7 @@
       dados: { clienteId: clienteOperacionalId, clienteLegadoId, camposAlterados: Object.keys(alteracoes) }
     }));
     await batch.commit();
-    return { ...atual, ...payload };
+    return { ...atual, ...payload, id: clienteOperacionalId };
   }
 
   async function listarClientes(filtros = {}, usuario = {}) {
