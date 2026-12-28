@@ -450,3 +450,57 @@ test("venda anterior quitada troca a ação para Renovar crédito, mesmo sem mar
   assert.equal(rotulo(cliente),"Vender");
   assert.equal(rotulo(cliente,true),"Converter em venda");
 });
+
+test("nova venda e renovação usam hoje civil de São Paulo, não o caixa histórico",()=>{
+  const {hojeSP}=require("../functions/financial-core");
+  const cliente={id:"c",nome:"Cliente fictício"};
+  let janela,renovacao=true;
+  const contexto={clienteNovaVendaId:null,State:{getClientes:()=>[cliente]},texto:v=>String(v??"").trim(),
+    saldoCliente:()=>0,clienteTemHistoricoVenda:()=>renovacao,esc:v=>String(v??""),
+    hoje:()=>hojeSP(new Date("2026-12-28T01:18:00Z")),dataCaixa:()=>"2026-12-26",
+    modalBase:(titulo,html)=>{janela={titulo,html};},atualizarSimulacaoVenda(){}};
+  const api=vm.runInNewContext(bloco("  function selecionarClienteNovaVenda(","  async function confirmarNovaVenda(")+";selecionarClienteNovaVenda",contexto);
+  api("c");
+  assert.equal(janela.titulo,"Renovação");
+  assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-27" required/);
+  renovacao=false;api("c");assert.equal(janela.titulo,"Nova venda");
+  assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-27" required/);
+});
+
+test("renovação rejeita data retroativa, vazia ou impossível e envia datas válidas sem mudar caixa histórico",async()=>{
+  const cliente={id:"cliente-a",nome:"Cliente fictício"};
+  let diaSP="2026-12-27", avisos=[], payloads=[], consultas=0;
+  const fields={novaVendaValor:{value:"1.000,00"},novaVendaJuros:{value:"40"},novaVendaParcelas:{value:"20"},
+    novaVendaFrequencia:{value:"DIARIA"},novaVendaPrimeiraCobranca:{value:"2026-12-26",min:"2026-12-26"}};
+  const contexto={
+    State:{getClientes:()=>[cliente],getUsuario:()=>({authUid:"auth-a"}),getTenantId:()=>"tenant-a"},
+    document:{getElementById:id=>fields[id],querySelector:()=>null},
+    window:{crypto:{randomUUID:()=>"op-a"},IntegroVenda:{registrarVendaTransacional:async p=>{payloads.push(p);return {ok:true,vendaId:"venda-a"}}}},
+    usuarioAtual:{authUid:"auth-a"},clienteNovaVendaId:cliente.id,vendaOperacaoPendente:null,
+    confirmacaoVendaEmAndamento:false,escopoVendasDiaAtual:()=>"tenant-a:auth-a",setBotaoProcessando:()=>()=>{},
+    aplicarVendaConfirmadaResposta:()=>true,
+    texto:v=>String(v??"").trim(),numero:v=>Number(v??0),hoje:()=>diaSP,dataCaixa:()=>"2026-12-26",
+    clienteTemHistoricoVenda:()=>true,caixaParaNovaVenda:async()=>{consultas++;return {id:"caixa-historico"}},
+    executarOperacaoAssincrona:async o=>o.executar(),UIHelpers:{alerta:t=>avisos.push(t)},console,
+    fecharModal(){},abrirAba(){},agendarRefreshOperacaoVendedor(){}
+  };
+  const api=vm.runInNewContext(bloco("  async function confirmarNovaVenda()","\n  async function abrirLeadsRecebidosVendedor(")+";confirmarNovaVenda",contexto);
+  await api();assert.match(avisos.at(-1),/retroativa/);assert.equal(fields.novaVendaPrimeiraCobranca.min,"2026-12-27");
+  for(const invalida of ["","2027-02-30","2027-13-01"]) {
+    fields.novaVendaPrimeiraCobranca.value=invalida;
+    await api();assert.match(avisos.at(-1),/data válida/);
+  }
+  fields.novaVendaPrimeiraCobranca.value="2026-12-27";fields.novaVendaFrequencia.value="";
+  await api();assert.match(avisos.at(-1),/frequência válida/);
+  fields.novaVendaFrequencia.value="DIARIA";
+  assert.equal(consultas,0);assert.equal(payloads.length,0);
+  await api();assert.equal(payloads.length,1);
+  assert.equal(payloads[0].primeiraCobranca,"2026-12-27");
+  assert.equal(payloads[0].caixaId,"caixa-historico");
+  assert.equal(payloads[0].tipoVenda,"RENOVACAO");
+  assert.equal(payloads[0].valorEmprestado,1000);assert.equal(payloads[0].valorTotalVenda,1400);
+  assert.equal(payloads[0].quantidadeParcelas,20);
+  // Formulário ficou aberto depois da virada da meia-noite de São Paulo.
+  diaSP="2026-12-28";await api();assert.match(avisos.at(-1),/retroativa/);assert.equal(fields.novaVendaPrimeiraCobranca.min,diaSP);assert.equal(payloads.length,1);
+  fields.novaVendaPrimeiraCobranca.value="2027-01-02";await api();assert.equal(payloads.at(-1).primeiraCobranca,"2027-01-02");
+});
