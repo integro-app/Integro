@@ -110,13 +110,25 @@ function signature(fields) {
   return normalizados.map(f=>f.fieldPath+':'+(f.order||f.arrayConfig||f.vectorConfig?.dimension||'')).join('|');
 }
 
+function pertenceGrupoIndice(item,group){
+  if(typeof item?.name!=='string')return false;
+  let name;
+  try{name=decodeURIComponent(item.name);}catch{return false;}
+  const prefix='projects/'+project+'/databases/(default)/collectionGroups/'+group+'/indexes/';
+  if(!name.startsWith(prefix))return false;
+  const id=name.slice(prefix.length);
+  return !!id&&!id.includes('/');
+}
+
 async function list(group){
   const indexes=[];
   let token='';
   do {
     const url=pathOf(group)+(token?'?pageToken='+encodeURIComponent(token):'');
     const result=await request('GET',url);
-    indexes.push(...(result.indexes||[]));
+    // O endpoint pode devolver índices de outros collection groups; assinatura
+    // idêntica não garante que o recurso pertence à coleção consultada.
+    indexes.push(...(result.indexes||[]).filter(item=>pertenceGrupoIndice(item,group)));
     token=result.nextPageToken||'';
   } while(token);
   return indexes;
@@ -125,13 +137,13 @@ async function list(group){
 for(const expected of wanted){
   const all=await list(expected.collectionGroup);
   if(expected.collectionGroup==="clientes"&&expected.fields.some(f=>f.fieldPath==="criadoEm")){
-    console.log("Metadados índices clientes: esperado",signature(expected.fields),"observados",all.map(item=>({escopo:item.queryScope,assinatura:signature(item.fields||[]),estado:item.state,apiScope:item.apiScope||"default"})));
+    console.log("Metadados índices clientes: esperado",signature(expected.fields),"observados",all.map(item=>({escopo:item.queryScope,assinatura:signature(item.fields||[]),estado:item.state,recurso:item.name,apiScope:item.apiScope||"default"})));
   }
   const match=all.find(item=>item.queryScope===expected.queryScope &&
     signature(item.fields||[])===signature(expected.fields));
   if(match){
     console.log('Índice já presente',expected.collectionGroup,
-      signature(expected.fields),'estado',match.state);
+      signature(expected.fields),'estado',match.state,'recurso',match.name);
     continue;
   }
   if(process.env.INTEGRO_INDEX_VERIFY_ONLY==='1') continue;
@@ -152,6 +164,7 @@ while(true){
   const bad=result.find(x=>x?.state==='NEEDS_REPAIR');
   if(bad) throw new Error('Índice exige reparo: '+bad.name);
   if(result.every(x=>x?.state==='READY')){
+    result.forEach((item,k)=>console.log('Índice READY confirmado:',wanted[k].collectionGroup,signature(wanted[k].fields),'recurso',item.name));
     console.log('ÍNDICES FIRESTORE CONFIRMADOS:',wanted.length,'índices READY em',project);
     break;
   }
