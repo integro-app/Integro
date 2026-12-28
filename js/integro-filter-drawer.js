@@ -104,14 +104,32 @@
     current={config,trigger,layer,pairs,actions:new Map(),overflow:document.body.style.overflow};document.body.style.overflow="hidden";document.body.append(layer);
     if(masterSales){
       // A pesquisa fica na barra; o rascunho ainda transporta o termo sem exibir outro campo.
+      const grid=layer.querySelector('[data-ig-original-id="vendaFiltroEquipes"]');
+      let refreshTeams=()=>{};
+      if(grid){
+        const picker=document.createElement('details'),caption=document.createElement('summary');
+        picker.className='ig-vendas-equipes-picker';caption.className='ig-vendas-equipes-summary';
+        grid.before(picker);picker.append(caption,grid);
+        refreshTeams=()=>{
+          const options=[...grid.querySelectorAll('input[type=checkbox]')],selected=options.filter(c=>c.checked);
+          caption.textContent=selected.length===0?'Todas as equipes':selected.length===1?(selected[0].dataset.nome||'1 equipe'):`${selected.length} equipes selecionadas`;
+          if(!options.length)caption.textContent='Equipes indisponíveis';
+        };
+        grid.addEventListener('change',refreshTeams);refreshTeams();
+      }
       const footer=layer.querySelector('.ig-filter-footer'),clear=document.createElement('button');
       clear.type='button';clear.className='ghost-btn';clear.textContent='Limpar filtros';
-      clear.onclick=()=>{for(const {draft,original} of pairs){if(original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value='';}};
+      clear.onclick=()=>{
+        const hoje=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
+        const profile=global.IntegroAcesso?.acessoUsuario?.(global.State?.getUsuario?.()||{})?.perfil;
+        for(const {draft,original} of pairs){if(original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value=profile==='master_local'&&['vendaFiltroDataInicio','vendaFiltroDataFim'].includes(original.id)?hoje:'';}
+        refreshTeams();if(grid?.parentElement?.tagName==='DETAILS')grid.parentElement.open=false;
+      };
       footer.querySelector('[data-ig-filter-cancel]').replaceWith(clear);
       footer.querySelector('[data-ig-filter-apply]').textContent='Buscar';
     }
     trigger?.setAttribute("aria-expanded","true");layer.querySelectorAll("[data-ig-filter-cancel]").forEach(button=>button.onclick=()=>close());layer.querySelector("[data-ig-filter-apply]").onclick=apply;
-    layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,[tabindex]')].filter(el=>!el.disabled&&visible(el));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+    layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button,summary")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,summary,[tabindex]')].filter(el=>!el.disabled&&visible(el)&&(!el.closest('details:not([open])')||el.matches('summary')));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
     if(dashboard){
       refreshPeriodSelection(layer);
       ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
