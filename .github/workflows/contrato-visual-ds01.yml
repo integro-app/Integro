@@ -5,16 +5,19 @@ on:
     paths:
       - "css/**"
       - "*.html"
-      - "scripts/validate-ds01-visual.py"
+      - "js/**"
+      - "scripts/validate-*.py"
+      - "scripts/run-ds01-visual.py"
       - ".github/workflows/contrato-visual-ds01.yml"
+      - "docs/CONTRATO_VISUAL_DS01.md"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   contrato:
-    name: Componentes nos oito painéis e quatro resoluções
+    name: Componentes e jornadas visuais DS-01 nos oito painéis
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,15 +25,13 @@ jobs:
           python-version: "3.12"
       - name: Preparar Chromium isolado
         run: |
-          python -m pip install playwright==1.62.0
+          python -m pip install playwright==1.62.0 lxml==6.1.1
           python -m playwright install --with-deps chromium
-      - name: Verificar contrato visual (sem serviços de produção)
-        run: |
-          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
-          python scripts/validate-ds01-visual.py --chromium "$CHROMIUM" --output ds01-visual-result.json
+      - name: Verificar contrato visual e jornadas (sem serviços de produção)
+        run: python scripts/run-ds01-visual.py --output ds01-visual-result
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ds01-visual-result
-          path: ds01-visual-result.json
+          path: ds01-visual-result/
           if-no-files-found: warn

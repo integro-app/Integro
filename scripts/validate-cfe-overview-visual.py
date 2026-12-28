@@ -33,14 +33,29 @@ with sync_playwright() as p:
   page.wait_for_timeout(350)
   # shared DS runtime can annotate the generated buttons, match actual production effect.
   page.evaluate('''()=>{document.querySelectorAll('#cfeDashboard button.cfe-overview-listrow,#cfeDashboard button.cfe-account-card,#cfeDashboard button.cfe-overview-kpi').forEach(x=>{x.dataset.integroUiComponent='button';x.dataset.variant='secondary'})}''')
-  metrics=page.evaluate('''()=>{const bar=document.querySelector('.cfe-overview-searchbar'),rect=e=>{let r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}},row=document.querySelector('.cfe-overview-listrow'),k=document.querySelector('.cfe-overview-kpi'),cs=e=>getComputedStyle(e);return {bar:rect(bar),children:[...bar.children].map(rect),injected:bar.querySelectorAll('.ig-querybar,.ig-filter-standalone,[data-ig-filter-trigger]').length,search:bar.querySelectorAll('input[type=search]').length,listBg:cs(row).backgroundColor,listShadow:cs(row).boxShadow,kpiBg:cs(k).backgroundImage,kpiIcon:cs(k.querySelector('.cfe-overview-icon')).display,overflow:document.documentElement.scrollWidth>window.innerWidth}}''')
+  assert page.locator(".cfe-overview-kpi").count()==4
+  assert page.locator("#cfeDashboard .cfe-account-card").count()==0
+  overdue=page.locator('[data-cfe-kpi="VENCIDO"]');overdue.click()
+  assert overdue.get_attribute("aria-expanded")=="true"
+  assert page.locator('[data-cfe-expanded="VENCIDO"] .cfe-account-card').count()==1
+  # Verify card tone, then switch through the actual display options.
+  account=page.locator('[data-cfe-expanded="VENCIDO"] .cfe-account-card')
+  card_style=account.evaluate("e=>({background:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow})")
+  assert card_style["background"]=="rgb(255, 255, 255)" and "188, 62, 81" in card_style["shadow"],card_style
+  metrics=page.evaluate('''()=>{const bar=document.querySelector('.cfe-overview-searchbar'),rect=e=>{let r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}},row=document.querySelector('.cfe-account-card'),k=document.querySelector('.cfe-overview-kpi'),cs=e=>getComputedStyle(e);return {bar:rect(bar),children:[...bar.children].map(rect),injected:bar.querySelectorAll('.ig-querybar,.ig-filter-standalone,[data-ig-filter-trigger]').length,search:bar.querySelectorAll('input[type=search]').length,listBg:cs(row).backgroundColor,listShadow:cs(row).boxShadow,kpiBg:cs(k).backgroundColor,kpiBorder:cs(k).borderLeftColor,kpiIcon:cs(k.querySelector('.cfe-overview-icon')).display,overflow:document.documentElement.scrollWidth>window.innerWidth}}''')
   print(width,metrics,flush=True)
   assert metrics['injected']==0 and metrics['search']==1
   assert not metrics['overflow']
-  assert len(metrics['children'])==4 and all(abs(x['y']-metrics['children'][0]['y'])<2 and abs(x['h']-44)<2 for x in metrics['children']), metrics
+  assert len(metrics['children'])==3 and all(abs(x['y']-metrics['children'][0]['y'])<2 and abs(x['h']-44)<2 for x in metrics['children']), metrics
   assert metrics['listBg']=='rgb(255, 255, 255)' and '188, 62, 81' in metrics['listShadow'],metrics
-  assert 'gradient' in metrics['kpiBg'] and metrics['kpiIcon']!='none'
+  assert metrics['kpiBg']=='rgb(255, 255, 255)' and metrics['kpiIcon']!='none'
+  tones=page.locator(".cfe-overview-kpi").evaluate_all("els=>els.map(e=>getComputedStyle(e).borderLeftColor)")
+  assert len(set(tones))==4,tones
+  assert all(x not in ['transparent','rgba(0, 0, 0, 0)'] for x in tones),tones
   if args.output: page.screenshot(path=str(args.output/f'visao-{width}.png'))
+  page.locator(".cfe-display-menu summary").click()
+  page.locator(".cfe-display-options button").filter(has_text="Lista").click()
+  assert page.locator('#cfeDashboard .cfe-overview-listrow').count()==1
   search=page.locator('#cfeOverviewQuickSearch');search.fill('inexistente');assert page.locator('#cfeDashboard .cfe-overview-listrow').count()==0
   search.fill('Internet');assert page.locator('#cfeDashboard .cfe-overview-listrow').count()==1
   page.locator('#cfeDashboard .cfe-query-action').first.click();assert page.locator('#cfeOverviewFilterDrawer').count()==1
@@ -56,6 +71,8 @@ with sync_playwright() as p:
   # Reenter with consult-only profile, no mutating actions.
   page.evaluate('''()=>{usuarioLogado={tipoUsuario:'financeiro',authUid:'read-only',clientePlataformaId:'t',usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}}}''')
   assert page.evaluate('()=>IntegroControleFinanceiroUI.load()')
+  if page.locator('#cfeDashboard .cfe-overview-listrow').count()==0:
+   page.locator(".cfe-display-menu summary").click();page.locator(".cfe-display-options button").filter(has_text="Lista").click()
   page.locator('#cfeDashboard .cfe-overview-listrow').click();assert page.locator('#cfeAccountDetail .cfe-detail-actions button').count()==0
   print(width,'PASS: native search, filters, detail actions, read-only access',flush=True)
   page.close()

@@ -42,7 +42,7 @@ with sync_playwright() as p:
   data=page.evaluate('''()=>{const el=s=>document.querySelector(s),r=e=>{const a=e.getBoundingClientRect();return {left:a.left,right:a.right,top:a.top,width:a.width,height:a.height}},c=e=>getComputedStyle(e),bar=el('.cliente-form-tabs'),header=el('.vendedor-cliente-pagina-head'),photo=el('.cliente-foto-field');return {width:innerWidth,header:r(header),bar:r(bar),tabs:[...bar.children].map(r),activeColor:c(el('.cliente-form-tabs .active')).backgroundColor,photo:r(photo),photoInput:c(el('#clienteVendedorFoto')).opacity,menu:c(el('.mobile-menu-btn')).visibility,overflow:document.documentElement.scrollWidth>innerWidth,focused:document.activeElement?.id,outerBorder:c(el('.vendedor-cliente-pagina')).borderLeftWidth,checkbox:r(el('#clienteVendedorTelefoneWhatsapp'))}}''')
   print(width,data,flush=True)
   assert len(data['tabs'])==5 and max(x['right'] for x in data['tabs'])<=data['bar']['right']+1 and len({round(x['top']) for x in data['tabs']})==1
-  assert data['activeColor']=='rgb(17, 35, 61)' and data['menu']=='hidden' and data['outerBorder']=='0px' and not data['overflow']
+  assert data['activeColor']=='rgb(255, 241, 224)' and data['menu']=='hidden' and data['outerBorder']=='0px' and not data['overflow']
   if width<980: assert abs(data["header"]["left"])<=1 and abs(data["header"]["width"]-width)<=1 and data["focused"]!="clienteVendedorDocumento" and data["header"]["top"]<=4
   assert data['photoInput']=='0' and 16<=data['checkbox']['width']<=20 and 16<=data['checkbox']['height']<=20
   if args.output: page.screenshot(path=str(args.output/f'cadastro-{width}.png'))
