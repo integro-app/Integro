@@ -132,15 +132,15 @@
   <script defer src="js/integro-menu-categorias.js?v=20261101-visualrestore1"></script>
   <link rel="stylesheet" href="css/integro-palette.css?v=20261101-visualrestore1">
   <link rel="stylesheet" href="css/integro-logo.css?v=20261101-visualrestore1">
-  <link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-visualrestore1">
-  <script defer src="js/integro-filter-drawer.js?v=20261101-visualrestore1"></script>
+  <link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-visualrestore1&busca-unica=20261228-1">
+  <script defer src="js/integro-filter-drawer.js?v=20261101-visualrestore1&busca-unica=20261228-1"></script>
   <link rel="stylesheet" href="css/integro-chat-mobile.css?v=20261101-visualrestore1&fix=20261104-chat-func-v1&viewport=20261224&retorno=2">
   <link rel="stylesheet" href="css/integro-layout-roles.css?v=20261123-padrao1">
   <link rel="stylesheet" href="css/integro-sidebar-notifications.css?v=20261126-topo">
   <link rel="stylesheet" href="css/integro-ui-fundacao-20261126.css?v=20261126-oito-perfis-v1&icons=20261224">
   <link rel="stylesheet" href="css/integro-form-focus.css?v=20261221-1">
   <script defer src="js/integro-field-viewport.js?v=20261221-1"></script>
-  <link rel="stylesheet" href="css/integro-ds01.css?v=20261225-ds01-v1&menu=20261225">
+  <link rel="stylesheet" href="css/integro-ds01.css?v=20261225-ds01-v1&menu=20261225&cabecalho=20261228-1">
   <link rel="stylesheet" href="css/integro-financial-colors.css?v=20261225-ds01-2">
   <link rel="stylesheet" href="css/integro-cards-executivo.css?v=20261228-executivo-01">
   <link rel="stylesheet" href="css/integro-tabs-ds01.css?v=20261228-abas-executivo">
@@ -228,7 +228,7 @@
   <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&session30=20261216"></script>
   <script src="js/utils/validators.js"></script>
   <script src="js/utils/ui-helpers.js"></script>
-  <script src="js/app.js?v=20260812-v24-6"></script>
+  <script src="js/app.js?v=20260812-v24-6&cabecalho=20261228-1"></script>
   <script src="js/auth.js?v=20261105-sessao-30min-v1&acessos=20261216-1&session30=20261216&logout=20261225"></script>
   <script src="js/chat-ui.js?v=20261216-chat-conversation-state&viewport=20261224&retorno=2&perf=20261228"></script>
   <script src="js/dashboard-navigation.js"></script>
@@ -526,7 +526,7 @@
       const encerrado = ["NAO_CONVERTIDO","RECUSADO"].includes(String(cliente.statusAtendimento || "").toUpperCase());
       const body = document.getElementById("clienteModalSupervisorBody");
       if (!body) return;
-      body.innerHTML = `<div class="cliente-modal-head"><div><h2>${escaparClienteSupervisor(cliente.nome || cliente.nomeCompleto || "Cliente")}</h2><p class="muted">${escaparClienteSupervisor(cliente.documento || "Sem documento")}</p></div><button class="btn" aria-label="Fechar" onclick="fecharClienteSupervisor()">Fechar</button></div><div class="card"><small>Status de atendimento</small><strong style="font-size:20px">${escaparClienteSupervisor(cliente.statusAtendimento || "AGUARDANDO_ATENDIMENTO")}</strong><p>Vendedor: ${escaparClienteSupervisor(cliente.vendedorNome || cliente.vendedorId || "Não direcionado")}</p><p>Equipe: ${escaparClienteSupervisor(cliente.equipeId || "-")}</p><p>Tentativas: ${Number(cliente.tentativasContato || 0)} | Ciclo: ${Number(cliente.cicloAtendimentoAtual || 1)}</p></div><form onsubmit="salvarAtendimentoSupervisor(event,'${escaparClienteSupervisor(id)}')"><label>Novo status</label><select id="statusAtendimentoSupervisor"><option value="EM_ATENDIMENTO">Em atendimento</option><option value="TENTATIVA_CONTATO">Tentativa de contato</option><option value="SEM_RETORNO">Sem retorno</option><option value="RETORNO_AGENDADO">Retorno agendado</option><option value="PROPOSTA_APRESENTADA">Proposta apresentada</option><option value="NAO_CONVERTIDO">Não convertido</option><option value="RECUSADO">Recusado</option></select><label>Motivo/resultado</label><input id="motivoAtendimentoSupervisor"><label>Observação</label><textarea id="obsAtendimentoSupervisor" rows="4"></textarea><div class="cliente-modal-actions"><button id="btnAtendimentoSupervisor" class="btn btn-primary" type="submit">Registrar atendimento</button>${encerrado ? `<button class="btn" type="button" onclick="reabrirClienteSupervisor('${escaparClienteSupervisor(id)}')">Iniciar retrabalho</button>` : ""}<button class="btn" type="button" onclick="historicoClienteSupervisor('${escaparClienteSupervisor(id)}')">Histórico</button></div></form><div id="historicoSupervisor"></div>`;
+      body.innerHTML = `<div class="cliente-modal-head"><div><h2>${escaparClienteSupervisor(cliente.nome || cliente.nomeCompleto || "Cliente")}</h2><p class="muted">${escaparClienteSupervisor(cliente.documento || "Sem documento")}</p></div><button class="btn" aria-label="Fechar" onclick="fecharClienteSupervisor()">×</button></div><div class="card"><small>Status de atendimento</small><strong style="font-size:20px">${escaparClienteSupervisor(cliente.statusAtendimento || "AGUARDANDO_ATENDIMENTO")}</strong><p>Vendedor: ${escaparClienteSupervisor(cliente.vendedorNome || cliente.vendedorId || "Não direcionado")}</p><p>Equipe: ${escaparClienteSupervisor(cliente.equipeId || "-")}</p><p>Tentativas: ${Number(cliente.tentativasContato || 0)} | Ciclo: ${Number(cliente.cicloAtendimentoAtual || 1)}</p></div><form onsubmit="salvarAtendimentoSupervisor(event,'${escaparClienteSupervisor(id)}')"><label>Novo status</label><select id="statusAtendimentoSupervisor"><option value="EM_ATENDIMENTO">Em atendimento</option><option value="TENTATIVA_CONTATO">Tentativa de contato</option><option value="SEM_RETORNO">Sem retorno</option><option value="RETORNO_AGENDADO">Retorno agendado</option><option value="PROPOSTA_APRESENTADA">Proposta apresentada</option><option value="NAO_CONVERTIDO">Não convertido</option><option value="RECUSADO">Recusado</option></select><label>Motivo/resultado</label><input id="motivoAtendimentoSupervisor"><label>Observação</label><textarea id="obsAtendimentoSupervisor" rows="4"></textarea><div class="cliente-modal-actions"><button id="btnAtendimentoSupervisor" class="btn btn-primary" type="submit">Registrar atendimento</button>${encerrado ? `<button class="btn" type="button" onclick="reabrirClienteSupervisor('${escaparClienteSupervisor(id)}')">Iniciar retrabalho</button>` : ""}<button class="btn" type="button" onclick="historicoClienteSupervisor('${escaparClienteSupervisor(id)}')">Histórico</button></div></form><div id="historicoSupervisor"></div>`;
       document.getElementById("clienteModalSupervisor")?.classList.add("show");
     }
 

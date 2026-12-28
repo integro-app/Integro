@@ -71,7 +71,19 @@
         if(el.hasAttribute("for"))el.setAttribute("for","ig-draft-"+el.getAttribute("for"));
         if(el.hasAttribute("name"))el.setAttribute("name","ig-draft-"+el.getAttribute("name"));
       });
-      originalFields.forEach((original,index)=>{const draft=copyFields[index];if(!draft)return;write(draft,read(original));if(config.search?.original===original)draft.value=config.search.input.value;pairs.push({original,draft,key:fieldKey(original),initial:read(original)});
+      originalFields.forEach((original,index)=>{const draft=copyFields[index];if(!draft)return;write(draft,read(original));const mainSearch=config.search?.original===original;
+        if(mainSearch)draft.value=config.search.input.value;
+        pairs.push({original,draft,key:fieldKey(original),initial:read(original),mainSearch});
+        // O único campo geral é a barra da tela. O rascunho destacado
+        // continua participando da aplicação combinada, sem outro input
+        // visível, sem foco extra e sem descartar texto ainda não consultado.
+        if(mainSearch){
+          const label=draft.closest("label");
+          const linked=draft.id&&clone.querySelector('label[for="'+CSS.escape(draft.id)+'"]');
+          if(label&&label!==clone&&label.querySelectorAll(controls).length===1)label.remove();
+          else{draft.remove();if(linked&&!linked.querySelector(controls))linked.remove();}
+          return;
+        }
         if(!draft.closest("label")&&!(draft.id&&clone.querySelector('label[for="'+CSS.escape(draft.id)+'"]'))){const label=document.createElement("label");label.className="ig-filter-field";const caption=original.getAttribute("aria-label")||original.placeholder||text(original.options?.[0])||original.id||"Critério";label.append(document.createTextNode(caption));draft.replaceWith(label);label.append(draft);}
       });
       const originalButtons=[...source.querySelectorAll("button,[role=button]")],copyButtons=[...clone.querySelectorAll("button,[role=button]")];
@@ -80,7 +92,7 @@
         if(/aplicar|buscar|cancelar|fechar|^close$/.test(label)){button.remove();return;}
         button.onclick=event=>{event.preventDefault();event.stopPropagation();
           if(/todos os periodos/.test(label)){layer.querySelectorAll('input[type=date]').forEach(el=>el.value="");return;}
-          if(/limpar/.test(label)){pairs.forEach(({draft})=>{if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value=draft.tagName==="SELECT"?draft.options[0]?.value||"":"";});if(/hoje/.test(label))preset({dataset:{range:"today"}},layer);return;}
+          if(/limpar/.test(label)){pairs.forEach(({draft,original,initial,mainSearch})=>{if(mainSearch)return;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else if(draft.type==="date")draft.value=original.defaultValue||initial.value;else draft.value=draft.tagName==="SELECT"?draft.options[0]?.value||"":"";});if(/hoje/.test(label))preset({dataset:{range:"today"}},layer);return;}
           if(preset(button,layer))return;
           if(original){current.actions.set(source,original);clone.querySelectorAll("button,[role=button]").forEach(b=>b.classList.toggle("active",b===button));}
         };
@@ -99,7 +111,9 @@
         const fields=clone.querySelector(".dashboard-period-fields");
         if(fields){const heading=document.createElement("h3");heading.className="ig-dashboard-period-heading";heading.textContent="Intervalo personalizado";fields.before(heading);}
       }
-      clone.querySelectorAll("summary").forEach(el=>el.remove());body.append(clone);
+      clone.querySelectorAll("summary").forEach(el=>el.remove());
+      // Não reservar espaço para uma fonte que só continha a pesquisa movida.
+      if(clone.matches(controls)||clone.querySelector(controls)||clone.querySelector("button,[role=button]"))body.append(clone);
     }
     current={config,trigger,layer,pairs,actions:new Map(),overflow:document.body.style.overflow};document.body.style.overflow="hidden";document.body.append(layer);
     if(masterSales){
@@ -122,7 +136,7 @@
       clear.onclick=()=>{
         const hoje=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
         const profile=global.IntegroAcesso?.acessoUsuario?.(global.State?.getUsuario?.()||{})?.perfil;
-        for(const {draft,original} of pairs){if(original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value=profile==='master_local'&&['vendaFiltroDataInicio','vendaFiltroDataFim'].includes(original.id)?hoje:'';}
+        for(const {draft,original,mainSearch} of pairs){if(mainSearch||original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value=profile==='master_local'&&['vendaFiltroDataInicio','vendaFiltroDataFim'].includes(original.id)?hoje:'';}
         refreshTeams();if(grid?.parentElement?.tagName==='DETAILS')grid.parentElement.open=false;
       };
       footer.querySelector('[data-ig-filter-cancel]').replaceWith(clear);
@@ -223,6 +237,18 @@
         button.replaceChildren(svg,caption);
       }
     }
+    if(!isDynamicQuery&&config.sources[0]?.id!=='painelFiltrosVendas'){
+      bar.classList.add('ig-query-standard');
+      for(const [button,caption,shape] of [
+        [submit,'Buscar registros','<circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path>'],
+        [config.trigger,'Filtros da consulta','<path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z"></path>']
+      ]){
+        button.classList.add('ig-query-standard-action');
+        button.setAttribute('aria-label',caption);button.title=caption;
+        const label=document.createElement('span');label.className='ig-query-standard-caption';label.textContent=button.textContent;
+        const svg=icon.cloneNode(false);svg.innerHTML=shape;button.replaceChildren(svg,label);
+      }
+    }
     const advanced=fields(config).some(f=>f!==original&&f.id!=='cfePremiumSearch')||buttons(config).some(b=>!/^buscar$|aplicar|limpar/.test(normal(text(b))));
     config.trigger.hidden=!!config.generated&&!advanced;
     if(config.trigger.hidden){const toolbar=config.sources[0].parentElement;const native=[...toolbar.querySelectorAll('button')].find(button=>button!==config.trigger&&!button.hasAttribute('data-ig-filter-trigger')&&!config.sources.some(source=>source.contains(button))&&/filtros/.test(normal(text(button))));if(native)bar.append(native);}
@@ -284,7 +310,7 @@
   function scan(){
     scheduled=false;
     for(const config of configs)if(!config.sources.every(source=>source.isConnected)){if(current?.config===config)close(false);for(const source of config.sources){owners.delete(source);source.removeAttribute("data-ig-filter-source");}config.apply?.removeAttribute("data-ig-filter-source");config.trigger.removeAttribute("data-ig-filter-trigger");if(config.search?.bar.isConnected){config.search.bar.before(config.trigger);if(config.clear)config.search.bar.before(config.clear);config.search.bar.remove();}if(config.generated)config.trigger.remove();configs.delete(config);}
-    const found=[...document.querySelectorAll(SELECTORS.join(','))].filter(el=>!el.closest('[data-caixas-supervisao]')&&!el.closest('#indicacoesModuloMasterLocalBase,#captacao[data-ig-native-query]')&&!owners.has(el)&&!el.parentElement?.closest('[data-ig-filter-source]')&&!el.closest('.vendedor-clientes-gestao,.ig-filter-layer,form,.cliente-modal,.vendedor-filtros-side,.modal-content')&&(!el.closest('.drawer-side,.drawer-content')||el.matches('.insight-filters'))&&(el.closest('main')||el.id==='dashboardPeriodoPopover')&&(el.querySelector(controls)||el.matches('.vendedor-clientes-chips,.cfe-work-queue')));
+    const found=[...document.querySelectorAll(SELECTORS.join(','))].filter(el=>!el.closest('[data-caixas-supervisao]')&&!el.closest('[data-ig-native-query]')&&!el.closest('#indicacoesModuloMasterLocalBase,#captacao[data-ig-native-query]')&&!owners.has(el)&&!el.parentElement?.closest('[data-ig-filter-source]')&&!el.closest('.vendedor-clientes-gestao,.ig-filter-layer,form,.cliente-modal,.vendedor-filtros-side,.modal-content')&&(!el.closest('.drawer-side,.drawer-content')||el.matches('.insight-filters'))&&(el.closest('main')||el.id==='dashboardPeriodoPopover')&&(el.querySelector(controls)||el.matches('.vendedor-clientes-chips,.cfe-work-queue')));
     for(const node of found){if(owners.has(node)||found.some(parent=>parent!==node&&parent.contains(node)))continue;
       const group=[node];
       if(node.matches('.cfe-work-queue,.cfe-compact-filters,.cfe-premium-filter-panel')){const panel=node.closest('.unified-panel');if(panel)group.push(...[...panel.querySelectorAll('.cfe-work-queue,.cfe-compact-filters,.cfe-premium-filter-panel')].filter(s=>s!==node&&!owners.has(s)));}

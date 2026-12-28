@@ -33,3 +33,30 @@ python scripts/validate-ds01-visual.py --chromium /caminho/para/chromium --outpu
 ```
 
 Os oito shells são Master Global, Master Local (também utilizado por gerente e administrativo), Vendedor, Supervisor, Financeiro, Auditor, Captador e Usuário ÍNTEGRO. Variantes de acesso não autorizam leitura de outros tenants. O teste não certifica todas as telas dinâmicas nem a usabilidade de cada operação: é uma garantia objetiva dos componentes transversais exercitados.
+
+## DS-01 — governança de componentes, prevenção de regressão (28/12/2026)
+
+O atlas aprovado é obrigatório para novos destinos e para mudanças de um componente compartilhado. Antes de criar uma classe ou regra por tela, reutilize a família abaixo, valide a semântica e, se necessário, altere a família uma única vez. Não se infere status, valor, permissão, data ou comportamento pela cor. Uma tela específica só recebe exceção se for indispensável ao fluxo (por exemplo, central de notificações com duas ações, calendário, tabelas, aprovação e formulários com pé fixo).
+
+| Componente | Regra compartilhada estável | Cobertura de regressão |
+|---|---|---|
+| Cabeçalho principal | faixa marinho/diagonal laranja, título no eixo central, menu posicionado sem sobreposição | contrato de oito shells e ficha vendedor |
+| Gaveta/modal secundário | âmbar dourado/diagonal marinho; título inteiro central, X 44px, menu da tela de fundo oculto só em estado aberto; ações próprias preservadas | famílias reais de Master Global/Local, Auditor, Captador, Financeiro, Vendedor, importação, supervisão, recuperação, notificações, filtros; ficha com nome longo |
+| KPI e card de registro | Executivo 01, valor marinho destacado, paleta semântica por indicador, faixa lateral e estado não confirmado; uma coluna de KPIs mobile, grade desktop | seis cards reais do Dashboard Master Local; cards de contas/expansão de Visão geral; testes semânticos já existentes |
+| Toolbar e gaveta de filtros | pesquisa geral única na tela; filtro específico distinto preservado; aplicar combina; cancelar não muda; botões 44px e mobile compacto | sete consultas reais, quatro larguras |
+| Formulários e campos | contorno único, foco âmbar, abas creme selecionadas, texto legível, feedback sem confirmação antecipada; teclado não encobre o campo | ficha Master Local com foto/edição/erro/retry; cadastro vendedor com documento, referências, bancários, anexos e viewport reduzida |
+| Tabela e listas | wrapper sem rolagem vertical aninhada quando a lista mobile usa cards; paginação e última ação alcançáveis | consulta real com 58 clientes fictícios, 20/40/58 e último perfil clicável; touch CDP em 320/390/412 |
+| Botões/abas/status | primário com identidade, ações destrutivas/positivas semânticas, bloqueio e somente leitura preservados; ativa #FFF1E0 com indicador #FF8A00 | contrato transversal oito shells, ações financeiras e permissões fictícias |
+| Feedback | loader central, estado vazio legível, valor desconhecido representado por “—”, não por zero fictício | carregamento real e vazio de auditoria, valores do Dashboard, feedback de ficha |
+| Acessibilidade | foco, nomes dos controles, alvos 44px, retorno ao fechar; não apagar texto, não duplicar ação | contrato e jornadas reais, com exceções explicitamente documentadas |
+
+### Gate visual único de PR
+
+`scripts/run-ds01-visual.py` é a entrada única: roda dez suítes, 148 combinações previstas, em Chromium 320/390/412/1440; cada fixture carrega código/CSS do repositório, usa dados fictícios e aborta rede externa. As suítes não usam credenciais, Firebase de produção ou ações irreversíveis. O runner recolhe logs/artefatos e relatório por suíte; falha, timeout ou artefato ausente reprova o gate, sem retry que mascare regressão.
+
+Rodar localmente com o Chromium já instalado:
+`python scripts/run-ds01-visual.py --chromium /caminho/chromium --output /tmp/ds01-visual-result`
+
+O workflow existente Contrato visual DS-01 agora inclui alterações HTML, CSS, JavaScript gerador de interface e scripts de testes. Não duplica a suíte no deploy de produção nem altera permissões/segredos: revisar resultado do PR em sua revisão exata antes de aprovar publicação. O runner usa apenas Playwright e lxml, navegador instalado uma vez. Os testes antigos de formulário/financeiro foram sincronizados com **abas creme**, **quatro cards prioritários** e **três controles da barra** aprovados, mantendo testes de máscara, duplicidade, anexos, teclado, expansão, busca e permissão.
+
+Essa cobertura é de invariantes transversais e jornadas representativas. Não é uma homologação autenticada de cada combinação de cargo/permissão, nem teste físico de teclado, câmera, rede, Safari/Android ou toda condição financeira. Aquelas verificações continuam separadas; não declarar “100%” sem evidência. Novos defeitos reproduzidos pelo operador entram nesta suíte em sua família de componente antes do próximo release.

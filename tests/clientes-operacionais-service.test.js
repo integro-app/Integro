@@ -459,3 +459,56 @@ test("cadastro Master informa começo da confirmação e apenas retorna após co
   assert.equal(c.db.dados.size,3);
   assert.ok(result.clienteOperacionalId);
 });
+
+test("edição só da foto preserva identidade de cada caminho e dados que não foram editados", async () => {
+  const base={clientePlataformaId:"tenant_1",nome:"FICTICIO",documento:"12345678900",telefonePrincipal:"11999990000",saldoDevedorCentavos:12345,observacoes:"original"};
+  const ctx=carregar({
+    "clientes_operacionais/op-real": {...base,id:"id-payload-incorreto",clienteLegadoId:"leg-real"},
+    "clientes/leg-real": {...base,id:"op-real",clienteOperacionalId:"op-real",saldoDevedorCentavos:54321,observacoes:"espelho original"}
+  });
+  const lista=await ctx.ClientesService.listarClientes({},usuario());
+  assert.equal(lista[0].id,"op-real");
+  const foto={url:"https://fixture.invalid/photo.png",caminho:"tenants/tenant_1/clientes/op-real/perfil.png"};
+  const result=await ctx.ClientesService.atualizarClienteComLegado("op-real","leg-real",{fotoPerfil:foto,fotoPerfilUrl:foto.url},usuario(),{somenteAlteracoes:true});
+  assert.equal(result.id,"op-real");
+  const op=ctx.db.dados.get("clientes_operacionais/op-real"),leg=ctx.db.dados.get("clientes/leg-real");
+  assert.equal(op.fotoPerfilUrl,foto.url);assert.equal(leg.fotoPerfilUrl,foto.url);
+  assert.equal(op.saldoDevedorCentavos,12345);assert.equal(leg.saldoDevedorCentavos,54321);
+  assert.equal(op.observacoes,"original");assert.equal(leg.observacoes,"espelho original");
+  assert.equal(leg.clienteOperacionalId,"op-real");assert.equal(op.clienteLegadoId,"leg-real");
+  assert.equal(leg.id,"op-real");assert.equal(op.id,"id-payload-incorreto"); // sem migração de dados legados
+  assert.equal([...ctx.db.dados.keys()].filter(k=>k.startsWith("logs/")).length,1);
+});
+
+test("edição da foto recusa espelho ausente, não recíproco ou de outro tenant",async()=>{
+  for(const legado of [null,{clientePlataformaId:"tenant_1",clienteOperacionalId:"outro"},{clientePlataformaId:"tenant_2",clienteOperacionalId:"op"}]){
+    const base={clientePlataformaId:"tenant_1",nome:"FICTICIO",documento:"12345678900",telefonePrincipal:"11999990000",clienteLegadoId:"leg"};
+    const ctx=carregar({"clientes_operacionais/op":base,...(legado?{"clientes/leg":legado}:{})});
+    await assert.rejects(ctx.ClientesService.atualizarClienteComLegado("op","leg",{fotoPerfilUrl:"https://fixture.invalid/photo.png"},usuario(),{somenteAlteracoes:true}),/Vínculo/);
+    assert.equal(ctx.db.dados.get("clientes_operacionais/op").fotoPerfilUrl,undefined);
+  }
+});
+
+test("alteração cadastral parcial preserva banco, saldo, anexos e remove telefone antigo do índice",async()=>{
+  const base={clientePlataformaId:"tenant_1",nome:"FICTICIO",documento:"12345678900",telefonePrincipal:"11999990000",telefone:"11999990000",telefoneSecundario:"11999991111",telefoneAdicional:"11999991111",telefonesNormalizados:["11999990000","11999991111"],dadosBancarios:{banco:"FIXTURE"},anexos:[{nome:"original"}],saldoDevedorCentavos:9910,clienteLegadoId:"leg"};
+  const ctx=carregar({"clientes_operacionais/op":base,"clientes/leg":{...base,clienteOperacionalId:"op"}});
+  const alterações={nome:"FICTICIO NOVO",documento:"98765432100",telefonePrincipal:"11999992222",telefoneAdicional:"",telefones:[{tipo:"PRINCIPAL",numero:"11999992222"}],referencias:[],cep:"07000-000",logradouro:"RUA TESTE",observacoes:"ALTERADA"};
+  await ctx.ClientesService.atualizarClienteComLegado("op","leg",alterações,usuario(),{somenteAlteracoes:true});
+  for(const caminho of ["clientes_operacionais/op","clientes/leg"]){
+    const c=ctx.db.dados.get(caminho);
+    assert.equal(c.nomeCompleto,"FICTICIO NOVO");assert.equal(c.documentoNormalizado,"98765432100");
+    assert.deepEqual(Array.from(c.telefonesNormalizados),["11999992222"]);
+    assert.equal(c.telefone,"11999992222");assert.equal(c.telefoneSecundario,"");
+    assert.equal(c.dadosBancarios.banco,"FIXTURE");assert.equal(c.saldoDevedorCentavos,9910);assert.equal(c.anexos[0].nome,"original");
+  }
+});
+
+test("alteração para documento ou telefone de outro cliente não grava nem altera histórico",async()=>{
+  const base={clientePlataformaId:"tenant_1",nome:"FICTICIO",documento:"12345678900",documentoNormalizado:"12345678900",telefonePrincipal:"11999990000",telefonesNormalizados:["11999990000"],clienteLegadoId:"leg"};
+  const outro={...base,documento:"98765432100",documentoNormalizado:"98765432100",telefonePrincipal:"11999992222",telefonesNormalizados:["11999992222"]};
+  const ctx=carregar({"clientes_operacionais/op":base,"clientes/leg":{...base,clienteOperacionalId:"op"},"clientes_operacionais/outro":outro});
+  await assert.rejects(ctx.ClientesService.atualizarClienteComLegado("op","leg",{documento:"98765432100"},usuario(),{somenteAlteracoes:true}),/já cadastrado/);
+  await assert.rejects(ctx.ClientesService.atualizarClienteComLegado("op","leg",{telefonePrincipal:"11999992222",telefones:[{numero:"11999992222"}]},usuario(),{somenteAlteracoes:true}),/Telefone já vinculado/);
+  assert.equal(ctx.db.dados.get("clientes_operacionais/op").documento,"12345678900");
+  assert.equal([...ctx.db.dados.keys()].filter(k=>k.startsWith("logs/")).length,0);
+});

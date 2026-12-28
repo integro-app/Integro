@@ -66,3 +66,21 @@ test("DS-01.3: cabeçalhos comuns, ações de segurança e indicadores do Global
  assert.match(shared,/\.integro-chat-search\):has\(>input\)/);
  assert.doesNotMatch(shared,/display\s*:\s*none|z-index\s*:/);
 });
+
+test("DS-01: gate de PR executa jornadas reais e falha com qualquer regressão",()=>{
+ const workflow=fs.readFileSync(path.join(root,".github/workflows/contrato-visual-ds01.yml"),"utf8");
+ const runner=fs.readFileSync(path.join(root,"scripts/run-ds01-visual.py"),"utf8");
+ for(const pathGlob of ["css/**","*.html","js/**","scripts/validate-*.py","scripts/run-ds01-visual.py"])assert.ok(workflow.includes('"'+pathGlob+'"'),pathGlob);
+ for(const fixture of ["validate-ds01-visual.py","validate-ds01-legacy-visual.py","validate-cabecalhos-gavetas.py","validate-cliente-cabecalho.py","validate-busca-unica.py","validate-cliente-foto-visual.py","validate-vendedor-cliente-form-visual.py","validate-cfe-overview-visual.py","validate-clientes-rolagem-visual.py","validate-cards-estados-visual.py"]){
+   assert.ok(runner.includes('"'+fixture+'"'),fixture);
+   assert.ok(fs.existsSync(path.join(root,"scripts",fixture)),fixture);
+ }
+ assert.match(workflow,/python scripts\/run-ds01-visual\.py --output ds01-visual-result/);
+ assert.match(workflow,/if: always\(\)/);
+ assert.doesNotMatch(workflow,/continue-on-error|firebase deploy|secrets\./);
+ assert.match(runner,/timeout=timeout/);
+ assert.match(runner,/if code==0 and not evidence\.exists\(\):code=125/);
+ assert.match(runner,/if observed!=expected/);
+ assert.match(runner,/raise SystemExit\(1 if failures else 0\)/);
+ assert.doesNotMatch(runner,/shell=True/);
+});

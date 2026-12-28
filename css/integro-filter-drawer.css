@@ -115,3 +115,18 @@ html body .ig-filter-master-vendas .ig-vendas-equipes-summary::after{content:"�
 html body .ig-filter-master-vendas .ig-vendas-equipes-picker[open] .ig-vendas-equipes-summary::after{transform:rotate(180deg)}
 html body .ig-filter-master-vendas .ig-vendas-equipes-picker:not([open])>.check-grid{display:none!important}
 html body .ig-filter-master-vendas .ig-vendas-equipes-picker[open]>.check-grid{max-height:208px;overflow:auto;overscroll-behavior:contain;padding:7px;border-top:1px solid #dce4ee;grid-template-columns:minmax(0,1fr)}
+
+/* Consultas compartilhadas: ações compactas em uma linha, sem alterar barras nativas. */
+html body[data-integro-page] .ig-querybar.ig-query-standard>.ig-query-standard-action:not([hidden]){
+  display:inline-flex!important;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;min-width:44px;padding:0 12px;
+}
+html body[data-integro-page] .ig-querybar.ig-query-standard>.ig-query-standard-action svg{width:19px;height:19px;flex-shrink:0}
+@media(max-width:600px){
+  html body[data-integro-page] .ig-querybar.ig-query-standard{flex-wrap:nowrap;gap:6px}
+  html body[data-integro-page] .ig-querybar.ig-query-standard>.ig-query-field{flex:1 1 0;min-width:0}
+  html body[data-integro-page] .ig-querybar.ig-query-standard>.ig-query-standard-action:not([hidden]){
+    flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;
+  }
+  html body[data-integro-page] .ig-querybar.ig-query-standard .ig-query-standard-caption{display:none}
+}
