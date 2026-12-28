@@ -1024,12 +1024,14 @@
           <div class="vendedor-operacao-barra vendedor-vendas-barra">
             <label class="vendedor-operacao-busca" for="buscaVendaVendedorInput">
               <span class="material-symbols-rounded">search</span>
-              <input id="buscaVendaVendedorInput" aria-label="Buscar nas vendas do dia" type="search" placeholder="Buscar venda" oninput="renderVendasDia()" autocomplete="off">
+              <input id="buscaVendaVendedorInput" aria-label="Buscar nas vendas do período selecionado" type="search" placeholder="Buscar venda" oninput="renderVendasDia()" autocomplete="off">
             </label>
             <button class="ghost-btn vendedor-filtro-btn" type="button" aria-label="Filtros de vendas" onclick="toggleFiltrosVendasVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
           </div>
           <div id="filtrosVendasVendedor" class="vendedor-filtros-panel" hidden>
             <div class="vendedor-filtros-grid">
+              <div class="vendedor-filtro-grupo-titulo">Período de vendas</div>
+              <label><span>Exibir</span><select id="filtroVendaEscopo"><option value="caixa">Caixa atual</option><option value="hoje">Hoje (data real)</option></select></label>
               <div class="vendedor-filtro-grupo-titulo">Situação das vendas</div>
               <label class="vendedor-check"><input id="filtroVendaAtiva" type="checkbox"><span>Ativas</span></label>
               <label class="vendedor-check"><input id="filtroVendaQuitada" type="checkbox"><span>Quitadas</span></label>
@@ -1040,6 +1042,7 @@
             </div>
             <div class="vendedor-filtros-actions"><button class="ghost-btn" type="button" onclick="limparFiltrosVendasVendedor()">Limpar</button><button class="primary-btn" type="button" onclick="renderVendasDia()">Aplicar filtros</button></div>
           </div>
+          <div id="vendasEscopoAtual" class="vendedor-vendas-sync" role="status" aria-live="polite"></div>
           <div id="contadorVendasDia" class="vendedor-operacao-contador" aria-live="polite"></div>
           <div id="vendasDiaSincronizacao" class="vendedor-vendas-sync" role="status" aria-live="polite" hidden></div>
           <div id="listaVendasDia" class="vendedor-vendas-dia"></div>
@@ -1351,10 +1354,31 @@
     return texto(caixa?.dataOperacional || caixa?.dataCaixa || caixa?.data || caixa?.dataAbertura || caixa?.criadoEmTexto).slice(0, 10) || hoje();
   }
 
+  function contextoVendasOperacionais() {
+    const caixa = caixaAberto();
+    const id = texto(caixa?.id || caixa?.caixaId);
+    const hojeCivil = hoje();
+    const diaCaixa = texto(caixa?.dataOperacional || caixa?.dataCaixa || caixa?.dataAbertura || caixa?.data).slice(0,10);
+    const modo = id && document.getElementById("filtroVendaEscopo")?.value !== "hoje" ? "caixa" : "hoje";
+    return { id, diaCaixa, hojeCivil, modo };
+  }
+
+  function dataCivilVenda(venda) {
+    return dataRegistro({ dataVenda: venda.dataVenda || venda.data || venda.criadoEmTexto || venda.criadoEm || venda.dataOperacional });
+  }
+
+  function dataVinculoVenda(venda, contexto) {
+    const id = texto(venda.caixaId || venda.idCaixa);
+    if (!id) return { legenda: "Caixa não identificado", externo: true };
+    if (id === contexto.id) return { legenda: contexto.diaCaixa ? "Caixa " + contexto.diaCaixa.split("-").reverse().join("/") : "Caixa atual", externo: false };
+    const data = /^caixa_.+_(\d{4}-\d{2}-\d{2})$/.exec(id)?.[1];
+    return { legenda: data ? "Outro caixa • " + data.split("-").reverse().join("/") : "Outro caixa", externo: true };
+  }
+
   function vendasFiltradas() {
-    // Dia da venda gravada no Firebase (fuso São Paulo), não o dia histórico
-    // de um caixa reaberto: a aba mostra apenas as vendas realizadas hoje.
-    const dataHoje = hoje();
+    // A conferência usa o vínculo imutável do caixa, não o dia civil em que
+    // uma venda foi criada. A consulta pela data real continua disponível.
+    const contexto = contextoVendasOperacionais();
     const termo = texto(document.getElementById("buscaVendaVendedorInput")?.value).toLowerCase();
     const vendaAtivaFiltro = document.getElementById("filtroVendaAtiva")?.checked === true;
     const vendaQuitadaFiltro = document.getElementById("filtroVendaQuitada")?.checked === true;
@@ -1371,8 +1395,9 @@
       // apenas porque o cliente foi transferido para sua carteira.
       if (!pertenceAoVendedor(v) &&
           (vinculosVendedorRegistro(v).length > 0 || !pertenceAoVendedor(cliente))) return false;
-      const dataVenda = dataRegistro(v);
-      if (dataVenda !== dataHoje) return false;
+      if (contexto.modo === "caixa") {
+        if (texto(v.caixaId || v.idCaixa) !== contexto.id) return false;
+      } else if (dataCivilVenda(v) !== contexto.hojeCivil) return false;
 
       const status = texto(v.statusVenda || v.status || "ATIVA").toUpperCase();
       const tipo = texto(v.tipoVenda || v.tipo || "NOVA").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -1386,15 +1411,18 @@
       if (algumTipo && !((vendaNovaFiltro && tipo === "NOVA") || (vendaRenovacaoFiltro && tipo.startsWith("RENOV")))) return false;
       const busca = [v.clienteNome, v.nomeCliente, cliente.nome, cliente.nomeCompleto, cliente.apelido, cliente.documento, v.codigo, v.numero, v.id].join(" ").toLowerCase();
       return !termo || busca.includes(termo);
-    }).sort((a, b) => dataRegistro(b).localeCompare(dataRegistro(a)) || texto(b.id).localeCompare(texto(a.id)));
+    }).sort((a, b) => dataCivilVenda(b).localeCompare(dataCivilVenda(a)) || texto(b.id).localeCompare(texto(a.id)));
   }
 
   function renderVendasDia() {
     const el = document.getElementById("listaVendasDia");
     if (!el) return;
     const vendas = vendasFiltradas();
-    const data = hoje();
-    const diaFormatado = data.split("-").reverse().join("/");
+    const contexto = contextoVendasOperacionais();
+    const data = contexto.modo === "caixa" ? contexto.diaCaixa : contexto.hojeCivil;
+    const diaFormatado = data ? data.split("-").reverse().join("/") : "Data não informada";
+    const escopo = document.getElementById("vendasEscopoAtual");
+    if (escopo) escopo.textContent = contexto.modo === "caixa" ? "Caixa atual • " + diaFormatado : "Hoje (data real) • " + diaFormatado + " · pode incluir outros caixas";
     const valorPrincipal = venda => numero(venda.valorEmprestado ?? venda.valorVenda ?? venda.valor ?? 0);
     const valorCarteira = venda => numero(venda.valorTotalVenda ?? venda.valorTotal ?? venda.saldoDevedor ?? 0);
     const totalLiberado = vendas.reduce((soma, venda) => soma + valorPrincipal(venda), 0);
@@ -1418,9 +1446,9 @@
       el.innerHTML = [
         '<div class="vendedor-vendas-vazio" role="status">',
         '<span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>',
-        '<strong>', filtrosAtivos ? 'Nenhuma venda corresponde à pesquisa' : 'Nenhuma venda registrada hoje', '</strong>',
-        '<p>', filtrosAtivos ? 'Revise os filtros ou limpe a busca para conferir as vendas do dia.' :
-          'Selecione Nova venda para começar. As vendas do dia aparecem aqui após a confirmação.', '</p>',
+        '<strong>', filtrosAtivos ? 'Nenhuma venda corresponde à pesquisa' : contexto.modo === 'caixa' ? 'Nenhuma venda neste caixa' : 'Nenhuma venda registrada hoje', '</strong>',
+        '<p>', filtrosAtivos ? 'Revise os filtros ou limpe a busca para conferir as vendas.' :
+          contexto.modo === 'caixa' ? 'Consulte Hoje (data real) em Filtros para ver vendas de outras sessões realizadas hoje.' : 'Selecione Nova venda para começar. As vendas do dia aparecem aqui após a confirmação.', '</p>',
         '</div>'
       ].join("");
       return;
@@ -1454,7 +1482,8 @@
         situacao === "Em dia" ? "emdia" : situacao === "Adiantada" ? "adiantada" :
         situacao === "Em atraso" ? "atraso" : situacao === "Atraso grave" ? "grave" : "ativa";
       const tipo = texto(venda.tipoVenda || venda.tipo || "NOVA").toUpperCase().includes("RENOV") ? "Renovação" : "Nova venda";
-      const dataVenda = dataRegistro(venda);
+      const dataVenda = dataCivilVenda(venda);
+      const vinculo = dataVinculoVenda(venda, contexto);
       return [
         '<article class="vendedor-venda-card" data-venda-status="', classeStatus, '" data-venda-indice="', indice, '" role="button" tabindex="0" aria-label="Detalhes da venda de ', nome, '">',
         '<div class="vendedor-venda-identidade">',
@@ -1463,6 +1492,7 @@
         '<strong title="', nome, '">', nome, '</strong>',
         nomeCompleto ? '<small class="vendedor-venda-nome-legal">'+nomeCompleto+'</small>' : '',
         codigo ? '<small class="vendedor-venda-codigo">Nº '+codigo+'</small>' : '',
+        '<small class="vendedor-venda-caixa-vinculo" data-outro-caixa="', String(vinculo.externo), '">', esc(vinculo.legenda), vinculo.externo ? ' · fora da conferência atual' : '', '</small>',
         '</div>',
         '<div class="vendedor-venda-metrica"><span>Data da venda</span><strong>',
           esc(dataVenda ? dataVenda.split("-").reverse().join("/") : "Não informada"), '</strong></div>',
@@ -3429,6 +3459,8 @@
     if (busca) busca.value = "";
     const consultaVisivel = document.querySelector("#abaVendasDia .ig-querybar input[data-ig-query-input]");
     if (consultaVisivel) consultaVisivel.value = "";
+    const escopo = document.getElementById("filtroVendaEscopo");
+    if (escopo) escopo.value = "caixa";
     ["filtroVendaAtiva", "filtroVendaQuitada", "filtroVendaCancelada", "filtroVendaNova", "filtroVendaRenovacao"].forEach(id => { const el = document.getElementById(id); if (el) el.checked = false; });
     renderVendasDia();
   }
@@ -3569,9 +3601,16 @@
     if (saldoAtivo && !clientePodeIniciarNovaVenda(cliente)) return UIHelpers?.alerta?.("Cliente com saldo devedor acima de R$ 1. A política da empresa exige quitação ou autorização antes de uma nova venda.");
     const avisoSaldo = saldoAtivo ? `<div class="vendedor-venda-alerta-saldo"><span class="material-symbols-rounded">policy</span><div><strong>Cliente possui saldo ativo</strong><small>${autorizacaoVendaComSaldoCliente(cliente) ? "Existe uma autorização temporária. Ela vale somente para o mesmo valor aprovado." : "Ao registrar, a venda será enviada para análise do Supervisor/Gerente antes de ser liberada."}</small></div></div>` : "";
     const tipo = clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA";
-    // A primeira cobrança segue o dia civil de São Paulo, não a data histórica do caixa reaberto.
-    const primeiraData = hoje();
-    modalBase(tipo === "RENOVACAO" ? "Renovação" : "Nova venda", `<div class="vendedor-nova-venda-form"><div class="integro-venda-etapa"><span>02</span><div><strong>Simulação da operação</strong><small>Confira as condições antes de confirmar no servidor</small></div></div><div class="vendedor-nova-venda-cliente"><strong>${esc(cliente.apelido || cliente.nome || cliente.nomeCompleto)}</strong><small>${esc(cliente.nomeCompleto || cliente.nome || "")}</small></div>${avisoSaldo}<label>Valor emprestado (R$)<input id="novaVendaValor" inputmode="decimal" placeholder="0,00" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Juros (%)<input id="novaVendaJuros" inputmode="decimal" value="0" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Quantidade de parcelas<input id="novaVendaParcelas" inputmode="numeric" value="1" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Frequência<select id="novaVendaFrequencia"><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal</option><option value="MENSAL">Mensal</option></select></label><label>Primeira cobrança<input id="novaVendaPrimeiraCobranca" type="date" min="${primeiraData}" value="${primeiraData}" required></label><div class="integro-venda-simulacao" aria-live="polite"><div><small>Principal</small><strong id="novaVendaSimulacaoPrincipal">—</strong></div><div><small>Juros previstos</small><strong id="novaVendaSimulacaoJuros">—</strong></div><div><small>Total da venda</small><strong id="novaVendaSimulacaoTotal">—</strong></div><div class="integro-venda-simulacao-destaque"><small>Parcela estimada</small><strong id="novaVendaSimulacaoParcela">—</strong></div></div><p class="integro-venda-nota">Simulação informativa. O Firebase valida caixa, cliente, limite e permissões antes de registrar a venda.</p></div>`, `<button class="ghost-btn" type="button" onclick="abrirListaNovaVendaVendedor()">Voltar</button><button id="confirmarNovaVendaVendedorBtn" class="primary-btn" type="button" onclick="confirmarNovaVendaVendedor()">Confirmar e registrar venda</button>`);
+    // Padrão diário: dia seguinte à jornada operacional do caixa. A
+    // validação oficial continua proibindo datas anteriores ao dia civil.
+    const hojeCivil = hoje();
+    const operacional = dataCaixa();
+    const dataMinima = /^\d{4}-\d{2}-\d{2}$/.test(operacional) && operacional > hojeCivil ? operacional : hojeCivil;
+    const diaSeguinte = /^\d{4}-\d{2}-\d{2}$/.test(operacional) ? new Date(operacional + "T12:00:00Z") : null;
+    if (diaSeguinte && Number.isFinite(diaSeguinte.getTime())) diaSeguinte.setUTCDate(diaSeguinte.getUTCDate() + 1);
+    const padrao = diaSeguinte && Number.isFinite(diaSeguinte.getTime()) ? diaSeguinte.toISOString().slice(0,10) : dataMinima;
+    const primeiraData = padrao < dataMinima ? dataMinima : padrao;
+    modalBase(tipo === "RENOVACAO" ? "Renovação" : "Nova venda", `<div class="vendedor-nova-venda-form"><div class="integro-venda-etapa"><span>02</span><div><strong>Simulação da operação</strong><small>Confira as condições antes de confirmar no servidor</small></div></div><div class="vendedor-nova-venda-cliente"><strong>${esc(cliente.apelido || cliente.nome || cliente.nomeCompleto)}</strong><small>${esc(cliente.nomeCompleto || cliente.nome || "")}</small></div>${avisoSaldo}<label>Valor emprestado (R$)<input id="novaVendaValor" inputmode="decimal" placeholder="0,00" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Juros (%)<input id="novaVendaJuros" inputmode="decimal" value="0" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Quantidade de parcelas<input id="novaVendaParcelas" inputmode="numeric" value="1" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Frequência<select id="novaVendaFrequencia"><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal</option><option value="MENSAL">Mensal</option></select></label><label>Primeira cobrança<input id="novaVendaPrimeiraCobranca" type="date" min="${dataMinima}" value="${primeiraData}" required></label><div class="integro-venda-simulacao" aria-live="polite"><div><small>Principal</small><strong id="novaVendaSimulacaoPrincipal">—</strong></div><div><small>Juros previstos</small><strong id="novaVendaSimulacaoJuros">—</strong></div><div><small>Total da venda</small><strong id="novaVendaSimulacaoTotal">—</strong></div><div class="integro-venda-simulacao-destaque"><small>Parcela estimada</small><strong id="novaVendaSimulacaoParcela">—</strong></div></div><p class="integro-venda-nota">Simulação informativa. O Firebase valida caixa, cliente, limite e permissões antes de registrar a venda.</p></div>`, `<button class="ghost-btn" type="button" onclick="abrirListaNovaVendaVendedor()">Voltar</button><button id="confirmarNovaVendaVendedorBtn" class="primary-btn" type="button" onclick="confirmarNovaVendaVendedor()">Confirmar e registrar venda</button>`);
     atualizarSimulacaoVenda();
   }
 
@@ -3586,7 +3625,9 @@
     const campoPrimeiraCobranca = document.getElementById("novaVendaPrimeiraCobranca");
     const primeiraCobranca = texto(campoPrimeiraCobranca?.value);
     const dataAtualSP = hoje();
-    if (campoPrimeiraCobranca) campoPrimeiraCobranca.min = dataAtualSP;
+    const dataOperacional = dataCaixa();
+    const dataMinima = /^\d{4}-\d{2}-\d{2}$/.test(dataOperacional) && dataOperacional > dataAtualSP ? dataOperacional : dataAtualSP;
+    if (campoPrimeiraCobranca) campoPrimeiraCobranca.min = dataMinima;
     if (!Number.isFinite(valor) || valor <= 0 || !Number.isSafeInteger(parcelas) || parcelas < 1 || parcelas > 90)
       return UIHelpers?.alerta?.("Informe um valor positivo e de 1 a 90 parcelas inteiras.");
     if (!Number.isFinite(juros) || juros < 0 || juros > 1000)
@@ -3598,8 +3639,8 @@
     if (!dataCalendario || !Number.isFinite(dataCalendario.getTime()) ||
         dataCalendario.toISOString().slice(0,10) !== primeiraCobranca)
       return UIHelpers?.alerta?.("Informe uma data válida para a primeira cobrança.");
-    if (primeiraCobranca < dataAtualSP)
-      return UIHelpers?.alerta?.("A primeira cobrança não pode ser retroativa. Selecione hoje ou uma data futura.");
+    if (primeiraCobranca < dataMinima)
+      return UIHelpers?.alerta?.("A primeira cobrança não pode ser retroativa. Selecione " + dataMinima.split("-").reverse().join("/") + " ou uma data posterior.");
     const principalCentavos = Math.round(valor * 100);
     if (principalCentavos < 1) return UIHelpers?.alerta?.("Valor inferior a um centavo.");
     const total = Math.round(principalCentavos * (1 + juros / 100)) / 100;

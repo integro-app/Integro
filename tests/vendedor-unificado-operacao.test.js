@@ -66,9 +66,11 @@ test("card de cobrança contém whatsapp, situação, parcelas e somente ações
   assert.doesNotMatch(operacao, /<span>Histórico<\/span>/);
 });
 
-test("vendas mostram somente vendas de hoje e usam filtros por checkbox", () => {
+test("vendas mostram caixa atual por padrão e exibem hoje por data real com filtros por checkbox", () => {
   assert.doesNotMatch(unificado, /id="filtroPeriodoVendaVendedor"/);
-  assert.match(unificado, /dataVenda !== dataHoje/);
+  assert.match(unificado, /texto\(v\.caixaId \|\| v\.idCaixa\) !== contexto\.id/);
+  assert.match(unificado, /dataCivilVenda\(v\) !== contexto\.hojeCivil/);
+  assert.match(unificado, /id="filtroVendaEscopo"/);
   assert.match(unificado, /Vendas exibidas/);
   assert.match(unificado, /Nenhuma venda registrada hoje/);
   assert.match(unificado, /filtroVendaAtiva/);
@@ -510,6 +512,7 @@ test("resumo parcial do caixa permanece visível com visitas pendentes, mas fech
   assert.ok(start >= 0 && end > start, "funções de pré-conferência presentes");
   let sincronizando = 0;
   const contexto = {
+    texto: valor => String(valor??"").trim(),
     inteiro: valor => Math.round(Number(valor) || 0),
     operacoesAindaSincronizando: () => sincronizando,
     moedaCentavos: valor => "R$ " + (valor / 100).toFixed(2),
@@ -529,12 +532,13 @@ test("resumo parcial do caixa permanece visível com visitas pendentes, mas fech
     contexto
   );
   const snapshot = {
-    caixaFinalEsperadoCentavos: 10000, pendenciasCobranca: 2,
+    dataOperacional:"2026-12-27", caixaFinalEsperadoCentavos: 10000, pendenciasCobranca: 2,
     totalCobrancas: 7, totalVisitadas: 5, totalPagas: 3, totalNaoPagas: 2,
     pagamentosPendentes: 0, aprovacoesPendentes: 0, inconsistencias: []
   };
   const html = htmlResumo(snapshot, {});
   assert.match(html, /Conferência do caixa/);
+  assert.match(html, /Caixa de 27\/12\/2026/);
   assert.match(html, /Visitas e baixas/);
   assert.match(html, /5 de 7 visitas com baixa/);
   assert.match(html, /value="71"/);

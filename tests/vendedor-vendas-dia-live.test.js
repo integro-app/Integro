@@ -112,9 +112,9 @@ test("filtro do dia mostra só hoje e não atribui venda de outro vendedor por t
     texto:valor=>String(valor??"").trim(),
     vinculosVendedorRegistro:registro=>[registro.vendedorAuthUid].filter(Boolean),
     pertenceAoVendedor:registro=>registro.vendedorAuthUid==="auth-a",
-    dataRegistro:registro=>registro.dataVenda
+    dataRegistro:registro=>registro.dataVenda, caixaAberto:()=>null
   };
-  const api=vm.runInNewContext(bloco("  function vendasFiltradas() {","\n  function renderVendasDia() {")+"\n;vendasFiltradas",ctx);
+  const api=vm.runInNewContext(bloco("  function contextoVendasOperacionais() {","\n  function renderVendasDia() {")+"\n;vendasFiltradas",ctx);
   const ids=()=>Array.from(api(),x=>x.id).sort();
   assert.deepEqual(ids(),["atual","legado"]);
   input.buscaVendaVendedorInput.value="Maria";
@@ -157,7 +157,8 @@ test("M22: vendas exibidas têm indicadores reais do filtro, estados e conteúdo
   const context = {
     document:{getElementById:id=>elements[id]||null},
     State:{getClientes:()=>[{id:"cliente-1",apelido:"<img src=x onerror=alert(1)>",nomeCompleto:"João & Cia"}]},
-    vendasFiltradas:()=>vendas,
+    vendasFiltradas:()=>vendas, contextoVendasOperacionais:()=>({modo:"hoje",hojeCivil:"2026-11-20"}),
+    dataCivilVenda:v=>v.dataVenda, dataVinculoVenda:()=>({legenda:"Caixa atual",externo:false}),
     hoje:()=>"2026-11-20", numero:v=>Number(v??0)||0,
     moeda:v=>"R$ "+Number(v).toFixed(2),
     texto:textoSeguro, esc,
@@ -451,20 +452,24 @@ test("venda anterior quitada troca a ação para Renovar crédito, mesmo sem mar
   assert.equal(rotulo(cliente,true),"Converter em venda");
 });
 
-test("nova venda e renovação usam hoje civil de São Paulo, não o caixa histórico",()=>{
+test("nova venda e renovação diárias começam no dia seguinte do caixa sem data retroativa",()=>{
   const {hojeSP}=require("../functions/financial-core");
   const cliente={id:"c",nome:"Cliente fictício"};
-  let janela,renovacao=true;
+  let janela,renovacao=true,operacional="2026-12-26";
   const contexto={clienteNovaVendaId:null,State:{getClientes:()=>[cliente]},texto:v=>String(v??"").trim(),
     saldoCliente:()=>0,clienteTemHistoricoVenda:()=>renovacao,esc:v=>String(v??""),
-    hoje:()=>hojeSP(new Date("2026-12-28T01:18:00Z")),dataCaixa:()=>"2026-12-26",
+    hoje:()=>hojeSP(new Date("2026-12-28T01:18:00Z")),dataCaixa:()=>operacional,
     modalBase:(titulo,html)=>{janela={titulo,html};},atualizarSimulacaoVenda(){}};
   const api=vm.runInNewContext(bloco("  function selecionarClienteNovaVenda(","  async function confirmarNovaVenda(")+";selecionarClienteNovaVenda",contexto);
   api("c");
   assert.equal(janela.titulo,"Renovação");
   assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-27" required/);
-  renovacao=false;api("c");assert.equal(janela.titulo,"Nova venda");
+  renovacao=false;operacional="2026-12-27";api("c");assert.equal(janela.titulo,"Nova venda");
+  assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-28" required/);
+  operacional="2026-12-24";api("c");
   assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-27" required/);
+  operacional="2026-12-28";api("c");
+  assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-28" value="2026-12-29" required/);
 });
 
 test("renovação rejeita data retroativa, vazia ou impossível e envia datas válidas sem mudar caixa histórico",async()=>{
@@ -503,4 +508,25 @@ test("renovação rejeita data retroativa, vazia ou impossível e envia datas v�
   // Formulário ficou aberto depois da virada da meia-noite de São Paulo.
   diaSP="2026-12-28";await api();assert.match(avisos.at(-1),/retroativa/);assert.equal(fields.novaVendaPrimeiraCobranca.min,diaSP);assert.equal(payloads.length,1);
   fields.novaVendaPrimeiraCobranca.value="2027-01-02";await api();assert.equal(payloads.at(-1).primeiraCobranca,"2027-01-02");
+});
+
+
+test("caixa atual exclui venda civil do dia vinculada à sessão anterior; consulta Hoje identifica outro caixa",()=>{
+  const vendas=[
+    {id:"anterior",dataVenda:"2026-12-27",caixaId:"caixa_empresa_gustavo_2026-12-26",valorEmprestado:400,vendedorAuthUid:"a"},
+    {id:"atual",dataVenda:"2026-12-27",caixaId:"caixa_empresa_gustavo_2026-12-27",valorEmprestado:50,vendedorAuthUid:"a"},
+    {id:"sem-vinculo",dataVenda:"2026-12-27",valorEmprestado:100,vendedorAuthUid:"a"},
+    {id:"outro",dataVenda:"2026-12-27",caixaId:"caixa_empresa_gustavo_2026-12-27",vendedorAuthUid:"b"},
+  ];
+  const filtro={value:"caixa"};
+  const ctx={caixaAberto:()=>({id:"caixa_empresa_gustavo_2026-12-27",dataOperacional:"2026-12-27"}),hoje:()=>"2026-12-27",
+    document:{getElementById:id=>id==="filtroVendaEscopo"?filtro:null},State:{getVendas:()=>vendas,getClientes:()=>[]},
+    texto:v=>String(v??"").trim(),dataRegistro:v=>v.dataVenda,pertenceAoVendedor:v=>v.vendedorAuthUid==="a",vinculosVendedorRegistro:v=>[v.vendedorAuthUid]};
+  const api=vm.runInNewContext(bloco("  function contextoVendasOperacionais() {","\n  function renderVendasDia() {")+";({vendasFiltradas,contextoVendasOperacionais,dataVinculoVenda})",ctx);
+  assert.deepEqual(Array.from(api.vendasFiltradas(),v=>v.id),["atual"]);
+  filtro.value="hoje";
+  assert.deepEqual(Array.from(api.vendasFiltradas(),v=>v.id).sort(),["anterior","atual","sem-vinculo"]);
+  assert.equal(api.dataVinculoVenda(vendas[0],api.contextoVendasOperacionais()).legenda,"Outro caixa • 26/12/2026");
+  assert.equal(api.dataVinculoVenda(vendas[0],api.contextoVendasOperacionais()).externo,true);
+  assert.equal(api.dataVinculoVenda(vendas[1],api.contextoVendasOperacionais()).externo,false);
 });
