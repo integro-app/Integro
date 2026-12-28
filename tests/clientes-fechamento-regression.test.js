@@ -401,7 +401,31 @@ test("consulta iOS usa partes do dia civil em vez de depender da apresentação 
 }); 
 test("consulta sem data válida e sem seleção Todos não faz leitura ampla",async()=>{
  const vm=require("node:vm"),html=source("master-local.html");
- const inicio=html.indexOf("  async function listarCadastrosPorPeriodo("),fim=html.indexOf("  async function carregarClientesPeriodoMaster(",inicio);
+ const inicio=html.indexOf("  async function confirmarQueryClientesMaster("),fim=html.indexOf("  async function carregarClientesPeriodoMaster(",inicio);
  const ctx={};vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
  await assert.rejects(ctx.listarCadastrosPorPeriodo({collection(){assert.fail("Não pode abrir coleção");}},"clientes","empresa-a",{inicio:"",fim:"",todos:false},()=>true),/período de cadastro válido/);
+});
+
+test("consulta informa etapa exata quando SDK exige índice sem expor dados no aviso",async()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  async function confirmarQueryClientesMaster("),fim=html.indexOf("  async function listarCadastrosPorPeriodo(",inicio);
+ let aviso;const ctx={console:{warn:(...args)=>{aviso=args;}}};vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ const erro=Object.assign(new Error("The query requires an index. You can create it here: https://example.invalid/"),{code:"failed-precondition"});
+ await assert.rejects(ctx.confirmarQueryClientesMaster({get:async opts=>{assert.equal(opts.source,"server");throw erro;}},"clientes_operacionais · período de cadastro"),e=>{
+   assert.equal(e.etapaConsultaClientes,"clientes_operacionais · período de cadastro");
+   assert.doesNotMatch(e.message,/https:/);return true;
+ });
+ assert.equal(aviso[2],erro);
+ const denegado=Object.assign(new Error("permission denied"),{code:"permission-denied"});
+ await assert.rejects(ctx.confirmarQueryClientesMaster({get:async()=>{throw denegado;}},"clientes"),e=>e===denegado);
+});
+
+test("gate de release exige os quatro índices permanentes da consulta e deduplicação",()=>{
+ const script=source("scripts/deploy-tenant-indexes-rest.mjs");
+ const wanted=script.slice(script.indexOf("const wanted=["),script.indexOf("// Consultas do ledger"));
+ for(const [group,field] of [["clientes_operacionais","clienteLegadoId"],["clientes_operacionais","documentoNormalizado"],["clientes_operacionais","criadoEm"],["clientes","criadoEm"]]){
+   assert.ok(wanted.includes("['"+group+"','"+field+"']"),group+"/"+field);
+   assert.ok(JSON.parse(source("firestore.indexes.json")).indexes.some(i=>i.collectionGroup===group&&i.queryScope==="COLLECTION"&&i.fields.length===2&&i.fields[0].fieldPath==="clientePlataformaId"&&i.fields[1].fieldPath===field&&i.fields.every(f=>f.order==="ASCENDING")));
+ }
+ assert.match(script,/result\.every\(x=>x\?\.state==='READY'\)/);
 });
