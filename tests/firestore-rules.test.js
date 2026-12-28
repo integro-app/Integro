@@ -1466,6 +1466,9 @@ test("lixeira: descarte irreversível só para próprio Auth UID, tenant e item 
   await assertFails(updateDoc(ref("datada"),patch));
   const {excluidaEm,...preserve}=patch;await assertSucceeds(updateDoc(ref("datada"),preserve));
   for(const id of ["ativo","lido","outro","externo","chat","assinatura","legado"])await assertFails(updateDoc(ref(id),patch));
+  // A regra nova não revoga a gestão normal de avisos próprios, inclusive legado.
+  await assertSucceeds(updateDoc(ref("legado"),{lida:true,status:"LIDA"}));
+  await assertSucceeds(updateDoc(ref("ativo"),{lida:true,status:"LIDA"}));
   await assertFails(updateDoc(ref("a"),{descartadaDefinitivamente:false,excluida:false}));
   await assertFails(updateDoc(ref("a",appDb(profiles.masterA)),{descartadaDefinitivamente:false,excluida:false}));
   await assertFails(updateDoc(ref("outro",appDb(profiles.masterA)),{...patch,descartadaPor:profiles.masterA.uid}));
