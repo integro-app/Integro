@@ -7,6 +7,8 @@
   let currentAuthUid = "";
   let currentTenantId = "";
   let initialSnapshotReceived = false, listenerGeneration=0;
+  let emptyTrashRequest=null;
+  const discardedNotificationIds=new Set();
   let confirmation={uid:"",tenant:"",profile:"",confirmed:false,error:false};
   const text = value => String(value ?? "").trim();
   const upper = value => text(value).toUpperCase();
@@ -41,13 +43,13 @@
   }
   function belongs(notification, uid = authUid(), tenant = tenantId()) {
     const item = normalize(notification);
-    if (!uid || item.destinatarioAuthUid !== uid) return false;
+    if (!uid || item.destinatarioAuthUid !== uid || item.descartadaDefinitivamente === true) return false;
     if (user()?.tipoUsuario === "master_global") return item.tipo === "INADIMPLENCIA_ASSINATURA" && item.origemTipo === "ASSINATURA_PLATAFORMA";
     if (tenant && item.clientePlataformaId && item.clientePlataformaId !== tenant) return false;
     return upper(item.tipo) !== "MENSAGEM_CHAT" && upper(item.origemTipo) !== "CHAT_INTERNO";
   }
   function storeSet(list) {
-    const filtered = (list || []).map(normalize).filter(item => belongs(item)).sort(sortNotifications);
+    const filtered = (list || []).map(normalize).filter(item => belongs(item)&&!discardedNotificationIds.has(item.id)).sort(sortNotifications);
     global.IntegroNotificationStore?.set?.(filtered);
     global.notificacoesLayout = filtered.filter(item => !item.excluida);
     global.notificacoesCache = filtered;
@@ -167,6 +169,7 @@
     initialSnapshotReceived = false;
     confirmation={uid:"",tenant:"",profile:"",confirmed:false,error:false};
     recentNotificationIds.clear();
+    discardedNotificationIds.clear();
     global.IntegroNotificationStore?.clear?.();
     global.notificacoesLayout = [];
     global.notificacoesCache = [];
@@ -195,6 +198,77 @@
   }
   async function restore(id) {
     return updateOwn(id, { excluida: false, excluido: false, naLixeira: false });
+  }
+
+  // Consulta integral da lixeira do destinatário, não só o cache de 100
+  // recentes. Cursor por ID inclui também notificações legadas sem criadoEm.
+  async function emptyTrash() {
+    const database=db(),uid=authUid(),tenant=tenantId(),profile=text(user()?.tipoUsuario);
+    if(!database||!uid||!tenant||text(global.firebase?.auth?.()?.currentUser?.uid)!==uid||profile==="master_global")throw Error("Lixeira indisponível para este acesso.");
+    if(emptyTrashRequest)throw Error("Já existe uma operação de descarte em andamento.");
+    const request={uid,tenant,profile};
+    emptyTrashRequest=request;
+    const verify=()=>{
+      if(emptyTrashRequest!==request||authUid()!==uid||text(global.firebase?.auth?.()?.currentUser?.uid)!==uid||tenantId()!==tenant||text(user()?.tipoUsuario)!==profile)
+        throw Error("A sessão mudou. Nenhum novo descarte será executado.");
+    };
+    const eligible=data=>data?.clientePlataformaId===tenant&&data?.destinatarioAuthUid===uid&&
+      data.descartadaDefinitivamente!==true&&normalize(data).excluida&&belongs(data,uid,tenant)&&
+      !["INADIMPLENCIA_ASSINATURA","MENSAGEM_CHAT"].includes(upper(data.tipo))&&
+      !["ASSINATURA_PLATAFORMA","CHAT_INTERNO"].includes(upper(data.origemTipo));
+    let discarded=0,cursor=null;
+    try {
+      for(;;){
+        verify();
+        const pageSize=100;
+        let query=database.collection("notificacoes").where("clientePlataformaId","==",tenant)
+          .where("destinatarioAuthUid","==",uid).orderBy(global.firebase.firestore.FieldPath.documentId()).limit(pageSize);
+        if(cursor)query=query.startAfter(cursor);
+        const page=await query.get({source:"server"});
+        verify();
+        if(page.metadata?.fromCache||page.metadata?.hasPendingWrites)throw Error("Lixeira não confirmada pelo servidor.");
+        if(!page.docs.length)break;
+        const candidates=page.docs.filter(doc=>eligible(doc.data()));
+        // Firestore revalida os documentos em cada transação; a restauração
+        // concorrente não pode transformar uma notificação ativa em descarte.
+        for(let i=0;i<candidates.length;i+=10){
+          verify();
+          const refs=candidates.slice(i,i+10).map(d=>database.collection("notificacoes").doc(d.id));
+          const ids=await database.runTransaction(async tx=>{
+            verify();
+            const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
+            verify();
+            const result=[];
+            snapshots.forEach((snap,index)=>{
+              if(!snap.exists||!eligible(snap.data()))return;
+              const original=snap.data();
+              // Legados já excluídos passam a usar a política existente de
+              // expurgo: manter data anterior, preencher só quando ausente.
+              const patch={descartadaDefinitivamente:true,descartadaEm:serverTimestamp(),descartadaPor:uid,excluida:true};
+              if(original.excluidaEm==null&&!original.excluidaEmTexto)patch.excluidaEm=serverTimestamp();
+              tx.update(refs[index],patch);
+              result.push(snap.id);
+            });
+            return result;
+          });
+          discarded+=ids.length;
+          verify();
+          ids.forEach(id=>discardedNotificationIds.add(id));
+          const marked=new Set(ids),state=global.IntegroNotificationStore?.snapshot?.();
+          storeSet((state?.allItems||[...(state?.items||[]),...(state?.trashItems||[])]).filter(item=>!marked.has(item.id)));
+        }
+        if(page.docs.length<pageSize)break;
+        const next=page.docs[page.docs.length-1].id;
+        if(!next||next===cursor)throw Error("A paginação da lixeira não avançou.");
+        cursor=next;
+      }
+      verify();
+      return {descartadas:discarded};
+    }catch(error){
+      const failure=new Error(error.message||"Não foi possível concluir o descarte.");
+      failure.descartadas=discarded;
+      throw failure;
+    }finally{if(emptyTrashRequest===request)emptyTrashRequest=null;}
   }
 
   function safeId(value) { return text(value).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 220); }
@@ -248,7 +322,7 @@
   }
   function install() { const uid = authUid(); if (!uid) return false; subscribe(); return true; }
 
-  const api = Object.freeze({ list, subscribe, unsubscribe, markRead, markUnread, remove, restore, emit, open, install, belongs, normalize, get status() { return status(); }, get authUid() { return authUid(); }, get tenantId() { return tenantId(); } });
+  const api = Object.freeze({ list, subscribe, unsubscribe, markRead, markUnread, remove, restore, emptyTrash, emit, open, install, belongs, normalize, get status() { return status(); }, get authUid() { return authUid(); }, get tenantId() { return tenantId(); } });
   global.IntegroNotifications = api;
 
   document.addEventListener("usuario-validado", () => setTimeout(install, 0));

@@ -149,6 +149,7 @@
           <div class="integro-nc-selection">
             <label><input type="checkbox" data-select-all>Selecionar visíveis</label>
             <span data-nc-selection-count role="status"></span>
+            <button class="integro-nc-button" type="button" data-empty-trash hidden>Esvaziar lixeira</button>
           </div>
           <div class="integro-nc-actions" hidden>
             <button class="integro-nc-button" type="button" data-bulk="read">Marcar lidas</button>
@@ -187,6 +188,7 @@
       updateSelection(root, list);
     };
     root.querySelectorAll("[data-bulk]").forEach(button => button.onclick = () => bulk(button.dataset.bulk));
+    root.querySelector("[data-empty-trash]").onclick = confirmEmptyTrash;
     const list = root.querySelector(".integro-nc-list");
     list.addEventListener("scroll", () => { if (!root.hidden) savedScrollTop = list.scrollTop; }, { passive: true });
     list.addEventListener("change", event => {
@@ -356,7 +358,7 @@
     const focus = list.contains(document.activeElement) ? document.activeElement.dataset : null;
     const content = items.length ? items.map(card).join("") :
       `<div class="integro-nc-empty">${loading ? "Carregando notificações…" : !state.confirmed?"Não foi possível confirmar as notificações. Use Atualizar.": search || category ? "Nenhuma notificação corresponde aos filtros." :
-        filter === "LIXEIRA" ? "A lixeira está vazia." : "Nenhuma notificação nesta visão."}</div>`;
+        filter === "LIXEIRA" ? "Nenhum item na lista atual da lixeira." : "Nenhuma notificação nesta visão."}</div>`;
     if (list.lastMarkup !== content) {
       list.innerHTML = content;
       list.lastMarkup = content;
@@ -393,6 +395,9 @@
     check.disabled = busy || !items.length;
     root.querySelector("[data-nc-selection-count]").textContent = count ? `${count} de ${items.length} selecionadas` : "";
     root.querySelector(".integro-nc-actions").hidden = count === 0;
+    const empty=root.querySelector("[data-empty-trash]");
+    empty.hidden=filter!=="LIXEIRA"||!canUseTrash();
+    empty.disabled=busy||!global.IntegroNotifications?.authUid||!global.IntegroNotifications?.tenantId||!snapshot().confirmed||refreshRequest?.scope===selectionScope;
     root.querySelectorAll("[data-select]").forEach(input => {
       input.checked = selected.has(input.dataset.select);
       input.disabled = busy;
@@ -442,6 +447,42 @@
       if (rootElement()?.hidden) global.notificarIntegro?.(message);
       else feedback(message);
     }
+  }
+
+  function confirmEmptyTrash() {
+    const service=global.IntegroNotifications,scope=scopeKey();
+    if(filter!=="LIXEIRA"||!canUseTrash()||!snapshot().confirmed||!service?.authUid||!service?.tenantId||typeof service?.emptyTrash!=="function"||batchRequest||document.getElementById("integroEmptyTrashDialog"))return;
+    const dialog=document.createElement("dialog");
+    dialog.id="integroEmptyTrashDialog";dialog.className="integro-nc-confirm";
+    dialog.setAttribute("aria-labelledby","integroEmptyTrashTitle");
+    dialog.innerHTML='<form><h2 id="integroEmptyTrashTitle">Esvaziar lixeira?</h2><p>Todos os itens já na sua lixeira serão removidos definitivamente, inclusive os que não aparecem na lista ou na busca atual. Não será possível restaurá-los. Notificações ativas não serão alteradas.</p><p role="status" aria-live="polite"></p><p role="alert"></p><div class="integro-nc-confirm-actions"><button type="button" class="integro-nc-button" data-empty-trash-no>Não</button><button type="submit" class="integro-nc-button" data-empty-trash-yes>Sim, esvaziar</button></div></form>';
+    const no=dialog.querySelector("[data-empty-trash-no]"),yes=dialog.querySelector("[data-empty-trash-yes]");
+    const status=dialog.querySelector("[role=status]");let saving=false;
+    const finish=()=>{dialog.close();dialog.remove();rootElement()?.querySelector("[data-empty-trash]")?.focus({preventScroll:true});};
+    no.onclick=()=>{if(!saving)finish();};
+    dialog.addEventListener("cancel",event=>{event.preventDefault();if(!saving)finish();});
+    dialog.querySelector("form").onsubmit=async event=>{
+      event.preventDefault();
+      if(saving||batchRequest)return;
+      if(scopeKey()!==scope||!canUseTrash()){finish();return;}
+      saving=true;no.disabled=yes.disabled=true;
+      const request={scope};batchRequest=request;selected.clear();
+      status.textContent="Esvaziando sua lixeira…";render();
+      let result,error,refreshFailed=false;
+      try{result=await service.emptyTrash();}catch(failure){error=failure;}
+      if(scopeKey()===scope&&batchRequest===request){
+        try{await service.list();}catch(_){refreshFailed=true;}
+      }
+      if(scopeKey()===scope&&batchRequest===request){
+        const count=Number(result?.descartadas??error?.descartadas??0);
+        feedback(error?count+" item(ns) descartado(s). Não foi possível concluir: "+(error.message||"Tente novamente."):
+          (count?count+" item(ns) removido(s) definitivamente da lixeira.":"A lixeira não tinha itens elegíveis para descartar.")+
+          (refreshFailed?" Não foi possível atualizar a lista. Use Atualizar notificações.":""));
+      }
+      if(batchRequest===request){batchRequest=null;render();}
+      finish();
+    };
+    document.body.appendChild(dialog);dialog.showModal();no.focus();
   }
 
   async function bulk(action) {
@@ -538,7 +579,7 @@
     ensureDom();
     document.addEventListener("keydown", event => {
       const root = rootElement();
-      if (!root || root.hidden) return;
+      if (!root || root.hidden || document.getElementById("integroEmptyTrashDialog")) return;
       if (event.key === "Escape") {
         event.preventDefault();
         close();
@@ -556,7 +597,7 @@
       }
     });
     global.IntegroNotificationStore?.subscribe?.(() => render());
-    document.addEventListener("integro-notification-status",()=>{const state=snapshot();if(state.error)feedback("Falha ao atualizar. Use Atualizar notificações para tentar novamente.");else if(state.confirmed&&!refreshRequest&&!batchRequest)feedback("");render();});
+    document.addEventListener("integro-notification-status",()=>{const state=snapshot();if(state.error)feedback("Falha ao atualizar. Use Atualizar notificações para tentar novamente.");else if(state.confirmed&&!refreshRequest&&!batchRequest&&rootElement()?.querySelector(".integro-nc-feedback")?.textContent==="Falha ao atualizar. Use Atualizar notificações para tentar novamente.")feedback("");render();});
     ["integro-menu-unificado-renderizado", "integro-tela-alterada", "usuario-validado"].forEach(event =>
       document.addEventListener(event, syncSidebar));
     syncSidebar();
