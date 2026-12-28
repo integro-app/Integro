@@ -2842,6 +2842,7 @@ body.integro-data-refreshing .section-card{
             <div class="kpi-content">
               <div class="kpi-label">Carteira</div>
               <div class="kpi-value" id="kpiCarteira">—</div>
+              <div class="kpi-sub" id="kpiCarteiraFonte" hidden></div>
               <div class="kpi-trend neutral" id="kpiCarteiraTrend"><span class="trend-arrow">•</span><span>Comparando com o período anterior</span></div>
               <div class="kpi-sparkline" id="sparkCarteira" aria-hidden="true"></div>
             </div>
@@ -17557,7 +17558,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     caixasLiveDashboard.chave="";caixasLiveDashboard.cancelar=[];
     caixasLiveDashboard.confirmados=null;caixasLiveDashboard.assinatura="";
   }
-  function chaveCaixasLiveDashboard(){return JSON.stringify([tenantPrincipal(),authUid(),role()]);}
+  function chaveCaixasLiveDashboard(){
+    const u=currentUser();
+    return JSON.stringify([tenantPrincipal(),authUid(),role(),window.IntegroV27Session?.sessionId?.()||"",
+      u.equipeId||u.unidadeId||"",arr(u.equipesIds||u.equipeIds||u.equipes).map(x=>typeof x==="object"?(x.id||x.equipeId||""):x).sort()]);
+  }
   function observarCaixasAbertosDashboard(){
     if(isVendedor()||!window.IntegroRuntime?.contextoValidado?.()||
       !window.IntegroRuntime?.permiteConsultaAmpla?.()||!tenantPrincipal()||!authUid()||
@@ -17964,7 +17969,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   let conferenciasDashboard={chave:"",porCaixa:Object.create(null),promessa:null};
   const cacheConferenciasDashboard={acesso:"",itens:new Map()};
   let carteiraGaveta={acesso:"",datas:[],revisao:0};
-  const revisaoConferenciaDashboard=c=>JSON.stringify([idOf(c),c.status||c.statusCaixa,c.fechamentoId||"",c.atualizadoEm||"",c.saldoAtualCentavos??c.saldoAtual,c.valorRealFechamentoCentavos??c.valorRealFechamento,c.carteiraFinalCentavos??c.carteiraFinal,c.carteiraAtualCentavos??c.carteiraAtual]);
+  const revisaoConferenciaDashboard=c=>JSON.stringify([idOf(c),c.clientePlataformaId,c.vendedorAuthUid||c.vendedorUid||c.vendedorId,c.equipeId,c.dataOperacional||c.dataCaixa,c.status||c.statusCaixa,c.fechamentoId||"",c.atualizadoEm||"",c.fechadoEm||c.fechadoEmTexto||"",c.saldoAtualCentavos??c.saldoAtual,c.valorRealFechamentoCentavos??c.valorRealFechamento,c.carteiraFinalCentavos??c.carteiraFinal,c.carteiraAtualCentavos??c.carteiraAtual]);
   function planoConferenciasDashboard(periodo=periodoAtual()){
     const dias=[], porDia=new Map(), M=window.IntegroMasterLocalMetrics;
     const fonte=fonteCaixasAbertosDashboard();
@@ -18012,12 +18017,23 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const consulta={chave:plano.chave,porCaixa:Object.create(null),promessa:null};
     conferenciasDashboard=consulta;
     const acessoConsulta=chaveCaixasLiveDashboard();
+    const assinaturaFonte=JSON.stringify(plano.fonte.map(revisaoConferenciaDashboard));
+    const assinaturaUsuarios=JSON.stringify(plano.usuarios||[]);
     const vigente=()=>{
       const periodo=periodoAtual();
-      return conferenciasDashboard===consulta&&tenant===tenantPrincipal()&&uid===authUid()&&
-        acessoConsulta===chaveCaixasLiveDashboard()&&plano.fonte===fonteCaixasAbertosDashboard()&&
-        plano.usuarios===window[CACHES.usuarios]&&periodo.inicio===plano.periodo.inicio&&periodo.fim===plano.periodo.fim&&
-        carteiraGaveta.revisao===plano.revisaoGaveta;
+      if(conferenciasDashboard!==consulta||tenant!==tenantPrincipal()||uid!==authUid()||
+        acessoConsulta!==chaveCaixasLiveDashboard()||periodo.inicio!==plano.periodo.inicio||periodo.fim!==plano.periodo.fim||
+        carteiraGaveta.revisao!==plano.revisaoGaveta)return false;
+      const fonte=fonteCaixasAbertosDashboard(),usuarios=window[CACHES.usuarios];
+      if(plano.fonte!==fonte){
+        if(JSON.stringify(fonte.map(revisaoConferenciaDashboard))!==assinaturaFonte)return false;
+        plano.fonte=fonte;
+      }
+      if(plano.usuarios!==usuarios){
+        if(JSON.stringify(usuarios||[])!==assinaturaUsuarios)return false;
+        plano.usuarios=usuarios;
+      }
+      return true;
     };
     const M=window.IntegroMasterLocalMetrics;
     const acesso=chaveCaixasLiveDashboard();
@@ -18412,6 +18428,12 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const sufixo = periodo.inicio === periodo.fim ? "no dia" : "no período";
 
     text(byId("kpiCarteira"), carteira===null?"—":money(carteira));
+    const fonteCarteira=byId("kpiCarteiraFonte");
+    if(fonteCarteira){
+      const qtdAnteriores=carteira===null?0:selecaoCarteiraDashboard(periodo.fim).sessoes.filter(c=>window.IntegroMasterLocalMetrics.diaCaixa(c)<periodo.fim).length;
+      fonteCarteira.hidden=carteira!==null&&!qtdAnteriores;
+      text(fonteCarteira,carteira===null?"Aguardando conferência da carteira":qtdAnteriores?`Inclui ${qtdAnteriores} última(s) sessão(ões) anterior(es)`:"");
+    }
     const dadosCaixa=window.__integroDashboardRealData;
     const precisaConfirmar=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
     const caixaPendente=!isVendedor()&&(dadosCaixa?.caixasAbertosConferencia==="PENDENTE"||
@@ -18475,6 +18497,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return drawer;
   }
   function openDrawer(title, subtitle, content){
+    if(title!=="Carteira Final"&&carteiraGaveta.datas.length)carteiraGaveta={acesso:"",datas:[],revisao:carteiraGaveta.revisao+1};
     const d = ensureDrawer();
     text(byId("dashboardInsightTitle"), title);
     text(byId("dashboardInsightSubtitle"), subtitle);
@@ -18700,7 +18723,12 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     if(document.hidden)pararCaixasLiveDashboard();
     else if(byId("dashboard")?.classList.contains("active"))observarCaixasAbertosDashboard();
   });
-  try{window.firebase?.auth?.().onAuthStateChanged(()=>pararCaixasLiveDashboard());}catch(e){}
+  try{window.firebase?.auth?.().onAuthStateChanged(()=>{
+    pararCaixasLiveDashboard();cacheConferenciasDashboard.itens.clear();cacheConferenciasDashboard.acesso="";
+    conferenciasDashboard={chave:"",porCaixa:Object.create(null),promessa:null};
+    carteiraGaveta={acesso:"",datas:[],revisao:carteiraGaveta.revisao+1};
+    if(window.__integroDashboardRealData)window.__integroDashboardRealData.caixasAbertosConferencia="PENDENTE";
+  });}catch(e){}
   document.addEventListener("integro-configuracoes-atualizadas", () => {
     if(sincronizarPeriodoPadraoGerencial() && byId("dashboard")?.classList.contains("active"))
       updateCards();

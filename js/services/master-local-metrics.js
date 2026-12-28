@@ -162,10 +162,11 @@
   // recente até a data de corte prevalece mesmo quando não houve caixa no dia.
   function selecionarSessoesCarteira({tenantId,caixas=[],usuarios=[],fim="",hoje=hojeSP(),equipeIds=null,vendedorIds=null}={}) {
     if(!tenantId||!fim||fim>hoje)return {sessoes:[],completo:false};
-    const aliases=new Map(),porDono=new Map(),donosNoRecorte=new Map(),porId=new Map();
+    const aliases=new Map(),inativos=new Set(),porDono=new Map(),donosNoRecorte=new Map(),porId=new Map();
     for(const u of apenasTenant(usuarios,tenantId)){
       const canonico=texto(u.authUid||u.uid||u.id||u.usuarioId);
       if(!canonico)continue;
+      if(u.ativo===false||u.acessoLiberado===false||["INATIVO","BLOQUEADO","SUSPENSO","EXCLUIDO"].includes(status(u.status)))inativos.add(canonico);
       for(const ref of [u.authUid,u.uid,u.id,u.usuarioId,u.vendedorId].map(texto).filter(Boolean)){
         if(aliases.has(ref)&&aliases.get(ref)!==canonico)aliases.set(ref,null);
         else if(!aliases.has(ref))aliases.set(ref,canonico);
@@ -173,7 +174,7 @@
     }
     let completo=true;
     for(const c of apenasTenant(caixas,tenantId)){
-      if(!sessaoCaixaRegistrada(c))continue;
+      if(!sessaoCaixaRegistrada(c)&&!["REVISAO","REVISÃO","EM_REVISAO","EM_REVISÃO","EM REVISAO","EM REVISÃO"].includes(status(c.status||c.statusCaixa)))continue;
       const dia=diaCaixa(c);
       if(dia>fim)continue;
       const id=texto(c.id||c.caixaId||c.docId);
@@ -194,22 +195,19 @@
       const visto=donosNoRecorte.get(dono);
       if(!visto||dia>visto.dia)donosNoRecorte.set(dono,{dia,caixas:[c]});
       else if(dia===visto.dia)visto.caixas.push(c);
-      // Um fechamento realizado depois do recorte não era conhecido naquela
-      // data. Timestamp real, quando presente, usa o fuso operacional.
-      if(fim<hoje){
-        if(!caixaFechadoConfirmado(c))continue;
-        const stamp=c.fechadoEm||c.fechadoEmTexto||c.dataFechamento;
-        const diaFechado=stamp?(typeof stamp==="string"&&/T/.test(stamp)?hojeSP(stamp):diaSP(stamp)):"";
-        if(diaFechado&&diaFechado>fim)continue;
-      }
+      // O fechamento pertence à jornada operacional, mesmo quando o
+      // supervisor confirma após meia-noite. Uma sessão que permanece aberta
+      // não fornece saldo histórico do dia: use a última fechada aplicável.
+      if(fim<hoje&&!caixaFechadoConfirmado(c))continue;
       const anterior=porDono.get(dono);
       if(!anterior||dia>anterior.dia)porDono.set(dono,{dia,caixas:[c]});
       else if(dia===anterior.dia)anterior.caixas.push(c);
     }
     const sessoes=[];
     for(const [dono,visto] of donosNoRecorte){
-      if(equipes&&!visto.caixas.some(c=>equipes.has(texto(c.equipeId||c.unidadeId))))continue;
+      if(fim===hoje&&visto.dia<fim&&inativos.has(dono))continue;
       const grupo=porDono.get(dono);
+      if(equipes&&!(grupo||visto).caixas.some(c=>equipes.has(texto(c.equipeId||c.unidadeId))))continue;
       if(!grupo||visto.caixas.length!==1||grupo.caixas.length!==1){completo=false;continue;}
       const c=grupo.caixas[0];
       if(!caixaFechadoConfirmado(c)&&!(fim===hoje&&caixaAbertoOperacional(c))){completo=false;continue;}
