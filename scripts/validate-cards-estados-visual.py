@@ -29,7 +29,10 @@ with sync_playwright() as pw:
       return rt.abort()
     page.route("**/*",route);page.goto("http://integro.qa/")
     box=page.locator("#integroBootLoader .integro-loader-card").bounding_box()
-    assert box and abs(box["x"]+box["width"]/2-width/2)<=3 and abs(box["y"]+box["height"]/2-844/2)<=3,(width,box)
+    # The fixed loader fills the usable layout viewport, excluding classic
+    # scrollbar gutters (15 px in CI Linux; zero with overlay scrollbars).
+    usable=page.evaluate("""()=>({width:document.documentElement.clientWidth,height:document.documentElement.clientHeight})""")
+    assert box and abs(box["x"]+box["width"]/2-usable["width"]/2)<=3 and abs(box["y"]+box["height"]/2-usable["height"]/2)<=3,(width,usable,box)
     assert page.locator("#integroBootLoader").get_attribute("role")=="status"
     page.evaluate("""w=>{document.body.classList.remove('integro-booting','integro-shell-pending');document.body.classList.add('integro-shell-ready');if(w<760)document.body.classList.add('integro-mobile-app-mode');document.querySelector('#integroBootLoader').remove()}""",width)
     cards=page.locator("#dashboard .dashboard-kpis-primary>[data-dashboard-card]")
