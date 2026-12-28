@@ -1923,56 +1923,57 @@
   function formularioClienteConteudo(cliente, clienteId, criado, historico, veioLeads, score, refs) {
     return `
       <div class="vendedor-cliente-form-completo">
-        <nav class="cliente-form-tabs" aria-label="Dados do cliente">
-          <button class="active" type="button" data-cliente-form-tab="dados" onclick="abrirAbaFormularioClienteVendedor('dados')">Dados</button>
-          <button type="button" data-cliente-form-tab="referencias" onclick="abrirAbaFormularioClienteVendedor('referencias')">Referencias</button>
-          <button type="button" data-cliente-form-tab="endereco" onclick="abrirAbaFormularioClienteVendedor('endereco')">Endereco</button>
-          <button type="button" data-cliente-form-tab="score" onclick="abrirAbaFormularioClienteVendedor('score')">Score</button>
-          <button type="button" data-cliente-form-tab="bancarios" onclick="abrirAbaFormularioClienteVendedor('bancarios')">Banco</button>
+        <nav class="cliente-form-tabs" aria-label="Etapas do cadastro" role="tablist">
+          <button class="active" type="button" id="clienteTab-dados" role="tab" aria-selected="true" aria-controls="clientePanel-dados" data-cliente-form-tab="dados" onclick="abrirAbaFormularioClienteVendedor('dados')"><span class="material-symbols-rounded" aria-hidden="true">person</span><span>Dados</span></button>
+          <button type="button" id="clienteTab-referencias" role="tab" aria-selected="false" aria-controls="clientePanel-referencias" data-cliente-form-tab="referencias" onclick="abrirAbaFormularioClienteVendedor('referencias')"><span class="material-symbols-rounded" aria-hidden="true">contacts</span><span>Referências</span></button>
+          <button type="button" id="clienteTab-endereco" role="tab" aria-selected="false" aria-controls="clientePanel-endereco" data-cliente-form-tab="endereco" onclick="abrirAbaFormularioClienteVendedor('endereco')"><span class="material-symbols-rounded" aria-hidden="true">location_on</span><span>Endereço</span></button>
+          <button type="button" id="clienteTab-score" role="tab" aria-selected="false" aria-controls="clientePanel-score" data-cliente-form-tab="score" onclick="abrirAbaFormularioClienteVendedor('score')"><span class="material-symbols-rounded" aria-hidden="true">monitoring</span><span>Score</span></button>
+          <button type="button" id="clienteTab-bancarios" role="tab" aria-selected="false" aria-controls="clientePanel-bancarios" data-cliente-form-tab="bancarios" onclick="abrirAbaFormularioClienteVendedor('bancarios')"><span class="material-symbols-rounded" aria-hidden="true">account_balance</span><span>Banco</span></button>
         </nav>
-        <section class="cliente-form-panel active" data-cliente-form-panel="dados">
+        <section class="cliente-form-panel active" id="clientePanel-dados" role="tabpanel" aria-labelledby="clienteTab-dados" data-cliente-form-panel="dados">
           ${veioLeads ? `<div class="cliente-form-lead-box"><strong>Gestão do lead</strong><p>Atualize o status do lead sem sair do cadastro.</p>${selectStatusLead(cliente || {})}</div>` : ""}
-          <label class="cliente-foto-field"><span>Foto de perfil</span><input id="clienteVendedorFoto" type="file" accept="image/*"><small>${esc(cliente?.fotoPerfilNome || cliente?.fotoUrl || "Nenhuma foto anexada")}</small></label>
+          <label class="cliente-foto-field cliente-file-field">
+            <span class="cliente-file-icon material-symbols-rounded" aria-hidden="true">add_a_photo</span><span class="cliente-file-info"><strong>Foto de perfil</strong><small id="clienteVendedorFotoNome">${esc(cliente?.fotoPerfilNome || (cliente?.fotoUrl ? "Foto cadastrada" : "Selecionar foto"))}</small></span><span class="material-symbols-rounded cliente-file-arrow" aria-hidden="true">chevron_right</span><input id="clienteVendedorFoto" type="file" accept="image/*" aria-label="Selecionar foto de perfil"></label>
           <label>Apelido<input id="clienteVendedorApelido" value="${esc(cliente?.apelido || "")}"></label>
           <label>Nome completo<input id="clienteVendedorNome" value="${esc(cliente?.nomeCompleto || cliente?.nome || "")}" autocomplete="name" required></label>
-          <label>Tipo de cliente<select id="clienteVendedorTipoCliente"><option value="PF" ${texto(cliente?.tipoCliente || "PF") === "PF" ? "selected" : ""}>Pessoa fisica</option><option value="PJ" ${texto(cliente?.tipoCliente) === "PJ" ? "selected" : ""}>Pessoa juridica</option></select></label>
+          <label>Tipo de cliente<select id="clienteVendedorTipoCliente"><option value="PF" ${texto(cliente?.tipoCliente || "PF") === "PF" ? "selected" : ""}>Pessoa física</option><option value="PJ" ${texto(cliente?.tipoCliente) === "PJ" ? "selected" : ""}>Pessoa jurídica</option></select></label>
           <label>Tipo de documento<select id="clienteVendedorTipoDocumento"><option value="CPF" ${texto(cliente?.tipoDocumento || "CPF") === "CPF" ? "selected" : ""}>CPF</option><option value="CNPJ" ${texto(cliente?.tipoDocumento) === "CNPJ" ? "selected" : ""}>CNPJ</option><option value="RG" ${texto(cliente?.tipoDocumento) === "RG" ? "selected" : ""}>RG</option></select></label>
           <label>Documento<input id="clienteVendedorDocumento" value="${esc(cliente?.documento || cliente?.cpfCnpj || "")}" inputmode="numeric" oninput="invalidarConsultaDocumentoClienteVendedor()" required></label>
           ${clienteId ? "" : '<div class="integro-doc-consulta"><button class="ghost-btn" type="button" id="btnConsultarDocumentoCliente" onclick="consultarDocumentoClienteVendedor()">Consultar CPF/CNPJ na base</button><div id="statusConsultaDocumentoCliente" class="integro-doc-status" role="status" aria-live="polite">Consulte o documento antes de salvar. A verificação abrange toda a empresa.</div></div>'}
           <label>Telefone principal<input id="clienteVendedorTelefone" value="${esc(cliente?.telefonePrincipal || cliente?.telefone || cliente?.celular || "")}" inputmode="tel" required></label>
           <label class="cliente-form-check"><input id="clienteVendedorTelefoneWhatsapp" type="checkbox" ${cliente?.telefonePrincipalWhatsapp !== false && cliente?.temWhatsapp !== false ? "checked" : ""}><span>Telefone principal tem WhatsApp</span></label>
-          <label class="cliente-docs-field"><span>Documentos anexos</span><input id="clienteVendedorDocumentos" type="file" multiple><small>${esc(cliente?.documentosAnexosTexto || "Ate a integracao de Storage, os nomes ficam preparados no cadastro.")}</small></label>
+          <label class="cliente-docs-field cliente-file-field"><span class="cliente-file-icon material-symbols-rounded" aria-hidden="true">attach_file</span><span class="cliente-file-info"><strong>Documentos anexos</strong><small id="clienteVendedorDocumentosNome">${esc(cliente?.documentosAnexosTexto || "Selecionar arquivos · nomes registrados no cadastro")}</small></span><span class="material-symbols-rounded cliente-file-arrow" aria-hidden="true">chevron_right</span><input id="clienteVendedorDocumentos" type="file" multiple aria-label="Selecionar documentos anexos"></label>
         </section>
-        <section class="cliente-form-panel" data-cliente-form-panel="referencias">
-          <div class="cliente-form-section-head"><strong>Telefones de referencia</strong><button class="ghost-btn" type="button" onclick="adicionarReferenciaTelefoneClienteVendedor()"><span class="material-symbols-rounded">add</span>Adicionar</button></div>
+        <section class="cliente-form-panel" id="clientePanel-referencias" role="tabpanel" aria-labelledby="clienteTab-referencias" data-cliente-form-panel="referencias" hidden>
+          <div class="cliente-form-section-head"><strong>Telefones de referência</strong><button class="ghost-btn" type="button" onclick="adicionarReferenciaTelefoneClienteVendedor()"><span class="material-symbols-rounded">add</span>Adicionar</button></div>
           <div id="clienteReferenciasTelefoneLista">${refs.map(htmlReferenciaTelefone).join("")}</div>
         </section>
-        <section class="cliente-form-panel" data-cliente-form-panel="endereco">
+        <section class="cliente-form-panel" id="clientePanel-endereco" role="tabpanel" aria-labelledby="clienteTab-endereco" data-cliente-form-panel="endereco" hidden>
           <label>CEP<input id="clienteVendedorCep" value="${esc(cliente?.cep || "")}" inputmode="numeric" onblur="buscarCepClienteVendedor()"></label>
           <label>Rua<input id="clienteVendedorEndereco" value="${esc(cliente?.endereco || cliente?.logradouro || "")}"></label>
-          <label>Numero<input id="clienteVendedorNumero" value="${esc(cliente?.numero || cliente?.numeroEndereco || "")}"></label>
+          <label>Número<input id="clienteVendedorNumero" value="${esc(cliente?.numero || cliente?.numeroEndereco || "")}"></label>
           <label>Complemento<input id="clienteVendedorComplemento" value="${esc(cliente?.complemento || "")}"></label>
           <label>Bairro<input id="clienteVendedorBairro" value="${esc(cliente?.bairro || "")}"></label>
           <label>Cidade<input id="clienteVendedorCidade" value="${esc(cliente?.cidade || "")}"></label>
           <label>UF<input id="clienteVendedorUf" maxlength="2" value="${esc(cliente?.uf || cliente?.estado || "")}"></label>
         </section>
-        <section class="cliente-form-panel" data-cliente-form-panel="score">
-          <div class="cliente-score-box" style="--score:${score}"><strong>${score}</strong><span>Score operacional</span><div><i></i></div><small>Calculado pelo comportamento do cliente na empresa: historico, atrasos, saldo e recorrencia.</small></div>
-          ${veioLeads ? '<p class="cliente-form-note">Cliente recebido de leads. Ao virar venda, o departamento de leads sera notificado pelo fluxo de conversao.</p>' : `<div class="cliente-form-note"><strong>Status atual:</strong> ${esc(texto(cliente?.statusAtendimento || cliente?.statusCliente || cliente?.status || (criado ? 'AGUARDANDO_ATENDIMENTO' : 'INATIVO')).replaceAll('_',' '))}</div>`}
-          <label>Observacao<textarea id="clienteVendedorObservacao">${esc(cliente?.observacao || cliente?.observacoes || "")}</textarea></label>
+        <section class="cliente-form-panel" id="clientePanel-score" role="tabpanel" aria-labelledby="clienteTab-score" data-cliente-form-panel="score" hidden>
+          <div class="cliente-score-box" style="--score:${score}"><strong>${score}</strong><span>Score operacional</span><div><i></i></div><small>Calculado pelo comportamento do cliente na empresa: histórico, atrasos, saldo e recorrência.</small></div>
+          ${veioLeads ? '<p class="cliente-form-note">Cliente recebido de leads. Ao virar venda, o departamento de leads será notificado pelo fluxo de conversão.</p>' : `<div class="cliente-form-note"><strong>Status atual:</strong> ${esc(texto(cliente?.statusAtendimento || cliente?.statusCliente || cliente?.status || (criado ? 'AGUARDANDO_ATENDIMENTO' : 'INATIVO')).replaceAll('_',' '))}</div>`}
+          <label>Observação<textarea id="clienteVendedorObservacao">${esc(cliente?.observacao || cliente?.observacoes || "")}</textarea></label>
         </section>
-        <section class="cliente-form-panel" data-cliente-form-panel="bancarios">
+        <section class="cliente-form-panel" id="clientePanel-bancarios" role="tabpanel" aria-labelledby="clienteTab-bancarios" data-cliente-form-panel="bancarios" hidden>
           <label>Banco<input id="clienteVendedorBanco" value="${esc(valorCliente(cliente, ["banco", "bancoNome"], ""))}"></label>
-          <label>Agencia<input id="clienteVendedorAgencia" value="${esc(valorCliente(cliente, ["agencia", "agenciaBancaria"], ""))}"></label>
+          <label>Agência<input id="clienteVendedorAgencia" value="${esc(valorCliente(cliente, ["agencia", "agenciaBancaria"], ""))}"></label>
           <label>Conta<input id="clienteVendedorConta" value="${esc(valorCliente(cliente, ["conta", "contaBancaria"], ""))}"></label>
-          <label>Tipo de conta<select id="clienteVendedorTipoConta"><option value="CORRENTE">Corrente</option><option value="POUPANCA">Poupanca</option><option value="PAGAMENTO">Pagamento</option></select></label>
+          <label>Tipo de conta<select id="clienteVendedorTipoConta"><option value="CORRENTE">Corrente</option><option value="POUPANCA">Poupança</option><option value="PAGAMENTO">Pagamento</option></select></label>
           <label>Chave Pix<input id="clienteVendedorPix" value="${esc(valorCliente(cliente, ["pix", "chavePix"], ""))}"></label>
         </section>
       </div>`;
   }
 
   function acoesFormularioCliente(clienteId, criado, historico, ehLead = false) {
-    const textoBotao = clienteId ? "Salvar alteracoes" : "Criar cliente";
+    const textoBotao = clienteId ? "Salvar alterações" : "Criar cliente";
     return `<button class="ghost-btn" type="button" onclick="voltarGerenciarClientesVendedor()">Cancelar</button>${clienteId && ehLead ? `<button class="ghost-btn" type="button" onclick="retornarClienteLeadsVendedor('${esc(clienteId)}')">Retornar para leads</button>` : ""}${clienteId ? `<button class="danger-btn" type="button" ${(!criado || historico) ? "disabled" : ""} onclick="excluirClienteVendedor('${esc(clienteId)}')">Excluir cliente</button>` : ""}<button id="salvarClienteVendedorBtn" class="primary-btn" type="button" ${clienteId ? "" : "disabled"} onclick="salvarClienteVendedor('${esc(clienteId)}')">${textoBotao}</button>`;
   }
 
@@ -2120,14 +2121,19 @@
     tela.innerHTML = `
       <div class="section-card vendedor-cliente-pagina">
         <header class="vendedor-cliente-pagina-head">
-          <button class="ghost-btn" type="button" onclick="voltarGerenciarClientesVendedor()"><span class="material-symbols-rounded">arrow_back</span>Voltar</button>
-          <div><small>Clientes</small><h2>${cliente ? "Cadastro do cliente" : "Criar cliente"}</h2><p>${cliente ? "Atualize os dados do cadastro e salve as alteracoes." : "Cadastre o cliente com dados completos e vinculo do vendedor atual."}</p></div>
+          <button class="cliente-form-back" id="clienteFormBack" type="button" aria-label="Voltar para clientes" title="Voltar para clientes" onclick="voltarGerenciarClientesVendedor()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span></button>
+          <h2>${cliente ? "Cadastro do cliente" : "Criar cliente"}</h2>
         </header>
         ${formularioClienteConteudo(cliente, clienteId, criado, historico, veioLeads, score, refs)}
         <footer class="vendedor-cliente-pagina-actions">${acoesFormularioCliente(clienteId, criado, historico, veioLeads)}</footer>
       </div>`;
     limparBlocosClientesLegadosVendedor();
-    setTimeout(() => (clienteId ? document.getElementById("clienteVendedorNome") : document.getElementById("clienteVendedorDocumento"))?.focus(), 0);
+    for(const [fieldId, labelId] of [["clienteVendedorFoto","clienteVendedorFotoNome"],["clienteVendedorDocumentos","clienteVendedorDocumentosNome"]]){
+      const field=document.getElementById(fieldId),label=document.getElementById(labelId),initial=label?.textContent||"Selecionar arquivo";
+      field?.addEventListener?.("change",()=>{if(label){const files=Array.from(field.files||[]);label.textContent=files.length>1?files.length+" arquivos selecionados":files[0]?.name||initial;}});
+    }
+    // Celular: não disparar teclado nem deslocar a tela assim que o cadastro abre.
+    if(window.matchMedia&&!window.matchMedia("(max-width: 980px)").matches)setTimeout(()=>document.getElementById("clienteVendedorNome")?.focus(),0);
   }
 
   function voltarGerenciarClientes() {
@@ -2138,8 +2144,8 @@
   }
 
   function abrirAbaFormularioCliente(aba = "dados") {
-    document.querySelectorAll("[data-cliente-form-tab]").forEach(btn => btn.classList.toggle("active", btn.dataset.clienteFormTab === aba));
-    document.querySelectorAll("[data-cliente-form-panel]").forEach(panel => panel.classList.toggle("active", panel.dataset.clienteFormPanel === aba));
+    document.querySelectorAll("[data-cliente-form-tab]").forEach(btn => {const active=btn.dataset.clienteFormTab===aba;btn.classList.toggle("active",active);btn.setAttribute("aria-selected",String(active));});
+    document.querySelectorAll("[data-cliente-form-panel]").forEach(panel => {const active=panel.dataset.clienteFormPanel===aba;panel.classList.toggle("active",active);panel.hidden=!active;});
   }
 
   function adicionarReferenciaTelefone() {
