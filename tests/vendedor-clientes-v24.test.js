@@ -118,7 +118,9 @@ test('v24.4 rules aceitam vinculo legado do proprio vendedor e permitem gerir no
   const notificacoes = rules.slice(rules.indexOf("match /notificacoes/{id} {"), rules.indexOf("match /presencas_chat/{uid} {"));
   // O mesmo ramo de manutenção/gestão permanece para avisos não descartados,
   // isolado da transição permanente (que não pode ser revertida por ele).
-  assert.match(notificacoes, /allow update: if revisaoPermiteEscrita\(\) && resource\.data\.get\("descartadaDefinitivamente", false\) != true &&\s*\(canDiscardOwnNotificacao\(\) \|\|\s*\(unchanged\(\["descartadaDefinitivamente", "descartadaEm", "descartadaPor"\]\) &&\s*\(\(isOperationalCreator\(request\.resource\.data\) &&\s*isSameTenantRead\(\) && isSameTenantWrite\(\) && isTenantImmutable\(\)\) \|\| canUpdateOwnNotificacao\(\)\)\)\);/);
+  assert.match(notificacoes, /allow update: if revisaoPermiteEscrita\(\) && resource\.data\.get\("descartadaDefinitivamente", false\) != true &&\s*\(request\.resource\.data\.get\("descartadaDefinitivamente", false\) == true\s*\? canDiscardOwnNotificacao\(\)\s*:\s*unchanged\(\["descartadaDefinitivamente", "descartadaEm", "descartadaPor"\]\) &&\s*\(canUpdateOwnNotificacao\(\) \|\|\s*\(isSameTenantRead\(\) && isSameTenantWrite\(\) && isTenantImmutable\(\) && isOperationalCreator\(request\.resource\.data\)\)\)\);/);
+  assert.match(notificacoes, /let ids = currentUserIds\(\);[\s\S]*isNonEmptyString\(data\.get\("vendedorDocumentoId", ""\)\) && data\.get\("vendedorDocumentoId", ""\) in ids/);
+  assert.match(notificacoes, /function canUpdateOwnNotificacao\(\)[\s\S]*?alterados\.hasOnly\(\[[\s\S]*?"lida"[\s\S]*?"excluida"[\s\S]*?"atualizadoEmTexto"\s*\]\) && validTenantProfile\(perfil\) &&[\s\S]*?resourceTenantId\(\) == perfil\.get\("clientePlataformaId", ""\) &&[\s\S]*?requestTenantId\(\) == perfil\.get\("clientePlataformaId", ""\) &&[\s\S]*?notificacaoDoUsuario\(resource\.data\) && isActiveUser\(\)/);
   assert.match(notificacoes, /function canDiscardOwnNotificacao\(\)[\s\S]*?old\.get\("destinatarioAuthUid", ""\) == currentUid\(\)[\s\S]*?next\.get\("descartadaEm", null\) == request\.time/);
   assert.match(notificacoes, /allow delete: if false;/);
 });
@@ -210,7 +212,7 @@ test('v24.6 rules tornam destinatarioAuthUid soberano para notificacao direciona
   const inicio = rules.indexOf('function notificacaoDoUsuario');
   const fim = rules.indexOf('function canReadNotificacao', inicio);
   const bloco = rules.slice(inicio, fim);
-  assert.match(bloco, /isCurrentUserValue\(destinatarioAuthUid\)/);
+  assert.match(bloco, /isNonEmptyString\(destinatarioAuthUid\) && destinatarioAuthUid in ids/);
   assert.match(bloco, /destinatarioAuthUid == ""/);
 });
 

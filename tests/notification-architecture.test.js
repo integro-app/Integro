@@ -56,7 +56,14 @@ test('movement result notifications carry canonical route and idempotency', () =
 
 test('firestore rules protect immutable notification routing fields', () => {
   const source = read('firestore.rules');
-  for (const field of ['destinatarioAuthUid','idempotencyKey','rota','entidadeId','eventoId']) assert.match(source,new RegExp(`"${field}"`));
+  const own=source.slice(source.indexOf("function canUpdateOwnNotificacao()"),source.indexOf("function canDiscardOwnNotificacao()"));
+  const discard=source.slice(source.indexOf("function canDiscardOwnNotificacao()"),source.indexOf("allow read: if canReadNotificacao"));
+  const ownFields=JSON.parse(own.match(/alterados\.hasOnly\(\s*(\[[\s\S]*?\])\s*\)/)[1]);
+  const discardFields=JSON.parse(discard.match(/affectedKeys\(\)\.hasOnly\(\s*(\[[\s\S]*?\])\s*\)/)[1]);
+  assert.deepEqual(ownFields,["lida","status","excluido","excluida","visualizadaEmTexto","lidaEm","lidaPor","excluidaEm","excluidaEmTexto","excluidaPor","atualizadoEm","atualizadoEmTexto"]);
+  assert.deepEqual(discardFields,["descartadaDefinitivamente","descartadaEm","descartadaPor","excluida","excluidaEm"]);
+  for(const field of ["destinatarioAuthUid","idempotencyKey","rota","entidadeId","eventoId","clientePlataformaId"])
+    assert.ok(!ownFields.includes(field)&&!discardFields.includes(field),field+" deve permanecer imutável nas ações do destinatário.");
 });
 
 test('authenticated pages keep loading the centralized notification stack', () => {

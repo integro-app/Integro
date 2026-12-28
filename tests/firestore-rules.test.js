@@ -21,6 +21,7 @@ const {
   documentId,
   startAfter,
   serverTimestamp,
+  runTransaction,
   where
 } = require("firebase/firestore");
 const { ref, uploadBytes, listAll } = require("firebase/storage");
@@ -1457,18 +1458,25 @@ test("lixeira: descarte irreversível só para próprio Auth UID, tenant e item 
     for(const [id,extra] of [["a",{}],["datada",{excluidaEmTexto:"2026-12-27T08:00:00Z"}],["b",{excluida:false,excluido:true}],["c",{excluida:false,naLixeira:true}],["ativo",{excluida:false}],["lido",{excluida:false,lida:true}],["outro",{destinatarioAuthUid:other.uid}],["externo",{clientePlataformaId:"outro-tenant"}],["chat",{tipo:"MENSAGEM_CHAT"}],["assinatura",{origemTipo:"ASSINATURA_PLATAFORMA"}],["legado",{destinatarioAuthUid:"",usuarioId:own.uid}]]){
       await setDoc(doc(db,"notificacoes","lixeira_"+id),{...base,...extra});
     }
+    for(let i=0;i<10;i++)await setDoc(doc(db,"notificacoes","lixeira_lote"+i),base);
   });
   const db=appDb(own),ref=(id,database=db)=>doc(database,"notificacoes","lixeira_"+id),patch={descartadaDefinitivamente:true,descartadaEm:serverTimestamp(),descartadaPor:own.uid,excluida:true,excluidaEm:serverTimestamp()};
   const base=query(collection(db,"notificacoes"),where("clientePlataformaId","==",own.tenant),where("destinatarioAuthUid","==",own.uid),orderBy(documentId()),limit(2));
   const first=await assertSucceeds(getDocs(base));assert.equal(first.size,2);
   const rest=await assertSucceeds(getDocs(query(base,startAfter(first.docs.at(-1).id))));assert.ok(rest.size>0);
-  for(const id of ["a","b","c"])await assertSucceeds(updateDoc(ref(id),patch));
+  const sucesso=async(p,etapa)=>{try{return await assertSucceeds(p);}catch(error){throw Error(etapa+": "+error.message);}};
+  for(const id of ["a","b","c"])await sucesso(updateDoc(ref(id),patch),"Descarte "+id);
+  await sucesso(runTransaction(db,async tx=>{
+    const refs=Array.from({length:10},(_,i)=>ref("lote"+i));
+    const docs=await Promise.all(refs.map(r=>tx.get(r)));
+    for(let i=0;i<refs.length;i++){assert.ok(docs[i].exists());tx.update(refs[i],patch);}
+  }),"Descarte transacional de 10 itens");
   await assertFails(updateDoc(ref("datada"),patch));
   const {excluidaEm,...preserve}=patch;await assertSucceeds(updateDoc(ref("datada"),preserve));
   for(const id of ["ativo","lido","outro","externo","chat","assinatura","legado"])await assertFails(updateDoc(ref(id),patch));
   // A regra nova não revoga a gestão normal de avisos próprios, inclusive legado.
-  await assertSucceeds(updateDoc(ref("legado"),{lida:true,status:"LIDA"}));
-  await assertSucceeds(updateDoc(ref("ativo"),{lida:true,status:"LIDA"}));
+  await sucesso(updateDoc(ref("legado"),{lida:true,status:"LIDA"}),"Gestão normal legado");
+  await sucesso(updateDoc(ref("ativo"),{lida:true,status:"LIDA"}),"Gestão normal canônico");
   await assertFails(updateDoc(ref("a"),{descartadaDefinitivamente:false,excluida:false}));
   await assertFails(updateDoc(ref("a",appDb(profiles.masterA)),{descartadaDefinitivamente:false,excluida:false}));
   await assertFails(updateDoc(ref("outro",appDb(profiles.masterA)),{...patch,descartadaPor:profiles.masterA.uid}));
