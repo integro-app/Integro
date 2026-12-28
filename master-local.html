@@ -3499,7 +3499,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213&pendencias=20261225&ultimas-sessoes=20261226&conferencias=20261228&carteira-recorte=20261228"></script>
   <script src="js/services/master-local-reconciliation.js?v=20261121-v4"></script>
   <script src="js/modules/master-local-reconciliation-ui.js?v=20261121-v6"></script>
-  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2&recolhido=20261226&perf=20261228&clientes-dia=20261228"></script>
+  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2&recolhido=20261226&perf=20261228&clientes-dia=20261228&consulta-clique=20261228"></script>
   <script src="js/painel-unificado.js?v=20261123-visibilidade-permissoes&separacao=20261213-caixa-v1"></script>
   <script src="js/supervisor-unificado.js?v=20260801-1"></script>
   <script src="js/perfis-unificados.js?v=20261112-vendas-dia-sync-v1&revisao=20261226&build=20261101-ui-october-safe2&screen=20261123-visibilidade-telas&baixa-transferida=20261221&ledger-scope=20261222&request-scope=20261222"></script>
@@ -11644,6 +11644,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       const falha=new Error("Índice de consulta indisponível ("+etapa+"). A consulta não foi confirmada.");
       falha.code="failed-precondition";
       falha.etapaConsultaClientes=etapa;
+      const token=String(erro?.message||"").match(/[?&]create_composite=([A-Za-z0-9_-]{16,}={0,2})(?=[^A-Za-z0-9_-]|$)/)?.[1]||"";
+      if(token.length<=4096)falha.tokenIndiceClientes=token;
       throw falha;
     }
   }
@@ -11737,6 +11739,27 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     return Number.isNaN(data.getTime()) ? null : data;
   }
 
+  let escopoTelaConsultaClientesMaster=null;
+  function resetarConsultaClientesMaster(){
+    ++geracaoConsultaPeriodoClientes;
+    window.clientesConsultaExecutada=false;
+    window.clientesConsultaInicialV14=false;
+    window.clientesEmpresaMasterResultado=[];
+    const estado=estadoPerfilClientesMaster();
+    if(estado.escopo)registrarClientesPerfilMaster([],estado.escopo,estado.revisao);
+    const lista=document.getElementById("clientesEmpresaMasterLista"),resumo=document.getElementById("clientesEmpresaMasterResumo"),aviso=document.getElementById("clientesConsultaPeriodoAtual"),relatorios=document.getElementById("relatoriosClientesMaster");
+    if(lista)lista.innerHTML='<div class="placeholder-dev clientes-consulta-inicial"><span class="material-symbols-outlined">person_search</span><strong>Selecione o período e clique em Consultar</strong></div>';
+    if(resumo)resumo.textContent="Indicadores aguardando consulta.";
+    if(aviso)aviso.textContent="Cadastro: "+dataHojeClientesMaster()+" · Horário de São Paulo";
+    if(relatorios)relatorios.innerHTML="";
+  }
+  window.prepararConsultaClientesMaster=function(){
+    montarTelaClientes();
+  };
+  window.consultarClientesMasterAcao=function(){
+    return window.buscarClientesEmpresaMaster().catch(()=>{});
+  };
+
   function montarTelaClientes(){
     const section = document.getElementById("clientes");
     if(!section) return;
@@ -11763,14 +11786,19 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       if(antigo) antigo.replaceWith(area); else card.appendChild(area);
     }
 
-    if(area.querySelector("#buscaClienteMaster")) return;
+    const master=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
+    const escopo=escopoPerfilClientesMaster();
+    const mudouEscopo=escopoTelaConsultaClientesMaster!==escopo;
+    escopoTelaConsultaClientesMaster=escopo;
+    if(mudouEscopo)window.clientesConsultaInicialV14=false;
+    if(area.querySelector("#buscaClienteMaster")&&!mudouEscopo)return;
 
     area.innerHTML = `
       <div id="clientesEmpresaMasterResumo" class="clientes-master-resumo" aria-label="Indicadores de clientes"></div>
       <div class="clientes-master-searchbar">
         <div class="clientes-search-field"><span class="material-symbols-outlined">search</span><input id="buscaClienteMaster" type="search" placeholder="Nome, CPF ou telefone" aria-label="Buscar por nome, documento ou telefone"></div>
         <button class="ghost-btn" type="button" onclick="toggleFiltrosClientesMaster()" aria-label="Filtros" title="Filtros"><span class="material-symbols-outlined" aria-hidden="true">tune</span><span class="clientes-busca-rotulo">Filtros</span></button>
-        <button class="primary-btn" type="button" onclick="buscarClientesEmpresaMaster()" aria-label="Buscar" title="Buscar"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="clientes-busca-rotulo">Buscar</span></button>
+        <button class="primary-btn" type="button" onclick="consultarClientesMasterAcao()" aria-label="Consultar" title="Consultar"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="clientes-busca-rotulo">Consultar</span></button>
         <button class="ghost-btn" type="button" onclick="exportarClientesIntegro(this)" aria-label="Exportar" title="Exportar"><span class="material-symbols-outlined" aria-hidden="true">download</span><span class="clientes-busca-rotulo">Exportar</span></button>
       </div>
       <p id="clientesConsultaPeriodoAtual" class="clientes-consulta-periodo-atual" role="status" aria-live="polite"></p>
@@ -11812,12 +11840,13 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <div id="relatoriosClientesMaster" class="relatorios-clientes-master"></div>
     `;
     window.definirPeriodoClientesMaster(periodoPadraoConsultaClientesMaster());
+    if(master)resetarConsultaClientesMaster();
     setTimeout(()=>{
       document.getElementById("buscaClienteMaster")?.addEventListener("keydown", e=>{
-        if(e.key === "Enter") window.buscarClientesEmpresaMaster();
+        if(e.key === "Enter") window.consultarClientesMasterAcao();
       });
       preencherFiltrosClientes([]);
-      if(!window.clientesConsultaInicialV14){
+      if(!master&&!window.clientesConsultaInicialV14){
         window.clientesConsultaInicialV14 = true;
         window.buscarClientesEmpresaMaster().catch(erro=>{
           console.warn("Não foi possível carregar a consulta inicial de clientes.",erro);
@@ -12160,7 +12189,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   };
 
   window.aplicarFiltrosClientesMaster = async function(){
-    await window.buscarClientesEmpresaMaster();
+    await window.consultarClientesMasterAcao();
     window.fecharFiltrosClientesMaster();
   };
 
@@ -12217,13 +12246,19 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   }
   window.obterClienteAcaoConsultaMaster=clienteAcaoConsultaMaster;
 
+  window.copiarTokenIndiceClientes=async function(botao){
+    const campo=botao.closest("details")?.querySelector("textarea");
+    if(!campo)return;
+    try{await navigator.clipboard.writeText(campo.value);botao.textContent="Copiado";}
+    catch{campo.focus();campo.select();botao.textContent="Copie o código selecionado";}
+  };
   let geracaoConsultaPeriodoClientes=0;
   window.buscarClientesEmpresaMaster = async function(force=false){
     const estadoPerfil=estadoPerfilClientesMaster();
     const {escopo,revisao:revisaoPerfil}=estadoPerfil;
     if(!escopo)return;
-    window.clientesConsultaInicialV14=true;
     montarTelaClientes();
+    window.clientesConsultaInicialV14=true;
     window.clientesConsultaExecutada = true;
     const geracao=++geracaoConsultaPeriodoClientes;
     const master=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
@@ -12257,7 +12292,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         if(!registrarClientesPerfilMaster([],escopo,revisaoPerfil))return;
         window.clientesEmpresaMasterResultado=[];
         const lista=document.getElementById("clientesEmpresaMasterLista"),resumo=document.getElementById("clientesEmpresaMasterResumo"),relatorios=document.getElementById("relatoriosClientesMaster");
-        if(lista)lista.innerHTML=`<div class="placeholder-dev clientes-consulta-inicial" role="alert"><strong>Não foi possível confirmar este período.</strong>${erro.etapaConsultaClientes?`<small>${esc(erro.message)}</small>`:""}<button type="button" class="ghost-btn" onclick="buscarClientesEmpresaMaster(true)">Tentar novamente</button></div>`;
+        if(lista)lista.innerHTML=`<div class="placeholder-dev clientes-consulta-inicial" role="alert"><strong>Não foi possível confirmar este período.</strong>${erro.etapaConsultaClientes?`<small>${esc(erro.message)}</small>`:""}<button type="button" class="ghost-btn" onclick="consultarClientesMasterAcao()">Tentar novamente</button>${erro.tokenIndiceClientes?`<details><summary>Detalhes técnicos do índice</summary><textarea readonly aria-label="Código de índice" rows="3">${esc(erro.tokenIndiceClientes)}</textarea><button type="button" class="ghost-btn" onclick="copiarTokenIndiceClientes(this)">Copiar detalhes</button></details>`:""}</div>`;
         if(resumo)resumo.textContent="Indicadores aguardando confirmação.";
         if(relatorios)relatorios.innerHTML="";
       }
@@ -12274,7 +12309,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     });
     atualizarFiltrosCheckboxClientes();
     window.definirPeriodoClientesMaster(periodoPadraoConsultaClientesMaster());
-    window.buscarClientesEmpresaMaster().catch(erro=>notificarIntegro(erro.message || "Não foi possível restaurar a consulta de clientes."));
+    if(window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local")resetarConsultaClientesMaster();
+    else window.consultarClientesMasterAcao();
   };
 
   window.abrirPerfilClienteMaster = function(id){
