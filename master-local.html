@@ -3499,12 +3499,12 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213&pendencias=20261225&ultimas-sessoes=20261226&conferencias=20261228&carteira-recorte=20261228"></script>
   <script src="js/services/master-local-reconciliation.js?v=20261121-v4"></script>
   <script src="js/modules/master-local-reconciliation-ui.js?v=20261121-v6"></script>
-  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2&recolhido=20261226"></script>
+  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2&recolhido=20261226&perf=20261228"></script>
   <script src="js/painel-unificado.js?v=20261123-visibilidade-permissoes&separacao=20261213-caixa-v1"></script>
   <script src="js/supervisor-unificado.js?v=20260801-1"></script>
   <script src="js/perfis-unificados.js?v=20261112-vendas-dia-sync-v1&revisao=20261226&build=20261101-ui-october-safe2&screen=20261123-visibilidade-telas&baixa-transferida=20261221&ledger-scope=20261222&request-scope=20261222"></script>
   <script src="js/services/realtime-operations-service.js?v=20261123-caixa-pendente&ledger-scope=20261222-repasse"></script>
-<script src="js/chat-ui.js?v=20261216-chat-conversation-state&viewport=20261224&retorno=2&avatar=20261224"></script>
+<script src="js/chat-ui.js?v=20261216-chat-conversation-state&viewport=20261224&retorno=2&perf=20261228&avatar=20261224"></script>
 <script src="js/dashboard-navigation.js"></script>
 
 
@@ -17484,8 +17484,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
 
   async function queryCollection(name, chave=""){
     const database = db();
-    const principal = tenantPrincipal();
-    if(!database || !principal) return [];
+    const principal = tenantPrincipal(), uidConsulta=authUid();
+    if(!database || !principal || !uidConsulta) return [];
+    const vigente=()=>principal===tenantPrincipal()&&uidConsulta===authUid();
     const limite = limiteDashboardColecao(chave);
     const runtime = window.IntegroDataRuntime;
 
@@ -17500,6 +17501,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
             chave: `dashboard:${principal}:${name}:${limite}`
           })
         : (await database.collection(name).where("clientePlataformaId", "==", principal).limit(limite).get()).docs.map(d => ({id:d.id, ...d.data()}));
+      if(!vigente())return [];
       if(dados.length || tenantIds().length <= 1) return dados.filter(belongsTenant);
     }catch(e){
       console.warn(LOG_PREFIX, "não carregou coleção canônica", name, e?.message || e);
@@ -17507,15 +17509,18 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
 
     // Compatibilidade legada somente quando a consulta canônica não encontrou dados.
     const docs = new Map();
+    if(!vigente())return [];
     for(const tid of tenantIds().filter(id => id !== principal)){
+      if(!vigente())return [];
       try{
         const snap = await database.collection(name).where("clientePlataformaId", "==", tid).limit(limite).get();
+        if(!vigente())return [];
         snap.docs.forEach(d => docs.set(d.id, {id:d.id, ...d.data()}));
       }catch(e){
         console.warn(LOG_PREFIX, "fallback legado não carregou coleção", name, e?.message || e);
       }
     }
-    return Array.from(docs.values()).filter(belongsTenant);
+    return vigente()?Array.from(docs.values()).filter(belongsTenant):[];
   }
 
   function mesclarRegistrosDashboard(...listas){
@@ -17678,25 +17683,25 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       usuarios:"usuários", clientes:"clientes", caixas:"caixas", vendas:"vendas", pagamentos:"pagamentos"
     };
     const result = {};
-
-    for(const [key, names] of Object.entries(COLLECTIONS)){
+    // Equipes, usuários, carteira, vendas, parcelas e ledger têm leituras
+    // independentes. Preservar ordem de mesclagem e limitar concorrência.
+    const carregarColecaoDashboard = async ([key,names]) => {
       const marcador = fonteCore[key];
       const pagamentoHojeCompleto = key === "pagamentos" && periodo.inicio === hoje && periodo.fim === hoje && core.has("pagamentos");
       const podeReusarCore = marcador && core.has(marcador) && (key !== "pagamentos" || pagamentoHojeCompleto);
       if(podeReusarCore){
-        result[key] = Array.isArray(dadosEstado[key]) ? dadosEstado[key] : [];
-        continue;
+        return [key,Array.isArray(dadosEstado[key]) ? dadosEstado[key] : []];
       }
 
       if(key === "lancamentos" && window.IntegroFinanceiroOperacional?.listarLancamentosPorPeriodo){
         try{
-          result[key] = await window.IntegroFinanceiroOperacional.listarLancamentosPorPeriodo({
+          const lancamentos = await window.IntegroFinanceiroOperacional.listarLancamentosPorPeriodo({
             dataInicio: periodo.inicio,
             dataFim: periodo.fim,
             clientePlataformaId: tenantPrincipal(),
             db: db()
           });
-          continue;
+          return [key,lancamentos];
         }catch(e){
           console.warn(LOG_PREFIX, "ledger por período indisponível; usando consulta limitada", e?.message || e);
         }
@@ -17707,8 +17712,15 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
         const rows = await queryCollection(name, key);
         rows.forEach(r => merged.set(`${name}:${r.id || JSON.stringify(r).slice(0,80)}`, r));
       }
-      result[key] = Array.from(merged.values());
+      return [key,Array.from(merged.values())];
+    };
+    const colecoesDashboard = Object.entries(COLLECTIONS);
+    for(let i=0;i<colecoesDashboard.length;i+=4){
+      if(contextoConsulta!==chaveCaixasLiveDashboard())return null;
+      const lote=await Promise.all(colecoesDashboard.slice(i,i+4).map(carregarColecaoDashboard));
+      for(const [key,valor] of lote)result[key]=valor;
     }
+    if(contextoConsulta!==chaveCaixasLiveDashboard())return null;
 
     const allowedEquipes = computeAllowedEquipes(result.equipes, result.usuarios);
     const allowedEquipeIds = new Set(allowedEquipes.map(e => idOf(e)).filter(Boolean));

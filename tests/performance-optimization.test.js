@@ -335,3 +335,89 @@ test("vendedor só atualiza o ícone do menu quando o estado muda", () => {
   assert.equal(renderizacoes, 2);
   assert.equal(atributosAtualizados, 4);
 });
+
+test("Dashboard consulta coleções independentes em lotes de quatro sem mudar confirmação ou filtros", async()=>{
+  const vm=require("node:vm"),ctx={};
+  const colecoes={equipes:["equipes"],usuarios:["usuarios"],caixas:["caixas"],vendas:["vendas"],pagamentos:["pagamentos"],clientes:["clientes"],cobrancas:["parcelas"],lancamentos:["lancamentos"]};
+  const pendentes=[], chamadas=[], publicado=[], eventos=[];
+  const scope={value:"tenant-a:usuario-a"};
+  const dadosRetorno=(name)=>[{id:name,clientePlataformaId:"tenant-a",valor:name==="pagamentos"?30:0},{id:"fora",clientePlataformaId:"tenant-b",valor:500}];
+  Object.assign(ctx,{window:{IntegroRuntime:{contextoValidado:()=>true,permiteConsultaAmpla:()=>true},IntegroFinanceiroOperacional:{}},
+    COLLECTIONS:colecoes,chaveCaixasLiveDashboard:()=>scope.value,dadosDoEstadoPorEscopo:()=>({}),isVendedor:()=>false,caixaAtualIdDashboard:()=>null,
+    periodoAtual:()=>({inicio:"2026-12-28",fim:"2026-12-28"}),todayISO:()=>"2026-12-28",
+    queryCollection:(name,key)=>new Promise(resolve=>{chamadas.push(name);pendentes.push(()=>resolve(dadosRetorno(name)));}),
+    computeAllowedEquipes:list=>list.filter(x=>x.clientePlataformaId==="tenant-a"),idOf:x=>x.id,norm:x=>String(x||""),nomeEquipe:x=>x.id,userCanSeeRecord:x=>x.clientePlataformaId==="tenant-a",
+    isMasterLike:()=>false,authUid:()=>"usuario-a",confirmarCaixasAbertosDashboard:async result=>{eventos.push("confirmar");result.caixasAbertosConferencia="CONFIRMADA";},
+    publicarDadosDashboard:result=>{eventos.push("publicar");publicado.push(result);return result},console
+  });
+  ctx.window.window=ctx.window;
+  vm.createContext(ctx);
+  vm.runInContext(master.slice(master.indexOf("  async function loadAllRealData()"),master.indexOf("  function computeAllowedEquipes("))+"\nthis.carregar=loadAllRealData;",ctx);
+  const carregar=ctx.carregar();
+  await Promise.resolve();
+  assert.equal(chamadas.length,4,"primeiras quatro consultas iniciadas juntas, em vez de uma");
+  pendentes.splice(0,4).forEach(f=>f());
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(chamadas.length,8,"segundo lote, sem chamadas extras");
+  pendentes.splice(0,4).forEach(f=>f());
+  const v=await carregar;
+  assert.equal(v.pagamentos.length,1,"tenant externo não chega aos KPIs");
+  assert.equal(v.pagamentos[0].valor,30);
+  assert.deepEqual(eventos,["confirmar","publicar"]);
+  assert.equal(v.caixasAbertosConferencia,"CONFIRMADA");
+  const velha=ctx.carregar();
+  await Promise.resolve();
+  scope.value="tenant-b:usuario-b";
+  pendentes.splice(0,4).forEach(f=>f());
+  assert.equal(await velha,null,"troca de sessão impede próximos lotes ou publicação");
+  assert.equal(publicado.length,1);
+  assert.equal(chamadas.length,12);
+});
+
+test("rotas Master Local unem leituras concorrentes e preservam atualização forçada", async()=>{
+  const vm=require("node:vm"),pendentes=[],contagem={clientes:0,carteira:0,render:0};
+  let scope="a:u",sessao="a:u";
+  const ctx={window:{IntegroConciliacaoUI:{renderClientesOperacionais(){}}},console,
+    modulosMasterLocalCarregados:new Map(),modulosMasterLocalPendentes:new Map(),escopoMasterLocal:()=>scope,
+    sessaoMasterLocalValida:escopo=>escopo===sessao,
+    carregarClientes:()=>{contagem.clientes++;return new Promise(resolve=>pendentes.push(resolve))},
+    carregarCarteiraOperacionalMasterLocal:()=>{contagem.carteira++;return Promise.resolve()},
+    renderClientes:()=>contagem.render++
+  };
+  vm.createContext(ctx);
+  vm.runInContext(masterJs.slice(masterJs.indexOf("async function carregarModuloMasterLocal("),masterJs.indexOf("window.carregarModuloMasterLocal ="))+"\nthis.carregar=carregarModuloMasterLocal;",ctx);
+  const p1=ctx.carregar("clientes"),p2=ctx.carregar("clientes"),p3=ctx.carregar("clientes");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(contagem.clientes,1);
+  assert.equal(contagem.carteira,1);
+  pendentes.shift()();
+  await Promise.all([p1,p2,p3]);
+  assert.equal(contagem.render,1);
+  await ctx.carregar("clientes");
+  assert.equal(contagem.clientes,1);
+  const forcado=ctx.carregar("clientes",true);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(contagem.clientes,2,"forçar precisa consultar novamente");
+  pendentes.shift()();await forcado;
+  assert.equal(contagem.render,2);
+  scope=sessao="b:v";
+  const outra=ctx.carregar("clientes");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(contagem.clientes,3,"outra empresa/usuário não reaproveita consulta");
+  pendentes.shift()();await outra;
+});
+
+test("refresh manual Dashboard não repete bootstrap de oito fontes", async()=>{
+  const vm=require("node:vm"),eventos=[];
+  let tela="dashboard";
+  const ctx={window:{IntegroDataRuntime:{invalidar:()=>eventos.push("invalidar")}},
+    carregarTudoMasterLocal:async f=>eventos.push("core:"+f),carregarModuloMasterLocal:async(t,f)=>eventos.push(t+":"+f),
+    document:{querySelector:()=>({id:tela})}};
+  vm.createContext(ctx);
+  vm.runInContext(masterJs.slice(masterJs.indexOf("async function recarregarMasterLocal()"),masterJs.indexOf("window.carregarTudo = recarregarMasterLocal"))+"\nthis.recarregar=recarregarMasterLocal;",ctx);
+  await ctx.recarregar();
+  assert.deepEqual(eventos,["invalidar","core:true"]);
+  eventos.length=0;tela="financeiro";
+  await ctx.recarregar();
+  assert.deepEqual(eventos,["invalidar","core:true","financeiro:true"]);
+});

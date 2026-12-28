@@ -698,3 +698,22 @@ test("voltar da conversa deixa o rascunho no contato correto e ignora mensagens 
   assert.match(app.root.innerHTML,/class="integro-chat-page-head"><h2>Chat<\/h2>/);
   assert.match(app.root.innerHTML,/aria-label="Voltar às conversas"/);
 });
+
+test("duas entradas simultâneas no chat usam uma consulta de contatos; sair cancela apresentação tardia", async()=>{
+ const app=chatUi({uid:"user-a",tenant:"tenant-a"});
+ let terminar;
+ app.win.IntegroChatService.listarUsuariosDisponiveis=()=>{app.counts.contacts++;return new Promise(resolve=>terminar=resolve)};
+ const p1=app.win.IntegroChatUI.atualizar(),p2=app.win.IntegroChatUI.atualizar();
+ assert.equal(app.counts.contacts,1,"clique + evento não duplicam consulta");
+ app.panel.style.display="none";
+ app.emit("integro-tela-alterada");
+ terminar([]);
+ await Promise.all([p1,p2]);
+ assert.equal(app.counts.presence,0,"não abre presença quando resposta chega fora da tela");
+ app.panel.style.display="block";
+ const p3=app.win.IntegroChatUI.atualizar();
+ assert.equal(app.counts.contacts,2,"nova abertura atualiza contatos do servidor");
+ terminar([]);
+ await p3;
+ assert.equal(app.counts.presence,1);
+});
