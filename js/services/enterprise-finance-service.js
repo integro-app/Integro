@@ -149,16 +149,27 @@
     return result.responsaveis;
   }
 
+  function reminderRecipients(value){
+    const uids=[...new Set((Array.isArray(value)?value:[value]).map(text))].sort();
+    if(!uids.length||uids.length>366||uids.some(uid=>!uid||uid.includes("/")||uid.length>128))throw Error("Informe destinatários válidos.");
+    return uids;
+  }
+  const reminderId=(account,days,uid)=>`lem_${account}_${days}${uid?"_"+encodeURIComponent(uid):""}`;
   function normalizeInitialReminder(input={}){
     if(input.lembreteAtivo!==true)return null;
-    const diasAntes=Number(input.lembreteDiasAntes),hora=text(input.lembreteHora||"09:00"),uid=text(input.lembreteDestinatarioAuthUid||authUid());
-    if(!Number.isInteger(diasAntes)||diasAntes<0||diasAntes>365||!/^([01]\d|2[0-3]):00$/.test(hora)||!uid||uid.includes("/"))throw Error("Informe uma antecedência de 0 a 365 dias, horário e destinatário.");
-    return {lembreteAtivo:true,lembreteDiasAntes:diasAntes,lembreteHora:hora,lembreteDestinatarioAuthUid:uid};
+    const diasAntes=Number(input.lembreteDiasAntes),hora=text(input.lembreteHora||"09:00"),multi=Array.isArray(input.lembreteDestinatariosAuthUid);
+    const uids=reminderRecipients(multi?input.lembreteDestinatariosAuthUid:input.lembreteDestinatarioAuthUid||authUid());
+    if(!Number.isInteger(diasAntes)||diasAntes<0||diasAntes>365||!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora))throw Error("Informe antecedência de 0 a 365 dias, horário e destinatários.");
+    return {lembreteAtivo:true,lembreteDiasAntes:diasAntes,lembreteHora:hora,...(multi?{lembreteDestinatariosAuthUid:uids}:{lembreteDestinatarioAuthUid:uids[0]})};
   }
+  function initialReminderCount(data){const p=normalizeInitialReminder(data);return !p?0:p.lembreteDestinatariosAuthUid?.length||1;}
   function writeInitialReminder(writer,database,ref,data,a){
     const policy=normalizeInitialReminder(data);if(!policy)return;
-    const days=policy.lembreteDiasAntes,id=`lem_${ref.id}_${days}`,now=data.criadoEmTexto,stamp=data.criadoEm;
-    writer.set(database.collection(COLLECTIONS.lembretes).doc(id),{clientePlataformaId:data.clientePlataformaId,contaId:ref.id,diasAntes:days,dataLembrete:addDays(data.vencimento,-days),horaLembrete:policy.lembreteHora,vencimento:data.vencimento,descricao:data.descricao,valorCentavos:data.saldoCentavos,responsavelAuthUid:policy.lembreteDestinatarioAuthUid,status:"PENDENTE",motivoCancelamento:"",criadoEmTexto:now,atualizadoEmTexto:now,criadoEm:stamp,atualizadoEm:stamp});
+    const days=policy.lembreteDiasAntes,now=data.criadoEmTexto,stamp=data.criadoEm,multi=policy.lembreteDestinatariosAuthUid;
+    for(const uid of multi||[policy.lembreteDestinatarioAuthUid]){
+      const id=reminderId(ref.id,days,multi?uid:"");
+      writer.set(database.collection(COLLECTIONS.lembretes).doc(id),{clientePlataformaId:data.clientePlataformaId,contaId:ref.id,diasAntes:days,dataLembrete:addDays(data.vencimento,-days),horaLembrete:policy.lembreteHora,vencimento:data.vencimento,descricao:data.descricao,valorCentavos:data.saldoCentavos,responsavelAuthUid:uid,status:"PENDENTE",motivoCancelamento:"",criadoEmTexto:now,atualizadoEmTexto:now,criadoEm:stamp,atualizadoEm:stamp});
+    }
   }
   function accountPayload(input = {}) {
     const total = Math.abs(cents(input.valorCentavos ?? input.valor)); const a = actor();
@@ -189,9 +200,9 @@
   const creationFields = ["clientePlataformaId","criadoPorAuthUid","descricao","tipoMovimento","empresaId","empresaNome",
     "fornecedorId","fornecedorNome","categoriaId","categoriaNome","centroCustoId","centroCustoNome",
     "responsavelAuthUid","responsavelNome","valorCentavos","vencimento","competencia","formaPagamentoPrevista",
-    "bancoContaId","linhaDigitavel","chavePix","observacao","recorrenciaId","recorrente","parcelamentoId","parcelaNumero","parcelasTotal","lembreteAtivo","lembreteDiasAntes","lembreteHora","lembreteDestinatarioAuthUid"];
+    "bancoContaId","linhaDigitavel","chavePix","observacao","recorrenciaId","recorrente","parcelamentoId","parcelaNumero","parcelasTotal","lembreteAtivo","lembreteDiasAntes","lembreteHora","lembreteDestinatarioAuthUid","lembreteDestinatariosAuthUid"];
   function sameCreation(a,b){
-    return creationFields.every(k => (a?.[k] ?? "") === (b?.[k] ?? ""));
+    return creationFields.every(k => k==="lembreteDestinatariosAuthUid"?JSON.stringify(a?.[k]??[])===JSON.stringify(b?.[k]??[]):(a?.[k] ?? "") === (b?.[k] ?? ""));
   }
   function readContext(tenant,uid){
     if(tenantId()!==tenant||authUid()!==uid)throw new Error("A sessão ou empresa mudou. Confira o lançamento antes de tentar novamente.");
@@ -377,6 +388,7 @@
     if(!Number.isSafeInteger(total)||total<count||!Number.isInteger(count)||count<2||count>120||!firstDue)
       throw new Error("Valor e quantidade de parcelas inválidos (2 a 120, ao menos R$ 0,01 por parcela).");
     const original=accountPayload(input);validateCreation(original);
+    if(count*(2+initialReminderCount(original))+1>490)throw Error("Muitas parcelas e destinatários para uma gravação atômica. Reduza a quantidade de parcelas ou destinatários.");
     const database=db(),a=actor(),groupId=options.id||`parc_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
     const base=Math.floor(total/count);let remainder=total-base*count;
     const records=[];
@@ -549,7 +561,8 @@
         const before=Number(rec.ocorrenciasGeradas||0);
         let due=text(rec.proximaGeracao||rec.dataInicio),generated=before;
         if(!Number.isSafeInteger(generated)||generated<0)throw new Error("Contador da recorrência inválido.");
-        while(due&&due<=horizon&&records.length<max){
+        const limiteAtomico=Math.floor((490-2)/(2+initialReminderCount(rec)));if(limiteAtomico<1)throw Error("Destinatários demais para gerar a recorrência com segurança.");
+        while(due&&due<=horizon&&records.length<Math.min(max,limiteAtomico)){
           if(rec.dataFim&&due>rec.dataFim)break;
           if(rec.limiteOcorrencias&&generated>=Number(rec.limiteOcorrencias))break;
           const occurrence=generated+1,adjustedDue=recurrenceDate(due,rec);
@@ -611,7 +624,10 @@
     if(!Array.isArray(diasAntes)||diasAntes.some(v=>!Number.isInteger(Number(v))||Number(v)<0||Number(v)>365))
       throw Error("Informe dias de lembrete entre 0 e 365.");
     const selected=[...new Set(diasAntes.map(Number))].sort((x,y)=>x-y),hora=text(options.horaLembrete||"");
-    if(hora&&!/^([01]\d|2[0-3]):00$/.test(hora))throw Error("Escolha um horário em hora cheia.");
+    if(hora&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora))throw Error("Escolha horário válido.");
+    const multi=Array.isArray(responsavelAuthUid),recipients=multi?(selected.length?reminderRecipients(responsavelAuthUid):[]):[text(responsavelAuthUid)];
+    const recipientSignature=multi?JSON.stringify(recipients):text(responsavelAuthUid);
+    if(selected.length*recipients.length>366)throw Error("Muitos lembretes para esta conta.");
     const key=text(options.operacaoId)||database.collection(COLLECTIONS.auditoria).doc().id,
       logRef=database.collection(COLLECTIONS.auditoria).doc(`lembretes_${contaId}_${key}`);
     async function recover(error){
@@ -621,12 +637,12 @@
       const log=snap.data();
       if(log.clientePlataformaId!==tenant||log.usuarioAuthUid!==a.authUid||log.acao!=="CONFIGURAR_LEMBRETES"||
         log.entidadeId!==contaId||JSON.stringify(log.depois?.diasAntes)!==JSON.stringify(selected)||
-        text(log.metadados?.responsavelSolicitado)!==text(responsavelAuthUid)||text(log.metadados?.horaLembrete)!==hora)
+        text(log.metadados?.responsavelSolicitado)!==recipientSignature||text(log.metadados?.horaLembrete)!==hora)
         throw Error("Esta configuração de lembretes já foi usada com outros dados.");
       return log.depois.lembretesIds;
     }
     if(options.operacaoId){const existing=await recover(null);if(existing)return existing;}
-    if(responsavelAuthUid)await scopedReference("usuarios",responsavelAuthUid);
+    if(!multi&&responsavelAuthUid)await scopedReference("usuarios",responsavelAuthUid);
     const result=await database.collection(COLLECTIONS.lembretes).where("clientePlataformaId","==",tenant)
       .where("contaId","==",contaId).limit(367).get({source:"server"});
     if(result.docs.length>=367)throw Error("Há lembretes demais nesta conta. Confira os registros.");
@@ -644,37 +660,50 @@
         // Conferir as versões atuais antes de qualquer alteração: o job existente
         // pode ter marcado um lembrete ENVIADO após a consulta inicial.
         const current=await Promise.all(result.docs.map(d=>tx.get(database.collection(COLLECTIONS.lembretes).doc(d.id))));
-        const known=new Map();
+        const known=new Map(),desired=new Map(),pair=(d,u)=>JSON.stringify([d,u]);
         for(let i=0;i<current.length;i++){
-          const doc=current[i],r=doc.exists?doc.data():null;
-          if(!r||r.clientePlataformaId!==tenant||r.contaId!==contaId||!Number.isInteger(r.diasAntes)||
-             r.diasAntes<0||r.diasAntes>365||result.docs[i].id!==`lem_${contaId}_${r.diasAntes}`)
+          const doc=current[i],r=doc.exists?doc.data():null,docId=result.docs[i].id;
+          if(!r||r.clientePlataformaId!==tenant||r.contaId!==contaId||!Number.isInteger(r.diasAntes)||r.diasAntes<0||r.diasAntes>365||
+             ![reminderId(contaId,r.diasAntes,""),reminderId(contaId,r.diasAntes,text(r.responsavelAuthUid))].includes(docId))
             throw Error("Lembrete inconsistente; nenhuma configuração foi alterada.");
-          known.set(r.diasAntes,{id:result.docs[i].id,data:r});
+          const uid=text(r.responsavelAuthUid||account.responsavelAuthUid),k=pair(r.diasAntes,uid);
+          if(known.has(k))throw Error("Lembrete duplicado; confira os registros.");
+          known.set(k,{id:docId,data:r});
         }
-        ids=selected.map(days=>`lem_${contaId}_${days}`);
+        for(const days of selected)for(const recipient of recipients){
+          const uid=text(recipient||account.responsavelAuthUid),k=pair(days,uid);
+          desired.set(k,{days,uid,id:known.get(k)?.id||reminderId(contaId,days,multi||recipient?uid:"")});
+        }
+        // Legacy sent broadcasts may already have delivered to a selected UID.
+        for(const [k,d] of desired)if(!known.has(k)){
+          const delivered=[...known.values()].find(r=>r.data.diasAntes===d.days&&r.data.status==="ENVIADO"&&Array.isArray(r.data.destinatariosAuthUid)&&r.data.destinatariosAuthUid.includes(d.uid));
+          if(delivered)d.id=delivered.id;
+        }
+        if(new Set([...known.values()].map(r=>r.id).concat([...desired.values()].map(d=>d.id))).size>366||
+           known.size+desired.size+1>490)throw Error("Há lembretes demais nesta conta; reduza as datas ou destinatários.");
+        ids=[...new Set([...desired.values()].map(d=>d.id))];
+        // Novos IDs são determinísticos. Se outra gravação os criou, Rules
+        // impedem substituir ocorrência ENVIADA ou alterar sua identidade.
         const now=nowIso(),stamp=serverTimestamp(),cancelados=[];
-        for(const [days,r] of known){
-          // Um aviso entregue nunca volta a PENDENTE nem perde sua trilha.
+        for(const [k,r] of known){
           if(r.data.status==="ENVIADO")continue;
-          if(!selected.includes(days)&&r.data.status==="PENDENTE"){
-            tx.update(database.collection(COLLECTIONS.lembretes).doc(r.id),{status:"CANCELADO",
-              motivoCancelamento:"REMOVIDO_PELO_USUARIO",atualizadoEmTexto:now,atualizadoEm:stamp});cancelados.push(r.id);
+          if(!desired.has(k)&&r.data.status==="PENDENTE"){
+            tx.update(database.collection(COLLECTIONS.lembretes).doc(r.id),{status:"CANCELADO",motivoCancelamento:"REMOVIDO_PELO_USUARIO",atualizadoEmTexto:now,atualizadoEm:stamp});cancelados.push(r.id);
           }
         }
-        for(const days of selected){
-          const prev=known.get(days);
+        for(const [k,d] of desired){
+          const prev=known.get(k)||[...known.values()].find(r=>r.id===d.id);
           if(prev?.data.status==="ENVIADO")continue;
-          const id=`lem_${contaId}_${days}`,ref=database.collection(COLLECTIONS.lembretes).doc(id),payload={
-            clientePlataformaId:tenant,contaId,diasAntes:days,dataLembrete:addDays(account.vencimento,-days),vencimento:account.vencimento,
-            descricao:account.descricao,valorCentavos:account.saldoCentavos??account.valorCentavos,responsavelAuthUid:text(responsavelAuthUid||account.responsavelAuthUid),
+          const ref=database.collection(COLLECTIONS.lembretes).doc(d.id),payload={
+            clientePlataformaId:tenant,contaId,diasAntes:d.days,dataLembrete:addDays(account.vencimento,-d.days),vencimento:account.vencimento,
+            descricao:account.descricao,valorCentavos:account.saldoCentavos??account.valorCentavos,responsavelAuthUid:d.uid,
             status:"PENDENTE",motivoCancelamento:"",horaLembrete:hora||prev?.data.horaLembrete||"",atualizadoEmTexto:now,atualizadoEm:stamp};
           if(prev)tx.update(ref,payload);else tx.set(ref,{...payload,criadoEmTexto:now,criadoEm:stamp});
         }
         tx.set(logRef,{clientePlataformaId:tenant,acao:"CONFIGURAR_LEMBRETES",entidadeTipo:"CONTA",entidadeId:contaId,
-          antes:{diasAntes:[...known].filter(([,r])=>r.data.status==="PENDENTE").map(([d])=>d)},
+          antes:{diasAntes:[...new Set([...known.values()].filter(r=>r.data.status==="PENDENTE").map(r=>r.data.diasAntes))]},
           depois:{diasAntes:selected,lembretesIds:ids,cancelados},
-          metadados:{responsavelSolicitado:text(responsavelAuthUid),horaLembrete:hora},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
+          metadados:{responsavelSolicitado:recipientSignature,horaLembrete:hora},usuarioAuthUid:a.authUid,usuarioId:a.usuarioId,usuarioNome:a.nome,
           criadoEmTexto:now,criadoEm:stamp});
       });
     }catch(error){return recover(error);}
