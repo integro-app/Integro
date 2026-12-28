@@ -432,3 +432,25 @@ test("gate de release exige os quatro índices permanentes da consulta e dedupli
  }
  assert.match(script,/result\.every\(x=>x\?\.state==='READY'\)/);
 });
+
+test("gate compara direção implícita e explícita de __name__ do índice real",()=>{
+ const vm=require("node:vm"),script=source("scripts/deploy-tenant-indexes-rest.mjs");
+ const a=script.indexOf("function signature(fields)"),b=script.indexOf("async function list(group)",a);
+ const ctx={};vm.createContext(ctx);vm.runInContext(script.slice(a,b),ctx);
+ const base=[{fieldPath:"clientePlataformaId",order:"ASCENDING"},{fieldPath:"criadoEm",order:"ASCENDING"}];
+ assert.equal(ctx.signature(base),ctx.signature([...base,{fieldPath:"__name__",order:"ASCENDING"}]));
+ assert.notEqual(ctx.signature(base),ctx.signature([...base,{fieldPath:"__name__",order:"DESCENDING"}]));
+});
+
+test("gate valida consulta real por índice com tenant sintético e limite de uma leitura",()=>{
+ const script=source("scripts/deploy-tenant-indexes-rest.mjs");
+ assert.match(script,/tenantSintetico='__integro_probe_indices__'\+crypto\.randomUUID\(\)/);
+ assert.match(script,/for\(const collectionId of \['clientes','clientes_operacionais'\]\)/);
+ assert.match(script,/fieldPath:'clientePlataformaId'\},op:'EQUAL',value:\{stringValue:tenantSintetico\}/);
+ assert.match(script,/fieldPath:'criadoEm'\},op:'GREATER_THAN_OR_EQUAL'/);
+ assert.match(script,/fieldPath:'criadoEm'\},op:'LESS_THAN'/);
+ assert.match(script,/fieldPath:'__name__'\},direction:'ASCENDING'/);
+ assert.match(script,/limit:1/);
+ assert.match(script,/request\('POST',probeUrl,\{structuredQuery\}\)/);
+ assert.match(script,/A consulta por período de clientes não foi confirmada; Hosting permanecerá na versão anterior/);
+});

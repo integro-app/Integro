@@ -100,9 +100,14 @@ function pathOf(group) {
 }
 
 function signature(fields) {
-  return fields.filter(f=>f.fieldPath!=='__name__')
-    .map(f=>f.fieldPath+':'+(f.order||f.arrayConfig||f.vectorConfig?.dimension||''))
-    .join('|');
+  const normalizados=[...fields];
+  // A API remota inclui __name__; o manifesto normalmente o omite.
+  // Não aceitar um índice READY com direção final diferente da consulta.
+  if(!normalizados.some(f=>f.fieldPath==='__name__')){
+    const ultimo=normalizados[normalizados.length-1];
+    normalizados.push({fieldPath:'__name__',order:ultimo?.order==='DESCENDING'?'DESCENDING':'ASCENDING'});
+  }
+  return normalizados.map(f=>f.fieldPath+':'+(f.order||f.arrayConfig||f.vectorConfig?.dimension||'')).join('|');
 }
 
 async function list(group){
@@ -119,6 +124,9 @@ async function list(group){
 
 for(const expected of wanted){
   const all=await list(expected.collectionGroup);
+  if(expected.collectionGroup==="clientes"&&expected.fields.some(f=>f.fieldPath==="criadoEm")){
+    console.log("Metadados índices clientes: esperado",signature(expected.fields),"observados",all.map(item=>({escopo:item.queryScope,assinatura:signature(item.fields||[]),estado:item.state,apiScope:item.apiScope||"default"})));
+  }
   const match=all.find(item=>item.queryScope===expected.queryScope &&
     signature(item.fields||[])===signature(expected.fields));
   if(match){
@@ -155,4 +163,34 @@ while(true){
   console.log('Aguardando índices:',result.map((x,i)=>wanted[i].fields[1].fieldPath+
     ':'+(x?.state||'CRIANDO')).join(', '));
   await new Promise(done=>setTimeout(done,15000));
+}
+
+// Verifica o avaliador real do Firestore, não apenas os metadados READY.
+// Escopo fictício aleatório, somente leitura e nenhum documento real esperado.
+const tenantSintetico='__integro_probe_indices__'+crypto.randomUUID();
+const probeUrl='https://firestore.googleapis.com/v1/projects/'+project+'/databases/(default)/documents:runQuery';
+for(const collectionId of ['clientes','clientes_operacionais']){
+  const structuredQuery={
+    from:[{collectionId,allDescendants:false}],
+    where:{compositeFilter:{op:'AND',filters:[
+      {fieldFilter:{field:{fieldPath:'clientePlataformaId'},op:'EQUAL',value:{stringValue:tenantSintetico}}},
+      {fieldFilter:{field:{fieldPath:'criadoEm'},op:'GREATER_THAN_OR_EQUAL',value:{timestampValue:'2026-01-01T03:00:00.000Z'}}},
+      {fieldFilter:{field:{fieldPath:'criadoEm'},op:'LESS_THAN',value:{timestampValue:'2026-01-02T03:00:00.000Z'}}}
+    ]}},
+    orderBy:[
+      {field:{fieldPath:'criadoEm'},direction:'ASCENDING'},
+      {field:{fieldPath:'__name__'},direction:'ASCENDING'}
+    ],
+    limit:1
+  };
+  try{
+    const resposta=await request('POST',probeUrl,{structuredQuery});
+    if(!Array.isArray(resposta)||resposta.some(item=>item.error||item.document))throw new Error('Resposta inesperada na consulta sintética, sem confirmação do índice.');
+    console.log('CONSULTA FIRESTORE CONFIRMADA:',collectionId,'tenant + criadoEm ASC + __name__ ASC');
+  }catch(erro){
+    // A mensagem administrativa contém só metadados da consulta sintética;
+    // não inclui token, resposta de documentos, ou dados da empresa.
+    console.error('CONSULTA FIRESTORE NÃO CONFIRMADA:',collectionId,String(erro?.message||'').slice(0,420));
+    throw new Error('A consulta por período de clientes não foi confirmada; Hosting permanecerá na versão anterior.');
+  }
 }
