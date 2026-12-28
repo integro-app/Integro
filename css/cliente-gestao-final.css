@@ -410,7 +410,9 @@ html[data-perfil-integro="master_local"] #clientes [data-clientes-mais][hidden]{
   html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes.active,
   html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes.active>.clientes-section-card,
   html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes #clientesEmpresaMasterArea,
-  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes #clientesEmpresaMasterLista{
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes #clientesEmpresaMasterLista,
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes #clientesEmpresaMasterLista>.clientes-table-wrap{
     height:auto!important;max-height:none!important;overflow:visible!important;min-height:0!important;
+    overscroll-behavior:auto!important;scrollbar-gutter:auto!important;
   }
 }

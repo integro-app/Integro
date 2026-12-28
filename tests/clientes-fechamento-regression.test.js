@@ -372,3 +372,9 @@ test("botão Consultar entrega o período escolhido à busca do servidor e usa o
  await ctx.buscarClientesEmpresaMaster(true);
  assert.equal(registrados,confirmados);assert.equal(renderizados,confirmados,"a consulta atrasada não sobrescreve edição");
 });
+
+test("consulta mobile remove limite global de altura do wrapper real, sem rolagem aninhada",()=>{
+ const css=source("css/cliente-gestao-final.css"),html=source("master-local.html");
+ assert.match(css,/#clientesEmpresaMasterLista>\.clientes-table-wrap\{\s*height:auto!important;max-height:none!important;overflow:visible!important;min-height:0!important;\s*overscroll-behavior:auto!important;scrollbar-gutter:auto!important/);
+ assert.match(html,/cliente-gestao-final\.css[^"']+rolagem=20261228-2/);
+});
