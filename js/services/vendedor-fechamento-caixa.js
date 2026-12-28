@@ -620,13 +620,15 @@
         ).join("")}</ul>
         <p>Esses contratos permanecem no histórico financeiro. O gestor deve conciliar/migrar as fichas antigas antes de cobrar novamente. Eles não impedem o encerramento do caixa atual, pois não pertencem à rota operacional exibida.</p>
       </details>` : "";
+    const dataOperacional = texto(snapshot.dataOperacional || caixa?.dataOperacional || caixa?.dataCaixa).slice(0,10);
+    const dataExibida = /^\d{4}-\d{2}-\d{2}$/.test(dataOperacional) ? dataOperacional.split("-").reverse().join("/") : "Não informada";
     return `
       ${inline ? '<span class="integro-fechamento-origem" role="status" hidden></span>' : `<div class="integro-fechamento-head">
         <div><span class="integro-fechamento-origem">Dados oficiais do Firebase · conferência sem fechar</span><h2>Conferência do caixa</h2><p>Confira todas as visitas e confirme o dinheiro físico. Esta tela não encerra o caixa sem sua confirmação.</p></div>
         <button class="integro-fechamento-close" type="button" data-fechamento-cancelar aria-label="Fechar">×</button>
       </div>`}
       <div class="integro-fechamento-body">
-        <div class="integro-fechamento-secao-cabeca"><h3>Movimentações do caixa</h3>${inline ? "" : "<small>Valores confirmados pelo servidor</small>"}</div>
+        <div class="integro-fechamento-secao-cabeca"><h3>Movimentações do caixa</h3><small>Caixa de ${escapar(dataExibida)}</small></div>
         ${htmlMovimentacoesCaixa(snapshot)}
         ${inline ? "" : `<p class="integro-fechamento-demonstrativo-nota">Conciliação automática: valores do servidor. A carteira não integra a soma do caixa.</p>`}
         <div class="integro-fechamento-visitas" aria-label="Resumo das visitas">

@@ -34,12 +34,12 @@ test("filtros de Vendas: cada checkbox filtra status e tipo, respeitando dia e v
     { id: "outroVendedor", vendedorId: "outra-equipe", data: "2026-11-07", statusVenda: "ATIVA", tipoVenda: "NOVA" },
     { id: "outroDia", vendedorId: "vendedor", data: "2026-11-06", statusVenda: "ATIVA", tipoVenda: "NOVA" }
   ];
-  const source = trecho(vendedor, "  function vendasFiltradas() {", "\n  function renderVendasDia() {");
+  const source = trecho(vendedor, "  function contextoVendasOperacionais() {", "\n  function renderVendasDia() {");
   const ctx = {
     document: { getElementById: id => input[id] || null },
     State: { getVendas: () => vendas, getClientes: () => [] },
     hoje: () => "2026-11-07",
-    dataRegistro: venda => venda.data,
+    dataRegistro: venda => venda.dataVenda || venda.data, caixaAberto:()=>null,
     texto: value => String(value ?? "").trim(),
     pertenceAoVendedor: item => item.vendedorId === "vendedor",
     vinculosVendedorRegistro: item => item.vendedorId ? [item.vendedorId] : []
@@ -175,7 +175,7 @@ test("Vendas sem resultados exibe área vazia e preserva ação Nova venda no mo
     document: { getElementById: id =>
       id === "listaVendasDia" ? lista :
       id === "contadorVendasDia" ? contador : null },
-    vendasFiltradas: () => [],
+    vendasFiltradas: () => [], contextoVendasOperacionais:()=>({modo:"hoje",hojeCivil:"2026-11-07"}),
     hoje: () => "2026-11-07",
     numero: value => Number(value) || 0,
     moeda: () => "R$ 0,00",
