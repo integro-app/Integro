@@ -120,8 +120,10 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   const html=source("master-local.html");
   const a=html.indexOf("  function vendaAtivaParaConsultaCliente(");
   const b=html.indexOf("  async function carregarClientesEmpresa(",a);
+  const diaCivil=html.indexOf("  function diaCivilCadastroClientesSP(");
+  const hojeCivil=html.indexOf("  function dataHojeClientesMaster(",diaCivil);
   const c=html.indexOf("  window.definirPeriodoClientesMaster =");
-  const d=html.indexOf("  function dataCadastroClienteMaster",c);
+  const d=html.indexOf("  function montarTelaClientes(",c);
   const e=html.indexOf("  function saldoConsultaClienteCentavos(");
   const f=html.indexOf("  function renderResumoClientes",e);
   const ids={filtroClienteDataInicioMaster:{value:"2026-12-01"},filtroClienteDataFimMaster:{value:"2026-12-31"}};
@@ -138,9 +140,10 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
     normalizarTexto:s=>String(s||"").toLowerCase(),usuarioAtual:()=>({}),dataHojeClientesMaster:()=>"2026-12-18",
     nomeCliente:c=>c.id,documentoCliente:()=>"",telefoneCliente:()=>"",statusCliente:c=>c.status,
     clientePossuiVenda:c=>c.possuiHistoricoVenda===true,valoresFiltroCliente:id=>values[id]||[],
-    dataCadastroClienteMaster:c=>new Date(c.criadoEm),Date
+    Date
   });
-  vm.runInContext(html.slice(a,b)+html.slice(c,d)+html.slice(e,f),ctx);
+  assert.ok(diaCivil>=0&&hojeCivil>diaCivil);
+  vm.runInContext(html.slice(a,b)+html.slice(diaCivil,hojeCivil)+html.slice(c,d)+html.slice(e,f),ctx);
   const clients=await ctx.vincularHistoricoVendasAosClientes([
     {id:"c-antigo",status:"EM DIA",equipeId:"sul",criadoEm:"2026-10-01T16:00:00Z"},
     {id:"c-pago",status:"QUITADO",equipeId:"norte",criadoEm:"2026-10-01T16:00:00Z"},
@@ -377,4 +380,55 @@ test("consulta mobile remove limite global de altura do wrapper real, sem rolage
  const css=source("css/cliente-gestao-final.css"),html=source("master-local.html");
  assert.match(css,/#clientesEmpresaMasterLista>\.clientes-table-wrap\{\s*height:auto!important;max-height:none!important;overflow:visible!important;min-height:0!important;\s*overscroll-behavior:auto!important;scrollbar-gutter:auto!important/);
  assert.match(html,/cliente-gestao-final\.css[^"']+rolagem=20261228-2/);
+});
+
+test("consulta iOS usa partes do dia civil em vez de depender da apresentação en-CA",()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  function diaCivilCadastroClientesSP("),fim=html.indexOf("  function dataCadastroClienteMaster(",inicio);
+ const hoje=new Date("2026-12-29T01:00:00Z");
+ class DataLocaleDivergente extends Date {
+   constructor(...args){super(...(args.length?args:[hoje.getTime()]));}
+   toLocaleDateString(){return "12/28/2026";}
+ }
+ const campos={filtroClienteDataInicioMaster:{value:""},filtroClienteDataFimMaster:{value:""}};
+ const ctx={window:null,document:{getElementById:id=>campos[id],querySelectorAll:()=>[]},Intl,Date:DataLocaleDivergente};
+ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ assert.equal(ctx.dataHojeClientesMaster(),"2026-12-28");
+ ctx.definirPeriodoClientesMaster("hoje");
+ assert.equal(ctx.periodoConsultaClientesMaster().inicio,"2026-12-28");
+ assert.equal(ctx.periodoConsultaClientesMaster().fim,"2026-12-28");
+ ctx.definirPeriodoClientesMaster("ontem");
+ assert.equal(ctx.periodoConsultaClientesMaster().inicio,"2026-12-27");
+ assert.equal(ctx.diaCivilCadastroClientesSP(hoje),"2026-12-28");
+ assert.match(html,/dataClienteISO = dataCliente \? diaCivilCadastroClientesSP\(dataCliente\)/);
+}); 
+test("consulta sem data válida e sem seleção Todos não faz leitura ampla",async()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  async function confirmarQueryClientesMaster("),fim=html.indexOf("  async function carregarClientesPeriodoMaster(",inicio);
+ const ctx={};vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ await assert.rejects(ctx.listarCadastrosPorPeriodo({collection(){assert.fail("Não pode abrir coleção");}},"clientes","empresa-a",{inicio:"",fim:"",todos:false},()=>true),/período de cadastro válido/);
+});
+
+test("consulta informa etapa exata quando SDK exige índice sem expor dados no aviso",async()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  async function confirmarQueryClientesMaster("),fim=html.indexOf("  async function listarCadastrosPorPeriodo(",inicio);
+ let aviso;const ctx={console:{warn:(...args)=>{aviso=args;}}};vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ const erro=Object.assign(new Error("The query requires an index. You can create it here: https://example.invalid/"),{code:"failed-precondition"});
+ await assert.rejects(ctx.confirmarQueryClientesMaster({get:async opts=>{assert.equal(opts.source,"server");throw erro;}},"clientes_operacionais · período de cadastro"),e=>{
+   assert.equal(e.etapaConsultaClientes,"clientes_operacionais · período de cadastro");
+   assert.doesNotMatch(e.message,/https:/);return true;
+ });
+ assert.equal(aviso[2],erro);
+ const denegado=Object.assign(new Error("permission denied"),{code:"permission-denied"});
+ await assert.rejects(ctx.confirmarQueryClientesMaster({get:async()=>{throw denegado;}},"clientes"),e=>e===denegado);
+});
+
+test("gate de release exige os quatro índices permanentes da consulta e deduplicação",()=>{
+ const script=source("scripts/deploy-tenant-indexes-rest.mjs");
+ const wanted=script.slice(script.indexOf("const wanted=["),script.indexOf("// Consultas do ledger"));
+ for(const [group,field] of [["clientes_operacionais","clienteLegadoId"],["clientes_operacionais","documentoNormalizado"],["clientes_operacionais","criadoEm"],["clientes","criadoEm"]]){
+   assert.ok(wanted.includes("['"+group+"','"+field+"']"),group+"/"+field);
+   assert.ok(JSON.parse(source("firestore.indexes.json")).indexes.some(i=>i.collectionGroup===group&&i.queryScope==="COLLECTION"&&i.fields.length===2&&i.fields[0].fieldPath==="clientePlataformaId"&&i.fields[1].fieldPath===field&&i.fields.every(f=>f.order==="ASCENDING")));
+ }
+ assert.match(script,/result\.every\(x=>x\?\.state==='READY'\)/);
 });

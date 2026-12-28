@@ -11563,8 +11563,15 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     });
   }
 
+  function diaCivilCadastroClientesSP(data){
+    const partes=new Intl.DateTimeFormat("en-CA",{
+      timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"
+    }).formatToParts(data);
+    const valor=tipo=>partes.find(p=>p.type===tipo)?.value;
+    return [valor("year"),valor("month"),valor("day")].join("-");
+  }
   function dataHojeClientesMaster(){
-    return new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
+    return diaCivilCadastroClientesSP(new Date());
   }
 
   function deslocarDiaCadastroCliente(dia,dias){
@@ -11608,6 +11615,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(!inicio&&!fim&&ultimoAtalhoPeriodoClientes?.tipo!=="todos"){
       window.definirPeriodoClientesMaster("hoje");inicio=inicioCampo.value;fim=fimCampo.value;
     }
+    if(!inicio&&!fim&&ultimoAtalhoPeriodoClientes?.tipo!=="todos")throw new Error("Não foi possível definir o período de cadastro. Selecione a data e tente novamente.");
     if(inicio)deslocarDiaCadastroCliente(inicio,0);
     if(fim)deslocarDiaCadastroCliente(fim,0);
     if(inicio&&fim&&inicio>fim)throw new Error("A data inicial deve ser anterior ou igual à final.");
@@ -11625,7 +11633,23 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     return new Date(min);
   }
 
+  async function confirmarQueryClientesMaster(ref,etapa){
+    try{
+      return await ref.get({source:"server"});
+    }catch(erro){
+      const requerIndice=String(erro?.code||"").endsWith("failed-precondition")&&/requires an index|index is currently building|index.*required/i.test(String(erro?.message||""));
+      if(!requerIndice)throw erro;
+      // A assinatura não inclui valores, documentos, UID ou dados da empresa.
+      console.warn("Índice Firestore necessário para consulta de clientes:",etapa,erro);
+      const falha=new Error("Índice de consulta indisponível ("+etapa+"). A consulta não foi confirmada.");
+      falha.code="failed-precondition";
+      falha.etapaConsultaClientes=etapa;
+      throw falha;
+    }
+  }
+
   async function listarCadastrosPorPeriodo(database,colecao,tid,periodo,vigente){
+    if(!periodo.inicio&&!periodo.fim&&periodo.todos!==true)throw new Error("Selecione um período de cadastro válido.");
     let ref=database.collection(colecao).where("clientePlataformaId","==",tid);
     if(periodo.inicio)ref=ref.where("criadoEm",">=",inicioDiaCadastroSP(periodo.inicio));
     if(periodo.fim)ref=ref.where("criadoEm","<",inicioDiaCadastroSP(deslocarDiaCadastroCliente(periodo.fim,1)));
@@ -11636,7 +11660,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       if(!vigente())throw new Error("Consulta cancelada: sessão ou período alterado.");
       let pagina=ref.limit(tamanho);
       if(cursor)pagina=pagina.startAfter(cursor);
-      const snap=await pagina.get({source:"server"});
+      const snap=await confirmarQueryClientesMaster(pagina,colecao+(periodo.inicio||periodo.fim?" · período de cadastro":" · todos os períodos"));
       if(!vigente())throw new Error("Consulta cancelada: sessão ou período alterado.");
       if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)throw new Error("Consulta ainda não confirmada pelo servidor.");
       const docs=snap.docs||[];
@@ -11667,8 +11691,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     // quando seu documento canônico está fora do intervalo escolhido.
     async function semFicha(c){
       const base=()=>database.collection(CLIENTES_COLECAO_PRINCIPAL).where("clientePlataformaId","==",tid);
-      const consultas=[base().where("clienteLegadoId","==",c.id).limit(2).get({source:"server"})];
-      if(documento(c))consultas.push(base().where("documentoNormalizado","==",documento(c)).limit(2).get({source:"server"}));
+      const consultas=[confirmarQueryClientesMaster(base().where("clienteLegadoId","==",c.id).limit(2),"clientes_operacionais · vínculo legado")];
+      if(documento(c))consultas.push(confirmarQueryClientesMaster(base().where("documentoNormalizado","==",documento(c)).limit(2),"clientes_operacionais · vínculo documento"));
       const snaps=await Promise.all(consultas);
       if(!vigente())throw new Error("Consulta cancelada.");
       if(snaps.some(s=>s.metadata?.fromCache||s.metadata?.hasPendingWrites))throw new Error("Não foi possível confirmar o vínculo do cadastro.");
@@ -11958,7 +11982,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       const statusAtendimento = String(c.statusAtendimento || "AGUARDANDO_ATENDIMENTO").toUpperCase();
       const origemCliente = String(c.origem || c.origemCliente || "CADASTRO_DIRETO").toUpperCase();
       const dataCliente = dataCadastroClienteMaster(c);
-      const dataClienteISO = dataCliente ? dataCliente.toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"}) : "";
+      const dataClienteISO = dataCliente ? diaCivilCadastroClientesSP(dataCliente) : "";
       const noPeriodo = (!dataInicio || (dataClienteISO && dataClienteISO >= dataInicio)) && (!dataFim || (dataClienteISO && dataClienteISO <= dataFim));
       return (!busca || texto.includes(busca)) && (!status.length || status.includes(st) || (c._possuiVendaAtivaConsulta && status.includes("COM_VENDA_ATIVA"))) && (!atendimento.length || atendimento.includes(statusAtendimento)) && (!equipe.length || equipe.includes(eid)) && (!vendedor.length || vendedor.includes(vid)) && (!origem.length || origem.includes(origemCliente)) && noPeriodo;
     });
@@ -12233,7 +12257,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         if(!registrarClientesPerfilMaster([],escopo,revisaoPerfil))return;
         window.clientesEmpresaMasterResultado=[];
         const lista=document.getElementById("clientesEmpresaMasterLista"),resumo=document.getElementById("clientesEmpresaMasterResumo"),relatorios=document.getElementById("relatoriosClientesMaster");
-        if(lista)lista.innerHTML='<div class="placeholder-dev clientes-consulta-inicial" role="alert"><strong>Não foi possível confirmar este período.</strong><button type="button" class="ghost-btn" onclick="buscarClientesEmpresaMaster(true)">Tentar novamente</button></div>';
+        if(lista)lista.innerHTML=`<div class="placeholder-dev clientes-consulta-inicial" role="alert"><strong>Não foi possível confirmar este período.</strong>${erro.etapaConsultaClientes?`<small>${esc(erro.message)}</small>`:""}<button type="button" class="ghost-btn" onclick="buscarClientesEmpresaMaster(true)">Tentar novamente</button></div>`;
         if(resumo)resumo.textContent="Indicadores aguardando confirmação.";
         if(relatorios)relatorios.innerHTML="";
       }

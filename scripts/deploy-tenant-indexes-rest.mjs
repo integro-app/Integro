@@ -28,6 +28,11 @@ const headers={Authorization:'Bearer '+access.access_token,'Content-Type':'appli
 const settings=JSON.parse(fs.readFileSync('firestore.indexes.json','utf8'));
 const wanted=[
   ['clientes_operacionais','clienteLegadoId'],
+  // Consulta por período e deduplicação canônica: dependências permanentes,
+  // inclusive índices antigos que não aparecem no diff de uma nova release.
+  ['clientes_operacionais','documentoNormalizado'],
+  ['clientes_operacionais','criadoEm'],
+  ['clientes','criadoEm'],
   ['lancamentos_financeiros','caixaId'],
   ['historicoCobrancas','caixaId'],
   ['pagamentos','caixaId'],
@@ -36,8 +41,9 @@ const wanted=[
   ['solicitacoes','caixaId']
 ].map(([group,field]) => {
   const index=settings.indexes.find(i=>i.collectionGroup===group &&
-    i.fields?.length===2 && i.fields[0].fieldPath==='clientePlataformaId' &&
-    i.fields[1].fieldPath===field);
+    i.queryScope==='COLLECTION' && i.fields?.length===2 &&
+    i.fields[0].fieldPath==='clientePlataformaId' && i.fields[0].order==='ASCENDING' &&
+    i.fields[1].fieldPath===field && i.fields[1].order==='ASCENDING');
   if (!index) throw new Error('Índice não declarado: '+group+'/'+field);
   return index;
 });
