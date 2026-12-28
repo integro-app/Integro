@@ -17,7 +17,7 @@ palette={"carteira":"178, 135, 62","caixa":"82, 117, 165","recebido":"77, 148, 1
 values=["R$ 27.388,00","R$ 730,00","R$ 1.240,00","R$ 3.400,00","R$ 125,00","R$ 98,00"]
 results=[]
 with sync_playwright() as pw:
-  browser=pw.chromium.launch(executable_path=args.chromium,args=["--no-sandbox","--disable-dev-shm-usage"])
+  browser=pw.chromium.launch(executable_path=args.chromium,args=["--no-sandbox","--disable-dev-shm-usage","--disable-features=OverlayScrollbar"],ignore_default_args=["--hide-scrollbars"])
   for width in [320,390,412,1440]:
     page=browser.new_page(viewport={"width":width,"height":844},is_mobile=width<760,has_touch=width<760)
     def route(rt):
@@ -29,10 +29,14 @@ with sync_playwright() as pw:
       return rt.abort()
     page.route("**/*",route);page.goto("http://integro.qa/")
     box=page.locator("#integroBootLoader .integro-loader-card").bounding_box()
-    # The fixed loader fills the usable layout viewport, excluding classic
-    # scrollbar gutters (15 px in CI Linux; zero with overlay scrollbars).
-    usable=page.evaluate("""()=>({width:document.documentElement.clientWidth,height:document.documentElement.clientHeight})""")
-    assert box and abs(box["x"]+box["width"]/2-usable["width"]/2)<=3 and abs(box["y"]+box["height"]/2-usable["height"]/2)<=3,(width,usable,box)
+    # Root scrollbar-gutter:stable reserves space in physical layout even
+    # when clientWidth reports the nominal viewport. Compare independent
+    # root/overlay geometry; then assert actual card centering within overlay.
+    host=page.locator("#integroBootLoader")
+    geometry=host.evaluate("""e=>{const r=e.getBoundingClientRect(),root=document.documentElement.getBoundingClientRect(),s=getComputedStyle(e);return {x:r.x,y:r.y,width:r.width,height:r.height,rootX:root.x,rootWidth:root.width,viewportHeight:innerHeight,position:s.position}}""")
+    print("LOADER",width,geometry,box,flush=True)
+    assert geometry["position"]=="fixed" and abs(geometry["x"]-geometry["rootX"])<=1 and abs(geometry["y"])<=1 and abs(geometry["width"]-geometry["rootWidth"])<=1 and abs(geometry["height"]-geometry["viewportHeight"])<=1,(width,geometry)
+    assert box and abs(box["x"]+box["width"]/2-(geometry["x"]+geometry["width"]/2))<=3 and abs(box["y"]+box["height"]/2-(geometry["y"]+geometry["height"]/2))<=3,(width,geometry,box)
     assert page.locator("#integroBootLoader").get_attribute("role")=="status"
     page.evaluate("""w=>{document.body.classList.remove('integro-booting','integro-shell-pending');document.body.classList.add('integro-shell-ready');if(w<760)document.body.classList.add('integro-mobile-app-mode');document.querySelector('#integroBootLoader').remove()}""",width)
     cards=page.locator("#dashboard .dashboard-kpis-primary>[data-dashboard-card]")
