@@ -1051,3 +1051,31 @@ test("exportação da Visão geral gera PDF e XLSX completos e confirma recorte,
   holdAudit=null;app.state.overview.search="";app.openExport("overview");ctx.usuarioLogado.clientePlataformaId="outro";await app.exportExcel("overview");assert.equal(files.size,0,"empresa alterada não gera arquivo");
   assert.ok(notices.length>=2);
 });
+
+
+test("lembrete individual com acesso financeiro e compromisso genérico compartilham execução sem duplicação",async()=>{
+  const vm=require("node:vm"), {criarProcessadorLembretesFinanceiros}=require("../functions/enterprise-finance-reminders");
+  const m=new Map(),tenant="tenant_qa";
+  for(const [uid,role,permissoes] of [["fin","financeiro",{controleFinanceiro:{ver:true}}],["vendor","vendedor",{}]])m.set("usuarios/"+uid,{authUid:uid,clientePlataformaId:tenant,acessoLiberado:true,status:"ATIVO",tipoUsuario:role,permissoes});
+  const doc=path=>({path,id:path.split("/").at(-1),get:async()=>snap(path),set:async(v,o)=>m.set(path,o?.merge?{...m.get(path),...v}:v)});
+  const snap=path=>({id:path.split("/").at(-1),ref:doc(path),exists:m.has(path),data:()=>m.get(path)});
+  const q=(name,filters=[])=>({doc:id=>doc(name+"/"+id),where:(f,op,v)=>q(name,[...filters,[f,op,v]]),limit(){return this},orderBy(){return this},get:async()=>({docs:[...m.keys()].filter(k=>k.startsWith(name+"/")&&filters.every(([f,op,v])=>op==="=="?m.get(k)[f]===v:m.get(k)[f]<=v)).map(snap)})});
+  const batch=()=>{const writes=[];return {set:(r,v,o)=>writes.push([r.path,v,o]),commit:async()=>{for(const[k,v,o]of writes)m.set(k,o?.merge?{...m.get(k),...v}:v)}}};
+  const db={collection:name=>q(name),batch,runTransaction:async f=>{const b=batch();const result=await f({get:async r=>snap(r.path),set:b.set});await b.commit();return result;}};
+  const context=vm.createContext({db,firebase:{auth:()=>({currentUser:{uid:"qa"}}),firestore:{FieldValue:{serverTimestamp:()=>new Date()}}},usuarioLogado:{authUid:"qa",clientePlataformaId:tenant,nome:"QA"}});
+  context.window=context;vm.runInContext(service,context);
+
+  const input={descricao:"Pagamento confidencial QA",tipoMovimento:"PAGAR",valorCentavos:12345,vencimento:"2027-01-20",categoriaId:"cat_a",lembreteAtivo:true,lembreteDiasAntes:2,lembreteHora:"14:27",lembreteDestinatariosAuthUid:["fin","vendor","fin"]};
+  const a=await context.IntegroControleFinanceiro.criarConta(input,{id:"e2e-lembrete-conta"});
+  assert.equal(a.id,"e2e-lembrete-conta");const reminders=[...m.entries()].filter(([k])=>k.startsWith("financeiro_lembretes/"));
+  assert.equal(reminders.length,2);assert.ok(reminders.every(([,r])=>r.horaLembrete==="14:27"&&r.dataLembrete==="2027-01-18"));
+  let clock="2027-01-18T17:25:00Z";const functions={region:()=>({pubsub:{schedule:c=>{assert.equal(c,"*/5 * * * *");return {timeZone:tz=>{assert.equal(tz,"America/Sao_Paulo");return {onRun:f=>f}}}}}})};
+  const run=criarProcessadorLembretesFinanceiros({functions,admin:{firestore:{FieldValue:{serverTimestamp:()=>new Date(clock)}}},db,clock:()=>new Date(clock)});
+  const early=await run();assert.equal(early.notificationsWritten,0);
+  clock="2027-01-18T17:30:00Z";const due=await run();assert.equal(due.notificationsWritten,2);
+  const retry=await run();assert.equal(retry.notificationsWritten,0);
+  const records=[...m.entries()].filter(([k])=>k.startsWith("notificacoes/"));
+  assert.equal(records.length,2);assert.ok(reminders.every(([k])=>m.get(k).status==="ENVIADO"));
+  const payload=Object.fromEntries(records.map(([k,v])=>[v.destinatarioAuthUid,{...v,id:k.split("/").at(-1)}]));
+  assert.match(payload.fin.mensagem,/Pagamento confidencial QA/);assert.equal(payload.fin.rota.entidadeId,a.id);assert.equal(payload.vendor.tipo,"COMPROMISSO_LEMBRETE");assert.doesNotMatch(JSON.stringify(payload.vendor),/Pagamento confidencial QA|12345|contaFinanceiraId|rota|entidadeId/);
+});
