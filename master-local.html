@@ -11563,8 +11563,15 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     });
   }
 
+  function diaCivilCadastroClientesSP(data){
+    const partes=new Intl.DateTimeFormat("en-CA",{
+      timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"
+    }).formatToParts(data);
+    const valor=tipo=>partes.find(p=>p.type===tipo)?.value;
+    return [valor("year"),valor("month"),valor("day")].join("-");
+  }
   function dataHojeClientesMaster(){
-    return new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
+    return diaCivilCadastroClientesSP(new Date());
   }
 
   function deslocarDiaCadastroCliente(dia,dias){
@@ -11608,6 +11615,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(!inicio&&!fim&&ultimoAtalhoPeriodoClientes?.tipo!=="todos"){
       window.definirPeriodoClientesMaster("hoje");inicio=inicioCampo.value;fim=fimCampo.value;
     }
+    if(!inicio&&!fim&&ultimoAtalhoPeriodoClientes?.tipo!=="todos")throw new Error("Não foi possível definir o período de cadastro. Selecione a data e tente novamente.");
     if(inicio)deslocarDiaCadastroCliente(inicio,0);
     if(fim)deslocarDiaCadastroCliente(fim,0);
     if(inicio&&fim&&inicio>fim)throw new Error("A data inicial deve ser anterior ou igual à final.");
@@ -11626,6 +11634,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   }
 
   async function listarCadastrosPorPeriodo(database,colecao,tid,periodo,vigente){
+    if(!periodo.inicio&&!periodo.fim&&periodo.todos!==true)throw new Error("Selecione um período de cadastro válido.");
     let ref=database.collection(colecao).where("clientePlataformaId","==",tid);
     if(periodo.inicio)ref=ref.where("criadoEm",">=",inicioDiaCadastroSP(periodo.inicio));
     if(periodo.fim)ref=ref.where("criadoEm","<",inicioDiaCadastroSP(deslocarDiaCadastroCliente(periodo.fim,1)));
@@ -11958,7 +11967,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       const statusAtendimento = String(c.statusAtendimento || "AGUARDANDO_ATENDIMENTO").toUpperCase();
       const origemCliente = String(c.origem || c.origemCliente || "CADASTRO_DIRETO").toUpperCase();
       const dataCliente = dataCadastroClienteMaster(c);
-      const dataClienteISO = dataCliente ? dataCliente.toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"}) : "";
+      const dataClienteISO = dataCliente ? diaCivilCadastroClientesSP(dataCliente) : "";
       const noPeriodo = (!dataInicio || (dataClienteISO && dataClienteISO >= dataInicio)) && (!dataFim || (dataClienteISO && dataClienteISO <= dataFim));
       return (!busca || texto.includes(busca)) && (!status.length || status.includes(st) || (c._possuiVendaAtivaConsulta && status.includes("COM_VENDA_ATIVA"))) && (!atendimento.length || atendimento.includes(statusAtendimento)) && (!equipe.length || equipe.includes(eid)) && (!vendedor.length || vendedor.includes(vid)) && (!origem.length || origem.includes(origemCliente)) && noPeriodo;
     });

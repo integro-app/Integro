@@ -378,3 +378,30 @@ test("consulta mobile remove limite global de altura do wrapper real, sem rolage
  assert.match(css,/#clientesEmpresaMasterLista>\.clientes-table-wrap\{\s*height:auto!important;max-height:none!important;overflow:visible!important;min-height:0!important;\s*overscroll-behavior:auto!important;scrollbar-gutter:auto!important/);
  assert.match(html,/cliente-gestao-final\.css[^"']+rolagem=20261228-2/);
 });
+
+test("consulta iOS usa partes do dia civil em vez de depender da apresentação en-CA",()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  function diaCivilCadastroClientesSP("),fim=html.indexOf("  function dataCadastroClienteMaster(",inicio);
+ const hoje=new Date("2026-12-29T01:00:00Z");
+ class DataLocaleDivergente extends Date {
+   constructor(...args){super(...(args.length?args:[hoje.getTime()]));}
+   toLocaleDateString(){return "12/28/2026";}
+ }
+ const campos={filtroClienteDataInicioMaster:{value:""},filtroClienteDataFimMaster:{value:""}};
+ const ctx={window:null,document:{getElementById:id=>campos[id],querySelectorAll:()=>[]},Intl,Date:DataLocaleDivergente};
+ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ assert.equal(ctx.dataHojeClientesMaster(),"2026-12-28");
+ ctx.definirPeriodoClientesMaster("hoje");
+ assert.equal(ctx.periodoConsultaClientesMaster().inicio,"2026-12-28");
+ assert.equal(ctx.periodoConsultaClientesMaster().fim,"2026-12-28");
+ ctx.definirPeriodoClientesMaster("ontem");
+ assert.equal(ctx.periodoConsultaClientesMaster().inicio,"2026-12-27");
+ assert.equal(ctx.diaCivilCadastroClientesSP(hoje),"2026-12-28");
+ assert.match(html,/dataClienteISO = dataCliente \? diaCivilCadastroClientesSP\(dataCliente\)/);
+}); 
+test("consulta sem data válida e sem seleção Todos não faz leitura ampla",async()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  async function listarCadastrosPorPeriodo("),fim=html.indexOf("  async function carregarClientesPeriodoMaster(",inicio);
+ const ctx={};vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ await assert.rejects(ctx.listarCadastrosPorPeriodo({collection(){assert.fail("Não pode abrir coleção");}},"clientes","empresa-a",{inicio:"",fim:"",todos:false},()=>true),/período de cadastro válido/);
+});
