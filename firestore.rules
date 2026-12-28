@@ -1809,13 +1809,19 @@ service cloud.firestore {
     }
 
     match /financeiro_lembretes/{id} {
+      function validReminderRecipient(recipient, tenant) {
+        let u = get(/databases/$(database)/documents/usuarios/$(recipient)).data;
+        return u.get("clientePlataformaId", "") == tenant &&
+          u.get("ativo", true) != false && u.get("acessoLiberado", false) == true &&
+          !(u.get("status", "") in ["INATIVO","BLOQUEADO","SUSPENSO","EXCLUIDO"]);
+      }
       function validReminder(data) {
         let recipient = data.get("responsavelAuthUid", "");
         let hour = data.get("horaLembrete", "");
-        return (hour == "" || (hour is string && hour.matches("^([01][0-9]|2[0-3]):00$"))) &&
+        return (hour == "" || (hour is string && hour.matches("^([01][0-9]|2[0-3]):[0-5][0-9]$"))) &&
           (recipient == "" || (recipient is string &&
           exists(/databases/$(database)/documents/usuarios/$(recipient)) &&
-          get(/databases/$(database)/documents/usuarios/$(recipient)).data.get("clientePlataformaId", "") == data.get("clientePlataformaId", "")));
+          validReminderRecipient(recipient, data.get("clientePlataformaId", ""))));
       }
       allow read: if canReadEnterpriseFinance(resource.data);
       allow create: if revisaoPermiteEscrita() && (canEditEnterpriseFinance(request.resource.data) && request.resource.data.get("status", "") == "PENDENTE" && validReminder(request.resource.data));

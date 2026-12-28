@@ -444,12 +444,24 @@ test("comprovante pré-baixa é de operação única, restrita a quem pode baixa
 
 test("novo lançamento salva lembrete junto, privado à empresa e com horário escolhido",async()=>{
   const svc=browserFinance(profiles.finance),db=ctx(profiles.finance).firestore();
-  const input={descricao:"Conta lembrete QA",tipoMovimento:"PAGAR",valorCentavos:10000,vencimento:"2027-01-20",categoriaId:"cat_a",categoriaNome:"QA",lembreteAtivo:true,lembreteDiasAntes:2,lembreteHora:"14:00",lembreteDestinatarioAuthUid:profiles.payer.uid};
+  const input={descricao:"Conta lembrete QA",tipoMovimento:"PAGAR",valorCentavos:10000,vencimento:"2027-01-20",categoriaId:"cat_a",categoriaNome:"QA",lembreteAtivo:true,lembreteDiasAntes:2,lembreteHora:"14:25",lembreteDestinatarioAuthUid:profiles.payer.uid};
   const created=await svc.criarConta(input,{id:"conta_lembrete_qa"});
   const reminder=await getDoc(doc(db,"financeiro_lembretes",`lem_${created.id}_2`));
-  assert.equal(reminder.data().horaLembrete,"14:00");
+  assert.equal(reminder.data().horaLembrete,"14:25");
   assert.equal(reminder.data().dataLembrete,"2027-01-18");
   assert.equal(reminder.data().responsavelAuthUid,profiles.payer.uid);
+  const multi=await svc.criarConta({...input,lembreteDestinatariosAuthUid:[profiles.payer.uid,profiles.finance.uid,profiles.payer.uid]},{id:"conta_lembrete_multi"});
+  for(const uid of [profiles.payer.uid,profiles.finance.uid])assert.equal((await getDoc(doc(db,"financeiro_lembretes",`lem_${multi.id}_2_${uid}`))).data().responsavelAuthUid,uid);
+  await assert.rejects(svc.criarConta({...input,lembreteDestinatariosAuthUid:[profiles.payer.uid,profiles.financeB.uid]},{id:"conta_lembrete_multi_externo"}));
+  await assert.rejects(svc.criarConta({...input,lembreteHora:"14:60"},{id:"conta_lembrete_hora_invalida"}));
+  const configured=await svc.salvarLembretes(multi.id,[2,1],[profiles.payer.uid,profiles.finance.uid],{operacaoId:"multi-config",horaLembrete:"18:47"});
+  assert.equal(configured.length,4);
+  assert.deepEqual(await svc.salvarLembretes(multi.id,[2,1],[profiles.finance.uid,profiles.payer.uid],{operacaoId:"multi-config",horaLembrete:"18:47"}),configured);
+  await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),"financeiro_lembretes",`lem_${multi.id}_2_${profiles.payer.uid}`),{status:"ENVIADO"}));
+  await svc.salvarLembretes(multi.id,[2],[profiles.finance.uid],{operacaoId:"multi-remove",horaLembrete:"19:05"});
+  assert.equal((await getDoc(doc(db,"financeiro_lembretes",`lem_${multi.id}_2_${profiles.payer.uid}`))).data().status,"ENVIADO");
+  assert.equal((await getDoc(doc(db,"financeiro_lembretes",`lem_${multi.id}_1_${profiles.payer.uid}`))).data().status,"CANCELADO");
+  assert.equal((await getDoc(doc(db,"financeiro_lembretes",`lem_${multi.id}_2_${profiles.finance.uid}`))).data().horaLembrete,"19:05");
   await assert.rejects(svc.criarConta({...input,lembreteDestinatarioAuthUid:profiles.financeB.uid},{id:"conta_lembrete_externo"}));
   await env.withSecurityRulesDisabled(async admin=>assert.equal((await getDoc(doc(admin.firestore(),"financeiro_contas","conta_lembrete_externo"))).exists(),false));
 });
