@@ -657,7 +657,7 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   app.openCalendarDay("2026-12-26");
   assert.equal((drawers.at(-1).html.match(/data-cfe-detail=/g)||[]).length,6);
   assert.doesNotMatch(drawers.at(-1).html,/openAccount|Novo lançamento/);
-  app.openDetail("dia-0");assert.doesNotMatch(drawers.at(-1).html,/openPayment|openAccount|askCancel|openAttachment/);
+  app.openDetail("dia-0");assert.match(drawers.at(-1).html,/openPayment/);assert.match(drawers.at(-1).html,/openAccount/);assert.match(drawers.at(-1).html,/openAttachment/);assert.match(drawers.at(-1).html,/configureReminders/);assert.match(drawers.at(-1).html,/askCancel/);
   app.openTab("lancamentos");app.openDetail("dia-0");assert.match(drawers.at(-1).html,/openPayment/);assert.match(drawers.at(-1).html,/openAccount/);
   app.openAccount("","2026-12-26");assert.match(drawers.at(-1).html,/id="cfeFormVencimento" type="date" value="2026-12-26"/);app.openTab("calendario");
   app.toggleCalendarZoom();assert.match(cal.innerHTML,/cfe-calendar-grid is-zoomed/);assert.match(cal.innerHTML,/>\+2</);
@@ -766,7 +766,7 @@ test("resumo parte da data real, separa vencidas e pagas e combina período, tip
   app.selectFinanceView("contas");assert.equal(app.state.overview.responsible,"u");assert.equal(app.state.overview.start,"2026-12-26");assert.match(dashboard(),/Hoje pagar/);assert.doesNotMatch(dashboard(),/Hoje receber/);assert.doesNotMatch(dashboard(),/id="cfeCalendario"/);
   app.openTab("dashboard");node("cfeOverviewStart").value="2026-12-28";app.applyOverviewFilters();assert.match(notices.at(-1)[0],/data inicial/);
   app.clearOverviewFilters();assert.equal(app.state.overview.period,"HOJE");assert.doesNotMatch(dashboard(),/Amanhã pagar/);
-  assert.match(dashboard(),/id="cfeOverviewQuickSearch"/);
+  assert.match(dashboard(),/id="cfeOverviewQuickSearch"/);assert.match(dashboard(),/class="cfe-overview-command cfe-overview-searchbar" data-ig-native-query/);
   assert.match(dashboard(),/class="cfe-display-menu"/);
   app.setOverviewSearch("futura distante");assert.match(dashboard(),/data-cfe-detail="future"/);assert.doesNotMatch(dashboard(),/data-cfe-detail="late"/);
   app.setOverviewSearch("02/01/2027");assert.match(dashboard(),/data-cfe-detail="day8"/);assert.doesNotMatch(dashboard(),/data-cfe-detail="future"/);
