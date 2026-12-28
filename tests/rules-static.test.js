@@ -47,7 +47,7 @@ test("leads: rules permitem payload operacional do vendedor sem abrir redistribu
 test("notificacao direcionada nao usa publico como atalho para outro vendedor", () => {
   assert.match(rules, /function notificacaoDirecionada\(data\)/);
   assert.match(rules, /!notificacaoDirecionada\(data\)/);
-  assert.match(rules, /isCurrentUserValue\(destinatarioAuthUid\)/);
+  assert.match(rules, /isNonEmptyString\(destinatarioAuthUid\) && destinatarioAuthUid in ids/);
 });
 
 test("leads: operador autorizado pode atribuir e sincronizar cliente sem ampliar escopo", () => {
@@ -95,7 +95,7 @@ test("M02: deploy REST exclusivo do Firestore valida fonte e release antes de af
 test("M02: helpers especificos ficam nos matches para reduzir custo de compilacao", () => {
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
-  assert.equal(funcoesTotais, 139, "Validação local de destinatário e horário de lembrete mantém as travas financeiras e operacionais.");
+  assert.equal(funcoesTotais, 140, "Descarte adiciona exclusivamente um helper local, preservando as travas financeiras e operacionais.");
   assert.match(rules, /function validTenantProfile\(user\)/);
   assert.match(rules, /function isLocalProfile\(data\)/);
   assert.ok(funcoesGlobais <= 65, "Helpers especificos nao devem voltar ao escopo global");
@@ -107,6 +107,8 @@ test("M02: helpers especificos ficam nos matches para reduzir custo de compilaca
   };
   const caixas = trecho("/caixas/{id}", "/fechamentos_caixa/{id}");
   assert.match(caixas, /function canReadCaixa\(/);
+  assert.match(trecho("/notificacoes/{id}", "/presencas_chat/{uid}"), /function canDiscardOwnNotificacao\(/);
+  assert.doesNotMatch(rules, /^    function canDiscardOwnNotificacao\(/m);
   const pagamentosEmpresa = trecho("/financeiro_pagamentos/{id}", "/financeiro_fornecedores/{id}");
   assert.match(pagamentosEmpresa, /allow create: if false;/);
   assert.doesNotMatch(pagamentosEmpresa, /validEnterprisePaymentCreate/);
