@@ -486,7 +486,7 @@ test("notificação de compromisso não abre Controle Financeiro sem permissão 
 test("som de notificação respeita primeira carga, duplicatas e silenciamento sem popup",()=>{
   const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path"),handlers={},seen=[],plays=[];
   let listener,muted=false,popups=0;
-  const query={where(){return this;},orderBy(){return this;},limit(){return this;},onSnapshot(fn){listener=fn;return ()=>{};}};
+  const query={where(){return this;},orderBy(){return this;},limit(){return this;},onSnapshot(options,fn){assert.equal(options.includeMetadataChanges,true);listener=fn;return ()=>{};}};
   const audio={state:"running",currentTime:0,destination:{},createOscillator(){return {frequency:{setValueAtTime(){}},connect(){},start(){plays.push(1);},stop(){},disconnect(){}};},createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}};}};
   const user={authUid:"qa",clientePlataformaId:"tenant",tipoUsuario:"master_local"};
   const context=vm.createContext({document:{addEventListener:(type,fn)=>handlers[type]=fn},usuarioLogado:user,db:{collection:()=>query},AudioContext:function(){return audio;},IntegroNotificationStore:{set:items=>seen.push(items),clear(){}},notificarIntegro:()=>popups++,console});
@@ -499,4 +499,49 @@ test("som de notificação respeita primeira carga, duplicatas e silenciamento s
   send(["new"]);assert.equal(plays.length,1);
   user.notificacoesSilenciadas=true;send(["another"]);assert.equal(plays.length,1);
   assert.equal(popups,0);
+});
+
+test("índice aditivo corresponde às consultas canonicas de lista e listener",()=>{
+  const manifest=JSON.parse(read("firestore.indexes.json"));
+  const index=manifest.indexes.find(i=>i.collectionGroup==="notificacoes"&&i.queryScope==="COLLECTION");
+  assert.deepEqual(index?.fields,[
+    {fieldPath:"clientePlataformaId",order:"ASCENDING"},
+    {fieldPath:"destinatarioAuthUid",order:"ASCENDING"},
+    {fieldPath:"criadoEm",order:"DESCENDING"}
+  ]);
+  const service=read("js/services/notification-service.js");
+  assert.match(service,/where\("clientePlataformaId", "==", tenant\)[\s\S]*?where\("destinatarioAuthUid", "==", uid\)\.orderBy\("criadoEm", "desc"\)/);
+  assert.match(service,/ownQuery\(database,tenant,uid,limit\)\.get\(\{source:"server"\}\)/);
+  assert.match(service,/ownQuery\(database,tenant,uid,100\)\.onSnapshot/);
+});
+
+test("notificações: falha terminal mantém fotografia confirmada, Atualizar restaura listener, cache não toca som",async()=>{
+  const vm=require("node:vm"),handlers={},plays=[],seen=[],listeners=[];
+  let rejectList=true,uid="u",tenant="t";
+  const user={get authUid(){return uid;},get clientePlataformaId(){return tenant;},tipoUsuario:"master_local"};
+  const doc=(id,u=uid,t=tenant)=>({id,data:()=>({clientePlataformaId:t,destinatarioAuthUid:u,titulo:id,lida:false})});
+  const snap=(docs,cache=false)=>({docs,metadata:{fromCache:cache,hasPendingWrites:false},docChanges:()=>[]});
+  const old=doc("old");
+  const query={where(){return this;},orderBy(){return this;},limit(){return this;},
+    async get(opts){assert.equal(opts.source,"server");if(rejectList)throw Error("failed-precondition");return snap([old]);},
+    onSnapshot(options,fn,err){listeners.push({fn,err});return ()=>{};}};
+  const audio={state:"suspended",currentTime:0,destination:{},resume(){this.state="running";return Promise.resolve();},createOscillator(){return {frequency:{setValueAtTime(){}},connect(){},start(){plays.push(1);},stop(){},disconnect(){}};},createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}};}};
+  const c=vm.createContext({document:{addEventListener:(type,fn)=>handlers[type]=fn},usuarioLogado:user,db:{collection:()=>query},AudioContext:function(){return audio;},IntegroNotificationStore:{set:items=>seen.push(items.map(x=>x.id)),clear:()=>seen.push([])},console:{warn(){}}});c.window=c;
+  vm.runInContext(read("js/services/notification-service.js"),c);
+  const svc=c.IntegroNotifications;
+  svc.subscribe();listeners[0].err(Error("index"));
+  await assert.rejects(svc.list(),/failed-precondition/);
+  assert.equal(svc.status.confirmed,false);assert.equal(svc.status.error,true);
+  assert.equal(seen.length,0,"erro inicial não fabrica fotografia vazia");
+  rejectList=false;await svc.list();assert.equal(listeners.length,2);
+  assert.equal(svc.status.confirmed,true);assert.equal(svc.status.error,false);
+  handlers.pointerdown();assert.equal(audio.state,"running");
+  listeners[1].fn(snap([old]));assert.equal(plays.length,0);
+  const fresh=doc("novo");listeners[1].fn(snap([old,fresh],true));assert.equal(seen.at(-1).length,1);
+  listeners[1].fn(snap([old,fresh]));assert.equal(plays.length,1);assert.equal(seen.at(-1).length,2);
+  listeners[1].fn(snap([old,fresh]));assert.equal(plays.length,1);
+  listeners[1].err(Error("offline"));assert.equal(svc.status.confirmed,true);assert.equal(svc.status.error,true);assert.equal(seen.at(-1).length,2);
+  rejectList=true;await assert.rejects(svc.list());assert.equal(seen.at(-1).length,2);
+  uid="outro";tenant="outro";assert.equal(svc.status.confirmed,false);assert.equal(svc.status.error,false);
+  listeners[1].fn(snap([old,fresh]));assert.equal(plays.length,1);
 });
