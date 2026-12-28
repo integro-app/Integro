@@ -393,3 +393,24 @@ html[data-perfil-integro="master_local"] :is(#indicacoes,#captacao) [data-integr
   }
   html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes #clientesEmpresaMasterResumo>.clientes-kpi-card:not([data-cliente-kpi="saldoEmAberto"]) .clientes-kpi-content>.clientes-kpi-trend{flex-basis:100%}
 }
+/* Consulta por período e rolagem: a tela principal é a única superfície
+   vertical; os lotes seguintes aparecem no mesmo fluxo, sem recortar cards. */
+html[data-perfil-integro="master_local"] #clientes #clientesConsultaPeriodoAtual {
+  order:3;margin:0 0 6px;color:#64748b;font-size:11px;line-height:1.35;overflow-wrap:anywhere;
+}
+html[data-perfil-integro="master_local"] #clientes .clientes-paginacao-consulta{
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;min-height:44px;margin-top:8px;
+}
+html[data-perfil-integro="master_local"] #clientes [data-clientes-mais]{min-height:44px!important}
+html[data-perfil-integro="master_local"] #clientes [data-clientes-mais][hidden]{display:none!important}
+@media(max-width:980px){
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"].integro-mobile-app-mode:has(#clientes.active) main.main{
+    scroll-behavior:auto;
+  }
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes.active,
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes.active>.clientes-section-card,
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes #clientesEmpresaMasterArea,
+  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #clientes #clientesEmpresaMasterLista{
+    height:auto!important;max-height:none!important;overflow:visible!important;min-height:0!important;
+  }
+}
