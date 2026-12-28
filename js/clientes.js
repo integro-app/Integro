@@ -249,13 +249,15 @@ async function abrirDocumentosCliente(id) {
     const documentos = await Promise.all(lista.items.map(async item => {
       try {
         const metadata = await item.getMetadata();
-        return {item, nome:metadata.customMetadata?.nomeOriginal || "Documento", tipo:metadata.contentType || ""};
-      } catch (_) { return {item, nome:"Documento", tipo:""}; }
+        return {item, nome:metadata.customMetadata?.nomeOriginal || "Documento", tipo:metadata.contentType || "", categoria:metadata.customMetadata?.categoria||"OUTROS"};
+      } catch (_) { return {item,nome:"Documento",tipo:"",categoria:"OUTROS"}; }
     }));
+    const categorias={FOTO_PERFIL:"Foto de perfil",DOCUMENTO:"Identificação",RESIDENCIA:"Comprovante de residência",SELFIE:"Selfie",OUTROS:"Outros"};
+    documentos.sort((a,b)=>(categorias[a.categoria]||categorias.OUTROS).localeCompare(categorias[b.categoria]||categorias.OUTROS)||a.nome.localeCompare(b.nome));
     host.innerHTML = documentos.map((doc, index) => `
       <div class="list-item">
         <strong>${escaparTextoCliente(doc.nome)}</strong>
-        <small>${escaparTextoCliente(doc.tipo)}</small>
+        <small>${escaparTextoCliente(categorias[doc.categoria]||categorias.OUTROS)} · ${escaparTextoCliente(doc.tipo)}</small>
         <button class="ghost-btn" type="button" data-documento-indice="${index}">Abrir documento</button>
       </div>`).join("");
     host.querySelectorAll("[data-documento-indice]").forEach(button => button.addEventListener("click", async () => {
@@ -309,7 +311,7 @@ async function enviarDocumentoCliente(id) {
     if (status) status.textContent = "Enviando arquivo...";
     await firebase.storage().ref(caminho).put(arquivo, {
       contentType: arquivo.type,
-      customMetadata: {nomeOriginal:arquivo.name.slice(0,180),criadoPor:usuario.uid}
+      customMetadata: {nomeOriginal:arquivo.name.slice(0,180),criadoPor:usuario.uid,categoria:"OUTROS"}
     });
     await abrirDocumentosCliente(id);
     UIHelpers.alerta("Documento anexado com sucesso.");

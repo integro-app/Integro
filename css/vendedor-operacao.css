@@ -2263,3 +2263,58 @@ html body[data-integro-page] #clientes .vendedor-cliente-pagina-actions>button{m
   html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-tabs>button{font-size:9px!important;white-space:nowrap!important}
   #clientes .vendedor-cliente-pagina .cliente-form-panel.active>label:has(:is(#clienteVendedorTipoCliente,#clienteVendedorTipoDocumento)){grid-column:1/-1}
 }
+
+/* Cadastro completo, bloqueio de documento e seleção de anexos. */
+html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-panel :is(input,select,textarea):disabled{background:#f1f4f7!important;color:#607087!important;cursor:not-allowed}
+html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-tabs>button:disabled{opacity:.6!important;cursor:not-allowed;background:transparent!important;color:#607087!important}
+#clientes .vendedor-cliente-pagina .integro-doc-consulta{display:grid!important;gap:8px!important;min-width:0}
+#clientes .vendedor-cliente-pagina .integro-doc-status{margin:0!important}
+#clientes .vendedor-cliente-pagina .integro-doc-consulta [hidden]{display:none!important}
+#clientes .vendedor-cliente-pagina .integro-doc-consulta[data-doc-state="liberado"]{background:#eff7f2;border-color:#cde1d4;color:#21734c}
+#clientes .vendedor-cliente-pagina .integro-doc-consulta[data-doc-state="duplicado"]{background:#fbf2f3;border-color:#e9cfd2;color:#a43f4f}
+#clientes .vendedor-cliente-pagina .integro-doc-consulta[data-doc-state="erro"]{background:#fff4e3;border-color:#ecd0a1;color:#9b5b15}
+#clientes .vendedor-cliente-pagina .integro-doc-consulta[data-doc-state="consultando"]{background:#eef4fa;border-color:#cddceb;color:#385c88}
+#clientes .vendedor-cliente-pagina .integro-doc-acoes{display:grid;gap:6px;margin-top:8px}
+#clientes .vendedor-cliente-pagina .cliente-form-help{grid-column:1/-1;color:#526075;font-size:12px;line-height:1.5;margin:0}
+#clientes .vendedor-cliente-pagina .cliente-doc-view,#clientes .vendedor-cliente-pagina #clienteStatusAnexosCadastro{grid-column:1/-1}
+#clientes .vendedor-cliente-pagina .cliente-ref-row>label{min-width:0}
+#clientes .vendedor-cliente-pagina .cliente-ref-row .cliente-mini-check{display:flex!important;gap:8px;align-items:center;justify-content:flex-start;min-height:32px;white-space:nowrap}
+html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-ref-row>.ghost-btn{height:40px!important;width:44px!important;min-width:44px!important;min-height:40px!important;justify-content:center}
+html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-tabs:has(#clienteTab-score){grid-template-columns:repeat(6,minmax(0,1fr))!important}
+@media(max-width:980px){
+  html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-tabs:has(#clienteTab-score){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #clientes .vendedor-cliente-pagina .cliente-ref-row>label:not(.cliente-mini-check){grid-column:1/-1}
+  #clientes .vendedor-cliente-pagina .cliente-ref-row>.cliente-mini-check{grid-column:1;grid-row:auto;align-self:center}
+  #clientes .vendedor-cliente-pagina .cliente-ref-row>.ghost-btn{grid-column:2;align-self:center}
+}
+/* Clientes: comandos e navegação visíveis, mantendo a busca sob demanda e seus filtros. */
+html body[data-integro-page] #clientes.screen.active > .vendedor-clientes-gestao{
+  padding:0 12px 12px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;min-width:0!important;gap:12px!important
+}
+html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-clientes-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;min-width:0;margin:0!important}
+html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-clientes-tabs>button{min-width:0!important;font-size:12px!important;min-height:44px!important}
+html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-clientes-kpis{margin:0!important;gap:8px!important}
+html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-clientes-barra{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto!important;gap:6px!important;margin:0!important;align-items:center!important;min-width:0
+}
+#clientes .vendedor-clientes-gestao .vendedor-cliente-create{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;white-space:nowrap}
+html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-clientes-chips{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;gap:6px!important;min-height:0!important;margin:0!important;padding:0!important}
+html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-cliente-chip{flex:0 1 auto!important;min-height:34px!important;padding:5px 9px!important;font-size:11px!important;white-space:normal!important;box-shadow:none!important}
+html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-cliente-chip.active{color:#fff!important;background:#11233d!important;border-color:#11233d!important}
+#clientes .vendedor-clientes-gestao .vendedor-clientes-estado-inicial{min-height:100px!important;padding:14px!important;border-radius:12px!important}
+#clientes .vendedor-clientes-gestao .vendedor-clientes-estado-inicial>.material-symbols-rounded{font-size:24px!important;width:38px!important;height:38px!important}
+#clientes .vendedor-clientes-gestao .vendedor-clientes-estado-inicial strong{font-size:14px!important;font-weight:650!important}
+#clientes .vendedor-clientes-gestao .vendedor-clientes-estado-inicial p{font-size:12px!important;font-weight:500!important;margin:4px 0 0!important}
+@media(max-width:760px){
+  html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-clientes-barra{grid-template-columns:minmax(0,1fr) 44px 44px 44px!important}
+  html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-operacao-busca{height:44px!important}
+  html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-clientes-barra>button{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
+  #clientes .vendedor-clientes-gestao .vendedor-cliente-create{grid-column:4;grid-row:1}
+  #clientes .vendedor-clientes-gestao .vendedor-cliente-create>span:not(.material-symbols-rounded){display:none}
+  #clientes .vendedor-clientes-gestao .vendedor-operacao-busca input::placeholder{font-size:12px}
+}
+@media(min-width:380px) and (max-width:980px){
+  html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-panel.active[data-cliente-form-panel="dados"]{grid-template-columns:minmax(100px,.72fr) minmax(0,1.28fr)!important}
+  html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-panel[data-cliente-form-panel="dados"]>label:has(#clienteVendedorTipoDocumento){grid-column:1!important}
+  html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-panel[data-cliente-form-panel="dados"]>label:has(#clienteVendedorDocumento){grid-column:2!important}
+}

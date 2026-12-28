@@ -266,7 +266,7 @@ test('busca do vendedor encontra leads sem ficha por nome e números formatados'
 
 test("nova venda usa ficha confirmada diretamente sem esperar recarga geral e não repete criação", async () => {
   const vm=require("node:vm");
-  const fonte=js.slice(js.indexOf("  function prazoLeituraCadastro"),js.indexOf("  async function excluirCliente("));
+  const fonte=js.slice(js.indexOf("  function prepararArquivosCadastroVendedor"),js.indexOf("  async function excluirCliente("));
   const campos={clienteVendedorNome:{value:"CLIENTE TESTE"},clienteVendedorDocumento:{value:"52998224725"},
     clienteVendedorTelefone:{value:"11999998888"},statusConsultaDocumentoCliente:{textContent:""},
     salvarClienteVendedorBtn:{disabled:false,isConnected:true,textContent:"Criar cliente"}};
@@ -321,4 +321,46 @@ test("cadastro sem confirmação só pode retomar após consulta oficial do mesm
  tentativa.indeterminada=true;
  api.recuperarTentativaCadastro("t","doc",{ok:true,documentoNormalizado:"doc",existe:false});
  assert.equal(pendentes.has(chave),false);
+});
+
+test("cadastro formata CPF/CNPJ completos, limita caracteres e rejeita consulta antiga",async()=>{
+  const vm=require("node:vm"),source=js.slice(js.indexOf("  function documentoFiscalVendedor("),js.indexOf("  async function solicitarDuplicidadeClienteVendedor("));
+  const field={value:"",maxLength:0,placeholder:"",selectionStart:null},type={value:"CPF"},status={textContent:"",closest:()=>({dataset:{}}),appendChild(){}},btn={disabled:false,hidden:false},save={disabled:true},etapa={disabled:true},clienteTipo={value:""};
+  let calls=[],timers=[],sessao="s";const pending=[];
+  const ctx={window:null,clienteFormularioAbertoId:"__novo__",documentoClienteConsultado:null,documentoConsultaVersao:0,documentoConsultaTimer:null,cadastrosVendedorPendentes:new Map(),
+    State:{getTenantId:()=>"t",getUsuario:()=>({authUid:"u"})},texto:x=>String(x??"").trim(),
+    setTimeout:fn=>{timers.push(fn);return fn;},clearTimeout:fn=>{timers=timers.filter(t=>t!==fn);},
+    document:{getElementById:id=>({clienteVendedorDocumento:field,clienteVendedorTipoDocumento:type,statusConsultaDocumentoCliente:status,btnConsultarDocumentoCliente:btn,salvarClienteVendedorBtn:save,clienteVendedorTipoCliente:clienteTipo})[id],querySelectorAll:()=>[etapa],createElement:()=>({appendChild(){},addEventListener(){}})},
+    callableClientes:()=>async({documento})=>{calls.push(documento);return new Promise(resolve=>pending.push(resolve));},
+    IntegroV27Session:{sessionId:()=>sessao}};
+  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(source+"\nwindow.testFormat=formatarDocumentoCadastro;window.testInput=atualizarDocumentoCadastro;window.testConsult=consultarDocumentoCliente;",ctx);
+  assert.equal(ctx.testFormat("5299822472512345","CPF"),"529.982.247-25");assert.equal(ctx.testFormat("12345678000199123","CNPJ"),"12.345.678/0001-99");
+  field.value="5299822472";ctx.testInput();assert.equal(timers.length,0);assert.equal(save.disabled,true);
+  field.value="52998224725";ctx.testInput();assert.equal(timers.length,1);timers.shift()();assert.equal(calls[0],"52998224725");
+  type.value="CNPJ";field.value="12345678000199";ctx.testInput(true);timers.shift()();assert.equal(field.value,"12.345.678/0001-99");assert.equal(clienteTipo.value,"PJ");assert.equal(calls[1],"12345678000199");
+  pending[0]({data:{ok:true,documentoNormalizado:"52998224725",existe:false}});await new Promise(setImmediate);assert.equal(save.disabled,true);
+  pending[1]({data:{ok:true,documentoNormalizado:"12345678000199",existe:true,autorizado:false}});await new Promise(setImmediate);assert.equal(save.disabled,true);assert.equal(etapa.disabled,true);assert.match(status.textContent,/já cadastrado/);
+  const autorizado=ctx.testConsult();pending[2]({data:{ok:true,documentoNormalizado:"12345678000199",existe:true,autorizado:true}});await autorizado;assert.equal(save.disabled,false);assert.equal(etapa.disabled,false);
+  const antigo=ctx.testConsult();sessao="outra";pending[3]({data:{ok:true,documentoNormalizado:"12345678000199",existe:false}});await antigo;assert.equal(save.disabled,true);
+});
+
+test("documentação categorizada só envia à ficha existente e retenta transferência sem duplicar",async()=>{
+  const vm=require("node:vm"),source=js.slice(js.indexOf("  function prepararArquivosCadastroVendedor("),js.indexOf("  function prazoLeituraCadastro("));
+  const f={name:"identificacao.pdf",size:125,type:"application/pdf"},foto={name:"foto.png",size:128,type:"image/png"};
+  const fields={clienteVendedorFoto:{files:[foto]},"clienteArquivo-DOCUMENTO":{files:[f]}};
+  let uid="u",tenant="t",serial=0,puts=[],objects=new Map(),falha=true;
+  const ctx={window:null,State:{getTenantId:()=>tenant,getUsuario:()=>({authUid:uid})},texto:x=>String(x??"").trim(),
+    document:{getElementById:id=>fields[id]},crypto:{randomUUID:()=>String(++serial)},
+    firebase:{auth:()=>({currentUser:{uid}}),storage:()=>({ref:path=>({
+      getMetadata:async()=>{if(objects.has(path))return objects.get(path);throw Object.assign(Error("ausente"),{code:"storage/object-not-found"});},
+      put:async(file,meta)=>{puts.push(path);const value={...meta,size:file.size};objects.set(path,value);if(falha&&file===f)throw Error("resposta perdida");return{metadata:value};}
+    })})}};ctx.window=ctx;vm.createContext(ctx);
+  vm.runInContext(source+"\nwindow.preparar=prepararArquivosCadastroVendedor;window.enviar=enviarArquivosCadastroVendedor;",ctx);
+  const draft={id:"cliente-confirmado",tenant,uid,sessao:"",arquivos:ctx.preparar()};
+  await assert.rejects(ctx.enviar({...draft,id:""}),/Sessão ou cliente/);assert.equal(puts.length,0);
+  await assert.rejects(ctx.enviar(draft),/anexos ainda não foram confirmados/);assert.equal(puts.length,2);
+  falha=false;await ctx.enviar(draft);assert.equal(puts.length,2);assert.ok(draft.arquivos.every(a=>a.done));
+  assert.deepEqual([...objects.values()].map(p=>p.customMetadata.categoria).sort(),["DOCUMENTO","FOTO_PERFIL"]);
+  assert.ok(puts.every(path=>path.startsWith("tenants/t/clientes-documentos/cliente-confirmado/")));
+  uid="outro";await assert.rejects(ctx.enviar({...draft,arquivos:ctx.preparar()}),/Sessão ou cliente/);assert.equal(puts.length,2);
 });

@@ -89,23 +89,19 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
   async function consultarDocumento(dadosRecebidos, ctx) {
     const { uid, usuario, tenantId } = await sessao(ctx);
     const documento = documentoFiscal(dadosRecebidos?.documento || dadosRecebidos?.documentoNormalizado);
-    const encontrados = await db.collection("clientes_operacionais")
-      .where("clientePlataformaId", "==", tenantId)
-      .where("documentoNormalizado", "==", documento)
-      .limit(20).get();
-    const validos = encontrados.docs.map(s => ({ id: s.id, ...s.data() }))
-      .filter(item => item.excluido !== true);
-    // Legado sem ficha operacional também conta como documento ocupado.
-    const legadosSnap = await db.collection("clientes")
-      .where("clientePlataformaId", "==", tenantId)
-      .where("documentoNormalizado", "==", documento).limit(20).get();
-    const legados = legadosSnap.docs.map(s => ({id:s.id, ...s.data()}))
-      .filter(item => item.excluido !== true);
-    const proprio = validos.find(cliente => proprioCliente(cliente, uid, usuario))
-      || legados.find(cliente => proprioCliente(cliente, uid, usuario) && cliente.clienteOperacionalId);
     const chave = chaveSomenteDocumento(documento);
-    const autorizadoSnap = await db.collection("clientes_duplicidade_autorizacoes")
-      .doc("dup_" + idSeguro(uid) + "_" + chave).get();
+    // As três leituras independentes são da mesma empresa e do mesmo solicitante.
+    const [encontrados,legadosSnap,autorizadoSnap]=await Promise.all([
+      db.collection("clientes_operacionais").where("clientePlataformaId","==",tenantId)
+        .where("documentoNormalizado","==",documento).limit(20).get(),
+      db.collection("clientes").where("clientePlataformaId","==",tenantId)
+        .where("documentoNormalizado","==",documento).limit(20).get(),
+      db.collection("clientes_duplicidade_autorizacoes").doc("dup_"+idSeguro(uid)+"_"+chave).get()
+    ]);
+    const validos=encontrados.docs.map(s=>({id:s.id,...s.data()})).filter(item=>item.excluido!==true);
+    const legados=legadosSnap.docs.map(s=>({id:s.id,...s.data()})).filter(item=>item.excluido!==true);
+    const proprio=validos.find(cliente=>proprioCliente(cliente,uid,usuario))
+      ||legados.find(cliente=>proprioCliente(cliente,uid,usuario)&&cliente.clienteOperacionalId);
     const autorizado = autorizadoSnap.exists &&
       texto(autorizadoSnap.data()?.clientePlataformaId) === tenantId &&
       texto(autorizadoSnap.data()?.usuarioAuthUid) === uid &&
