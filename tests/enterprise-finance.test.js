@@ -104,7 +104,7 @@ test("lembretes ficam em colecao própria e vinculados à conta", () => {
 });
 
 test("lembretes possuem processador backend idempotente e notificacao central", () => {
-  assert.match(reminderFunction, /pubsub\.schedule\("\* \* \* \* \*"\)/);
+  assert.match(reminderFunction, /pubsub\.schedule\("\*\/5 \* \* \* \*"\)/);
   assert.match(reminderFunction, /timeZone\("America\/Sao_Paulo"\)/);
   assert.match(reminderFunction, /financeiro_lembretes/);
   assert.match(reminderFunction, /financeiro_contas/);
@@ -927,22 +927,22 @@ test("lembretes respeitam hora, destinatário, sigilo e não duplicam a notifica
   data.set("usuarios/externo",{authUid:"externo",clientePlataformaId:"externo",acessoLiberado:true,tipoUsuario:"financeiro"});
   const base={clientePlataformaId:tenant,contaId:"conta",status:"PENDENTE",diasAntes:0,dataLembrete:due};
   data.set("financeiro_lembretes/dia",{...base,horaLembrete:"14:00",responsavelAuthUid:"operador"});
-  data.set("financeiro_lembretes/depois",{...base,horaLembrete:"14:25",responsavelAuthUid:"operador"});
+  data.set("financeiro_lembretes/depois",{...base,horaLembrete:"14:27",responsavelAuthUid:"operador"});
   data.set("financeiro_lembretes/fora",{...base,horaLembrete:"14:00",responsavelAuthUid:"externo"});
   const doc=(key)=>({id:key.split("/").at(-1),key,get:async()=>snap(key)});
   const snap=key=>({id:key.split("/").at(-1),ref:{...doc(key),set:async(value)=>data.set(key,{...data.get(key),...value})},exists:data.has(key),data:()=>data.get(key)});
   const db={collection(name){return {doc:id=>doc(name+"/"+id),where(){return this;},limit(){return this;},get:async()=>({docs:[...data.keys()].filter(k=>k.startsWith(name+"/")).map(snap)})};},runTransaction:async fn=>{
     const changes=[],tx={get:async ref=>snap(ref.key),set:(ref,value,opt)=>changes.push([ref.key,opt?.merge?{...data.get(ref.key),...value}:value])};const r=await fn(tx);for(const [key,value] of changes)data.set(key,value);return r;
   }};
-  const functions={region:()=>({pubsub:{schedule:cron=>{assert.equal(cron,"* * * * *");return {timeZone:()=>({onRun:fn=>fn})};}}})};
+  const functions={region:()=>({pubsub:{schedule:cron=>{assert.equal(cron,"*/5 * * * *");return {timeZone:()=>({onRun:fn=>fn})};}}})};
   let now="2026-12-27T17:00:00Z";const run=criarProcessadorLembretesFinanceiros({functions,admin:{firestore:{FieldValue:{serverTimestamp:()=>null}}},db,clock:()=>new Date(now)});
   await run();const key="notificacoes/cfe_lembrete_dia_operador",notification=data.get(key);
   assert.equal(notification.tipo,"COMPROMISSO_LEMBRETE");assert.doesNotMatch(JSON.stringify(notification),/Dado reservado|10000|contaFinanceiraId/);
   assert.equal(data.get("financeiro_lembretes/depois").status,"PENDENTE");assert.equal(data.get("financeiro_lembretes/fora").status,"PENDENTE");
   notification.lida=true;await run();assert.equal(data.get(key).lida,true);
   assert.equal([...data.keys()].filter(k=>k.startsWith("notificacoes/")).length,1);
-  now="2026-12-27T17:24:00Z";await run();assert.equal(data.get("financeiro_lembretes/depois").status,"PENDENTE");
-  now="2026-12-27T17:25:00Z";await run();assert.equal(data.get("financeiro_lembretes/depois").status,"ENVIADO");
+  now="2026-12-27T17:25:00Z";await run();assert.equal(data.get("financeiro_lembretes/depois").status,"PENDENTE");
+  now="2026-12-27T17:30:00Z";await run();assert.equal(data.get("financeiro_lembretes/depois").status,"ENVIADO");
   await run();assert.equal([...data.keys()].filter(k=>k.startsWith("notificacoes/")).length,2);
 });
 

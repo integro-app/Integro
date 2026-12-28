@@ -155,7 +155,7 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db, clock=()=>
 
   return functions
     .region("southamerica-east1")
-    .pubsub.schedule("* * * * *")
+    .pubsub.schedule("*/5 * * * *")
     .timeZone("America/Sao_Paulo")
     .onRun(processar);
 }
