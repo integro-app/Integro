@@ -8,11 +8,11 @@ html body[data-integro-page]:not([data-integro-page="login"]) {
   --ds01-navy-soft: #11233d;
   --ds01-orange: #ff8a00;
   --ds01-orange-soft: #ffb25c;
-  --ds01-drawer-bg: #fff1e0;
-  --ds01-drawer-ink: #13263e;
-  --ds01-drawer-muted: #50647a;
-  --ds01-drawer-close: #f5dcc0;
-  --ds01-drawer-border: #e8c9a6;
+  --ds01-drawer-bg: linear-gradient(125deg, transparent 0 42%, #11233d 42%, #071428 100%) right / 96px 100% no-repeat, linear-gradient(135deg, #c04f00, #a23a00);
+  --ds01-drawer-ink: #ffffff;
+  --ds01-drawer-muted: #ffffff;
+  --ds01-drawer-close: #8f3000;
+  --ds01-drawer-border: #8f3000;
   --ds01-canvas: #f4f6fa;
   --ds01-border: #dce4ee;
   --ds01-muted: #64748b;
@@ -191,7 +191,7 @@ html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge
 html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.aviso,.cx-state.divergent,[data-integro-ui-component="badge"][data-variant="warning"]) {background:var(--ds01-attention-bg)!important;color:var(--ds01-attention)!important;}
 html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.erro,.unified-badge.debito,[data-integro-ui-component="badge"][data-variant="danger"]) {background:var(--ds01-danger-bg)!important;color:var(--ds01-danger)!important;}
 
-/* Gavetas secundárias: âmbar suave, sem mudar geometria, eventos ou visibilidade. */
+/* Gavetas secundárias: laranja intenso em degradê, sem mudar geometria, eventos ou visibilidade. */
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) {
   background:var(--ds01-drawer-bg)!important;color:var(--ds01-drawer-ink)!important;
   border-bottom:3px solid var(--ds01-orange)!important;
@@ -509,4 +509,20 @@ html body[data-integro-page="master-global"] main.main #dashboard .mgd-stats>but
     position:relative!important;top:-4px!important;text-align:center!important;
     line-height:1.15!important;white-space:normal!important;
   }
+}
+
+/* Gavetas operacionais de pagamento: mesma paleta, sem tocar na geometria. */
+html body[data-integro-page] :is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head {
+  background:var(--ds01-drawer-bg)!important;color:var(--ds01-drawer-ink)!important;
+  border-bottom-color:var(--ds01-orange)!important;
+}
+html body[data-integro-page] :is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head :is(h3,button){
+  color:var(--ds01-drawer-ink)!important;
+}
+html body[data-integro-page] :is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head button{
+  background:var(--ds01-drawer-close)!important;
+}
+html body[data-integro-page] :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header,.ig-filter-head,.vendedor-filtros-head) :is(.drawer-close,.close-btn,.ig-filter-close,button[aria-label="Fechar"],button[aria-label="Voltar"]):focus-visible,
+html body[data-integro-page] :is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head button:focus-visible {
+  outline:2px solid #fff!important;outline-offset:2px;
 }
