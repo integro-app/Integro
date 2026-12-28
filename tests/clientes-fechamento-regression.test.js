@@ -282,7 +282,7 @@ test("consulta usa valores inteiros, status visual e controles acessíveis no Ex
   const html=source("master-local.html"),css=source("css/cliente-gestao-final.css");
   assert.match(html,/data-cliente-kpi="\$\{chave\}"/);
   assert.match(html,/data-cliente-status="\$\{esc\(status\)\}"/);
-  for(const rotulo of ["Filtros","Buscar","Exportar"]) assert.match(html,new RegExp('aria-label="'+rotulo+'" title="'+rotulo+'"'));
+  for(const rotulo of ["Filtros","Consultar","Exportar"]) assert.match(html,new RegExp('aria-label="'+rotulo+'" title="'+rotulo+'"'));
   assert.match(css,/grid-template-columns:minmax\(0,1fr\) repeat\(3,44px\)/);
   assert.match(css,/data-cliente-kpi="saldoEmAberto"\]\{grid-column:1\/-1!important/);
   assert.match(css,/data-cliente-status="ATIVO"\]/);
@@ -342,16 +342,16 @@ test("58 clientes são renderizados em lotes estáveis 20+20+18 sem perder a con
  onMore();assert.equal((acumulado.match(/data-cliente-status=/g)||[]).length,38);assert.match(acumulado,/Cliente 58/);assert.equal(contador.textContent,"58 de 58 clientes");assert.equal(button.hidden,true);
 });
 
-test("rota Clientes Master Local delega consulta do período sem baixar a carteira inteira",async()=>{
+test("rota Clientes Master Local prepara filtros sem consultar nem baixar a carteira inteira",async()=>{
  const vm=require("node:vm"),js=source("js/master-local.js");
  const inicio=js.indexOf("async function carregarModuloMasterLocal("),fim=js.indexOf("window.carregarModuloMasterLocal =",inicio);
- let oficiais=0,amplas=0;
- const ctx={window:{IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"})},buscarClientesEmpresaMaster:async()=>{oficiais++}},State:{getUsuario:()=>({authUid:"uid-a"})},console,
+ let oficiais=0,amplas=0,consultas=0;
+ const ctx={window:{IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"})},prepararConsultaClientesMaster:()=>{oficiais++},buscarClientesEmpresaMaster:async()=>{consultas++}},State:{getUsuario:()=>({authUid:"uid-a"})},console,
    modulosMasterLocalCarregados:new Map(),modulosMasterLocalPendentes:new Map(),escopoMasterLocal:()=>"empresa-a:uid-a",sessaoMasterLocalValida:()=>true,
    carregarClientes:()=>{amplas++},carregarCarteiraOperacionalMasterLocal:()=>{amplas++}};
  vm.createContext(ctx);vm.runInContext(js.slice(inicio,fim),ctx);
  await ctx.carregarModuloMasterLocal("clientes",true);
- assert.equal(oficiais,1);assert.equal(amplas,0);
+ assert.equal(oficiais,1);assert.equal(amplas,0);assert.equal(consultas,0);
 });
 
 test("botão Consultar entrega o período escolhido à busca do servidor e usa os resultados confirmados",async()=>{
@@ -453,4 +453,45 @@ test("gate valida consulta real por índice com tenant sintético e limite de um
  assert.match(script,/limit:1/);
  assert.match(script,/request\('POST',probeUrl,\{structuredQuery\}\)/);
  assert.match(script,/A consulta por período de clientes não foi confirmada; Hosting permanecerá na versão anterior/);
+});
+
+test("Master Local abre consulta em repouso e preserva data padrão sem chamada automática",()=>{
+ const html=source("master-local.html"),a=html.indexOf("  function montarTelaClientes(){"),b=html.indexOf("  function preencherFiltrosClientes(lista)",a);
+ const montagem=html.slice(a,b);
+ assert.match(montagem,/if\(master\)resetarConsultaClientesMaster\(\)/);
+ assert.match(montagem,/if\(!master&&!window\.clientesConsultaInicialV14\)/);
+ assert.match(montagem,/onclick="consultarClientesMasterAcao\(\)" aria-label="Consultar"/);
+ assert.match(montagem,/if\(e\.key === "Enter"\) window\.consultarClientesMasterAcao\(\)/);
+ assert.match(html,/Selecione o período e clique em Consultar/);
+ assert.match(html,/if\(window\.IntegroAcesso\?\.acessoUsuario\?\.\(usuarioAtual\(\)\)\?\.perfil==="master_local"\)resetarConsultaClientesMaster\(\)/);
+});
+test("detalhes técnicos extraem apenas token de índice, sem URL ou parâmetros adicionais",async()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const a=html.indexOf("  async function confirmarQueryClientesMaster("),b=html.indexOf("  async function listarCadastrosPorPeriodo(",a);
+ const ctx={console:{warn(){}}};vm.createContext(ctx);vm.runInContext(html.slice(a,b),ctx);
+ const erro=Object.assign(new Error("The query requires an index. https://example.invalid/?create_composite=ABCDEFGHijklmnop12345&extra=never-copy"),{code:"failed-precondition"});
+ await assert.rejects(ctx.confirmarQueryClientesMaster({get:async()=>{throw erro;}},"clientes · período de cadastro"),e=>e.tokenIndiceClientes==="ABCDEFGHijklmnop12345"&&!e.message.includes("https://"));
+});
+
+test("gate rejeita assinatura idêntica READY de outra collection group e pagina pelos recursos reais",async()=>{
+ const vm=require("node:vm"),script=source("scripts/deploy-tenant-indexes-rest.mjs");
+ const a=script.indexOf("function pertenceGrupoIndice("),b=script.indexOf("for(const expected of wanted)",a);
+ const prefix="projects/integro-novo/databases/(default)/collectionGroups/";
+ const campos=[{fieldPath:"clientePlataformaId",order:"ASCENDING"},{fieldPath:"criadoEm",order:"ASCENDING"},{fieldPath:"__name__",order:"ASCENDING"}];
+ const indice=(grupo,id)=>({name:prefix+grupo+"/indexes/"+id,queryScope:"COLLECTION",fields:campos,state:"READY"});
+ const outro=indice("clientes_operacionais","op"),certo=indice("clientes","cl"),outroProjeto={...certo,name:certo.name.replace("integro-novo","outro-projeto")};
+ const malformado={...certo,name:certo.name+"/extra"};
+ let chamadas=[];
+ const ctx={project:"integro-novo",encodeURIComponent,decodeURIComponent,pathOf:group=>"https://example.invalid/"+group,request:async(method,url)=>{
+   assert.equal(method,"GET");chamadas.push(url);
+   return url.includes("pageToken")?{indexes:[certo,malformado]}:{indexes:[outro,outroProjeto,{...certo,name:undefined}],nextPageToken:"segunda"};
+ }};
+ vm.createContext(ctx);vm.runInContext(script.slice(a,b),ctx);
+ assert.equal(ctx.pertenceGrupoIndice(outro,"clientes"),false);
+ assert.equal(ctx.pertenceGrupoIndice(certo,"clientes"),true);
+ assert.equal(ctx.pertenceGrupoIndice(outroProjeto,"clientes"),false);
+ assert.equal(ctx.pertenceGrupoIndice(malformado,"clientes"),false);
+ assert.deepEqual(Array.from(await ctx.list("clientes"),x=>x.name),[certo.name]);
+ assert.deepEqual(chamadas,["https://example.invalid/clientes","https://example.invalid/clientes?pageToken=segunda"]);
+ assert.match(script,/Índice READY confirmado:/);
 });

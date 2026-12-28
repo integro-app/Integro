@@ -187,9 +187,8 @@ async function carregarModuloMasterLocal(modulo, forcar = false) {
       case "clientes":
         // A consulta do Master Local possui seu próprio período e consulta
         // paginada no servidor. Não baixar as carteiras completas nesta rota.
-        if(window.IntegroAcesso?.acessoUsuario?.(State.getUsuario?.())?.perfil==="master_local"&&
-           typeof window.buscarClientesEmpresaMaster==="function"){
-          await window.buscarClientesEmpresaMaster(forcar);
+        if(window.IntegroAcesso?.acessoUsuario?.(State.getUsuario?.())?.perfil==="master_local"){
+          window.prepararConsultaClientesMaster?.();
           break;
         }
         await Promise.all([carregarClientes(forcar),carregarCarteiraOperacionalMasterLocal(forcar)]);
