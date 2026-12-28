@@ -507,90 +507,98 @@
     if(!podeGerir('abrir'))
       throw Error('Perfil sem permissão para abrir caixas.');
     const contextoOperacao=ui.context,tenantOperacao=tenant();
-    validarContextoOperacao(contextoOperacao,tenantOperacao);
+    const validarAbertura=()=>{validarContextoOperacao(contextoOperacao,tenantOperacao);if(contextoCaixas()!==contextoOperacao)throw Error('O usuário mudou durante a abertura. Nenhuma nova abertura será executada.');};
+    validarAbertura();
     const equipes=rows().filter(row=>ui.selected.has(text(row.id)));
     if(!equipes.length)throw Error('Selecione pelo menos uma equipe.');
     if(!global.firebase?.app || !global.IntegroCaixa?.registrarAberturaCaixaTransacional ||
-       !global.IntegroAberturaCaixa?.executar)
+       (!global.IntegroAberturaCaixa?.executar||!global.IntegroAberturaCaixa?.confirmar))
       throw Error('Serviços de abertura indisponíveis. Atualize a página.');
     const callable=global.firebase.app().functions('southamerica-east1')
       .httpsCallable('consultarDatasCaixaEquipe');
-    const propostas=[],bloqueadas=[],avisosElegibilidade=[];
-    for(const row of equipes){
-      try{
-        const response=await callable({equipeId:text(row.id)});
-        validarContextoOperacao(contextoOperacao,tenantOperacao);
-        const info=response?.data||{};
-        const dia=text(info.dataParaConcluir || info.hoje);
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))
-          throw Error('Data operacional não confirmada pelo servidor.');
-        if(info.temCaixaAberto&&!info.dataParaConcluir){
-          const bloqueio=await explicarBloqueioAbertura(text(row.id),text(info.hoje));
-          bloqueadas.push(text(row.nome)+': '+bloqueio);
-          continue;
+    // As consultas de equipes distintas são somente leitura e independentes.
+    // Limitamos a concorrência a quatro para não sobrecarregar a função.
+    const plano=await global.IntegroAberturaCaixa.confirmar(equipes.length,async(cancelado)=>{
+      const consultarEquipe=async row=>{
+        const propostas=[],bloqueadas=[],avisosElegibilidade=[];
+        try{
+          const response=await callable({equipeId:text(row.id)});
+          validarAbertura();
+          const info=response?.data||{};
+          const dia=text(info.dataParaConcluir || info.hoje);
+          if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))
+            throw Error('Data operacional não confirmada pelo servidor.');
+          if(info.temCaixaAberto&&!info.dataParaConcluir){
+            const bloqueio=await explicarBloqueioAbertura(text(row.id),text(info.hoje));
+            bloqueadas.push(text(row.nome)+': '+bloqueio);
+          }else if(!info.dataParaConcluir && text(info.ultimaData)>=dia){
+            bloqueadas.push(text(row.nome)+': última data usada '+dateBR(info.ultimaData)+'. Escolha uma data posterior quando estiver disponível.');
+          }else{
+            const sellers=Array.isArray(info.vendedores)?info.vendedores:[];
+            const semConta=Array.isArray(info.vendedoresSemContaAtiva)?info.vendedoresSemContaAtiva:[];
+            if(semConta.length)avisosElegibilidade.push(text(row.nome)+': vendedores sem conta ativa excluídos da abertura: '+semConta.map(v=>text(v.nome||v.id)).join(', ')+'.');
+            const pendentes=new Set((info.pendentes||[]).map(text));
+            for(const seller of sellers){
+              if(info.dataParaConcluir && !pendentes.has(text(seller.id)))continue;
+              if(!seller.id)throw Error('Vendedor sem identificador válido.');
+              propostas.push({equipeId:text(row.id),equipeNome:text(row.nome),
+                vendedorId:text(seller.id),vendedorNome:text(seller.nome||seller.id),
+                dia,retro:dia<text(info.hoje)});
+            }
+          }
+        }catch(error){
+          propostas.length=0;
+          bloqueadas.push(text(row.nome)+': '+text(error.message||'Consulta indisponível'));
         }
-        if(!info.dataParaConcluir && text(info.ultimaData)>=dia){
-          bloqueadas.push(text(row.nome)+': última data usada '+dateBR(info.ultimaData)+'. Escolha uma data posterior quando estiver disponível.');
-          continue;
-        }
-        const sellers=Array.isArray(info.vendedores)?info.vendedores:[];
-        const semConta=Array.isArray(info.vendedoresSemContaAtiva)?info.vendedoresSemContaAtiva:[];
-        if(semConta.length)avisosElegibilidade.push(text(row.nome)+': vendedores sem conta ativa excluídos da abertura: '+semConta.map(v=>text(v.nome||v.id)).join(', ')+'.');
-        const pendentes=new Set((info.pendentes||[]).map(text));
-        for(const seller of sellers){
-          if(info.dataParaConcluir && !pendentes.has(text(seller.id)))continue;
-          if(!seller.id)throw Error('Vendedor sem identificador válido.');
-          propostas.push({equipeId:text(row.id),equipeNome:text(row.nome),
-            vendedorId:text(seller.id),vendedorNome:text(seller.nome||seller.id),
-            dia,retro:dia<text(info.hoje)});
-        }
-      }catch(error){
-        bloqueadas.push(text(row.nome)+': '+text(error.message||'Consulta indisponível'));
+        return {propostas,bloqueadas,avisosElegibilidade};
+      };
+      const resultados=[];
+      for(let i=0;i<equipes.length;i+=4){
+        if(cancelado())return null;
+        validarAbertura();
+        resultados.push(...await Promise.all(equipes.slice(i,i+4).map(consultarEquipe)));
       }
-    }
-    if(!propostas.length)
-      throw Error('Nenhum caixa elegível. '+bloqueadas.slice(0,2).join(' '));
-    validarContextoOperacao(contextoOperacao,tenantOperacao);
-    const retro=propostas.filter(p=>p.retro);
-    const resumoPorEquipe=propostas.map(p=>'• '+p.equipeNome+' · '+dateBR(p.dia)+' — '+p.vendedorNome).join('\n');
-    if(!global.confirm?.(
-      'Abrir '+propostas.length+' caixa(s) individuais em '+equipes.length+
-      ' equipe(s)?\n'+resumoPorEquipe+
-      '\nO saldo inicial será herdado do último caixa fechado de cada vendedor.'+
-      ([...bloqueadas,...avisosElegibilidade].length?'\nAtenção: '+[...bloqueadas,...avisosElegibilidade].join('\n'):'')
-    )){
-      actionFeedback('Abertura cancelada; nenhum caixa foi criado.');
+      validarAbertura();
+      const propostas=resultados.flatMap(r=>r.propostas),bloqueadas=resultados.flatMap(r=>r.bloqueadas),avisosElegibilidade=resultados.flatMap(r=>r.avisosElegibilidade);
+      if(!propostas.length)throw Error('Nenhum caixa elegível. '+bloqueadas.slice(0,2).join(' '));
+      return {propostas,bloqueadas,avisosElegibilidade,resumo:propostas.map(p=>p.equipeNome+' · '+dateBR(p.dia)+' — '+p.vendedorNome)};
+    });
+    if(!plano){
+      if(contextoCaixas()===contextoOperacao)actionFeedback('Abertura cancelada; nenhum caixa foi criado.');
       return null;
     }
-    const motivo=retro.length?global.prompt?.(
-      'Justificativa obrigatória para '+retro.length+' abertura(s) retroativa(s):'):'';
-    if(retro.length&&!text(motivo)){
-      actionFeedback('Abertura retroativa cancelada: justificativa obrigatória.',true);
-      return null;
-    }
+    validarAbertura();
+    if(!podeGerir('abrir'))throw Error('Permissão de abertura alterada.');
+    const {propostas,bloqueadas,avisosElegibilidade,motivo}=plano;
+    if(propostas.some(p=>p.retro)&&!text(motivo))throw Error('Justificativa obrigatória da abertura retroativa.');
     let confirmados=0;
     const db=global.db&&typeof global.db!=='function'?global.db:global.firebase.firestore();
     try{
       const tarefas=propostas.map(proposta=>async()=>{
-        validarContextoOperacao(contextoOperacao,tenantOperacao);
+        validarAbertura();
+        if(!podeGerir('abrir'))throw Error('Permissão de abertura alterada.');
         const result=await global.IntegroCaixa.registrarAberturaCaixaTransacional({
           usuario:user(),clientePlataformaId:tenant(),vendedorId:proposta.vendedorId,
           equipeId:proposta.equipeId,equipeNome:proposta.equipeNome,
           dataOperacional:proposta.dia,motivoRetroativo:proposta.retro?text(motivo):'',
           origem:'supervisao_abertura_selecionadas'
         });
+        validarAbertura();
         if(!result?.caixaId)throw Error('Abertura não confirmada pelo backend.');
         const snap=await db.collection('caixas').doc(result.caixaId).get({source:'server'});
+        validarAbertura();
         if(!snap.exists)throw Error('Caixa não encontrado após abertura.');
         const fresh={...snap.data(),id:snap.id};
-        if(tenantOf(fresh)!==tenant()||!openBox(fresh)||
+        if(tenantOf(fresh)!==tenant()||text(fresh.equipeId)!==proposta.equipeId||!openBox(fresh)||
           boxDay(fresh)!==proposta.dia ||
           !identities(fresh).has(proposta.vendedorId))
           throw Error('Abertura não confirmada no banco para o vendedor e data solicitados.');
         incorporarCaixaFechado(fresh);
         confirmados++;
       });
-      await global.IntegroAberturaCaixa.executar(tarefas,{equipes:equipes.length});
+      const execucao=await global.IntegroAberturaCaixa.executar(tarefas,{equipes:equipes.length});
+      validarAbertura();
+      if(!execucao||confirmados!==tarefas.length)throw Error('Abertura não concluída. Confira os caixas antes de tentar novamente.');
       if(!bloqueadas.length)ui.selected.clear();
       actionFeedback(confirmados+' caixa(s) aberto(s) e confirmados no servidor.'+
         (bloqueadas.length?' '+bloqueadas.length+' equipe(s) sem abertura: '+bloqueadas[0]:'')+
@@ -598,10 +606,10 @@
         bloqueadas.length>0);
       return {abertos:confirmados,bloqueados:bloqueadas.length};
     }catch(error){
-      actionFeedback(confirmados+' caixa(s) confirmado(s), mas a abertura não terminou: '+
+      if(contextoCaixas()===contextoOperacao)actionFeedback(confirmados+' caixa(s) confirmado(s), mas a abertura não terminou: '+
         text(error.message||'Falha de execução'),true);
       throw error;
-    }finally{render();}
+    }finally{if(contextoCaixas()===contextoOperacao)render();}
   }
 
   function incorporarCaixaFechado(box) {
@@ -1558,10 +1566,11 @@
     host.querySelectorAll('[data-caixas-equipe]').forEach(c=>c.onchange=e=>{const team=text(c.dataset.caixasEquipe);ui.selectedBoxes.clear();e.target.checked?ui.selected.add(team):ui.selected.delete(team);render();});
     host.querySelector('#btnAbrirCaixasSelecionadas').onclick=async()=>{
       if(ui.actionBusy||!acoes.podeAbrir)return;
+      const contexto=ui.context;
       ui.actionBusy=true;render();
       try{await abrirSelecionados();}
-      catch(error){actionFeedback(error.message||'Não foi possível abrir os caixas.',true);}
-      finally{ui.actionBusy=false;render();}
+      catch(error){if(contextoCaixas()===contexto)actionFeedback(error.message||'Não foi possível abrir os caixas.',true);}
+      finally{if(contextoCaixas()===contexto){ui.actionBusy=false;render();}}
     };
     host.querySelector('[data-cx-revisao-from-actions]')?.addEventListener('click',async event=>{
       if(event.currentTarget.disabled)return;
