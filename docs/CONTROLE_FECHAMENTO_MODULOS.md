@@ -1574,3 +1574,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - 54 testes focados e Chromium isolado com construtor real de gaveta Master Local em 320/390/412/1440: geometria central, menu oculto, fechamento e retorno ao calendário, novo lançamento e ausência de overflow. Dados fictícios, sem mudança de regras ou publicação.
 
 - Variante de cabeçalho secundário aprovada pelo proprietário: âmbar #FFF1E0, texto marinho #13263E, detalhe #FF8A00. DS-01 cobre gavetas reconhecidas e filtros dos oito painéis; sobrescritas locais do Financeiro usam os mesmos tokens. Cabeçalho principal permanece marinho, sem alterações em ações, geometria ou dados. Contrato visual Chromium 32/32 (8 perfis × 4 larguras) e gaveta real em 4 larguras; regressão focada 63/63.
+
+### 28/12/2026 — M08 Clientes / Consultar: Executivo 01 (homologação)
+- Master Local: indicadores compactos, valor monetário em linha única, três contadores e saldo integral no mobile. Consulta com busca, filtros, buscar e exportar alinhados, ações de toque 44px; nome sem chip, faixa lateral por status, dados e perfil/saldo existentes preservados.
+- Criar cliente removido de Consultar e disponibilizado apenas na navegação Leads e Captação, com proteção de perfil/contexto e retorno à origem. Preserva o cadastro completo existente, incluindo validação de duplicidade, e ação separada Novo lead; demais perfis, venda e segurança não alterados.
+- 69 testes direcionados aprovados e Chromium 320/390/412/1440 com funções reais de montagem/render e dados fictícios: R$ 7.388,00 sem quebra, sem transbordamento horizontal, ações acionadas. Permissões e rotas simuladas; sem dados reais, não publicado. Próximo passo: homologação física após autorização.
