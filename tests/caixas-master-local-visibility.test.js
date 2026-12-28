@@ -360,7 +360,7 @@ test("no celular, apenas a tabela de equipes vira cartões; tabela de detalhes p
 test("botões de Caixas são liberados ao final da ação, mesmo após atualização da tela",()=>{
   const src=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
   const overview=src.slice(src.indexOf("  function render() {"),src.indexOf("  async function query("));
-  assert.match(overview,/abrirSelecionados\(\);[\s\S]*finally\{ui\.actionBusy=false;render\(\);\}/,
+  assert.match(overview,/abrirSelecionados\(\);[\s\S]*finally\{if\(contextoCaixas\(\)===contexto\)\{ui\.actionBusy=false;render\(\);\}\}/,
     "abertura deve redesenhar somente após liberar o estado em andamento");
   assert.match(overview,/fecharSelecionados\(new Set\(acoes\.caixasParaFechar\.map\(id\)\)\);[\s\S]*finally\s*\{ui\.actionBusy=false;render\(\);\}/,
     "fechamento deve redesenhar os botões após concluir");
@@ -549,7 +549,7 @@ test("M12: abertura em lote informa a jornada anterior e libera a nova data apó
   let caixaAnterior={id:"outubro",equipeId:"norte",clientePlataformaId:"empresa",status:"ABERTO",dataOperacional:"2026-10-31"};
   const novaData="2026-11-25",aberturas=[],confirmacoes=[];
   const ui={context:"empresa|master",selected:new Set(["norte"])};
-  const ctx={ui,tenant:()=>"empresa",tenantOf:b=>b.clientePlataformaId,id:b=>b.id,text:v=>String(v??""),
+  const ctx={ui,contextoCaixas:()=>ui.context,tenant:()=>"empresa",tenantOf:b=>b.clientePlataformaId,id:b=>b.id,text:v=>String(v??""),
     upper:v=>String(v??"").toUpperCase(),dateBR:d=>d.split("-").reverse().join("/"),boxDay:b=>b.dataOperacional,
     openBox:b=>b.status==="ABERTO"&&b.ativo!==false,identities:b=>new Set([b.vendedorId]),
     rows:()=>[equipe],podeGerir:()=>true,allowed:()=>true,user:()=>({}),render:()=>{},actionFeedback:()=>{},
@@ -557,8 +557,8 @@ test("M12: abertura em lote informa a jornada anterior e libera a nova data apó
       firebase:{app:()=>({functions:()=>({httpsCallable:()=>async()=>({data:{hoje:novaData,ultimaData:"2026-10-31",
         temCaixaAberto:caixaAnterior.status==="ABERTO",vendedores:[{id:"vendedor",nome:"Vendedor"}]}})})})},
       IntegroCaixa:{registrarAberturaCaixaTransacional:async dados=>{aberturas.push(dados);return {caixaId:"novembro"};}},
-      IntegroAberturaCaixa:{executar:async tarefas=>{for(const tarefa of tarefas)await tarefa();}},
-      confirm:msg=>{confirmacoes.push(msg);return true;},
+      IntegroAberturaCaixa:{executar:async tarefas=>{for(const tarefa of tarefas)await tarefa();return {concluidos:tarefas.length};},
+        confirmar:async(_,preparar)=>{const plano=await preparar(()=>false);confirmacoes.push(plano.resumo.join("\n"));return {...plano,motivo:""};}},
       db:{collection:()=>({doc:()=>({get:async()=>({exists:true,id:"novembro",data:()=>({
         equipeId:"norte",clientePlataformaId:"empresa",status:"ABERTO",dataOperacional:novaData,vendedorId:"vendedor"
       })})})})}
@@ -695,7 +695,7 @@ test("Troca de empresa ou usuário interrompe novas transações financeiras do 
   context.ui.context="empresa-2|usuario-2|master_local";
   assert.throws(()=>verificar("empresa-1|usuario-1|master_local","empresa-1"),/empresa ou o usuário mudou/);
   assert.match(source,/validarContextoOperacao\(contextoOperacao,tenantOperacao\)/);
-  assert.match(source,/const tarefas=propostas\.map\(proposta=>async\(\)=>\{\s*validarContextoOperacao/);
+  assert.match(source,/const tarefas=propostas\.map\(proposta=>async\(\)=>\{\s*validarAbertura/);
   assert.match(source,/for\(const \{box,snapshot\} of preparados\) \{\s*try \{\s*validarContextoOperacao/);
 });
 
@@ -1839,4 +1839,26 @@ test("M12: consulta sem resposta termina em erro, deixa retry e não confirma da
   assert.equal(estrutura.loaded,false);
   assert.match(source,/data-cx-retry-load/);
   assert.match(source,/data-cx-retry-boxes/);
+});
+
+test("Abertura de equipes consulta em lotes independentes, cancela sem mutar e confirma servidor antes de sucesso",async()=>{
+  const vm=require("node:vm");
+  const src=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const trecho=src.slice(src.indexOf("  function validarContextoOperacao("),src.indexOf("  function incorporarCaixaFechado("));
+  const equipes=Array.from({length:6},(_,i)=>({id:"e"+i,nome:"Equipe "+i})),ui={context:"empresa|master",selected:new Set(equipes.map(e=>e.id))};
+  const data="2026-12-28",aberturas=[],incorporados=[],caixas=new Map();
+  let modo="cancelar",leitura=0,maxRead=0,writeInFlight=0,maxWrite=0,contexto=ui.context,semConfirmar=false;
+  const c={ui,contextoCaixas:()=>contexto,tenant:()=>"empresa",tenantOf:b=>b.clientePlataformaId,text:v=>String(v??""),dateBR:d=>d,boxDay:b=>b.dataOperacional,
+    openBox:b=>b.status==="ABERTO",identities:b=>new Set([b.vendedorId]),rows:()=>equipes,podeGerir:()=>true,allowed:()=>true,user:()=>({}),
+    render:()=>{},actionFeedback:()=>{},incorporarCaixaFechado:b=>incorporados.push(b.id),global:{
+      firebase:{app:()=>({functions:()=>({httpsCallable:()=>async({equipeId})=>{leitura++;maxRead=Math.max(maxRead,leitura);await new Promise(r=>setTimeout(r,20));leitura--;return {data:{hoje:data,vendedores:[{id:"v"+equipeId}]}};}})})},
+      IntegroAberturaCaixa:{confirmar:async(_,preparar)=>{const plano=await preparar(()=>false);if(modo==="cancelar")return null;if(modo==="trocar")contexto="empresa|outro";return {...plano,motivo:""};},executar:async tarefas=>{for(const tarefa of tarefas)await tarefa();return {concluidos:tarefas.length};}},
+      IntegroCaixa:{registrarAberturaCaixaTransacional:async p=>{writeInFlight++;maxWrite=Math.max(maxWrite,writeInFlight);aberturas.push(p.vendedorId);await new Promise(r=>setTimeout(r,1));writeInFlight--;const id=p.vendedorId;if(!caixas.has(id))caixas.set(id,{id,equipeId:p.equipeId,clientePlataformaId:"empresa",status:"ABERTO",dataOperacional:p.dataOperacional,vendedorId:p.vendedorId});return {caixaId:id};}},
+      db:{collection:()=>({doc:key=>({get:async opts=>{assert.equal(opts.source,"server");return {exists:!semConfirmar,id:key,data:()=>caixas.get(key)};}})})}
+    }};
+  const abrir=vm.runInNewContext(trecho+";abrirSelecionados",c);
+  assert.equal(await abrir(),null);assert.equal(aberturas.length,0);assert.equal(maxRead,4);
+  modo="trocar";await assert.rejects(abrir(),/usuário mudou/);assert.equal(aberturas.length,0);
+  contexto=ui.context;modo="sim";semConfirmar=true;await assert.rejects(abrir(),/não encontrado/);assert.equal(caixas.size,1);assert.equal(incorporados.length,0);
+  semConfirmar=false;assert.equal((await abrir()).abertos,6);assert.equal(caixas.size,6);assert.equal(incorporados.length,6);assert.equal(maxWrite,1);
 });
