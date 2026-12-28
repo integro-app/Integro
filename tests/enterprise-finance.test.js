@@ -633,7 +633,8 @@ test("gestão de recorrências mostra próximo vencimento e retoma geração sem
 });
 
 test("calendário mensal exibe cada data civil, todos os registros do dia, zoom e gráfico sem misturar empresa",async()=>{
-  const vm=require("node:vm"),nodes=new Map(),drawers=[];
+  const vm=require("node:vm"),nodes=new Map(),drawers=[];let closed=0,focused=0;
+  const close={textContent:"?",setAttribute(k,v){this[k]=v;}},overlay={},body={scrollTop:500};
   const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
   const fakeDate=class extends Date{constructor(...args){super(...(args.length?args:["2026-12-26T20:00:00Z"]));}};
   const base={clientePlataformaId:"tenant-a",valorCentavos:10000,saldoCentavos:10000,tipoMovimento:"PAGAR",statusV27:"AGUARDANDO_VENCIMENTO"};
@@ -641,7 +642,7 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   rows.push({...base,id:"old",descricao:"Vencido",vencimento:"2026-12-25",saldoCentavos:3000}, {...base,id:"received",descricao:"Receita",tipoMovimento:"RECEBER",vencimento:"2026-12-31",saldoCentavos:8000},
     {...base,id:"paid",descricao:"Pago",vencimento:"2026-12-27",saldoCentavos:0,statusV27:"PAGO"}, {...base,id:"january",descricao:"Janeiro",vencimento:"2027-01-01"});
   let fail=false;
-  const context=vm.createContext({Date:fakeDate,document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){},createElement:()=>({})},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u-a",clientePlataformaId:"tenant-a"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(title,subtitle,html)=>drawers.push({title,subtitle,html})}});
+  const context=vm.createContext({Date:fakeDate,document:{getElementById:node,querySelector:s=>s.includes("#cfeCalendarDay")?(s.endsWith(".drawer-close")?close:s.endsWith(".drawer-overlay")?overlay:body):s.startsWith("[data-cfe-day=")?{focus(){focused++;}}:null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){},createElement:()=>({})},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u-a",clientePlataformaId:"tenant-a"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(title,subtitle,html)=>drawers.push({title,subtitle,html}),closeDrawer:()=>closed++}});
   context.window=context;vm.runInContext(service,context);
   const original=context.IntegroControleFinanceiro;
   context.IntegroControleFinanceiro=new Proxy({...original,listarContas:async()=>{if(fail)throw Error("rede");return rows;},listarPagamentos:async()=>[{contaId:"paid",dataPagamento:"2026-12-27",valorEfetivoCentavos:10000}]},{get:(target,key)=>String(key).startsWith("listar")&&!["listarContas","listarPagamentos"].includes(key)?async()=>[]:target[key]});
@@ -657,6 +658,9 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   app.openCalendarDay("2026-12-26");
   assert.equal((drawers.at(-1).html.match(/data-cfe-detail=/g)||[]).length,6);
   assert.match(drawers.at(-1).html,/Novo lançamento/);
+  assert.equal(close.textContent,"×");assert.equal(close["aria-label"],"Fechar compromissos do dia");
+  assert.equal(close.type,"button");assert.equal(body.scrollTop,0);close.onclick();
+  assert.equal(closed,1);assert.equal(focused,1);app.openCalendarDay("2026-12-26");overlay.onclick();assert.equal(closed,2);assert.equal(focused,2);
   assert.match(drawers.at(-1).html,/openAccount\('', '2026-12-26'\)/);
   assert.doesNotMatch(cal.innerHTML,/Mesmo filtro da Visão geral|Toque em um dia para ver os compromissos filtrados|Lançamentos do período/);
   assert.match(cal.innerHTML,/aria-label="Mês anterior"/);assert.match(cal.innerHTML,/aria-label="Próximo mês"/);
