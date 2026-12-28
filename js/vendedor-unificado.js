@@ -6,6 +6,8 @@
   let abaAtual = "cobrancas";
   let clienteNovaVendaId = "";
   let documentoClienteConsultado = null;
+  let documentoConsultaVersao=0,documentoConsultaTimer=null;
+  const edicaoAnexosPendentes=new WeakMap();
   let documentoNovaVendaConsulta = "";
   let origemCadastroNovaVenda = false;
   const cadastrosVendedorPendentes = new Map();
@@ -895,9 +897,10 @@
           <button type="button" class="${clientesAbaAtual === "carteira" ? "active" : ""}" onclick="trocarAbaClientesVendedor('carteira')"><span class="material-symbols-rounded">group</span>Minha carteira</button>
         </div>
         <div class="vendedor-operacao-barra vendedor-clientes-barra">
-          <label class="vendedor-operacao-busca" for="buscaClientesVendedorInput"><span class="material-symbols-rounded">search</span><input id="buscaClientesVendedorInput" type="search" placeholder="Buscar por nome, documento ou telefone" value="${esc(buscaAnterior)}" onkeydown="if(event.key==='Enter'){event.preventDefault();executarPesquisaClientesVendedor()}"></label>
+          <label class="vendedor-operacao-busca" for="buscaClientesVendedorInput"><span class="material-symbols-rounded">search</span><input id="buscaClientesVendedorInput" type="search" placeholder="Pesquisar clientes" aria-label="Buscar por nome, documento ou telefone" value="${esc(buscaAnterior)}" onkeydown="if(event.key==='Enter'){event.preventDefault();executarPesquisaClientesVendedor()}"></label>
           <button class="ghost-btn vendedor-filtro-btn" type="button" onclick="abrirFiltrosClientesVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
-          <button class="primary-btn vendedor-buscar-btn" type="button" onclick="executarPesquisaClientesVendedor()"><span class="material-symbols-rounded">search</span>Buscar</button>
+          <button class="ghost-btn vendedor-buscar-btn" type="button" aria-label="Buscar clientes" onclick="executarPesquisaClientesVendedor()"><span class="material-symbols-rounded">search</span>Buscar</button>
+          <button class="primary-btn vendedor-cliente-create" type="button" aria-label="Criar cliente" title="Criar cliente" onclick="abrirFormularioClienteVendedor()"><span class="material-symbols-rounded" aria-hidden="true">add</span><span>Criar cliente</span></button>
         </div>
         ${chipsRapidosClientesVendedor()}
         <div class="vendedor-clientes-resultados">${clientesPesquisaExecutada ? (lista.length ? `${tabelaClientesVendedor(lista)}<div class="vendedor-clientes-mobile">${lista.map(cardClienteMobileVendedor).join("")}</div>` : (clientesAbaAtual === "leads" && indicacoesSemClienteVisivel().length ? "" : estadoVazio)) : estadoInicial}${renderLeadsRecebidosSemFicha()}</div>
@@ -1716,10 +1719,10 @@
 
   function htmlReferenciaTelefone(item = {}, indice = 0) {
     return `<div class="cliente-ref-row" data-ref-index="${indice}">
-      <input data-ref-campo="nome" placeholder="Nome da referência" value="${esc(item.nome || item.nomeReferencia || "")}">
-      <input data-ref-campo="telefone" placeholder="Telefone" inputmode="tel" value="${esc(item.telefone || item.numero || "")}">
+      <label>Nome da referência<input data-ref-campo="nome" placeholder="Nome" value="${esc(item.nome || item.nomeReferencia || "")}"></label>
+      <label>Telefone<input data-ref-campo="telefone" placeholder="(00) 00000-0000" inputmode="tel" value="${esc(item.telefone || item.numero || "")}"></label>
       <label class="cliente-mini-check"><input data-ref-campo="whatsapp" type="checkbox" ${item.whatsapp || item.temWhatsapp ? "checked" : ""}><span>WhatsApp</span></label>
-      <button class="ghost-btn" type="button" onclick="removerReferenciaTelefoneClienteVendedor(this)"><span class="material-symbols-rounded">delete</span></button>
+      <button class="ghost-btn" type="button" aria-label="Remover referência" onclick="removerReferenciaTelefoneClienteVendedor(this)"><span class="material-symbols-rounded" aria-hidden="true">delete</span></button>
     </div>`;
   }
 
@@ -1921,58 +1924,72 @@
   }
 
   function formularioClienteConteudo(cliente, clienteId, criado, historico, veioLeads, score, refs) {
+    const tipoDocumento=texto(cliente?.tipoDocumento||"CPF").toUpperCase(),novo=!clienteId;
+    const etapa=novo?' disabled data-cliente-apos-documento="true"':'';
+    const categoriaArquivo=(key,title,icon,accept="application/pdf,image/jpeg,image/png,image/webp")=>`<label class="cliente-docs-field cliente-file-field"><span class="cliente-file-icon material-symbols-rounded" aria-hidden="true">${icon}</span><span class="cliente-file-info"><strong>${title}</strong><small id="clienteArquivo-${key}-nome">Selecionar arquivo(s)</small></span><span class="material-symbols-rounded cliente-file-arrow" aria-hidden="true">chevron_right</span><input id="clienteArquivo-${key}" data-cliente-arquivo="${key}" type="file" multiple accept="${accept}" aria-label="Selecionar ${title}"></label>`;
     return `
       <div class="vendedor-cliente-form-completo">
-        <nav class="cliente-form-tabs" aria-label="Dados do cliente">
-          <button class="active" type="button" data-cliente-form-tab="dados" onclick="abrirAbaFormularioClienteVendedor('dados')">Dados</button>
-          <button type="button" data-cliente-form-tab="referencias" onclick="abrirAbaFormularioClienteVendedor('referencias')">Referencias</button>
-          <button type="button" data-cliente-form-tab="endereco" onclick="abrirAbaFormularioClienteVendedor('endereco')">Endereco</button>
-          <button type="button" data-cliente-form-tab="score" onclick="abrirAbaFormularioClienteVendedor('score')">Score</button>
-          <button type="button" data-cliente-form-tab="bancarios" onclick="abrirAbaFormularioClienteVendedor('bancarios')">Banco</button>
+        <nav class="cliente-form-tabs" aria-label="Etapas do cadastro" role="tablist">
+          <button class="active" type="button" id="clienteTab-dados" role="tab" aria-selected="true" aria-controls="clientePanel-dados" data-cliente-form-tab="dados" onclick="abrirAbaFormularioClienteVendedor('dados')"><span class="material-symbols-rounded" aria-hidden="true">person</span><span>Dados</span></button>
+          <button type="button" id="clienteTab-referencias" role="tab" aria-selected="false" aria-controls="clientePanel-referencias" data-cliente-form-tab="referencias"${etapa} onclick="abrirAbaFormularioClienteVendedor('referencias')"><span class="material-symbols-rounded" aria-hidden="true">contacts</span><span>Referências</span></button>
+          <button type="button" id="clienteTab-endereco" role="tab" aria-selected="false" aria-controls="clientePanel-endereco" data-cliente-form-tab="endereco"${etapa} onclick="abrirAbaFormularioClienteVendedor('endereco')"><span class="material-symbols-rounded" aria-hidden="true">location_on</span><span>Endereço</span></button>
+          ${novo?"":`<button type="button" id="clienteTab-score" role="tab" aria-selected="false" aria-controls="clientePanel-score" data-cliente-form-tab="score" onclick="abrirAbaFormularioClienteVendedor('score')"><span class="material-symbols-rounded" aria-hidden="true">monitoring</span><span>Score</span></button>`}
+          <button type="button" id="clienteTab-bancarios" role="tab" aria-selected="false" aria-controls="clientePanel-bancarios" data-cliente-form-tab="bancarios"${etapa} onclick="abrirAbaFormularioClienteVendedor('bancarios')"><span class="material-symbols-rounded" aria-hidden="true">account_balance</span><span>Banco</span></button>
+          <button type="button" id="clienteTab-documentacao" role="tab" aria-selected="false" aria-controls="clientePanel-documentacao" data-cliente-form-tab="documentacao"${etapa} onclick="abrirAbaFormularioClienteVendedor('documentacao')"><span class="material-symbols-rounded" aria-hidden="true">folder_open</span><span>Documentos</span></button>
         </nav>
-        <section class="cliente-form-panel active" data-cliente-form-panel="dados">
+        <section class="cliente-form-panel active" id="clientePanel-dados" role="tabpanel" aria-labelledby="clienteTab-dados" data-cliente-form-panel="dados">
           ${veioLeads ? `<div class="cliente-form-lead-box"><strong>Gestão do lead</strong><p>Atualize o status do lead sem sair do cadastro.</p>${selectStatusLead(cliente || {})}</div>` : ""}
-          <label class="cliente-foto-field"><span>Foto de perfil</span><input id="clienteVendedorFoto" type="file" accept="image/*"><small>${esc(cliente?.fotoPerfilNome || cliente?.fotoUrl || "Nenhuma foto anexada")}</small></label>
+          <label class="cliente-foto-field cliente-file-field">
+            <span class="cliente-file-icon material-symbols-rounded" aria-hidden="true">add_a_photo</span><span class="cliente-file-info"><strong>Foto de perfil</strong><small id="clienteVendedorFotoNome">${esc(cliente?.fotoPerfilNome || (cliente?.fotoUrl ? "Foto cadastrada" : "Selecionar foto"))}</small></span><span class="material-symbols-rounded cliente-file-arrow" aria-hidden="true">chevron_right</span><input id="clienteVendedorFoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar foto de perfil"></label>
           <label>Apelido<input id="clienteVendedorApelido" value="${esc(cliente?.apelido || "")}"></label>
           <label>Nome completo<input id="clienteVendedorNome" value="${esc(cliente?.nomeCompleto || cliente?.nome || "")}" autocomplete="name" required></label>
-          <label>Tipo de cliente<select id="clienteVendedorTipoCliente"><option value="PF" ${texto(cliente?.tipoCliente || "PF") === "PF" ? "selected" : ""}>Pessoa fisica</option><option value="PJ" ${texto(cliente?.tipoCliente) === "PJ" ? "selected" : ""}>Pessoa juridica</option></select></label>
-          <label>Tipo de documento<select id="clienteVendedorTipoDocumento"><option value="CPF" ${texto(cliente?.tipoDocumento || "CPF") === "CPF" ? "selected" : ""}>CPF</option><option value="CNPJ" ${texto(cliente?.tipoDocumento) === "CNPJ" ? "selected" : ""}>CNPJ</option><option value="RG" ${texto(cliente?.tipoDocumento) === "RG" ? "selected" : ""}>RG</option></select></label>
-          <label>Documento<input id="clienteVendedorDocumento" value="${esc(cliente?.documento || cliente?.cpfCnpj || "")}" inputmode="numeric" oninput="invalidarConsultaDocumentoClienteVendedor()" required></label>
-          ${clienteId ? "" : '<div class="integro-doc-consulta"><button class="ghost-btn" type="button" id="btnConsultarDocumentoCliente" onclick="consultarDocumentoClienteVendedor()">Consultar CPF/CNPJ na base</button><div id="statusConsultaDocumentoCliente" class="integro-doc-status" role="status" aria-live="polite">Consulte o documento antes de salvar. A verificação abrange toda a empresa.</div></div>'}
-          <label>Telefone principal<input id="clienteVendedorTelefone" value="${esc(cliente?.telefonePrincipal || cliente?.telefone || cliente?.celular || "")}" inputmode="tel" required></label>
-          <label class="cliente-form-check"><input id="clienteVendedorTelefoneWhatsapp" type="checkbox" ${cliente?.telefonePrincipalWhatsapp !== false && cliente?.temWhatsapp !== false ? "checked" : ""}><span>Telefone principal tem WhatsApp</span></label>
-          <label class="cliente-docs-field"><span>Documentos anexos</span><input id="clienteVendedorDocumentos" type="file" multiple><small>${esc(cliente?.documentosAnexosTexto || "Ate a integracao de Storage, os nomes ficam preparados no cadastro.")}</small></label>
+          <input id="clienteVendedorTipoCliente" type="hidden" value="${tipoDocumento==="CNPJ"?"PJ":esc(cliente?.tipoCliente||"PF")}">
+          <label>Tipo de documento<select id="clienteVendedorTipoDocumento" onchange="atualizarDocumentoCadastroVendedor(true)"><option value="CPF" ${tipoDocumento==="CPF"?"selected":""}>CPF</option><option value="CNPJ" ${tipoDocumento==="CNPJ"?"selected":""}>CNPJ</option>${!novo&&tipoDocumento==="RG"?'<option value="RG" selected>RG</option>':""}</select></label>
+          <label>Documento<input id="clienteVendedorDocumento" value="${esc(cliente?.documento || cliente?.cpfCnpj || "")}" inputmode="numeric" maxlength="${tipoDocumento==="CNPJ"?18:tipoDocumento==="RG"?20:14}" placeholder="${tipoDocumento==="CNPJ"?"00.000.000/0000-00":"000.000.000-00"}" oninput="atualizarDocumentoCadastroVendedor(false)" autocomplete="off" required></label>
+          ${novo?'<div class="integro-doc-consulta" data-doc-state="incompleto"><div id="statusConsultaDocumentoCliente" class="integro-doc-status" role="status" aria-live="polite">Preencha o documento completo para consultar e liberar o cadastro.</div><button class="ghost-btn" type="button" id="btnConsultarDocumentoCliente" onclick="consultarDocumentoClienteVendedor()" hidden>Consultar novamente</button></div>':""}
+          <label>Telefone principal<input id="clienteVendedorTelefone" value="${esc(cliente?.telefonePrincipal || cliente?.telefone || cliente?.celular || "")}" inputmode="tel" required${etapa}></label>
+          <label class="cliente-form-check"><input id="clienteVendedorTelefoneWhatsapp" type="checkbox" ${cliente?.telefonePrincipalWhatsapp !== false && cliente?.temWhatsapp !== false ? "checked" : ""}${etapa}><span>Telefone principal tem WhatsApp</span></label>
+          ${novo?`<label>Observação<textarea id="clienteVendedorObservacao"${etapa}>${esc(cliente?.observacao||"")}</textarea></label>`:""}
         </section>
-        <section class="cliente-form-panel" data-cliente-form-panel="referencias">
-          <div class="cliente-form-section-head"><strong>Telefones de referencia</strong><button class="ghost-btn" type="button" onclick="adicionarReferenciaTelefoneClienteVendedor()"><span class="material-symbols-rounded">add</span>Adicionar</button></div>
+        <section class="cliente-form-panel" id="clientePanel-referencias" role="tabpanel" aria-labelledby="clienteTab-referencias" data-cliente-form-panel="referencias" hidden>
+          <div class="cliente-form-section-head"><strong>Telefones de referência</strong><button class="ghost-btn" type="button" onclick="adicionarReferenciaTelefoneClienteVendedor()"><span class="material-symbols-rounded">add</span>Adicionar</button></div>
           <div id="clienteReferenciasTelefoneLista">${refs.map(htmlReferenciaTelefone).join("")}</div>
         </section>
-        <section class="cliente-form-panel" data-cliente-form-panel="endereco">
-          <label>CEP<input id="clienteVendedorCep" value="${esc(cliente?.cep || "")}" inputmode="numeric" onblur="buscarCepClienteVendedor()"></label>
+        <section class="cliente-form-panel" id="clientePanel-endereco" role="tabpanel" aria-labelledby="clienteTab-endereco" data-cliente-form-panel="endereco" hidden>
+          <label>CEP<input id="clienteVendedorCep" value="${esc(cliente?.cep || "")}" inputmode="numeric" maxlength="9" placeholder="00000-000" onblur="buscarCepClienteVendedor()"></label>
           <label>Rua<input id="clienteVendedorEndereco" value="${esc(cliente?.endereco || cliente?.logradouro || "")}"></label>
-          <label>Numero<input id="clienteVendedorNumero" value="${esc(cliente?.numero || cliente?.numeroEndereco || "")}"></label>
+          <label>Número<input id="clienteVendedorNumero" value="${esc(cliente?.numero || cliente?.numeroEndereco || "")}"></label>
           <label>Complemento<input id="clienteVendedorComplemento" value="${esc(cliente?.complemento || "")}"></label>
           <label>Bairro<input id="clienteVendedorBairro" value="${esc(cliente?.bairro || "")}"></label>
           <label>Cidade<input id="clienteVendedorCidade" value="${esc(cliente?.cidade || "")}"></label>
           <label>UF<input id="clienteVendedorUf" maxlength="2" value="${esc(cliente?.uf || cliente?.estado || "")}"></label>
         </section>
-        <section class="cliente-form-panel" data-cliente-form-panel="score">
-          <div class="cliente-score-box" style="--score:${score}"><strong>${score}</strong><span>Score operacional</span><div><i></i></div><small>Calculado pelo comportamento do cliente na empresa: historico, atrasos, saldo e recorrencia.</small></div>
-          ${veioLeads ? '<p class="cliente-form-note">Cliente recebido de leads. Ao virar venda, o departamento de leads sera notificado pelo fluxo de conversao.</p>' : `<div class="cliente-form-note"><strong>Status atual:</strong> ${esc(texto(cliente?.statusAtendimento || cliente?.statusCliente || cliente?.status || (criado ? 'AGUARDANDO_ATENDIMENTO' : 'INATIVO')).replaceAll('_',' '))}</div>`}
-          <label>Observacao<textarea id="clienteVendedorObservacao">${esc(cliente?.observacao || cliente?.observacoes || "")}</textarea></label>
+        ${novo?"":`<section class="cliente-form-panel" id="clientePanel-score" role="tabpanel" aria-labelledby="clienteTab-score" data-cliente-form-panel="score" hidden>
+          <div class="cliente-score-box" style="--score:${score}"><strong>${score}</strong><span>Score operacional</span><div><i></i></div><small>Calculado pelo comportamento do cliente na empresa: histórico, atrasos, saldo e recorrência.</small></div>
+          ${veioLeads ? '<p class="cliente-form-note">Cliente recebido de leads. Ao virar venda, o departamento de leads será notificado pelo fluxo de conversão.</p>' : `<div class="cliente-form-note"><strong>Status atual:</strong> ${esc(texto(cliente?.statusAtendimento || cliente?.statusCliente || cliente?.status || (criado ? 'AGUARDANDO_ATENDIMENTO' : 'INATIVO')).replaceAll('_',' '))}</div>`}
+          <label>Observação<textarea id="clienteVendedorObservacao">${esc(cliente?.observacao || cliente?.observacoes || "")}</textarea></label>
+        </section>`}
+        <section class="cliente-form-panel" id="clientePanel-bancarios" role="tabpanel" aria-labelledby="clienteTab-bancarios" data-cliente-form-panel="bancarios" hidden>
+          <label>Banco<input id="clienteVendedorBanco" value="${esc(cliente?.dadosBancarios?.banco||valorCliente(cliente, ["banco", "bancoNome"], ""))}"></label>
+          <label>Agência<input id="clienteVendedorAgencia" value="${esc(cliente?.dadosBancarios?.agencia||valorCliente(cliente, ["agencia", "agenciaBancaria"], ""))}"></label>
+          <label>Conta<input id="clienteVendedorConta" value="${esc(cliente?.dadosBancarios?.conta||valorCliente(cliente, ["conta", "contaBancaria"], ""))}"></label>
+          <label>Tipo de conta<select id="clienteVendedorTipoConta"><option value="CORRENTE" ${(cliente?.dadosBancarios?.tipoConta||"CORRENTE")==="CORRENTE"?"selected":""}>Corrente</option><option value="POUPANCA" ${cliente?.dadosBancarios?.tipoConta==="POUPANCA"?"selected":""}>Poupança</option><option value="PAGAMENTO" ${cliente?.dadosBancarios?.tipoConta==="PAGAMENTO"?"selected":""}>Pagamento</option></select></label>
+          <label>Chave Pix<input id="clienteVendedorPix" value="${esc(cliente?.dadosBancarios?.pix||valorCliente(cliente, ["pix", "chavePix"], ""))}"></label>
         </section>
-        <section class="cliente-form-panel" data-cliente-form-panel="bancarios">
-          <label>Banco<input id="clienteVendedorBanco" value="${esc(valorCliente(cliente, ["banco", "bancoNome"], ""))}"></label>
-          <label>Agencia<input id="clienteVendedorAgencia" value="${esc(valorCliente(cliente, ["agencia", "agenciaBancaria"], ""))}"></label>
-          <label>Conta<input id="clienteVendedorConta" value="${esc(valorCliente(cliente, ["conta", "contaBancaria"], ""))}"></label>
-          <label>Tipo de conta<select id="clienteVendedorTipoConta"><option value="CORRENTE">Corrente</option><option value="POUPANCA">Poupanca</option><option value="PAGAMENTO">Pagamento</option></select></label>
-          <label>Chave Pix<input id="clienteVendedorPix" value="${esc(valorCliente(cliente, ["pix", "chavePix"], ""))}"></label>
+        <section class="cliente-form-panel" id="clientePanel-documentacao" role="tabpanel" aria-labelledby="clienteTab-documentacao" data-cliente-form-panel="documentacao" hidden>
+          <div class="cliente-form-section-head"><strong>Documentação do cliente</strong></div><p class="cliente-form-help">PDF, JPG, PNG ou WEBP até 8 MB por arquivo. Os anexos serão enviados à ficha privada após a confirmação do cadastro.</p>
+          ${categoriaArquivo("DOCUMENTO","Documento de identificação","badge")}
+          ${categoriaArquivo("RESIDENCIA","Comprovante de residência","home")}
+          ${categoriaArquivo("SELFIE","Selfie","photo_camera","image/jpeg,image/png,image/webp")}
+          ${categoriaArquivo("OUTROS","Outros documentos","attach_file")}
+          ${clienteId?`<button class="ghost-btn cliente-doc-view" type="button" onclick="abrirDocumentosCliente('${esc(clienteId)}')">Consultar arquivos já enviados</button>`:""}
+          <div id="clienteStatusAnexosCadastro" role="status" aria-live="polite"></div>
         </section>
       </div>`;
   }
 
   function acoesFormularioCliente(clienteId, criado, historico, ehLead = false) {
-    const textoBotao = clienteId ? "Salvar alteracoes" : "Criar cliente";
+    const textoBotao = clienteId ? "Salvar alterações" : "Criar cliente";
     return `<button class="ghost-btn" type="button" onclick="voltarGerenciarClientesVendedor()">Cancelar</button>${clienteId && ehLead ? `<button class="ghost-btn" type="button" onclick="retornarClienteLeadsVendedor('${esc(clienteId)}')">Retornar para leads</button>` : ""}${clienteId ? `<button class="danger-btn" type="button" ${(!criado || historico) ? "disabled" : ""} onclick="excluirClienteVendedor('${esc(clienteId)}')">Excluir cliente</button>` : ""}<button id="salvarClienteVendedorBtn" class="primary-btn" type="button" ${clienteId ? "" : "disabled"} onclick="salvarClienteVendedor('${esc(clienteId)}')">${textoBotao}</button>`;
   }
 
@@ -1994,12 +2011,45 @@
     return [11, 14].includes(documento.length) && !/^(\d)\1+$/.test(documento) ? documento : "";
   }
 
+  function tipoDocumentoCadastro(){return texto(document.getElementById("clienteVendedorTipoDocumento")?.value||"CPF").toUpperCase();}
+  function formatarDocumentoCadastro(valor,tipo){
+    if(tipo==="RG")return texto(valor).slice(0,20);
+    const d=texto(valor).replace(/\D/g,"").slice(0,tipo==="CNPJ"?14:11);
+    if(tipo==="CNPJ")return [d.slice(0,2),d.length>2?"."+d.slice(2,5):"",d.length>5?"."+d.slice(5,8):"",d.length>8?"/"+d.slice(8,12):"",d.length>12?"-"+d.slice(12,14):""].join("");
+    return [d.slice(0,3),d.length>3?"."+d.slice(3,6):"",d.length>6?"."+d.slice(6,9):"",d.length>9?"-"+d.slice(9,11):""].join("");
+  }
+  function documentoCadastroCompleto(){const tipo=tipoDocumentoCadastro(),doc=documentoFiscalVendedor(document.getElementById("clienteVendedorDocumento")?.value);return (tipo==="CPF"&&doc.length===11||tipo==="CNPJ"&&doc.length===14)?doc:"";}
+  function estadoDocumentoCadastro(estado,mensagem){
+    const status=document.getElementById("statusConsultaDocumentoCliente"),btn=document.getElementById("btnConsultarDocumentoCliente");
+    if(status){status.textContent=mensagem;const box=status.closest?.(".integro-doc-consulta");if(box)box.dataset.docState=estado;}
+    if(btn){btn.hidden=!["erro","duplicado","autorizado_pendente"].includes(estado);btn.disabled=estado==="consultando";}
+  }
+  function liberarEtapasCadastro(liberado,continuar=false){
+    if(clienteFormularioAbertoId!=="__novo__")return;
+    document.querySelectorAll?.("[data-cliente-apos-documento]").forEach(el=>{el.disabled=!liberado;});
+    const salvar=document.getElementById("salvarClienteVendedorBtn");
+    if(salvar)salvar.disabled=!liberado&&!continuar;
+  }
   function invalidarConsultaDocumentoCliente() {
-    documentoClienteConsultado = null;
-    const salvar = document.getElementById("salvarClienteVendedorBtn");
-    if (salvar && clienteFormularioAbertoId === "__novo__") salvar.disabled = true;
-    const status = document.getElementById("statusConsultaDocumentoCliente");
-    if (status) status.textContent = "Documento alterado. Consulte novamente antes de salvar.";
+    documentoClienteConsultado=null;documentoConsultaVersao++;clearTimeout(documentoConsultaTimer);documentoConsultaTimer=null;
+    liberarEtapasCadastro(false);
+    if(clienteFormularioAbertoId==="__novo__")estadoDocumentoCadastro("incompleto","Preencha o documento completo para consultar e liberar o cadastro.");
+  }
+  function atualizarDocumentoCadastro(alterouTipo=false){
+    const field=document.getElementById("clienteVendedorDocumento"),tipo=tipoDocumentoCadastro(),tipoCliente=document.getElementById("clienteVendedorTipoCliente");
+    if(!field)return;
+    const antes=String(field.value||""),cursor=field.selectionStart,digitosAte=typeof cursor==="number"?antes.slice(0,cursor).replace(/\D/g,"").length:null;
+    field.maxLength=tipo==="CNPJ"?18:tipo==="RG"?20:14;field.placeholder=tipo==="CNPJ"?"00.000.000/0000-00":tipo==="RG"?"Informe o RG":"000.000.000-00";
+    if(tipoCliente&&tipo!=="RG")tipoCliente.value=tipo==="CNPJ"?"PJ":"PF";
+    field.value=formatarDocumentoCadastro(antes,tipo);
+    if(!alterouTipo&&tipo!=="RG"&&digitosAte!==null&&typeof field.setSelectionRange==="function"){let i=0,n=0;while(i<field.value.length&&n<digitosAte){if(/\d/.test(field.value[i]))n++;i++;}field.setSelectionRange(i,i);}
+    invalidarConsultaDocumentoCliente();
+    if(clienteFormularioAbertoId!=="__novo__")return;
+    if(documentoCadastroCompleto()){
+      estadoDocumentoCadastro("consultando","Consultando documento na empresa…");
+      const versao=documentoConsultaVersao;
+      documentoConsultaTimer=setTimeout(()=>{if(versao===documentoConsultaVersao&&field===document.getElementById("clienteVendedorDocumento"))void consultarDocumentoCliente();},180);
+    }
   }
 
   function chaveCadastroVendedor(tenant,uid,documento) {
@@ -2025,38 +2075,41 @@
   }
 
   async function consultarDocumentoCliente() {
-    const documento = documentoFiscalVendedor(document.getElementById("clienteVendedorDocumento")?.value);
+    const documento = documentoCadastroCompleto(),field=document.getElementById("clienteVendedorDocumento");
     const status = document.getElementById("statusConsultaDocumentoCliente");
     const btn = document.getElementById("btnConsultarDocumentoCliente");
-    invalidarConsultaDocumentoCliente();
+    invalidarConsultaDocumentoCliente();const versao=documentoConsultaVersao;
+    if(clienteFormularioAbertoId!=="__novo__")return null;
     if (!documento) {
-      if (status) status.textContent = "Informe CPF com 11 dígitos ou CNPJ com 14 dígitos.";
+      estadoDocumentoCadastro("incompleto","Informe um CPF ou CNPJ completo, conforme o tipo selecionado.");
       return null;
     }
-    if (btn) btn.disabled = true;
-    const tenant = texto(State.getTenantId?.());
-    if (status) status.textContent = "Consultando documento na base da empresa...";
+    const tenant=texto(State.getTenantId?.()),uid=texto(State.getUsuario?.()?.authUid||State.getUsuario?.()?.uid),sessao=texto(window.IntegroV27Session?.sessionId?.());
+    const atual=()=>versao===documentoConsultaVersao&&field===document.getElementById("clienteVendedorDocumento")&&status===document.getElementById("statusConsultaDocumentoCliente")&&clienteFormularioAbertoId==="__novo__"&&tenant===texto(State.getTenantId?.())&&uid===texto(State.getUsuario?.()?.authUid||State.getUsuario?.()?.uid)&&(typeof window.firebase?.auth!=="function"||texto(window.firebase.auth()?.currentUser?.uid)===uid)&&sessao===texto(window.IntegroV27Session?.sessionId?.())&&documentoCadastroCompleto()===documento;
+    if(!tenant||!uid){estadoDocumentoCadastro("erro","Sessão não identificada. Entre novamente no sistema.");return null;}
+    estadoDocumentoCadastro("consultando","Consultando documento na empresa…");
     try {
       const resposta = (await callableClientes("consultarDocumentoClienteV27")({documento})).data || {};
-      if (tenant !== texto(State.getTenantId?.())) return null;
+      if (!atual()) return null;
       if(resposta.ok!==true||resposta.documentoNormalizado!==documento)throw new Error("Consulta não confirmada pelo servidor.");
       if (texto(document.getElementById("clienteVendedorDocumento")?.value).replace(/\D/g, "") !== documento) return null;
       const tentativa=recuperarTentativaCadastro(tenant,documento,resposta);
-      documentoClienteConsultado = {documento, tenant, liberado: !resposta.existe || resposta.autorizado === true};
+      documentoClienteConsultado = {documento, tenant, uid, sessao, liberado: !resposta.existe || resposta.autorizado === true};
+      liberarEtapasCadastro(!tentativa&&documentoClienteConsultado.liberado,Boolean(tentativa?.id));
       const salvar = document.getElementById("salvarClienteVendedorBtn");
       if (salvar) {
         salvar.disabled = tentativa ? !tentativa.id : !documentoClienteConsultado.liberado;
         salvar.textContent = tentativa?.id ? "Continuar com cliente salvo" : tentativa ? "Aguardando confirmação..." : "Criar cliente";
       }
       if(tentativa?.id){
-        if(status)status.textContent="Cadastro já confirmado. Toque em continuar para abrir a ficha.";
+        estadoDocumentoCadastro("liberado","Cadastro já confirmado. Toque em continuar para abrir a ficha.");
         return resposta;
       }
       if (status) {
-        if (!resposta.existe) status.textContent = "Documento não localizado. Cadastro liberado para esta empresa.";
-        else if (resposta.autorizado) status.textContent = "Duplicidade autorizada pelo responsável. Cadastro liberado para esta solicitação.";
+        if (!resposta.existe) estadoDocumentoCadastro("liberado","Documento disponível. Cadastro liberado.");
+        else if (resposta.autorizado) estadoDocumentoCadastro("liberado","Duplicidade autorizada pelo responsável. Cadastro liberado.");
         else {
-          status.textContent = "CPF/CNPJ já cadastrado. Não é permitido criar outra ficha sem autorização.";
+          estadoDocumentoCadastro("duplicado","Documento já cadastrado nesta empresa. Solicite autorização ao supervisor ou gerente.");
           const acoes = document.createElement("div");
           acoes.className = "integro-doc-acoes";
           if (resposta.proprio && resposta.clienteId) {
@@ -2076,27 +2129,32 @@
       }
       return resposta;
     } catch (erro) {
-      if (status) status.textContent = erro?.message || "Falha ao consultar. Cadastro bloqueado até nova consulta.";
+      if(atual()){estadoDocumentoCadastro("erro",erro?.message||"Falha ao consultar. Cadastro bloqueado até nova consulta.");liberarEtapasCadastro(false);}
       return null;
-    } finally { if (btn) btn.disabled = false; }
+    } finally { if (btn&&atual()) btn.disabled = false; }
   }
 
   async function solicitarDuplicidadeClienteVendedor(documento, status, telefoneConflitante = "") {
     const doc = documentoFiscalVendedor(documento);
     const telefone = texto(telefoneConflitante).replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
     if (!doc) return UIHelpers?.alerta?.("Documento inválido.");
+    const versao=documentoConsultaVersao,tenant=texto(State.getTenantId?.());
+    const aindaAtual=()=>versao===documentoConsultaVersao&&tenant===texto(State.getTenantId?.())&&status===document.getElementById("statusConsultaDocumentoCliente");
     try {
       if (status) status.textContent = "Enviando solicitação ao responsável...";
       const resposta = (await callableClientes("solicitarCadastroDuplicadoV27")({
         chaveDuplicidade: "doc_" + doc + "_tel_" + (telefone || "sem"),
         documentoNormalizado: doc, telefonesNormalizados: telefone ? [telefone] : []
       })).data || {};
-      if (status) status.textContent = resposta.autorizado
+      if (!aindaAtual())return resposta;
+      estadoDocumentoCadastro("autorizado_pendente",resposta.autorizado
         ? "Autorização concedida. Consulte novamente para continuar."
-        : "Solicitação enviada ao Supervisor/Gerente. Após aprovação, consulte novamente.";
+        : "Solicitação enviada ao Supervisor/Gerente. Após aprovação, consulte novamente.");
+      if(resposta.autorizado&&documentoCadastroCompleto()===doc&&!telefone)void consultarDocumentoCliente();
       UIHelpers?.alerta?.(resposta.autorizado ? "Autorização concedida." : "Solicitação enviada para análise.");
       return resposta;
     } catch (erro) {
+      if(!aindaAtual())return null;
       if (status) status.textContent = erro?.message || "Não foi possível solicitar autorização.";
       UIHelpers?.alerta?.(erro?.message || "Falha na solicitação.");
       return null;
@@ -2115,31 +2173,38 @@
     const refs = referenciasTelefoneCliente(cliente || {});
     while (refs.length < 1) refs.push({});
     clienteFormularioAbertoId = clienteId || "__novo__";
-    documentoClienteConsultado = null;
+    invalidarConsultaDocumentoCliente();
     tela.dataset.vendedorClientesMontado = "true";
     tela.innerHTML = `
       <div class="section-card vendedor-cliente-pagina">
         <header class="vendedor-cliente-pagina-head">
-          <button class="ghost-btn" type="button" onclick="voltarGerenciarClientesVendedor()"><span class="material-symbols-rounded">arrow_back</span>Voltar</button>
-          <div><small>Clientes</small><h2>${cliente ? "Cadastro do cliente" : "Criar cliente"}</h2><p>${cliente ? "Atualize os dados do cadastro e salve as alteracoes." : "Cadastre o cliente com dados completos e vinculo do vendedor atual."}</p></div>
+          <button class="cliente-form-back" id="clienteFormBack" type="button" aria-label="Voltar para clientes" title="Voltar para clientes" onclick="voltarGerenciarClientesVendedor()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span></button>
+          <h2>${cliente ? "Cadastro do cliente" : "Criar cliente"}</h2>
         </header>
         ${formularioClienteConteudo(cliente, clienteId, criado, historico, veioLeads, score, refs)}
         <footer class="vendedor-cliente-pagina-actions">${acoesFormularioCliente(clienteId, criado, historico, veioLeads)}</footer>
       </div>`;
     limparBlocosClientesLegadosVendedor();
-    setTimeout(() => (clienteId ? document.getElementById("clienteVendedorNome") : document.getElementById("clienteVendedorDocumento"))?.focus(), 0);
+    for(const [fieldId,labelId] of [["clienteVendedorFoto","clienteVendedorFotoNome"],...["DOCUMENTO","RESIDENCIA","SELFIE","OUTROS"].map(c=>["clienteArquivo-"+c,"clienteArquivo-"+c+"-nome"])]){
+      const field=document.getElementById(fieldId),label=document.getElementById(labelId),initial=label?.textContent||"Selecionar arquivo";
+      field?.addEventListener?.("change",()=>{if(label){const files=Array.from(field.files||[]);label.textContent=files.length>1?files.length+" arquivos selecionados":files[0]?.name||initial;}});
+    }
+    atualizarDocumentoCadastro(true);
+    // Celular: não disparar teclado nem deslocar a tela assim que o cadastro abre.
+    if(window.matchMedia&&!window.matchMedia("(max-width: 980px)").matches)setTimeout(()=>document.getElementById("clienteVendedorNome")?.focus(),0);
   }
 
   function voltarGerenciarClientes() {
     clienteFormularioAbertoId = "";
     origemCadastroNovaVenda = false;
-    documentoClienteConsultado = null;
+    invalidarConsultaDocumentoCliente();
     renderClientesVendedor({ forcar: true });
   }
 
   function abrirAbaFormularioCliente(aba = "dados") {
-    document.querySelectorAll("[data-cliente-form-tab]").forEach(btn => btn.classList.toggle("active", btn.dataset.clienteFormTab === aba));
-    document.querySelectorAll("[data-cliente-form-panel]").forEach(panel => panel.classList.toggle("active", panel.dataset.clienteFormPanel === aba));
+    if(document.getElementById("clienteTab-"+aba)?.disabled)return;
+    document.querySelectorAll("[data-cliente-form-tab]").forEach(btn => {const active=btn.dataset.clienteFormTab===aba;btn.classList.toggle("active",active);btn.setAttribute("aria-selected",String(active));});
+    document.querySelectorAll("[data-cliente-form-panel]").forEach(panel => {const active=panel.dataset.clienteFormPanel===aba;panel.classList.toggle("active",active);panel.hidden=!active;});
   }
 
   function adicionarReferenciaTelefone() {
@@ -2189,6 +2254,45 @@
     return Array.from(document.getElementById(id)?.files || []).map(file => file.name).filter(Boolean);
   }
 
+  function prepararArquivosCadastroVendedor(){
+    const categorias=[["FOTO_PERFIL","clienteVendedorFoto"],...["DOCUMENTO","RESIDENCIA","SELFIE","OUTROS"].map(c=>[c,"clienteArquivo-"+c])];
+    const arquivos=categorias.flatMap(([categoria,id])=>Array.from(document.getElementById(id)?.files||[]).map(file=>({categoria,file})));
+    if(arquivos.length>10)throw Error("Selecione até 10 arquivos por cadastro.");
+    return arquivos.map(item=>{
+      const f=item.file,imagem=["image/jpeg","image/png","image/webp"].includes(f.type);
+      if(!f.size||f.size>8*1024*1024||(!imagem&&f.type!=="application/pdf")||(["SELFIE","FOTO_PERFIL"].includes(item.categoria)&&!imagem))
+        throw Error("Arquivo inválido em "+item.categoria+". Use PDF ou imagem de até 8 MB; foto e selfie apenas imagem.");
+      const key=window.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2);
+      return {...item,key,done:false,sent:false};
+    });
+  }
+  function sessaoCadastroVendedorAtual(cadastro){
+    return texto(State.getTenantId?.())===cadastro.tenant&&texto(State.getUsuario?.()?.authUid||State.getUsuario?.()?.uid||State.getUsuario?.()?.id)===cadastro.uid&&
+      (typeof window.firebase?.auth!=="function"||texto(window.firebase.auth()?.currentUser?.uid)===cadastro.uid)&&texto(window.IntegroV27Session?.sessionId?.())===texto(cadastro.sessao);
+  }
+  async function enviarArquivosCadastroVendedor(cadastro,botao){
+    const arquivos=cadastro.arquivos||[];if(!arquivos.some(a=>!a.done))return;
+    if(!sessaoCadastroVendedorAtual(cadastro)||!cadastro.id||[cadastro.tenant,cadastro.id].some(v=>String(v).includes("/")))throw Error("Sessão ou cliente alterado.");
+    if(!window.firebase?.storage)await window.garantirStorageClientes?.();
+    if(!window.firebase?.storage)throw Error("Storage seguro indisponível.");
+    const atual=()=>sessaoCadastroVendedorAtual(cadastro);
+    const status=document.getElementById("clienteStatusAnexosCadastro"),statusDoc=document.getElementById("statusConsultaDocumentoCliente");
+    const progresso=()=>{const msg="Enviando documentação: "+arquivos.filter(a=>a.done).length+"/"+arquivos.length;if(botao?.isConnected)botao.textContent=msg;if(status)status.textContent=msg;if(statusDoc)statusDoc.textContent=msg;};
+    const enviar=async a=>{
+      if(!atual()||botao?.isConnected===false)throw Error("Sessão ou formulário alterado antes do envio.");
+      const nome=a.file.name.slice(0,180),ref=window.firebase.storage().ref(`tenants/${cadastro.tenant}/clientes-documentos/${cadastro.id}/${a.key}`),
+        metadados={nomeOriginal:nome,criadoPor:cadastro.uid,categoria:a.categoria};
+      const valido=m=>m&&Number(m.size)===a.file.size&&m.contentType===a.file.type&&m.customMetadata?.criadoPor===cadastro.uid&&m.customMetadata?.nomeOriginal===nome&&m.customMetadata?.categoria===a.categoria;
+      let m=null;
+      if(a.sent){try{m=await ref.getMetadata();}catch(e){if(e?.code!=="storage/object-not-found")throw e;}}
+      if(m&&!valido(m))throw Error("Conflito de identificação do arquivo.");
+      if(!m){if(!atual())throw Error("Sessão alterada antes do envio.");a.sent=true;const snap=await ref.put(a.file,{contentType:a.file.type,customMetadata:metadados});m=snap?.metadata||await ref.getMetadata();}
+      if(!atual()||!valido(m))throw Error("Não foi possível confirmar o anexo.");
+      a.done=true;progresso();
+    };
+    progresso();for(let i=0;i<arquivos.length;i+=3){const resultados=await Promise.allSettled(arquivos.slice(i,i+3).filter(a=>!a.done).map(enviar));if(resultados.some(r=>r.status==="rejected"))throw Error("Um ou mais anexos ainda não foram confirmados. Tente continuar sem criar outra ficha.");}
+  }
+
   function prazoLeituraCadastro(promise, ms = 8000) {
     let timer;
     const limite = new Promise((_, reject) => {
@@ -2215,6 +2319,8 @@
           texto(dados.vendedorAuthUid) !== cadastro.uid || dados.excluido === true) {
         throw new Error("Ficha ainda não acessível na carteira atual.");
       }
+      await enviarArquivosCadastroVendedor(cadastro,botao);
+      if(!sessaoAtual())return false;
       const novos = [...(State.getClientes?.() || []).filter(c => texto(c.id) !== cadastro.id),
         {...dados, id: cadastro.id, clienteOperacionalId: cadastro.id}];
       State.setClientes?.(novos);
@@ -2233,9 +2339,10 @@
     } catch (erro) {
       console.error(erro);
       if (!sessaoAtual() || (botao && !botao.isConnected)) return false;
-      if (status) status.textContent = "Cadastro confirmado. Não crie outra ficha. Toque em continuar para buscar novamente o cliente salvo.";
+      const pendentes=cadastro.arquivos?.some(a=>!a.done);
+      if (status) status.textContent = pendentes?"Cadastro confirmado; documentação pendente. Toque em continuar para concluir os anexos sem duplicar a ficha.":"Cadastro confirmado. Não crie outra ficha. Toque em continuar para buscar novamente o cliente salvo.";
       if (botao) { botao.disabled = false; botao.textContent = "Continuar com cliente salvo"; }
-      UIHelpers?.alerta?.("Cadastro confirmado. A ficha ainda não carregou; toque em continuar para consultar novamente.");
+      UIHelpers?.alerta?.(pendentes?"Cadastro confirmado. Falta confirmar a documentação. Toque em continuar.":"Cadastro confirmado. A ficha ainda não carregou; toque em continuar para consultar novamente.");
       return false;
     }
   }
@@ -2251,7 +2358,6 @@
     const statusOriginal = texto(clienteAtual?.statusAtendimento || clienteAtual?.statusCliente || clienteAtual?.status || "AGUARDANDO_ATENDIMENTO").toUpperCase();
     const statusAtendimento = texto(document.getElementById("clienteVendedorStatusAtendimento")?.value || statusOriginal || "AGUARDANDO_ATENDIMENTO").toUpperCase();
     const tenantId = texto(State.getTenantId?.() || usuario.clientePlataformaId || usuario.tenantId || usuario.empresaId);
-    if (!nome || !documento || !telefone) return UIHelpers?.alerta?.("Informe nome, documento e telefone principal.");
     if (!tenantId) return UIHelpers?.alerta?.("Empresa/tenant nao identificado para criar cliente. Atualize a sessao e tente novamente.");
     const botao = document.getElementById("salvarClienteVendedorBtn");
     if (botao?.disabled) return;
@@ -2266,14 +2372,23 @@
       }
       return UIHelpers?.alerta?.("Cadastro aguardando confirmação. Não envie novamente; consulte a ficha pelo documento.");
     }
+    if (!nome || !documento || !telefone) return UIHelpers?.alerta?.("Informe nome, documento e telefone principal.");
     if (!clienteId && (!documentoClienteConsultado?.liberado ||
         documentoClienteConsultado.documento !== documentoFiscalVendedor(documento) ||
-        documentoClienteConsultado.tenant !== tenantId)) {
+        documentoClienteConsultado.tenant !== tenantId || (documentoClienteConsultado.uid&&documentoClienteConsultado.uid!==uidCadastro) ||
+        (documentoClienteConsultado.sessao!=null&&documentoClienteConsultado.sessao!==texto(window.IntegroV27Session?.sessionId?.())))) {
       return UIHelpers?.alerta?.("Consulte o CPF/CNPJ e obtenha autorização antes de continuar o cadastro.");
     }
+    const editPending=clienteId&&botao&&edicaoAnexosPendentes.get(botao);
+    let arquivos;try{arquivos=editPending?.arquivos||prepararArquivosCadastroVendedor();}catch(e){UIHelpers?.alerta?.(e.message);return;}
     if (botao) { botao.disabled = true; botao.textContent = clienteId ? "Salvando alterações..." : "Criando cliente..."; }
+    if(editPending){
+      try{await enviarArquivosCadastroVendedor(editPending,botao);edicaoAnexosPendentes.delete(botao);fecharModal();await recarregarClientesVendedorDados();voltarGerenciarClientes();UIHelpers?.alerta?.("Cliente salvo e documentação confirmada.");}
+      catch(e){UIHelpers?.alerta?.("Dados salvos; documentação pendente. "+e.message);botao.disabled=false;botao.textContent="Concluir anexos";}
+      return;
+    }
     let avisoEspera, envioIniciado=false;
-    const tentativa = !clienteId ? {tenant:tenantId, uid:uidCadastro, sessao:texto(window.IntegroV27Session?.sessionId?.()), id:"", seguirVenda:origemCadastroNovaVenda} : null;
+    const tentativa = !clienteId ? {tenant:tenantId, uid:uidCadastro, sessao:texto(window.IntegroV27Session?.sessionId?.()), id:"", seguirVenda:origemCadastroNovaVenda,arquivos} : null;
     if (tentativa) {
       cadastrosVendedorPendentes.set(chaveCadastro, tentativa);
       avisoEspera=setTimeout(() => {
@@ -2325,8 +2440,8 @@
           tipoConta: texto(document.getElementById("clienteVendedorTipoConta")?.value),
           pix: texto(document.getElementById("clienteVendedorPix")?.value)
         },
-        fotoPerfilNome: nomesArquivosInput("clienteVendedorFoto")[0] || "",
-        documentosAnexosNomes: nomesArquivosInput("clienteVendedorDocumentos"),
+        fotoPerfilNome: arquivos.find(a=>a.categoria==="FOTO_PERFIL")?.file.name || clienteAtual?.fotoPerfilNome || "",
+        documentosAnexosNomes: [...new Set([...(Array.isArray(clienteAtual?.documentosAnexosNomes)?clienteAtual.documentosAnexosNomes:[]),...arquivos.filter(a=>a.categoria!=="FOTO_PERFIL").map(a=>a.file.name)])].slice(0,10),
         origem: clienteId ? "ATUALIZACAO_VENDEDOR" : "CADASTRO_DIRETO",
         clientePlataformaId: tenantId,
         tenantId,
@@ -2341,6 +2456,8 @@
       if (clienteId) {
         if (!window.ClientesService?.atualizarCliente) throw new Error("Servico de clientes indisponivel.");
         await window.ClientesService.atualizarCliente(clienteId, payload, usuario, { db: window.db || window.firebase?.firestore?.() });
+        const draft={tenant:tenantId,uid:authUid,sessao:texto(window.IntegroV27Session?.sessionId?.()),id:clienteAtual?.clienteOperacionalId||clienteId,arquivos};
+        if(arquivos.length&&botao){edicaoAnexosPendentes.set(botao,draft);try{await enviarArquivosCadastroVendedor(draft,botao);edicaoAnexosPendentes.delete(botao);}catch(e){UIHelpers?.alerta?.("Dados do cliente salvos; documentação pendente. "+e.message);return;}}
         fecharModal();
         await recarregarClientesVendedorDados();
         voltarGerenciarClientes();
@@ -2358,6 +2475,8 @@
     } catch (erro) {
       console.error(erro);
       const status = document.getElementById("statusConsultaDocumentoCliente");
+      const docOcupado=!clienteId&&/CPF\/CNPJ já cadastrado/i.test(texto(erro?.message))&&botao?.isConnected!==false&&documentoFiscalVendedor(document.getElementById("clienteVendedorDocumento")?.value)===fiscal;
+      if(docOcupado){invalidarConsultaDocumentoCliente();estadoDocumentoCadastro("duplicado","Documento já cadastrado. Consulte novamente para solicitar autorização.");}
       if (!clienteId && /Telefone já vinculado/i.test(texto(erro?.message)) && status) {
         status.textContent = "Telefone cadastrado em outra ficha. É necessária autorização para continuar.";
         const solicitar = document.createElement("button");
@@ -2376,6 +2495,7 @@
         const codigo=texto(erro?.code).replace(/^functions\//,"");
         if (!envioIniciado || ["invalid-argument","failed-precondition","permission-denied","unauthenticated","already-exists","not-found"].includes(codigo)) {
           cadastrosVendedorPendentes.delete(chaveCadastro);
+          if(docOcupado)void consultarDocumentoCliente();
         } else {
           tentativa.indeterminada=true;
           if (status) status.textContent="Não houve confirmação do servidor. Consulte o documento antes de enviar novamente.";
@@ -2387,8 +2507,8 @@
     } finally {
       clearTimeout(avisoEspera);
       if (botao && (!tentativa || !cadastrosVendedorPendentes.has(chaveCadastro))) {
-        botao.disabled = false;
-        botao.textContent = clienteId ? "Salvar alteracoes" : "Criar cliente";
+        botao.disabled = !clienteId&&(!documentoClienteConsultado?.liberado||documentoClienteConsultado.documento!==documentoFiscalVendedor(document.getElementById("clienteVendedorDocumento")?.value));
+        botao.textContent = clienteId ? (edicaoAnexosPendentes.get(botao)?"Concluir anexos":"Salvar alterações") : "Criar cliente";
       } else if (botao?.isConnected && tentativa && !tentativa.id) {
         botao.textContent = "Cadastro aguardando confirmação";
       }
@@ -3435,7 +3555,9 @@
     if (saldoAtivo && !clientePodeIniciarNovaVenda(cliente)) return UIHelpers?.alerta?.("Cliente com saldo devedor acima de R$ 1. A política da empresa exige quitação ou autorização antes de uma nova venda.");
     const avisoSaldo = saldoAtivo ? `<div class="vendedor-venda-alerta-saldo"><span class="material-symbols-rounded">policy</span><div><strong>Cliente possui saldo ativo</strong><small>${autorizacaoVendaComSaldoCliente(cliente) ? "Existe uma autorização temporária. Ela vale somente para o mesmo valor aprovado." : "Ao registrar, a venda será enviada para análise do Supervisor/Gerente antes de ser liberada."}</small></div></div>` : "";
     const tipo = clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA";
-    modalBase(tipo === "RENOVACAO" ? "Renovação" : "Nova venda", `<div class="vendedor-nova-venda-form"><div class="integro-venda-etapa"><span>02</span><div><strong>Simulação da operação</strong><small>Confira as condições antes de confirmar no servidor</small></div></div><div class="vendedor-nova-venda-cliente"><strong>${esc(cliente.apelido || cliente.nome || cliente.nomeCompleto)}</strong><small>${esc(cliente.nomeCompleto || cliente.nome || "")}</small></div>${avisoSaldo}<label>Valor emprestado (R$)<input id="novaVendaValor" inputmode="decimal" placeholder="0,00" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Juros (%)<input id="novaVendaJuros" inputmode="decimal" value="0" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Quantidade de parcelas<input id="novaVendaParcelas" inputmode="numeric" value="1" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Frequência<select id="novaVendaFrequencia"><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal</option><option value="MENSAL">Mensal</option></select></label><label>Primeira cobrança<input id="novaVendaPrimeiraCobranca" type="date" value="${dataCaixa()}"></label><div class="integro-venda-simulacao" aria-live="polite"><div><small>Principal</small><strong id="novaVendaSimulacaoPrincipal">—</strong></div><div><small>Juros previstos</small><strong id="novaVendaSimulacaoJuros">—</strong></div><div><small>Total da venda</small><strong id="novaVendaSimulacaoTotal">—</strong></div><div class="integro-venda-simulacao-destaque"><small>Parcela estimada</small><strong id="novaVendaSimulacaoParcela">—</strong></div></div><p class="integro-venda-nota">Simulação informativa. O Firebase valida caixa, cliente, limite e permissões antes de registrar a venda.</p></div>`, `<button class="ghost-btn" type="button" onclick="abrirListaNovaVendaVendedor()">Voltar</button><button id="confirmarNovaVendaVendedorBtn" class="primary-btn" type="button" onclick="confirmarNovaVendaVendedor()">Confirmar e registrar venda</button>`);
+    // A primeira cobrança segue o dia civil de São Paulo, não a data histórica do caixa reaberto.
+    const primeiraData = hoje();
+    modalBase(tipo === "RENOVACAO" ? "Renovação" : "Nova venda", `<div class="vendedor-nova-venda-form"><div class="integro-venda-etapa"><span>02</span><div><strong>Simulação da operação</strong><small>Confira as condições antes de confirmar no servidor</small></div></div><div class="vendedor-nova-venda-cliente"><strong>${esc(cliente.apelido || cliente.nome || cliente.nomeCompleto)}</strong><small>${esc(cliente.nomeCompleto || cliente.nome || "")}</small></div>${avisoSaldo}<label>Valor emprestado (R$)<input id="novaVendaValor" inputmode="decimal" placeholder="0,00" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Juros (%)<input id="novaVendaJuros" inputmode="decimal" value="0" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Quantidade de parcelas<input id="novaVendaParcelas" inputmode="numeric" value="1" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Frequência<select id="novaVendaFrequencia"><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal</option><option value="MENSAL">Mensal</option></select></label><label>Primeira cobrança<input id="novaVendaPrimeiraCobranca" type="date" min="${primeiraData}" value="${primeiraData}" required></label><div class="integro-venda-simulacao" aria-live="polite"><div><small>Principal</small><strong id="novaVendaSimulacaoPrincipal">—</strong></div><div><small>Juros previstos</small><strong id="novaVendaSimulacaoJuros">—</strong></div><div><small>Total da venda</small><strong id="novaVendaSimulacaoTotal">—</strong></div><div class="integro-venda-simulacao-destaque"><small>Parcela estimada</small><strong id="novaVendaSimulacaoParcela">—</strong></div></div><p class="integro-venda-nota">Simulação informativa. O Firebase valida caixa, cliente, limite e permissões antes de registrar a venda.</p></div>`, `<button class="ghost-btn" type="button" onclick="abrirListaNovaVendaVendedor()">Voltar</button><button id="confirmarNovaVendaVendedorBtn" class="primary-btn" type="button" onclick="confirmarNovaVendaVendedor()">Confirmar e registrar venda</button>`);
     atualizarSimulacaoVenda();
   }
 
@@ -3446,15 +3568,24 @@
     const valor = numero(texto(document.getElementById("novaVendaValor")?.value).replace(/\./g, "").replace(",", "."));
     const juros = numero(texto(document.getElementById("novaVendaJuros")?.value).replace(",", "."));
     const parcelas = Number(document.getElementById("novaVendaParcelas")?.value);
-    const frequencia = texto(document.getElementById("novaVendaFrequencia")?.value || "DIARIA");
-    const primeiraCobranca = texto(document.getElementById("novaVendaPrimeiraCobranca")?.value || dataCaixa());
+    const frequencia = texto(document.getElementById("novaVendaFrequencia")?.value);
+    const campoPrimeiraCobranca = document.getElementById("novaVendaPrimeiraCobranca");
+    const primeiraCobranca = texto(campoPrimeiraCobranca?.value);
+    const dataAtualSP = hoje();
+    if (campoPrimeiraCobranca) campoPrimeiraCobranca.min = dataAtualSP;
     if (!Number.isFinite(valor) || valor <= 0 || !Number.isSafeInteger(parcelas) || parcelas < 1 || parcelas > 90)
       return UIHelpers?.alerta?.("Informe um valor positivo e de 1 a 90 parcelas inteiras.");
     if (!Number.isFinite(juros) || juros < 0 || juros > 1000)
       return UIHelpers?.alerta?.("Informe uma taxa de juros válida entre 0% e 1000%.");
-    if (!["DIARIA", "SEMANAL", "QUINZENAL", "MENSAL"].includes(frequencia) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(primeiraCobranca) || primeiraCobranca < hoje())
-      return UIHelpers?.alerta?.("Confira a frequência e a data da primeira cobrança.");
+    if (!["DIARIA", "SEMANAL", "QUINZENAL", "MENSAL"].includes(frequencia))
+      return UIHelpers?.alerta?.("Selecione uma frequência válida para a cobrança.");
+    const dataCalendario = /^\d{4}-\d{2}-\d{2}$/.test(primeiraCobranca)
+      ? new Date(primeiraCobranca + "T12:00:00Z") : null;
+    if (!dataCalendario || !Number.isFinite(dataCalendario.getTime()) ||
+        dataCalendario.toISOString().slice(0,10) !== primeiraCobranca)
+      return UIHelpers?.alerta?.("Informe uma data válida para a primeira cobrança.");
+    if (primeiraCobranca < dataAtualSP)
+      return UIHelpers?.alerta?.("A primeira cobrança não pode ser retroativa. Selecione hoje ou uma data futura.");
     const principalCentavos = Math.round(valor * 100);
     if (principalCentavos < 1) return UIHelpers?.alerta?.("Valor inferior a um centavo.");
     const total = Math.round(principalCentavos * (1 + juros / 100)) / 100;
@@ -3674,6 +3805,7 @@
 
   function aplicar(usuario) {
     usuarioAtual = usuario || State.getUsuario?.();
+    for(const [key,attempt] of cadastrosVendedorPendentes)if(!sessaoCadastroVendedorAtual(attempt))cadastrosVendedorPendentes.delete(key);
     if (!usuarioAtual || perfil(usuarioAtual) !== "vendedor") return false;
     document.body.classList.add("perfil-vendedor");
     montarTela();
@@ -3775,6 +3907,7 @@
   window.abrirFormularioClienteVendedor = abrirFormularioCliente;
   window.consultarDocumentoClienteVendedor = consultarDocumentoCliente;
   window.invalidarConsultaDocumentoClienteVendedor = invalidarConsultaDocumentoCliente;
+  window.atualizarDocumentoCadastroVendedor=atualizarDocumentoCadastro;
   window.voltarGerenciarClientesVendedor = voltarGerenciarClientes;
   window.salvarClienteVendedor = salvarCliente;
   window.abrirAbaFormularioClienteVendedor = abrirAbaFormularioCliente;

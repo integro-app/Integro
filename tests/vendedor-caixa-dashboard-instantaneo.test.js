@@ -158,12 +158,17 @@ test("confirmar fechamento continua consultando novamente o servidor e exigindo 
   assert.match(fechamento,/caixaCompartilhado\.chave !== chave/);
 });
 
-test("Conferência do caixa usa as categorias financeiras aprovadas, sem colorir contadores de visitas",()=>{
-  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","js/services/vendedor-fechamento-caixa.js"),"utf8");
-  for(const [label,tone] of [["Caixa atual","caixa"],["Caixa inicial","caixa"],["Vendas novas","vendas"],["Renovação","vendas"],["Ingressos","ingressos"],["Gastos","gastos"],["Retiros","retiros"],["Carteira final","carteira"],["Recolhido","recebido"]]){
-    assert.match(source,new RegExp('data-ds01-finance="'+tone+'" data-ds01-finance-mode="(?:full|compact)"><small>'+label+'</small>'));
+test("Conferência do caixa conserva categorias e não transforma visitas em cifras financeiras",()=>{
+  const source=ler("js/services/vendedor-fechamento-caixa.js");
+  const demonstrativo=bloco(source,"  function htmlMovimentacoesCaixa(","  function htmlResumo(");
+  for(const [label,tone] of [["Caixa inicial","caixa"],["Vendas novas","vendas"],["Renovações","vendas"],["Ingressos","ingressos"],["Gastos","gastos"],["Retiros","retiros"],["Recolhido","recebido"]]){
+    assert.match(demonstrativo,new RegExp('"'+label+'".*?"'+tone+'"'));
   }
-  assert.match(source,/class="integro-fechamento-card"><small>Previstas<\/small>/);
+  assert.match(demonstrativo,/data-categoria="caixa".*?Caixa atual/);
+  assert.match(demonstrativo,/data-categoria="carteira".*?Carteira final/);
+  const visitas=bloco(source,'<div class="integro-fechamento-visitas"','<div class="integro-fechamento-aviso');
+  assert.match(visitas,/<progress max="100" value="\$\{progressoPercentual\}"/);
+  assert.doesNotMatch(visitas,/integro-fechamento-card|data-categoria=/);
 });
 
 test("Dashboard inicia indefinido, exibe conferência completa e preserva só o último valor do mesmo contexto", async()=>{
@@ -249,13 +254,44 @@ test("resposta da conferência iniciada em sessão anterior não publica no novo
   assert.equal(c.consultas,2);
 });
 
-test("Fechamento mostra apenas um Recolhido e soma as duas saídas em Retiros, sem alterar o saldo oficial",()=>{
+function renderizarDemonstrativo(snapshot) {
   const source=ler("js/services/vendedor-fechamento-caixa.js");
-  const giro=source.slice(source.indexOf('<div class="integro-fechamento-secao-cabeca"><h3>Movimentações do caixa'),source.indexOf('<div class="integro-fechamento-visitas"'));
-  assert.equal((giro.match(/<small>Recolhido<\/small>/g)||[]).length,1);
-  assert.match(giro,/<small>Recolhido<\/small><strong>\$\{moedaCentavos\(resumo.pagamentosCentavos\)\}/);
-  assert.match(giro,/<small>Retiros<\/small><strong>\$\{moedaCentavos\(resumo.retiradasCentavos \+ resumo.recolhimentosCentavos\)\}/);
-  assert.match(giro,/Inclui recolhimento do caixa/);
-  assert.match(giro,/moedaCentavos\(resumo.caixaAtualCentavos\)/);
-  assert.doesNotMatch(giro,/<small>Recebimentos<\/small>/);
+  const fn=vm.runInNewContext(bloco(source,"  function htmlMovimentacoesCaixa(","  function htmlResumo(")+"\nhtmlMovimentacoesCaixa",{moedaCentavos:n=>String(n/100)});
+  return fn(snapshot);
+}
+
+test("Extrato oficial tem operações na ordem e resultado exato, sem somar a carteira",()=>{
+  const snapshot={
+    caixaInicialCentavos:100000,totalIngressosCentavos:10000,totalPagamentosCentavos:43000,
+    totalVendasNovasCentavos:32000,totalVendasRenovadasCentavos:16000,totalGastosCentavos:7000,
+    totalRetiradasCentavos:10000,totalRecolhimentosCentavos:2000,carteiraFinalCentavos:845000,
+    caixaFinalEsperadoCentavos:86000
+  };
+  const html=renderizarDemonstrativo(snapshot);
+  assert.deepEqual([...html.matchAll(/data-operador="([^"]*)"><dt.*?<span>([^<]+)/g)].map(m=>m.slice(1,3)),
+    [["","Caixa inicial"],["+","Ingressos"],["+","Recolhido"],["−","Vendas novas"],["−","Renovações"],["−","Gastos"],["−","Retiros"]]);
+  assert.match(html,/Retiros<small>Inclui recolhimento do caixa: 20<\/small><\/span><\/dt><dd>120<\/dd>/);
+  assert.match(html,/integro-fechamento-resultado.*?>=<\/span><span>Caixa atual<small>Saldo esperado<\/small><\/span><\/dt><dd>860<\/dd>/);
+  assert.match(html,/<\/section>\s*<div class="integro-fechamento-carteira".*?Carteira final.*?<strong>8450<\/strong>/);
+  assert.doesNotMatch(html,/demonstrativo-nota/);
+});
+
+test("Extrato incompleto usa traços, não zeros, e jamais inventa uma igualdade",()=>{
+  const html=renderizarDemonstrativo({caixaInicialCentavos:0,caixaFinalEsperadoCentavos:33000});
+  assert.match(html,/Caixa inicial<\/span><\/dt><dd>0<\/dd>/);
+  assert.match(html,/Ingressos<\/span><\/dt><dd>—<\/dd>/);
+  assert.match(html,/Retiros<\/span><\/dt><dd>—<\/dd>/);
+  assert.match(html,/Caixa atual<small>Saldo esperado<\/small><\/span><\/dt><dd>330<\/dd>/);
+  assert.doesNotMatch(html,/>=<\/span>/);
+  assert.match(html,/Alguns valores ainda não foram confirmados/);
+  assert.doesNotMatch(renderizarDemonstrativo(),/<dd>0<\/dd>/);
+});
+
+test("Saldo oficial com ajustes prevalece sem inventar diferença",()=>{
+  const html=renderizarDemonstrativo({caixaInicialCentavos:10000,totalIngressosCentavos:0,totalPagamentosCentavos:0,
+    totalVendasNovasCentavos:0,totalVendasRenovadasCentavos:0,totalGastosCentavos:0,totalRetiradasCentavos:0,
+    totalRecolhimentosCentavos:0,caixaFinalEsperadoCentavos:10100,carteiraFinalCentavos:42000});
+  assert.match(html,/Caixa atual<small>Saldo esperado<\/small><\/span><\/dt><dd>101<\/dd>/);
+  assert.match(html,/saldo oficial considera também ajustes ou outros lançamentos/);
+  assert.doesNotMatch(html,/>=<\/span>/);
 });
