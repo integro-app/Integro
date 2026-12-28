@@ -12,19 +12,25 @@ root=Path(__file__).resolve().parents[1]
 roles=['master-global','master-local','vendedor','supervisor','financeiro','auditor','captador','usuario-integro']
 wrappers=['ig-query-field','vendedor-operacao-busca','mg-clientes-search','mgui-search','movu-search','cx-searchbar']
 tabgroups=['integro-shared-nav','unified-profile-tabs','clientes-module-nav','config-module-nav','vendedor-operacao-tabs','vendedor-clientes-tabs','cx-tabs','movu-tabs']
-fixture='''<main><section class="screen active" id="ds01-probe"><div class="section-card integro-shared-surface" style="padding:12px;margin:0 auto;max-width:100%;box-sizing:border-box"><h2>Controle visual DS-01</h2>'''
+fixture='''<main><div class="topbar"><div><h1>Dashboard</h1></div><div class="actions"><button class="btn primary">Exportar</button></div></div><section class="screen active" id="ds01-probe"><div class="section-card integro-shared-surface" style="padding:12px;margin:0 auto;max-width:100%;box-sizing:border-box"><h2>Controle visual DS-01</h2><button id="dsPrimary" class="primary-btn">Confirmar</button><button id="dsDanger" class="danger-btn">Excluir</button><button id="dsSuccess" class="success-btn">Aprovar</button><button id="dsDisabled" class="btn primary" disabled>Bloqueado</button><input id="dsReadonly" readonly data-integro-ui-component="field">'''
 for i,w in enumerate(wrappers):
     interior=f'<span class="material-symbols-rounded">search</span><input id="s{i}" type="search" value="Busca de teste" data-integro-ui-component="field">'
     fixture+=f'<div class="ds-probe-search" style="margin:8px 0"><div class="{w}"><label>{interior}</label></div></div>' if w=='cx-searchbar' else f'<div class="ds-probe-search" style="margin:8px 0"><label class="{w}">{interior}</label></div>'
 for i,g in enumerate(tabgroups):
     fixture+=f'<nav class="{g}" role="tablist" style="margin:8px 0"><button type="button" class="active" aria-selected="true" data-integro-ui-component="button" data-variant="secondary">Ativa</button><button type="button" aria-selected="false" data-integro-ui-component="button" data-variant="secondary">Outra</button></nav>'
-fixture+='''<div class="form-group"><label for="standalone">Nome</label><input id="standalone" data-integro-ui-component="field" type="text" value="Nome fictício"></div><div class="ig-filter-head"><div><small>Busca avançada</small><h2>Filtros</h2></div><button class="ig-filter-close" aria-label="Fechar">×</button></div><div class="vendedor-filtros-head"><h3>Filtros</h3><button aria-label="Fechar">×</button></div><div id="drawer" class="drawer show"><div class="drawer-side"><div class="drawer-side-header"><h2>Detalhe</h2><p>Data</p><button class="drawer-close">×</button></div><div class="drawer-header"><h2>Detalhe</h2><p>Data</p><button class="drawer-close">×</button></div><div class="drawer-head"><h2>Detalhe</h2><p>Data</p><button class="drawer-close">×</button></div></div></div><div class="integro-global-header">Cabeçalho principal</div></div></section></main>'''
+fixture+='''<div class="form-group"><label for="standalone">Nome</label><input id="standalone" data-integro-ui-component="field" type="text" value="Nome fictício"></div><div class="ig-filter-head"><div><small>Busca avançada</small><h2>Filtros</h2></div><button class="ig-filter-close" aria-label="Fechar">×</button></div><div class="vendedor-filtros-head"><h3>Filtros</h3><button aria-label="Fechar">×</button></div><div id="drawer" class="drawer show"><div class="drawer-side"><div class="drawer-side-header"><h2>Detalhe</h2><p>Data</p><button class="drawer-close">×</button></div><div class="drawer-header"><h2>Detalhe</h2><p>Data</p><button class="drawer-close">×</button></div><div class="drawer-head"><h2>Detalhe</h2><p>Data</p><button class="drawer-close">×</button></div></div></div><div id="vendedorOperacaoModal"><header class="vendedor-operacao-modal-head"><h3>Registrar pagamento</h3><button aria-label="Fechar">×</button></header><form class="vendedor-pagamento-form"></form></div><div id="integroCorrecaoBaixaDialog"><header class="vendedor-operacao-modal-head"><h3>Corrigir baixa</h3><button aria-label="Fechar">×</button></header></div><div class="integro-global-header">Cabeçalho principal</div></div></section></main>'''
 def get_document(role):
  p=root/(role+'.html')
  s=p.read_text()
  head=s[s.index('<head'):s.index('</head>')+7]
  head=re.sub(r'<script\b[^>]*>.*?</script>','',head,flags=re.S|re.I)
  return f'<!doctype html><html lang="pt-BR">{head}<body data-integro-page="{role}">{fixture}</body></html>'
+# WCAG AA for normal-size white labels across both gradient ends and close button.
+def contrast_white(rgb):
+    channels=[v/255 for v in rgb]
+    linear=[v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4 for v in channels]
+    return 1.05/(sum(v*w for v,w in zip(linear,[0.2126,0.7152,0.0722]))+0.05)
+assert min(contrast_white(rgb) for rgb in [(192,79,0),(162,58,0),(143,48,0),(17,35,61),(7,20,40)])>=4.5
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'])
  results=[]
@@ -48,8 +54,11 @@ with sync_playwright() as p:
     let cs=e=>getComputedStyle(e);
     let searches=[...document.querySelectorAll(".ds-probe-search input")].map(e=>({id:e.id,border:cs(e).borderLeftWidth,wrapper:cs(e.parentElement).borderLeftWidth,outline:cs(e).outlineStyle}));
     let tabs=[...document.querySelectorAll("nav[role=tablist]")].map(e=>({cls:e.className,active:cs(e.firstElementChild).backgroundColor,inactive:cs(e.lastElementChild).backgroundColor,text:cs(e.firstElementChild).color,idleText:cs(e.lastElementChild).color,accent:cs(e.firstElementChild).boxShadow,idleShadow:cs(e.lastElementChild).boxShadow}));
-    let draws=[...document.querySelectorAll(".ig-filter-head,.vendedor-filtros-head,.drawer-side-header,.drawer-header,.drawer-head")].map(e=>({bg:cs(e).backgroundColor,image:cs(e).backgroundImage,text:cs(e.querySelector("h2,h3")).color,close:cs(e.querySelector("button")).color,accent:cs(e).borderBottomColor}));
-    return{searches,tabs,draws,main:cs(document.querySelector(".integro-global-header")).backgroundImage,standalone:cs(document.querySelector("#standalone")).borderLeftWidth};
+    let draws=[...document.querySelectorAll(".ig-filter-head,.vendedor-filtros-head,.drawer-side-header,.drawer-header,.drawer-head,.vendedor-operacao-modal-head")].map(e=>({bg:cs(e).backgroundColor,image:cs(e).backgroundImage,text:cs(e.querySelector("h2,h3")).color,close:cs(e.querySelector("button")).color,closeBg:cs(e.querySelector("button")).backgroundColor,sub:e.querySelector("p,small")?cs(e.querySelector("p,small")).color:null,accent:cs(e).borderBottomColor}));
+    const probe=id=>cs(document.querySelector(id));
+    const action={primary:probe('#dsPrimary').backgroundImage,export:probe('.topbar .btn.primary').backgroundImage,danger:probe('#dsDanger').color,success:probe('#dsSuccess').color,disabled:probe('#dsDisabled').backgroundColor,readOnly:probe('#dsReadonly').backgroundColor};
+    const dedicated={gradient:probe('.topbar>div:first-child').backgroundImage,diagonal:getComputedStyle(document.querySelector('.topbar>div:first-child'),'::after').backgroundColor};
+    return{searches,tabs,draws,action,dedicated,main:cs(document.querySelector(".integro-global-header")).backgroundImage,standalone:cs(document.querySelector("#standalone")).borderLeftWidth};
    }''')
    bad=[]
    for a in stat['searches']:
@@ -62,8 +71,11 @@ with sync_playwright() as p:
         or a['idleShadow']!='none'):
      bad.append(a)
    for a in stat['draws']:
-    if a['bg']!='rgb(255, 241, 224)' or a['image']!='none' or a['text']!='rgb(19, 38, 62)' or a['close']!='rgb(19, 38, 62)' or a['accent']!='rgb(255, 138, 0)':bad.append(a)
+    if (('linear-gradient(125deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 42%, rgb(17, 35, 61) 42%, rgb(7, 20, 40) 100%)' not in a['image'] or 'linear-gradient(135deg, rgb(192, 79, 0), rgb(162, 58, 0))' not in a['image']) or a['text']!='rgb(255, 255, 255)' or a['close']!='rgb(255, 255, 255)' or a['closeBg']!='rgb(143, 48, 0)' or a['sub'] not in (None,'rgb(255, 255, 255)') or a['accent']!='rgb(255, 138, 0)'):bad.append(a)
    if 'gradient' not in stat['main']:bad.append({'main':stat['main']})
+   act=stat['action']
+   if ('rgb(255, 159, 26)' not in act['primary'] or 'rgb(255, 159, 26)' not in act['export'] or act['danger']!='rgb(177, 42, 64)' or act['success']!='rgb(19, 122, 72)' or act['disabled']!='rgb(239, 242, 245)' or act['readOnly']!='rgb(241, 244, 247)'):bad.append(act)
+   if role in ['supervisor','financeiro','auditor','captador'] and width<761 and ('rgb(7, 26, 51)' not in stat['dedicated']['gradient'] or stat['dedicated']['diagonal']!='rgb(255, 138, 0)'):bad.append(stat['dedicated'])
    if stat['standalone']!='1px':bad.append({'standalone':stat['standalone']})
    for i in range(len(wrappers)):
     state=page.evaluate("""id=>{
