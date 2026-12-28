@@ -13,6 +13,7 @@ const {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   setDoc,
   updateDoc,
@@ -861,6 +862,22 @@ test("notificacoes: destinatario e publico consultam somente o proprio escopo", 
     where("usuarioId", "==", profiles.supervisor1.uid),
     limit(100)
   )));
+});
+
+test("notificações financeiras e genéricas: consulta real por tenant + Auth UID + criadoEm DESC",async()=>{
+  const own=profiles.vendedor1,other=profiles.vendedor2;
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    const admin=context.firestore(),payload={clientePlataformaId:own.tenant,lida:false,ativo:true};
+    await setDoc(doc(admin,"notificacoes","qa_fin_old"),{...payload,destinatarioAuthUid:own.uid,tipo:"CONTA_FINANCEIRA_LEMBRETE",criadoEm:new Date("2026-12-28T15:00:00Z")});
+    await setDoc(doc(admin,"notificacoes","qa_fin_new"),{...payload,destinatarioAuthUid:own.uid,tipo:"COMPROMISSO_LEMBRETE",criadoEm:new Date("2026-12-28T16:00:00Z")});
+    await setDoc(doc(admin,"notificacoes","qa_fin_other"),{...payload,destinatarioAuthUid:other.uid,criadoEm:new Date("2026-12-28T16:30:00Z")});
+    await setDoc(doc(admin,"notificacoes","qa_fin_foreign"),{...payload,clientePlataformaId:"outro-tenant",destinatarioAuthUid:own.uid,criadoEm:new Date("2026-12-28T17:00:00Z")});
+  });
+  const q=(who,tenant,uid)=>query(collection(appDb(who),"notificacoes"),where("clientePlataformaId","==",tenant),where("destinatarioAuthUid","==",uid),orderBy("criadoEm","desc"),limit(100));
+  const result=await assertSucceeds(getDocs(q(own,own.tenant,own.uid)));
+  assert.deepEqual(result.docs.filter(d=>d.id.startsWith("qa_fin_")).map(d=>d.id),["qa_fin_new","qa_fin_old"]);
+  await assertFails(getDocs(q(own,own.tenant,other.uid)));
+  await assertFails(getDocs(q(own,"outro-tenant",own.uid)));
 });
 
 test("chat: cria direta/equipe no tenant, envia mensagem e bloqueia auditor/delete", async () => {

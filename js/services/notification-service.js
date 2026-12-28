@@ -6,7 +6,8 @@
   let unsubscribeRealtime = null;
   let currentAuthUid = "";
   let currentTenantId = "";
-  let initialSnapshotReceived = false;
+  let initialSnapshotReceived = false, listenerGeneration=0;
+  let confirmation={uid:"",tenant:"",profile:"",confirmed:false,error:false};
   const text = value => String(value ?? "").trim();
   const upper = value => text(value).toUpperCase();
 
@@ -53,17 +54,49 @@
     return filtered;
   }
 
+  function status(){
+    const same=confirmation.uid===authUid()&&confirmation.tenant===tenantId()&&confirmation.profile===text(user()?.tipoUsuario);
+    return {confirmed:same&&confirmation.confirmed,error:same&&confirmation.error};
+  }
+  function setStatus(uid,tenant,confirmed,error,emit=true){
+    if(uid!==authUid()||tenant!==tenantId())return;
+    confirmation={uid,tenant,profile:text(user()?.tipoUsuario),confirmed,error};
+    if(emit&&typeof global.CustomEvent==="function")document.dispatchEvent?.(new global.CustomEvent("integro-notification-status"));
+  }
+  function ownQuery(database,tenant,uid,limit){
+    return database.collection("notificacoes").where("clientePlataformaId", "==", tenant)
+      .where("destinatarioAuthUid", "==", uid).orderBy("criadoEm", "desc").limit(limit);
+  }
   async function list(options = {}) {
     const database = db();
-    const uid = authUid();
-    const tenant = tenantId();
-    if (!database || !uid) return storeSet([]);
+    const uid = authUid(),tenant=tenantId();
+    if (!database || !uid) return [];
     const limit = Math.max(1, Math.min(Number(options.limit || 100), 200));
-    if (user()?.tipoUsuario === "master_global") { const r = await global.firebase.app().functions("southamerica-east1").httpsCallable("consultarAvisosAssinaturaPlataforma")({}); return storeSet(r.data.notificacoes); }
-    if (!tenant) return storeSet([]);
-    const snapshot = await database.collection("notificacoes").where("clientePlataformaId", "==", tenant).where("destinatarioAuthUid", "==", uid).orderBy("criadoEm", "desc").limit(limit).get();
-    if (uid !== authUid() || tenant !== tenantId()) return [];
-    return storeSet(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    const profile=text(user()?.tipoUsuario);
+    if(profile!=="master_global"&&!tenant)return [];
+    if((currentAuthUid&&currentAuthUid!==uid)||(currentTenantId&&currentTenantId!==tenant))unsubscribe();
+    try{
+      let rows;
+      if(profile==="master_global"){
+        const r=await global.firebase.app().functions("southamerica-east1").httpsCallable("consultarAvisosAssinaturaPlataforma")({});
+        rows=r.data.notificacoes;
+      }else{
+        const snapshot=await ownQuery(database,tenant,uid,limit).get({source:"server"});
+        if(snapshot.metadata?.fromCache||snapshot.metadata?.hasPendingWrites)throw Error("Notificações ainda não confirmadas.");
+        rows=snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));
+      }
+      if(uid!==authUid()||tenant!==tenantId()||profile!==text(user()?.tipoUsuario))return [];
+      setStatus(uid,tenant,true,false,false);
+      const result=storeSet(rows);
+      setStatus(uid,tenant,true,false);
+      // O listener Firestore termina definitivamente após um erro. A
+      // atualização manual bem-sucedida restaura o tempo real.
+      if(profile!=="master_global"&&!unsubscribeRealtime)subscribe();
+      return result;
+    }catch(error){
+      if(uid===authUid()&&tenant===tenantId()&&profile===text(user()?.tipoUsuario))setStatus(uid,tenant,status().confirmed,true);
+      throw error;
+    }
   }
 
   function soundAllowed() {
@@ -96,41 +129,43 @@
 
   function subscribe() {
     if (user()?.tipoUsuario === "master_global") { unsubscribe(); list().catch(e=>console.warn("[ÍNTEGRO] Avisos de assinatura indisponíveis.",e)); return function() {}; }
-    const database = db();
-    const uid = authUid();
-    const tenant = tenantId();
-    if (!database || !uid || !tenant || typeof database.collection !== "function") { unsubscribe(); return function () {}; }
-    if (unsubscribeRealtime && currentAuthUid === uid && currentTenantId === tenant) return unsubscribeRealtime;
-    unsubscribe();
-    currentAuthUid = uid;
-    currentTenantId = tenant;
-    initialSnapshotReceived = false;
-    unsubscribeRealtime = database.collection("notificacoes")
-      .where("clientePlataformaId", "==", tenant)
-      .where("destinatarioAuthUid", "==", uid).orderBy("criadoEm", "desc").limit(100)
-      .onSnapshot(snapshot => {
-        if (uid !== authUid() || tenant !== tenantId()) return;
-        const added = snapshot.docChanges().filter(change => change.type === "added").map(change => ({ id: change.doc.id, ...change.doc.data() }));
-        storeSet(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-        // A primeira resposta do servidor é silenciosa; cache e releituras não
-        // disparam som para notificações antigas. Um lote novo produz um único aviso.
-        if(snapshot.metadata?.fromCache===true)return;
-        if (initialSnapshotReceived) {
-          const newest = added.map(normalize).find(item => belongs(item) && !item.excluida && !item.lida && !recentNotificationIds.has(item.id));
-          if(newest)playNotificationSound();
-        }
-        for(const doc of snapshot.docs)recentNotificationIds.add(doc.id);
-        initialSnapshotReceived = true;
-      }, error => console.warn("[ÍNTEGRO] Listener de notificações falhou.", error));
-    return unsubscribeRealtime;
+    const database=db(),uid=authUid(),tenant=tenantId();
+    if(!database||!uid||!tenant||typeof database.collection!=="function"){unsubscribe();return function() {};}
+    if(unsubscribeRealtime&&currentAuthUid===uid&&currentTenantId===tenant)return unsubscribeRealtime;
+    if((currentAuthUid&&currentAuthUid!==uid)||(currentTenantId&&currentTenantId!==tenant))unsubscribe();
+    currentAuthUid=uid;currentTenantId=tenant;initialSnapshotReceived=false;
+    const generation=++listenerGeneration;
+    const active=()=>generation===listenerGeneration&&uid===authUid()&&tenant===tenantId();
+    const failed=error=>{
+      if(!active())return;
+      ++listenerGeneration;unsubscribeRealtime=null;initialSnapshotReceived=false;
+      setStatus(uid,tenant,status().confirmed,true);
+      console.warn("[ÍNTEGRO] Listener de notificações falhou.",error);
+    };
+    try{
+      const off=ownQuery(database,tenant,uid,100).onSnapshot({includeMetadataChanges:true},snapshot=>{
+        if(!active()||snapshot.metadata?.fromCache===true||snapshot.metadata?.hasPendingWrites===true)return;
+        const items=snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));
+        // Comparar IDs de fotografias confirmadas, não docChanges: o mesmo
+        // documento pode ter aparecido primeiro em cache e depois no servidor.
+        if(initialSnapshotReceived&&items.map(normalize).some(item=>belongs(item)&&!item.excluida&&!item.lida&&!recentNotificationIds.has(item.id)))playNotificationSound();
+        for(const item of items)recentNotificationIds.add(item.id);
+        initialSnapshotReceived=true;
+        setStatus(uid,tenant,true,false,false);storeSet(items);setStatus(uid,tenant,true,false);
+      },failed);
+      if(generation===listenerGeneration)unsubscribeRealtime=off;else off?.();
+    }catch(error){failed(error);}
+    return unsubscribeRealtime||function(){};
   }
 
   function unsubscribe() {
+    ++listenerGeneration;
     try { unsubscribeRealtime?.(); } catch (_) {}
     unsubscribeRealtime = null;
     currentAuthUid = "";
     currentTenantId = "";
     initialSnapshotReceived = false;
+    confirmation={uid:"",tenant:"",profile:"",confirmed:false,error:false};
     recentNotificationIds.clear();
     global.IntegroNotificationStore?.clear?.();
     global.notificacoesLayout = [];
@@ -213,7 +248,7 @@
   }
   function install() { const uid = authUid(); if (!uid) return false; subscribe(); return true; }
 
-  const api = Object.freeze({ list, subscribe, unsubscribe, markRead, markUnread, remove, restore, emit, open, install, belongs, normalize, get authUid() { return authUid(); }, get tenantId() { return tenantId(); } });
+  const api = Object.freeze({ list, subscribe, unsubscribe, markRead, markUnread, remove, restore, emit, open, install, belongs, normalize, get status() { return status(); }, get authUid() { return authUid(); }, get tenantId() { return tenantId(); } });
   global.IntegroNotifications = api;
 
   document.addEventListener("usuario-validado", () => setTimeout(install, 0));
