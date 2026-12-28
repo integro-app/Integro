@@ -25,12 +25,15 @@ def get_document(role):
  head=s[s.index('<head'):s.index('</head>')+7]
  head=re.sub(r'<script\b[^>]*>.*?</script>','',head,flags=re.S|re.I)
  return f'<!doctype html><html lang="pt-BR">{head}<body data-integro-page="{role}">{fixture}</body></html>'
-# WCAG AA for normal-size white labels across both gradient ends and close button.
-def contrast_white(rgb):
+# WCAG AA: navy title on both amber endpoints; white icon on navy close.
+def luminance(rgb):
     channels=[v/255 for v in rgb]
     linear=[v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4 for v in channels]
-    return 1.05/(sum(v*w for v,w in zip(linear,[0.2126,0.7152,0.0722]))+0.05)
-assert min(contrast_white(rgb) for rgb in [(192,79,0),(162,58,0),(143,48,0),(17,35,61),(7,20,40)])>=4.5
+    return sum(v*w for v,w in zip(linear,[0.2126,0.7152,0.0722]))
+def contrast(a,b):
+    light,dark=sorted((luminance(a),luminance(b)),reverse=True)
+    return (light+0.05)/(dark+0.05)
+assert min(contrast((19,38,62),rgb) for rgb in [(255,191,60),(255,170,36),(255,255,255)])>=4.5
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'])
  results=[]
@@ -72,7 +75,7 @@ with sync_playwright() as p:
         or a['idleShadow']!='none'):
      bad.append(a)
    for a in stat['draws']:
-    if (('linear-gradient(125deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 42%, rgb(17, 35, 61) 42%, rgb(7, 20, 40) 100%)' not in a['image'] or 'linear-gradient(135deg, rgb(192, 79, 0), rgb(162, 58, 0))' not in a['image']) or a['text']!='rgb(255, 255, 255)' or a['close']!='rgb(255, 255, 255)' or a['closeBg']!='rgb(143, 48, 0)' or a['sub'] not in (None,'rgb(255, 255, 255)') or a['accent']!='rgb(255, 138, 0)'):bad.append(a)
+    if (('linear-gradient(125deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 42%, rgb(17, 35, 61) 42%, rgb(7, 20, 40) 100%)' not in a['image'] or 'linear-gradient(135deg, rgb(255, 191, 60), rgb(255, 170, 36))' not in a['image']) or a['text']!='rgb(19, 38, 62)' or a['close']!='rgb(255, 255, 255)' or a['closeBg']!='rgb(19, 38, 62)' or a['sub'] not in (None,'rgb(19, 38, 62)') or a['accent']!='rgb(255, 138, 0)'):bad.append(a)
    if 'gradient' not in stat['main']:bad.append({'main':stat['main']})
    for create in stat['create']:
     if 'rgb(255, 159, 26)' not in create['bg'] or create['text']!='rgb(7, 20, 40)':bad.append(create)

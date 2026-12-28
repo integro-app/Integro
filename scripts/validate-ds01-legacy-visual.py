@@ -41,7 +41,7 @@ with sync_playwright() as p:
      page.evaluate(call);modal=page.locator('#'+id);header=modal.locator('.cliente-modal-head')
      assert header.is_visible()
      stat=header.evaluate("""e=>({gradient:getComputedStyle(e).backgroundImage,text:getComputedStyle(e.querySelector('h2')).color,close:getComputedStyle(e.querySelector('button')).backgroundColor})""")
-     assert 'rgb(7, 20, 40)' in stat['gradient'] and stat['text']=='rgb(255, 255, 255)' and stat['close']=='rgb(143, 48, 0)',stat
+     assert 'rgb(7, 20, 40)' in stat['gradient'] and stat['text']=='rgb(19, 38, 62)' and stat['close']=='rgb(19, 38, 62)',stat
      field=modal.locator('select').first;field.focus();assert field.evaluate('e=>getComputedStyle(e).outlineColor')=='rgb(255, 138, 0)'
      if w==390 and args.output:page.screenshot(path=str(args.output/f'{id}-390.png'))
      header.locator('button').click();assert not header.is_visible()
@@ -79,7 +79,7 @@ with sync_playwright() as p:
   page.locator('.rc-case-face').click(timeout=5000);page.get_by_role('button',name='Ver cliente').click()
   h=page.locator('.rc-dialog header');assert h.is_visible();assert page.get_by_text('Cliente: Cliente fictício').is_visible()
   stat=h.evaluate("""e=>({image:getComputedStyle(e).backgroundImage,bg:getComputedStyle(e).backgroundColor,title:getComputedStyle(e.querySelector('h4')).color})""")
-  assert "rgb(7, 20, 40)" in stat["image"] and stat["title"]=="rgb(255, 255, 255)",stat
+  assert "rgb(7, 20, 40)" in stat["image"] and stat["title"]=="rgb(19, 38, 62)",stat
   print("recuperacaoCredito",w,"PASS",flush=True)
   if w==390 and args.output:page.screenshot(path=str(args.output/'recuperacao-390.png'))
   page.get_by_role('button',name='Fechar detalhes').click();assert not h.is_visible()
