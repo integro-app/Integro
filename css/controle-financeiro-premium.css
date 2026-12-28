@@ -515,3 +515,16 @@ html body[data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard tr
 #cfeDashboard .cfe-overview-listrow td:first-child small{display:block;font-size:11px;color:#64748b;margin-top:3px}
 #cfeDashboard .cfe-overview-listrow td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #cfeDashboard .cfe-overview-listrow:focus-visible,#cfeDashboard .cfe-overview-listrow:hover{background:#f6f8fb!important}
+
+/* Calendário: navegação em uma linha, sem títulos e instruções duplicados. */
+html body [data-controle-financeiro-empresarial] .cfe-calendar-compact {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:6px;align-items:center;max-width:400px;margin:0 auto 10px}
+html body [data-controle-financeiro-empresarial] .cfe-calendar-compact button {display:inline-flex;align-items:center;justify-content:center;min-width:36px;width:36px;min-height:40px;padding:4px;border-radius:9px;margin:0;box-shadow:none}
+[data-controle-financeiro-empresarial] .cfe-calendar-compact .cfe-calendar-month {font-size:clamp(13px,3.5vw,18px);font-weight:800;line-height:1.15;min-width:0;text-align:center;margin:0;text-transform:capitalize;overflow-wrap:normal}
+[data-controle-financeiro-empresarial] .cfe-calendar-compact .material-symbols-rounded {font-size:21px}
+#drawer .cfe-calendar-day-actions {display:flex;justify-content:flex-end}
+#drawer .cfe-calendar-day-actions .primary-btn {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+@media(max-width:620px){
+  html body [data-controle-financeiro-empresarial] .cfe-calendar-panel {padding:0!important}
+  html body [data-controle-financeiro-empresarial] .cfe-calendar-compact {gap:4px}
+  #drawer .cfe-calendar-day-actions .primary-btn {width:100%}
+}
