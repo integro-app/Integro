@@ -158,6 +158,44 @@
     return {sessoes,totalCentavos:completo?valores.reduce((s,n)=>s+n,0):null,completo,
       anteriores:sessoes.filter(c=>diaCaixa(c)<fim).length,ambiguos:ambiguos.length};
   }
+  const CAMPOS_CONFERENCIA_DASHBOARD = ["totalVendasCentavos","totalVendasNovasCentavos","totalVendasRenovadasCentavos","totalPagamentosCentavos","totalPrevistoCentavos","totalGastosCentavos","totalRetiradasCentavos","totalRecolhimentosCentavos"];
+  function validarConferenciaDashboard(caixa, conferido, tenantId) {
+    if(!caixa || !conferido || !tenantId || !conferido.conferenciaId ||
+        conferido.versaoCalculo !== "fechamento_backend_v1") return null;
+    const id=texto(caixa.id||caixa.caixaId||caixa.docId);
+    const vinculo=texto(conferido.caixaId||conferido.caixa?.id||conferido.caixa?.caixaId);
+    const tenant=texto(conferido.clientePlataformaId||conferido.caixa?.clientePlataformaId);
+    const dono=texto(caixa.vendedorAuthUid||caixa.vendedorUid||caixa.vendedorId);
+    const donoConferido=texto(conferido.vendedorAuthUid||conferido.caixa?.vendedorAuthUid||conferido.vendedorId||conferido.caixa?.vendedorId);
+    if(!id||vinculo!==id||tenant!==tenantId||texto(caixa.clientePlataformaId)!==tenantId||
+       !dono||dono!==donoConferido||diaSP(conferido.dataOperacional)!==diaCaixa(caixa))return null;
+    if(!caixaAbertoOperacional(caixa) && !caixaFechadoConfirmado(caixa)) return null;
+    if(!caixaAbertoOperacional(caixa) && !["FECHADO","DIVERGENTE"].includes(status(conferido.statusFechamento||conferido.status)))return null;
+    const numeros=Object.fromEntries(CAMPOS_CONFERENCIA_DASHBOARD.map(k=>[k,conferido[k] ?? conferido.snapshotAuditoria?.[k]]));
+    if(Object.values(numeros).some(n=>!Number.isSafeInteger(n)||n<0)||numeros.totalVendasNovasCentavos+numeros.totalVendasRenovadasCentavos!==numeros.totalVendasCentavos)return null;
+    return numeros;
+  }
+  function somarConferenciasDashboard(caixas=[], porCaixa={}, tenantId=""){
+    const totais=Object.fromEntries(CAMPOS_CONFERENCIA_DASHBOARD.map(k=>[k,0]));
+    const vistos=new Set();
+    for(const caixa of caixas){
+      const id=texto(caixa.id||caixa.caixaId||caixa.docId);
+      if(!id||vistos.has(id)||!Object.hasOwn(porCaixa,id))return null;
+      const validado=validarConferenciaDashboard(caixa,porCaixa[id],tenantId);
+      if(!validado)return null;
+      vistos.add(id);
+      for(const k of CAMPOS_CONFERENCIA_DASHBOARD){totais[k]+=validado[k];if(!Number.isSafeInteger(totais[k]))return null;}
+    }
+    return totais;
+  }
+  function classificarVendaLedgerDashboard(lancamento,vendas=[],tenantId=""){
+    if(texto(lancamento?.clientePlataformaId)!==tenantId||!tenantId)return null;
+    const origem=texto(lancamento?.origemId||lancamento?.vendaId||lancamento?.metadados?.vendaId);
+    const caixaId=texto(lancamento?.caixaId);
+    const venda=vendas.find(v=>texto(v.id||v.vendaId)===origem&&texto(v.clientePlataformaId)===tenantId&&texto(v.caixaId||v.idCaixa)===caixaId);
+    const tipo=status(venda?.tipoVenda||lancamento?.metadados?.tipoVenda||lancamento?.tipoVenda);
+    return tipo==="NOVA"?"nova":tipo.startsWith("RENOV")?"renovada":null;
+  }
   function calcular({ tenantId, clientes = [], caixas = [], vendas = [], pagamentos = [], usuarios = [], solicitacoes = [] } = {}, data = hojeSP()) {
     const cl = apenasTenant(clientes,tenantId);
     const bx = apenasTenant(caixas,tenantId);
@@ -228,5 +266,5 @@
       comContratos:registros.filter(r=>r.contratosAtivos>0).length,registros};
   }
   return Object.freeze({ hojeSP,diaSP,centavos,reais,saldoVenda,saldoCliente,valorVenda,valorPagamento,
-    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,sessaoCaixaRegistrada,caixaFechadoConfirmado,saldoSessaoCaixaCentavos,selecionarSessoesCaixa,calcular,auditarCarteira });
+    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,sessaoCaixaRegistrada,caixaFechadoConfirmado,saldoSessaoCaixaCentavos,selecionarSessoesCaixa,validarConferenciaDashboard,somarConferenciasDashboard,classificarVendaLedgerDashboard,calcular,auditarCarteira });
 });

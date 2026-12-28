@@ -1533,3 +1533,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Validação integrada local: 1.292/1.292 testes gerais, HTML/JS/Hosting/Functions aprovados; homologação física e implantação pendentes.
 
 - Calendário da primeira cobrança: atributo mínimo e validação de confirmação usam a maior entre a data civil e a operacional; não é possível confirmar datas anteriores à jornada nem retroativas no calendário real.
+
+### 27/12/2026 — Dashboard Master Local: indicadores por conferência oficial
+- Causa comprovada: o gráfico e os subtotais classificavam lançamentos genéricos de tipo VENDA como venda nova, sem resolver o contrato de origem. O pretendido somava parcelas por data genérica e fontes da carteira, em vez de usar a previsão operacional das sessões. O ledger e o saldo dos fechamentos não precisavam ser modificados.
+- Para cada dia selecionado, usar IDs de caixas já autorizados, sem duplicação por vendedor. Sessão fechada lê documento oficial de fechamento no servidor; sessão aberta usa a consulta transacional de conferência existente (somente leitura). Valida tenant, dono, ID, data, versão, centavos e conciliação dos subtotais. Exibe previsão e subtotais oficiais, compara recolhido e mostra progresso real (barra limitada a 100%); quando faltam dados, mostra aguardando/traço, sem inventar zero ou tipo de venda. Fallback do ledger resolve a origem e a empresa.
+- Reaproveitamento por revisão do caixa e contexto autenticado, concorrência limitada a seis; descarta respostas de empresa/sessão/período antigos. Nenhuma alteração no ledger, fechamentos, regras ou dados reais.
+- Testes com dois caixas fictícios reproduzem totais e subtotais, documento ausente, divergência, outro tenant, sessão antiga, confirmação de leitura e renderização dos KPIs. 33 regressões focadas e 1.292/1.292 testes gerais, sintaxe HTML/JS/Hosting/Functions aprovados. Implantação e homologação real pendentes.
