@@ -472,3 +472,46 @@ html body[data-integro-page] #drawer #cfeReminderForm .cfe-reminder-actions butt
 #cfeReminderForm .cfe-payment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 html body[data-integro-page] #drawer #cfeReminderForm .cfe-payment-grid label{display:grid;gap:5px;min-width:0;color:#465874;font-size:12px!important;font-weight:700}
 html body[data-integro-page] #drawer #cfeReminderForm .cfe-payment-grid :is(input,select){width:100%!important;min-width:0!important;min-height:42px!important;box-sizing:border-box!important;font-size:16px!important;padding:7px!important;border:1px solid #dce4ee;border-radius:9px;background:#fff}
+
+/* Visão geral: resumo expansível, uma faixa por situação e lista em planilha. */
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpis {grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:10px}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpis[hidden] {display:none!important}
+html body[data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard button.cfe-overview-kpi {
+  grid-template-columns:30px minmax(0,1fr) minmax(0,auto) 16px;gap:7px;min-height:72px;padding:10px!important;
+  background:#fff!important;box-shadow:inset 4px 0 0 var(--cfe-kpi-accent)!important;
+}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi .cfe-overview-icon {
+  display:grid;place-items:center;position:static;width:30px;height:30px;font-size:20px;border-radius:9px;background:var(--cfe-kpi-soft);
+}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi-text {min-width:0;gap:3px;text-align:left}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi-text small {font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi-text>span {font-size:10px;font-weight:600;line-height:1.2;padding:0;min-height:0}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi-value {font-size:clamp(13px,1.15vw,18px);font-variant-numeric:tabular-nums;text-align:right;line-height:1.15;min-width:0;overflow-wrap:anywhere}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-chevron {display:block;position:static;font-size:16px}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-expanded {grid-column:1/-1;min-width:0;animation:cfeOverviewExpand .22s ease-out}
+#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-expanded .cfe-account-list {gap:7px}
+@keyframes cfeOverviewExpand {from {opacity:0;transform:translateY(-5px)} to {opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-expanded {animation:none}}
+@media(min-width:761px){#controleFinanceiroEmpresarialRoot #cfeDashboard button.cfe-overview-kpi {order:-1}}
+@media(min-width:761px) and (max-width:1100px){#controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+  #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpis {grid-template-columns:minmax(0,1fr);gap:8px}
+  html body[data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard button.cfe-overview-kpi {min-height:68px;grid-template-columns:34px minmax(0,1fr) minmax(0,auto) 16px}
+  #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi-value {font-size:16px}
+  #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi-text small {font-size:13px}
+}
+html body[data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-table {
+  display:block;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;border:1px solid var(--ds01-border,#dce4ee)!important;border-radius:12px!important;background:#fff;
+}
+#cfeDashboard .cfe-overview-spreadsheet {border-collapse:collapse;width:100%;min-width:560px;table-layout:fixed;text-align:left;font-size:12px;color:var(--ds01-navy-soft,#11233d)}
+#cfeDashboard .cfe-overview-spreadsheet th {padding:11px 10px;background:#f2f5f9;color:#42536a;font-weight:750;border-bottom:1px solid #dce4ee;white-space:nowrap}
+#cfeDashboard .cfe-overview-spreadsheet th:first-child{width:42%}
+#cfeDashboard .cfe-overview-spreadsheet th:nth-child(2){width:19%}
+#cfeDashboard .cfe-overview-spreadsheet th:nth-child(3){width:21%}
+#cfeDashboard .cfe-overview-spreadsheet th:last-child{width:18%;text-align:right}
+html body[data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard tr.cfe-overview-listrow {display:table-row;cursor:pointer;border:0;border-bottom:1px solid #e8edf2;background:#fff;outline-offset:-2px}
+#cfeDashboard .cfe-overview-listrow td{padding:11px 10px;vertical-align:middle;overflow-wrap:anywhere}
+#cfeDashboard .cfe-overview-listrow td:first-child{border-left:3px solid var(--cfe-event-color,#708093)}
+#cfeDashboard .cfe-overview-listrow td:first-child small{display:block;font-size:11px;color:#64748b;margin-top:3px}
+#cfeDashboard .cfe-overview-listrow td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#cfeDashboard .cfe-overview-listrow:focus-visible,#cfeDashboard .cfe-overview-listrow:hover{background:#f6f8fb!important}
