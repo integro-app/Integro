@@ -1470,13 +1470,14 @@ service cloud.firestore {
 
       function notificacaoDoUsuario(data) {
         let destinatarioAuthUid = data.get("destinatarioAuthUid", "");
-        return isCurrentUserValue(destinatarioAuthUid) ||
+        let ids = currentUserIds();
+        return (isNonEmptyString(destinatarioAuthUid) && destinatarioAuthUid in ids) ||
           (destinatarioAuthUid == "" && (
-            isCurrentUserValue(data.get("usuarioId", "")) ||
-            isCurrentUserValue(data.get("destinatarioId", "")) ||
-            isCurrentUserValue(data.get("vendedorAuthUid", "")) ||
-            isCurrentUserValue(data.get("vendedorId", "")) ||
-            isCurrentUserValue(data.get("vendedorDocumentoId", ""))
+            (isNonEmptyString(data.get("usuarioId", "")) && data.get("usuarioId", "") in ids) ||
+            (isNonEmptyString(data.get("destinatarioId", "")) && data.get("destinatarioId", "") in ids) ||
+            (isNonEmptyString(data.get("vendedorAuthUid", "")) && data.get("vendedorAuthUid", "") in ids) ||
+            (isNonEmptyString(data.get("vendedorId", "")) && data.get("vendedorId", "") in ids) ||
+            (isNonEmptyString(data.get("vendedorDocumentoId", "")) && data.get("vendedorDocumentoId", "") in ids)
           ));
       }
 
@@ -1503,21 +1504,17 @@ service cloud.firestore {
 
       function canUpdateOwnNotificacao() {
         let alterados = request.resource.data.diff(resource.data).affectedKeys();
-        return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
-          notificacaoDoUsuario(resource.data) &&
-          unchanged([
-            "clientePlataformaId", "tipo", "titulo", "mensagem", "origemTipo", "origemId",
-            "origemTela", "acaoTipo", "indicacaoId", "clienteOperacionalId", "solicitacaoId",
-            "movimentacaoId", "caixaId", "usuarioId", "destinatarioId", "destinatarioAuthUid",
-            "destinatarioUsuarioId", "vendedorId", "vendedorAuthUid", "vendedorDocumentoId", "publico",
-            "tenantId", "categoria", "prioridade", "origemModulo", "origemEvento", "entidadeTipo", "entidadeId",
-            "eventoId", "idempotencyKey", "rota", "criadoPorId", "criadoPorAuthUid", "criadoPorNome", "criadoEm"
-          ]) &&
-          alterados.hasOnly([
+        let perfil = userDoc();
+        // A lista fechada de campos já implica imutabilidade dos demais.
+        // Reusar o perfil evita repetir duas leituras/validações de tenant.
+        return alterados.hasOnly([
             "lida", "status", "excluido", "excluida", "visualizadaEmTexto",
             "lidaEm", "lidaPor", "excluidaEm", "excluidaEmTexto", "excluidaPor",
             "atualizadoEm", "atualizadoEmTexto"
-          ]);
+          ]) && validTenantProfile(perfil) &&
+          resourceTenantId() == perfil.get("clientePlataformaId", "") &&
+          requestTenantId() == perfil.get("clientePlataformaId", "") &&
+          notificacaoDoUsuario(resource.data) && isActiveUser();
       }
 
       // Descarte irreversível na interface, mantendo o histórico até o expurgo
@@ -1525,10 +1522,12 @@ service cloud.firestore {
       function canDiscardOwnNotificacao() {
         let old = resource.data;
         let next = request.resource.data;
+        let perfil = userDoc();
         return next.diff(old).affectedKeys().hasOnly(["descartadaDefinitivamente", "descartadaEm", "descartadaPor", "excluida", "excluidaEm"]) &&
           next.get("descartadaDefinitivamente", false) == true &&
-          isActiveUser() && isSameTenantRead() && role() != "master_global" &&
           old.get("destinatarioAuthUid", "") == currentUid() &&
+          validTenantProfile(perfil) && resourceTenantId() == perfil.get("clientePlataformaId", "") &&
+          perfil.get("tipoUsuario", "") != "master_global" &&
           old.get("descartadaDefinitivamente", false) != true &&
           (old.get("excluida", false) == true || old.get("excluido", false) == true || old.get("naLixeira", false) == true) &&
           !(old.get("tipo", "") in ["MENSAGEM_CHAT", "INADIMPLENCIA_ASSINATURA"]) &&
@@ -1537,7 +1536,7 @@ service cloud.firestore {
           ((old.get("excluidaEm", null) != null || (old.get("excluidaEmTexto", null) != null && old.get("excluidaEmTexto", "") != ""))
             ? unchanged(["excluidaEm"]) : next.get("excluidaEm", null) == request.time) &&
           next.get("descartadaEm", null) == request.time &&
-          next.get("descartadaPor", "") == currentUid();
+          next.get("descartadaPor", "") == currentUid() && isActiveUser();
       }
 
       allow read: if canReadNotificacao(resource.data);
@@ -1545,10 +1544,11 @@ service cloud.firestore {
         !request.resource.data.keys().hasAny(["descartadaDefinitivamente", "descartadaEm", "descartadaPor"]) &&
         (isOperationalCreator(request.resource.data) || (isActiveUser() && isCaptador() && isSameTenantWrite()));
       allow update: if revisaoPermiteEscrita() && resource.data.get("descartadaDefinitivamente", false) != true &&
-        (canDiscardOwnNotificacao() ||
-          (unchanged(["descartadaDefinitivamente", "descartadaEm", "descartadaPor"]) &&
-            ((isOperationalCreator(request.resource.data) &&
-              isSameTenantRead() && isSameTenantWrite() && isTenantImmutable()) || canUpdateOwnNotificacao())));
+        (request.resource.data.get("descartadaDefinitivamente", false) == true
+          ? canDiscardOwnNotificacao()
+          : unchanged(["descartadaDefinitivamente", "descartadaEm", "descartadaPor"]) &&
+            (canUpdateOwnNotificacao() ||
+              (isSameTenantRead() && isSameTenantWrite() && isTenantImmutable() && isOperationalCreator(request.resource.data))));
       allow delete: if false;
     }
 

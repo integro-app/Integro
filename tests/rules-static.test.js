@@ -47,7 +47,7 @@ test("leads: rules permitem payload operacional do vendedor sem abrir redistribu
 test("notificacao direcionada nao usa publico como atalho para outro vendedor", () => {
   assert.match(rules, /function notificacaoDirecionada\(data\)/);
   assert.match(rules, /!notificacaoDirecionada\(data\)/);
-  assert.match(rules, /isCurrentUserValue\(destinatarioAuthUid\)/);
+  assert.match(rules, /isNonEmptyString\(destinatarioAuthUid\) && destinatarioAuthUid in ids/);
 });
 
 test("leads: operador autorizado pode atribuir e sincronizar cliente sem ampliar escopo", () => {
