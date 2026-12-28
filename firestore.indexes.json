@@ -728,6 +728,14 @@
       "collectionGroup": "vendas",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
+        { "fieldPath": "dataVenda", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "vendas",
+      "queryScope": "COLLECTION",
+      "fields": [
         {
           "fieldPath": "clientePlataformaId",
           "order": "ASCENDING"

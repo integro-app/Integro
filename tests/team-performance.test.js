@@ -14,12 +14,12 @@ test("usa ledger confirmado exclusivamente e não duplica baixas/recebimentos re
   const r=aggregate(args({ledger:[v,v,p,ledger("l3","GASTO",300),ledger("l4","INGRESSO",2000),ledger("l5","RECOLHIMENTO",500),ledger("l10","RETIRADA",1200),
     ledger("l6","GASTO",200,{statusLancamento:"PENDENTE"}),ledger("l7","VENDA",700,{clientePlataformaId:"outra"}),
     ledger("l8","PAGAMENTO",4000,{origem:"RECUPERACAO_CREDITO"}),ledger("l9","VENDA",1234,{equipeId:"sul"})]}))[A];
-  assert.deepEqual(r,{vendas:12000,recebido:3000,gastos:300,ingressos:2000,recolhimentos:500,retiradas:1200,inadimplencia:9000,recuperacao:0,caixas:1,inadimplentes:1,registros:6});
+  assert.deepEqual(r,{vendas:12000,recebido:3000,gastos:300,ingressos:2000,recolhimentos:500,retiradas:1200,inadimplencia:9000,recuperacao:0,caixas:1,caixasFechados:0,inadimplentes:1,registros:6});
 });
 test("encaminhamento usa principal original e recuperação considera dia do recebimento sem estorno",()=>{
   const rec=row("r",{casoId:"caso",dia:B,valorCentavos:4000,estornado:false});
   const s=aggregate(args({cases:[c,c],receipts:[rec,rec,row("x",{casoId:"caso",dia:B,valorCentavos:1000,estornado:true})]}));
-  assert.equal(s[A].inadimplencia,9000);assert.equal(s[B].recuperacao,4000);assert.equal(s[A].recuperacao,0);assert.equal(s[B].caixas,1);assert.equal(s[B].vendas,0);
+  assert.equal(s[A].inadimplencia,9000);assert.equal(s[B].recuperacao,4000);assert.equal(s[A].recuperacao,0);assert.equal(s[B].caixas,1);assert.equal(s[B].caixasFechados,1);assert.equal(s[B].vendas,0);
 });
 test("sem caixa ou dado inconsistente, indisponível em vez de zero enganoso",()=>{
   const r=aggregate(args({boxes:[box],ledger:[ledger("bad","VENDA",500,{caixaId:"missing"}),ledger("bad2","GASTO",NaN)],recoveryComplete:false}));
@@ -68,7 +68,7 @@ test("entrada existente de Operação/gestão de equipes usa callable protegida,
   assert.match(index,/__integroRota === "GESTAO_EQUIPE_V27"[\s\S]*?protegerSessao\(consultarGestaoEquipes\)/);
   assert.equal(window.IntegroGestaoEquipes.delta(1000,0).includes("base anterior zero"),true);
   assert.equal(window.IntegroGestaoEquipes.delta(null,0),"Sem comparação");
-  assert.match(window.IntegroGestaoEquipes.attention({caixas:1,vendas:1000},{caixas:1,vendas:5000},false)[0],/Menor volume/);
+  assert.match(window.IntegroGestaoEquipes.attention({caixas:1,caixasFechados:1,vendas:1000},{caixas:1,caixasFechados:1,vendas:5000},false)[0],/Menor volume/);
   assert.match(window.IntegroGestaoEquipes.attention({caixas:1,vendas:1000},{caixas:1,vendas:5000},true)[0],/andamento/);
 });
 
@@ -90,4 +90,18 @@ test("limite global entre equipes aplica orçamento restante antes de consultar"
   await assert.rejects(run({acao:"CONSULTAR"},{auth:{uid:"uid"}}),{code:"resource-exhausted"});
   const queries=f.calls.filter(q=>q.name==="lancamentos_financeiros"&&q.filters.some(([k,o,v])=>k==="dataOperacional"&&v===A));
   assert.deepEqual(queries.map(q=>q.limit),[3501,1]);
+});
+
+test("ranking e tendência exigem jornada fechada e valor confirmado",()=>{
+  const fs=require("node:fs"),vm=require("node:vm"),window={},document={addEventListener(){}};
+  vm.runInNewContext(fs.readFileSync("js/modules/supervisor-operacao-unificada.js","utf8"),{window,document});
+  const {eligible,compare,attention}=window.IntegroGestaoEquipes;
+  const closed={caixas:1,caixasFechados:1,vendas:1000},open={...closed,caixasFechados:0};
+  assert.equal(eligible(closed,false,"vendas"),true);
+  assert.equal(eligible(closed,true,"vendas"),false);
+  assert.equal(eligible(open,false,"vendas"),false);
+  assert.equal(eligible({...closed,vendas:null},false,"vendas"),false);
+  assert.equal(compare(closed,open,false,"vendas"),false);
+  assert.equal(compare(closed,closed,false,"vendas"),true);
+  assert.match(attention(closed,open,false)[0],/fechamento/);
 });
