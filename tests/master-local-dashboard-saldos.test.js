@@ -186,3 +186,45 @@ test("alias de UID não duplica sessão e abertura anterior pendente não ressus
  const res=metrics.selecionarSessoesCaixa({tenantId:tenant,usuarios,caixas,inicio:date,fim:date,ultimas:true});
  assert.deepEqual(res.sessoes.map(c=>c.id),["c3"]);assert.equal(res.totalCentavos,73000);
 });
+
+test("Dashboard renderiza os valores dos fechamentos confirmados e não a previsão bruta da carteira",async()=>{
+ const dia=today,tenant="a",uid="uid-a";
+ const caixas=[
+  {id:"norte",clientePlataformaId:tenant,vendedorAuthUid:"gu",dataOperacional:dia,status:"FECHADO",valorRealFechamentoCentavos:4800,carteiraFinalCentavos:383200,fechamentoId:"fechamento_norte"},
+  {id:"sul",clientePlataformaId:tenant,vendedorAuthUid:"leo",dataOperacional:dia,status:"FECHADO",valorRealFechamentoCentavos:400,carteiraFinalCentavos:355600,fechamentoId:"fechamento_sul"}
+ ];
+ const snap=(c,novas,renovadas,recebido,previsto)=>({caixaId:c.id,clientePlataformaId:tenant,vendedorAuthUid:c.vendedorAuthUid,dataOperacional:dia,statusFechamento:"FECHADO",conferenciaId:"conf-"+c.id,versaoCalculo:"fechamento_backend_v1",
+  totalVendasCentavos:novas+renovadas,totalVendasNovasCentavos:novas,totalVendasRenovadasCentavos:renovadas,totalPagamentosCentavos:recebido,totalPrevistoCentavos:previsto,totalGastosCentavos:0,totalRetiradasCentavos:0,totalRecolhimentosCentavos:0});
+ const docs={fechamento_norte:snap(caixas[0],30000,0,28500,19300),fechamento_sul:snap(caixas[1],0,90000,80500,7700)};
+ let reads=[];
+ const database={collection:name=>{assert.equal(name,"fechamentos_caixa");return {doc:id=>({get:async opts=>{assert.equal(opts.source,"server");reads.push(id);return {exists:!!docs[id],data:()=>docs[id]};}})};}};
+ const elements=Object.fromEntries(["dashboardDataInicio","dashboardDataFim","kpiCarteira","kpiCaixaAtual","kpiCaixaAtualSub","kpiRecebidoHoje","kpiVendasHoje","kpiVendasNovas","kpiVendasRenovadas","kpiGastosHoje","recebidoProgressFill","recebidoProgressPct","recebidoProgressLabel","recebidoProgressSub"].map(id=>[id,{value:dia,dataset:{},style:{}}]));
+ const vendas=[{id:"v1",clientePlataformaId:tenant,caixaId:"norte",tipoVenda:"NOVA"},{id:"v2",clientePlataformaId:tenant,caixaId:"sul",tipoVenda:"RENOVACAO"}];
+ const ledger=[{id:"l1",clientePlataformaId:tenant,caixaId:"norte",origemId:"v1",tipoLancamento:"VENDA",valorCentavos:30000,dataOperacional:dia},{id:"l2",clientePlataformaId:tenant,caixaId:"sul",origemId:"v2",tipoLancamento:"VENDA",valorCentavos:90000,dataOperacional:dia}];
+ const firebase={auth:()=>({currentUser:{uid}}),firestore:()=>database};
+ const window={firebase,usuarioLogado:{tipoUsuario:"master_local",clientePlataformaId:tenant,authUid:uid},State:{
+  getVendas:()=>vendas,getClientes:()=>[],getCaixas:()=>caixas,getPagamentos:()=>[],getLancamentosFinanceiros:()=>ledger,getParcelas:()=>[{clientePlataformaId:tenant,dataVencimento:dia,valor:4730}]
+ },IntegroMasterLocalMetrics:metrics,IntegroRuntime:{contextoValidado:()=>true,permiteConsultaAmpla:()=>true},
+ __integroDashboardRealData:{tenantId:tenant,authUid:uid,caixasAbertosConferencia:"CONFIRMADA",caixasAbertosConfirmados:caixas}};
+ const document={getElementById:id=>elements[id],querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}};
+ const ctx={window,document,firebase,localStorage:{getItem:()=>null},console,CustomEvent:class{},Intl,Date:class extends Date{constructor(...args){super(...(args.length?args:[dia+"T12:00:00"]));}}};
+ vm.runInNewContext(read("js/services/movement-view-service.js"),ctx);
+ const instrumentado=source.replace(/\}\)\(\);\s*$/, "window.__testConferir=atualizarConferenciasDashboard;window.__testRender=updateCards;})();");
+ assert.notEqual(instrumentado,source);
+ vm.runInNewContext(instrumentado,ctx);
+ window.renderizarDashboardGerencialComCache();
+ assert.match(elements.recebidoProgressLabel.textContent,/aguardando conferência/);
+ await window.__testConferir();
+ window.__testRender();
+ assert.deepEqual(reads.sort(),["fechamento_norte","fechamento_sul"]);
+ assert.equal(elements.kpiRecebidoHoje.textContent,money(1090));
+ assert.equal(elements.kpiCaixaAtual.textContent,money(52));
+ assert.equal(elements.kpiVendasHoje.textContent,money(1200));
+ assert.equal(elements.kpiVendasNovas.textContent,money(300));
+ assert.equal(elements.kpiVendasRenovadas.textContent,money(900));
+ assert.equal(elements.recebidoProgressLabel.textContent,"Recolhimento pretendido: "+money(270));
+ assert.equal(elements.recebidoProgressPct.textContent,"404%");
+ assert.equal(elements.recebidoProgressFill.style.width,"100.0%");
+ await window.__testConferir();
+ assert.equal(reads.length,2);
+});

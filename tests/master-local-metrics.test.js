@@ -127,3 +127,40 @@ test("Dashboard inclui painel de conciliação e carrega carteira operacional is
  assert.match(js,/carregarCarteiraOperacionalMasterLocal/);
  assert.match(js,/renderAuditoriaCarteiraMasterLocal/);
 });
+
+test("conferências oficiais conciliam os dois caixas de um dia sem classificar toda venda como nova",()=>{
+  const tenant="empresa-a",dia="2026-12-27";
+  const norte={id:"norte",clientePlataformaId:tenant,vendedorAuthUid:"gu",dataOperacional:dia,status:"FECHADO"};
+  const sul={id:"sul",clientePlataformaId:tenant,vendedorAuthUid:"leo",dataOperacional:dia,status:"FECHADO"};
+  const confirmar=(caixa,novas,renovadas,pago,previsto)=>({
+    caixaId:caixa.id,clientePlataformaId:tenant,vendedorAuthUid:caixa.vendedorAuthUid,dataOperacional:dia,statusFechamento:"FECHADO",
+    conferenciaId:"snapshot-"+caixa.id,versaoCalculo:"fechamento_backend_v1",
+    totalVendasCentavos:novas+renovadas,totalVendasNovasCentavos:novas,totalVendasRenovadasCentavos:renovadas,
+    totalPagamentosCentavos:pago,totalPrevistoCentavos:previsto,totalGastosCentavos:0,totalRetiradasCentavos:0,totalRecolhimentosCentavos:0
+  });
+  const n=confirmar(norte,30000,0,28500,19300),s=confirmar(sul,0,90000,80500,7700);
+  const total=M.somarConferenciasDashboard([norte,sul],{norte:n,sul:s},tenant);
+  assert.equal(total.totalVendasCentavos,120000);
+  assert.equal(total.totalVendasNovasCentavos,30000);
+  assert.equal(total.totalVendasRenovadasCentavos,90000);
+  assert.equal(total.totalPagamentosCentavos,109000);
+  assert.equal(total.totalPrevistoCentavos,27000);
+  assert.equal(M.somarConferenciasDashboard([norte,sul],{norte:n},tenant),null);
+  assert.equal(M.somarConferenciasDashboard([norte,sul],{norte:n,sul:{...s,clientePlataformaId:"outra"}},tenant),null);
+  assert.equal(M.somarConferenciasDashboard([norte,sul],{norte:n,sul:{...s,totalVendasRenovadasCentavos:0}},tenant),null);
+  assert.equal(M.somarConferenciasDashboard([norte,norte],{norte:n},tenant),null);
+  assert.equal(M.validarConferenciaDashboard(norte,{...n,dataOperacional:"2026-12-26"},tenant),null);
+  assert.equal(M.validarConferenciaDashboard(norte,{...n,totalPrevistoCentavos:undefined},tenant),null);
+  const reaberto={...norte,status:"REABERTO"};
+  assert.ok(M.validarConferenciaDashboard(reaberto,{...n,statusFechamento:undefined,caixa:{...reaberto}},tenant));
+});
+
+test("tipos de venda do ledger são resolvidos pelo contrato, nunca pelo tipo genérico VENDA",()=>{
+ const base={clientePlataformaId:"a",caixaId:"c",tipoLancamento:"VENDA"};
+ const registros=[{id:"v1",clientePlataformaId:"a",caixaId:"c",tipoVenda:"NOVA"},{id:"v2",clientePlataformaId:"a",caixaId:"c",tipoVenda:"RENOVACAO"}];
+ assert.equal(M.classificarVendaLedgerDashboard({...base,origemId:"v1"},registros,"a"),"nova");
+ assert.equal(M.classificarVendaLedgerDashboard({...base,origemId:"v2"},registros,"a"),"renovada");
+ assert.equal(M.classificarVendaLedgerDashboard({...base,origemId:"v2",caixaId:"outra"},registros,"a"),null);
+ assert.equal(M.classificarVendaLedgerDashboard({...base,origemId:"inexistente"},registros,"a"),null);
+ assert.equal(M.classificarVendaLedgerDashboard({...base,origemId:"v2",clientePlataformaId:"b"},registros,"a"),null);
+});
