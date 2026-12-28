@@ -1830,7 +1830,8 @@ service cloud.firestore {
       allow update: if revisaoPermiteEscrita() && (isTenantImmutable() && isSameTenantRead() && isSameTenantWrite() &&
         canEditEnterpriseFinance(request.resource.data) && resource.data.get("status", "") != "ENVIADO" &&
         request.resource.data.get("status", "") in ["PENDENTE","CANCELADO"] &&
-        (request.resource.data.get("status", "") == "CANCELADO" || validReminder(request.resource.data)) && unchanged(["contaId","diasAntes","criadoEm","criadoEmTexto"]));
+        (request.resource.data.get("status", "") == "CANCELADO" || validReminder(request.resource.data)) &&
+        (resource.data.get("responsavelAuthUid", "") == "" || unchanged(["responsavelAuthUid"])) && unchanged(["contaId","diasAntes","criadoEm","criadoEmTexto"]));
       allow delete: if false;
     }
 

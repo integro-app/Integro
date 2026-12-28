@@ -456,6 +456,7 @@ test("novo lançamento salva lembrete junto, privado à empresa e com horário e
   await assert.rejects(svc.criarConta({...input,lembreteHora:"14:60"},{id:"conta_lembrete_hora_invalida"}));
   const configured=await svc.salvarLembretes(multi.id,[2,1],[profiles.payer.uid,profiles.finance.uid],{operacaoId:"multi-config",horaLembrete:"18:47"});
   assert.equal(configured.length,4);
+  await assertFails(updateDoc(doc(db,"financeiro_lembretes",`lem_${multi.id}_1_${profiles.payer.uid}`),{responsavelAuthUid:profiles.finance.uid}));
   assert.deepEqual(await svc.salvarLembretes(multi.id,[2,1],[profiles.finance.uid,profiles.payer.uid],{operacaoId:"multi-config",horaLembrete:"18:47"}),configured);
   await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),"financeiro_lembretes",`lem_${multi.id}_2_${profiles.payer.uid}`),{status:"ENVIADO"}));
   await svc.salvarLembretes(multi.id,[2],[profiles.finance.uid],{operacaoId:"multi-remove",horaLembrete:"19:05"});

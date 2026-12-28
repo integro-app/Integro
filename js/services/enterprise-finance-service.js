@@ -682,9 +682,8 @@
         if(new Set([...known.values()].map(r=>r.id).concat([...desired.values()].map(d=>d.id))).size>366||
            known.size+desired.size+1>490)throw Error("Há lembretes demais nesta conta; reduza as datas ou destinatários.");
         ids=[...new Set([...desired.values()].map(d=>d.id))];
-        const knownIds=new Set([...known.values()].map(r=>r.id));
-        const novos=await Promise.all(ids.filter(id=>!knownIds.has(id)).map(id=>tx.get(database.collection(COLLECTIONS.lembretes).doc(id))));
-        if(novos.some(doc=>doc.exists))throw Error("Os lembretes foram alterados durante a configuração. Reabra a conta e tente novamente.");
+        // Novos IDs são determinísticos. Se outra gravação os criou, Rules
+        // impedem substituir ocorrência ENVIADA ou alterar sua identidade.
         const now=nowIso(),stamp=serverTimestamp(),cancelados=[];
         for(const [k,r] of known){
           if(r.data.status==="ENVIADO")continue;
