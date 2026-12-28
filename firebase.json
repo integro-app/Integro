@@ -191,6 +191,14 @@
         ]
       },
       {
+        "source": "/css/integro-cards-executivo.css",
+        "headers": [{"key":"Cache-Control","value":"no-cache, max-age=0, must-revalidate"}]
+      },
+      {
+        "source": "/css/integro-tabs-ds01.css",
+        "headers": [{"key":"Cache-Control","value":"no-cache, max-age=0, must-revalidate"}]
+      },
+      {
         "source": "/js/integro-financial-colors.js",
         "headers": [
           {

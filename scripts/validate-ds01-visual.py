@@ -47,7 +47,7 @@ with sync_playwright() as p:
    stat=page.evaluate('''()=>{
     let cs=e=>getComputedStyle(e);
     let searches=[...document.querySelectorAll(".ds-probe-search input")].map(e=>({id:e.id,border:cs(e).borderLeftWidth,wrapper:cs(e.parentElement).borderLeftWidth,outline:cs(e).outlineStyle}));
-    let tabs=[...document.querySelectorAll("nav[role=tablist]")].map(e=>({cls:e.className,active:cs(e.firstElementChild).backgroundColor,inactive:cs(e.lastElementChild).backgroundColor,text:cs(e.firstElementChild).color}));
+    let tabs=[...document.querySelectorAll("nav[role=tablist]")].map(e=>({cls:e.className,active:cs(e.firstElementChild).backgroundColor,inactive:cs(e.lastElementChild).backgroundColor,text:cs(e.firstElementChild).color,idleText:cs(e.lastElementChild).color,accent:cs(e.firstElementChild).boxShadow,idleShadow:cs(e.lastElementChild).boxShadow}));
     let draws=[...document.querySelectorAll(".ig-filter-head,.vendedor-filtros-head")].map(e=>({bg:cs(e).backgroundImage,text:cs(e.querySelector("h2,h3")).color}));
     return{searches,tabs,draws,standalone:cs(document.querySelector("#standalone")).borderLeftWidth};
    }''')
@@ -55,7 +55,12 @@ with sync_playwright() as p:
    for a in stat['searches']:
     if a['border']!='0px' or a['wrapper']!='1px': bad.append(a)
    for a in stat['tabs']:
-    if a['active']!='rgb(17, 35, 61)' or a['inactive']!='rgba(0, 0, 0, 0)' or a['text']!='rgb(255, 255, 255)':bad.append(a)
+    # DS-01.6: paleta de navegação aprovada, não a antiga DS-01.2.
+    if (a['active']!='rgb(255, 241, 224)' or a['inactive']!='rgb(241, 245, 249)'
+        or a['text']!='rgb(19, 38, 62)' or a['idleText']!='rgb(80, 100, 122)'
+        or a['accent']!='rgb(255, 138, 0) 0px -3px 0px 0px inset'
+        or a['idleShadow']!='none'):
+     bad.append(a)
    for a in stat['draws']:
     if 'gradient' not in a['bg'] or a['text']!='rgb(255, 255, 255)':bad.append(a)
    if stat['standalone']!='1px':bad.append({'standalone':stat['standalone']})
