@@ -472,3 +472,26 @@ test("detalhes técnicos extraem apenas token de índice, sem URL ou parâmetros
  const erro=Object.assign(new Error("The query requires an index. https://example.invalid/?create_composite=ABCDEFGHijklmnop12345&extra=never-copy"),{code:"failed-precondition"});
  await assert.rejects(ctx.confirmarQueryClientesMaster({get:async()=>{throw erro;}},"clientes · período de cadastro"),e=>e.tokenIndiceClientes==="ABCDEFGHijklmnop12345"&&!e.message.includes("https://"));
 });
+
+test("gate rejeita assinatura idêntica READY de outra collection group e pagina pelos recursos reais",async()=>{
+ const vm=require("node:vm"),script=source("scripts/deploy-tenant-indexes-rest.mjs");
+ const a=script.indexOf("function pertenceGrupoIndice("),b=script.indexOf("for(const expected of wanted)",a);
+ const prefix="projects/integro-novo/databases/(default)/collectionGroups/";
+ const campos=[{fieldPath:"clientePlataformaId",order:"ASCENDING"},{fieldPath:"criadoEm",order:"ASCENDING"},{fieldPath:"__name__",order:"ASCENDING"}];
+ const indice=(grupo,id)=>({name:prefix+grupo+"/indexes/"+id,queryScope:"COLLECTION",fields:campos,state:"READY"});
+ const outro=indice("clientes_operacionais","op"),certo=indice("clientes","cl"),outroProjeto={...certo,name:certo.name.replace("integro-novo","outro-projeto")};
+ const malformado={...certo,name:certo.name+"/extra"};
+ let chamadas=[];
+ const ctx={project:"integro-novo",encodeURIComponent,decodeURIComponent,pathOf:group=>"https://example.invalid/"+group,request:async(method,url)=>{
+   assert.equal(method,"GET");chamadas.push(url);
+   return url.includes("pageToken")?{indexes:[certo,malformado]}:{indexes:[outro,outroProjeto,{...certo,name:undefined}],nextPageToken:"segunda"};
+ }};
+ vm.createContext(ctx);vm.runInContext(script.slice(a,b),ctx);
+ assert.equal(ctx.pertenceGrupoIndice(outro,"clientes"),false);
+ assert.equal(ctx.pertenceGrupoIndice(certo,"clientes"),true);
+ assert.equal(ctx.pertenceGrupoIndice(outroProjeto,"clientes"),false);
+ assert.equal(ctx.pertenceGrupoIndice(malformado,"clientes"),false);
+ assert.deepEqual(Array.from(await ctx.list("clientes"),x=>x.name),[certo.name]);
+ assert.deepEqual(chamadas,["https://example.invalid/clientes","https://example.invalid/clientes?pageToken=segunda"]);
+ assert.match(script,/Índice READY confirmado:/);
+});
