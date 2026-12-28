@@ -280,7 +280,7 @@
   <link rel="stylesheet" href="css/integro-ui-fundacao-20261126.css?v=20261126-oito-perfis-v1&icons=20261224">
   <link rel="stylesheet" href="css/integro-form-focus.css?v=20261221-1">
   <script defer src="js/integro-field-viewport.js?v=20261221-1"></script>
-  <link rel="stylesheet" href="css/integro-ds01.css?v=20261225-ds01-v1&menu=20261225">
+  <link rel="stylesheet" href="css/integro-ds01.css?v=20261225-ds01-v1&menu=20261225&cabecalho=20261228-1">
   <link rel="stylesheet" href="css/integro-financial-colors.css?v=20261225-ds01-2">
   <link rel="stylesheet" href="css/integro-cards-executivo.css?v=20261228-executivo-01">
   <link rel="stylesheet" href="css/integro-tabs-ds01.css?v=20261228-abas-executivo">
@@ -436,7 +436,7 @@
   <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&session30=20261216"></script>
   <script src="js/utils/validators.js"></script>
   <script src="js/utils/ui-helpers.js"></script>
-  <script src="js/app.js?v=20260812-v24-6"></script>
+  <script src="js/app.js?v=20260812-v24-6&cabecalho=20261228-1"></script>
   <script src="js/auth.js?v=20261105-sessao-30min-v1&acessos=20261216-1&session30=20261216&logout=20261225"></script>
   <script src="js/chat-ui.js?v=20261216-chat-conversation-state&viewport=20261224&retorno=2&perf=20261228"></script>
 
@@ -1653,7 +1653,7 @@
         <div class="drawer-content">
           <div class="drawer-header">
             <div><h3>${titulo}</h3><p>${subtitulo}</p></div>
-            <button class="drawer-close" onclick="fecharDrawerFinanceiro()">?</button>
+            <button class="drawer-close" onclick="fecharDrawerFinanceiro()" aria-label="Fechar" type="button">&times;</button>
           </div>
           <div class="drawer-body">${conteudo}</div>
         </div>

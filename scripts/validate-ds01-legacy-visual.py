@@ -23,7 +23,7 @@ with sync_playwright() as p:
   else:
    cls='integro-module-nav' if role=='captador' else 'clientes-submenu-integro'
    content=html.tostring(dom.xpath(f'//*[contains(concat(" ",normalize-space(@class)," ")," {cls} ")]')[0],encoding='unicode')
-  fixture=f'<!doctype html><html>{head}<body data-integro-page="{role}" class="integro-mobile-app-mode"><main class="main"><section class="screen active">{content}</section></main></body></html>'
+  fixture=f'<!doctype html><html>{head}<body data-integro-page="{role}" class="integro-mobile-app-mode"><button class="hamburger" data-integro-menu-trigger aria-label="Abrir menu">☰</button><main class="main"><section class="screen active">{content}</section></main></body></html>'
   for w in [320,390,412,1440]:
    page=b.new_page(viewport={'width':w,'height':844},is_mobile=w<760,has_touch=w<760)
    def route(r):
@@ -42,9 +42,12 @@ with sync_playwright() as p:
      assert header.is_visible()
      stat=header.evaluate("""e=>({gradient:getComputedStyle(e).backgroundImage,text:getComputedStyle(e.querySelector('h2')).color,close:getComputedStyle(e.querySelector('button')).backgroundColor})""")
      assert 'rgb(7, 20, 40)' in stat['gradient'] and stat['text']=='rgb(19, 38, 62)' and stat['close']=='rgb(19, 38, 62)',stat
+     geometry=header.evaluate("""h=>{const a=h.getBoundingClientRect(),t=h.firstElementChild.getBoundingClientRect(),c=h.querySelector('button').getBoundingClientRect();return{delta:Math.abs(a.x+a.width/2-t.x-t.width/2),right:t.right,close:c.left,width:c.width,height:c.height,menu:getComputedStyle(document.querySelector('.hamburger')).visibility}}""")
+     assert geometry['delta']<=2 and geometry['right']<=geometry['close']+1 and geometry['width']>=44 and geometry['height']>=44 and geometry['menu']=='hidden',geometry
      field=modal.locator('select').first;field.focus();assert field.evaluate('e=>getComputedStyle(e).outlineColor')=='rgb(255, 138, 0)'
      if w==390 and args.output:page.screenshot(path=str(args.output/f'{id}-390.png'))
      header.locator('button').click();assert not header.is_visible()
+     assert page.evaluate("getComputedStyle(document.querySelector('.hamburger')).visibility")!="hidden"
    else:
     btn=page.locator('.integro-module-create,.clientes-submenu-acao');assert btn.is_visible()
     stats=btn.evaluate("""e=>({grad:getComputedStyle(e).backgroundImage,text:getComputedStyle(e).color,left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right})""")
@@ -60,7 +63,7 @@ with sync_playwright() as p:
 # Recuperação de crédito: template real e rota de consulta mockada.
 s=(root/'master-local.html').read_text();head=s[s.index('<head'):s.index('</head>')+7];head=re.sub(r'<script\b[^>]*>.*?</script>','',head,flags=re.S|re.I)
 template=html.tostring(html.fromstring(s).get_element_by_id('rcTemplate'),encoding='unicode')
-fixture=f'<!doctype html><html data-perfil-integro="master_local">{head}<body data-integro-page="master-local" class="integro-mobile-app-mode"><main class="main"><section id="recuperacaoCredito" class="screen active"><div class="section-card"></div></section>{template}</main></body></html>'
+fixture=f'<!doctype html><html data-perfil-integro="master_local">{head}<body data-integro-page="master-local" class="integro-mobile-app-mode"><button class="hamburger" data-integro-menu-trigger aria-label="Abrir menu">☰</button><main class="main"><section id="recuperacaoCredito" class="screen active"><div class="section-card"></div></section>{template}</main></body></html>'
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'])
  for w in [320,390,412,1440]:
@@ -80,9 +83,12 @@ with sync_playwright() as p:
   h=page.locator('.rc-dialog header');assert h.is_visible();assert page.get_by_text('Cliente: Cliente fictício').is_visible()
   stat=h.evaluate("""e=>({image:getComputedStyle(e).backgroundImage,bg:getComputedStyle(e).backgroundColor,title:getComputedStyle(e.querySelector('h4')).color})""")
   assert "rgb(7, 20, 40)" in stat["image"] and stat["title"]=="rgb(19, 38, 62)",stat
+  geometry=h.evaluate("""h=>{const a=h.getBoundingClientRect(),t=h.querySelector('h4').getBoundingClientRect(),c=h.querySelector('button').getBoundingClientRect();return{delta:Math.abs(a.x+a.width/2-t.x-t.width/2),right:t.right,close:c.left,width:c.width,height:c.height,menu:getComputedStyle(document.querySelector('.hamburger')).visibility}}""")
+  assert geometry['delta']<=2 and geometry['right']<=geometry['close']+1 and geometry['width']>=44 and geometry['height']>=44 and geometry['menu']=='hidden',geometry
   print("recuperacaoCredito",w,"PASS",flush=True)
   if w==390 and args.output:page.screenshot(path=str(args.output/'recuperacao-390.png'))
   page.get_by_role('button',name='Fechar detalhes').click();assert not h.is_visible()
+  assert page.evaluate("getComputedStyle(document.querySelector('.hamburger')).visibility")!="hidden"
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
   page.close()
  b.close()

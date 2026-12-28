@@ -51,7 +51,7 @@ with sync_playwright() as pw:
         page=b.new_page(viewport={"width":width,"height":820})
         page.set_default_timeout(5000)
         page.route("**/*",lambda route:route.abort())
-        page.set_content('<meta name=viewport content="width=device-width,initial-scale=1"><style>'+css+'</style><main>'+markup+'</main>')
+        page.set_content('<meta name=viewport content="width=device-width,initial-scale=1"><style>'+css+'</style><button id=menuFixture class=hamburger data-integro-menu-trigger aria-label="Abrir menu">☰</button><main>'+markup+'</main>')
         page.evaluate("document.body.dataset.integroPage='master-local'")
         page.add_script_tag(content=setup)
         if name=="vendas-master":
@@ -69,6 +69,9 @@ with sync_playwright() as pw:
         trigger.click()
         drawer=page.locator("#integroFilterDrawer")
         drawer.wait_for()
+        header=drawer.locator(".ig-filter-head")
+        geo=header.evaluate("""h=>{const a=h.getBoundingClientRect(),t=h.firstElementChild.getBoundingClientRect(),c=h.lastElementChild.getBoundingClientRect();return {delta:Math.abs(a.x+a.width/2-t.x-t.width/2),left:c.left,right:t.right,w:c.width,h:c.height,menu:getComputedStyle(document.getElementById('menuFixture')).visibility,align:getComputedStyle(h.querySelector('h2')).textAlign}}""")
+        assert geo['delta']<=2 and geo['right']<=geo['left']+1 and geo['w']>=44 and geo['h']>=44 and geo['menu']=='hidden' and geo['align']=='center',geo
         assert drawer.locator('[data-ig-original-id="'+primary+'"]').count()==0,(name,width)
         field=drawer.locator('[data-ig-original-id="'+criterion+'"]')
         if isinstance(value,bool):field.check()
@@ -81,6 +84,7 @@ with sync_playwright() as pw:
             drawer.locator('[data-ig-original-id="vendaFiltroEquipes"] input').check()
         page.keyboard.press("Escape")
         assert drawer.count()==0 and trigger.get_attribute("aria-expanded")=="false"
+        assert page.evaluate("getComputedStyle(document.getElementById('menuFixture')).visibility")!="hidden"
         assert page.evaluate("document.activeElement===document.querySelector('.ig-querybar [data-ig-filter-trigger]')")
         trigger.click();drawer.wait_for()
         field=drawer.locator('[data-ig-original-id="'+criterion+'"]')

@@ -928,7 +928,7 @@
     return `<div id="filtrosClientesVendedor" class="vendedor-filtros-drawer${filtrosClientesAbertos ? " open" : ""}" ${filtrosClientesAbertos ? "" : "hidden"}>
       <div class="vendedor-filtros-overlay" onclick="fecharFiltrosClientesVendedor()"></div>
       <aside class="vendedor-filtros-side" aria-label="Filtros de clientes">
-        <div class="vendedor-filtros-head"><div><h3>Filtros avançados</h3><p>Use apenas quando precisar refinar a pesquisa.</p></div><button type="button" class="ghost-btn" onclick="fecharFiltrosClientesVendedor()"><span class="material-symbols-rounded">close</span></button></div>
+        <div class="vendedor-filtros-head"><div><h3>Filtros avançados</h3><p>Use apenas quando precisar refinar a pesquisa.</p></div><button type="button" class="ghost-btn" aria-label="Fechar filtros" onclick="fecharFiltrosClientesVendedor()"><span class="material-symbols-rounded">close</span></button></div>
         <div class="vendedor-filtros-body">
           <section><strong>Período</strong><div class="vendedor-filtros-periodo"><label>Data inicial<input id="filtroClientesDataInicioVendedor" type="date" value="${esc(filtros.dataInicio)}"></label><label>Data final<input id="filtroClientesDataFimVendedor" type="date" value="${esc(filtros.dataFim)}"></label></div></section>
           <section><strong>Características</strong><div class="vendedor-switches vendedor-filtros-switches">
@@ -1710,7 +1710,7 @@
       modal.addEventListener("click", evento => { if (evento.target === modal) fecharModal(); });
       document.body.appendChild(modal);
     }
-    modal.innerHTML = `<div class="vendedor-operacao-modal-card"><div class="vendedor-operacao-modal-head"><h3>${titulo}</h3><button type="button" onclick="fecharModalVendedorOperacao()">×</button></div><div class="vendedor-operacao-modal-body">${conteudo}</div>${acoes ? `<div class="vendedor-operacao-modal-actions">${acoes}</div>` : ""}</div>`;
+    modal.innerHTML = `<div class="vendedor-operacao-modal-card"><div class="vendedor-operacao-modal-head"><h3>${titulo}</h3><button type="button" aria-label="Fechar" onclick="fecharModalVendedorOperacao()">×</button></div><div class="vendedor-operacao-modal-body">${conteudo}</div>${acoes ? `<div class="vendedor-operacao-modal-actions">${acoes}</div>` : ""}</div>`;
     modal.classList.add("open");
   }
 

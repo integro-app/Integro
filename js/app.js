@@ -335,7 +335,7 @@ function abrirDrawer(
         <button
           class="drawer-close"
           onclick="fecharDrawer()"
-        >
+         aria-label="Fechar" type="button">
           ✕
         </button>
 
