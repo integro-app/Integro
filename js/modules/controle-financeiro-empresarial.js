@@ -225,8 +225,8 @@
     const count=["type","status","category","responsible","company","supplier","costCenter"].filter(k=>f[k]).length+(f.period!=="HOJE"?1:0);
     const choices=[["cards","grid_view","Cards"],["contas","view_list","Lista"],["calendario","calendar_month","Calendário"]];
     const active=choices.find(([id])=>f.view===(id==="contas"?"lista":id))||choices[0];
-    return `<div class="cfe-overview-command cfe-overview-searchbar">
-      <label class="cfe-query"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="cfeOverviewQuickSearch" type="search" aria-label="Pesquisar por nome, data ou status" placeholder="Pesquisar contas" value="${esc(f.search)}" oninput="IntegroControleFinanceiroUI.setOverviewSearch(this.value)"></label>
+    return `<div class="cfe-overview-command cfe-overview-searchbar" data-ig-native-query>
+      <label class="cfe-query"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="cfeOverviewQuickSearch" type="search" aria-label="Pesquisar por nome, data ou status" placeholder="Pesquisar" value="${esc(f.search)}" oninput="IntegroControleFinanceiroUI.setOverviewSearch(this.value)"></label>
       <button type="button" class="ghost-btn cfe-compact-new cfe-query-action" aria-label="Filtros${count?" ("+count+")":""}" title="Filtros" onclick="IntegroControleFinanceiroUI.openOverviewFilters()"><span class="material-symbols-rounded" aria-hidden="true">tune</span><span class="cfe-action-label">Filtros</span>${count?`<b class="cfe-filter-count">${count}</b>`:""}</button>
       ${access().canEdit?`<button type="button" id="cfeOverviewNew" class="primary-btn cfe-compact-new cfe-query-action" aria-label="Novo lançamento" title="Novo lançamento" onclick="IntegroControleFinanceiroUI.openOverviewNew()"><span class="material-symbols-rounded" aria-hidden="true">add</span><span class="cfe-action-label">Novo lançamento</span></button>`:""}
       <details class="cfe-display-menu"><summary aria-label="Visualização: ${active[2]}" title="Visualização"><span class="material-symbols-rounded" aria-hidden="true">${active[1]}</span><span class="cfe-action-label">${active[2]}</span></summary><div class="cfe-display-options"><strong>Visualização</strong>${choices.map(([id,icon,label])=>`<button type="button" aria-pressed="${f.view===(id==="contas"?"lista":id)}" onclick="IntegroControleFinanceiroUI.selectFinanceView('${id}')"><span class="material-symbols-rounded" aria-hidden="true">${icon}</span>${label}</button>`).join("")}</div></details>
@@ -771,7 +771,7 @@
   function paymentRows(accountId,readOnly=false){const rows=state.payments.filter(p=>p.contaId===accountId);if(!rows.length)return'<div class="unified-empty"><strong>Nenhum pagamento.</strong></div>';return`<div class="unified-table-wrap"><table class="unified-table"><tbody>${rows.map(p=>`<tr><td>${dateLabel(p.dataPagamento)}</td><td>${money(p.valorPagoCentavos)}</td><td>${esc(p.formaPagamento||"-")}</td><td>${p.estornado?'<span class="unified-badge erro">Estornado</span>':!readOnly&&access().canReverse?`<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openReversePayment('${esc(p.id)}')">Estornar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`;}
   function openDetail(id){
     if(!financeConfirmed())return false;
-    const readOnly=state.tab!=="lancamentos",a=state.accounts.find(x=>x.id===id);
+    const readOnly=!["dashboard","lancamentos"].includes(state.tab),a=state.accounts.find(x=>x.id===id);
     if(!a)return;
     const final=["PAGO","CANCELADA"].includes(statusOf(a)),[tone]=eventTone(a),label=labelStatus(overviewStatus(a,today()));
     const displayAmount=v=>Number.isSafeInteger(v)?money(v):"Não informado";
