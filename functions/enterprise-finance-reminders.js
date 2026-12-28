@@ -48,7 +48,7 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db, clock=()=>
       contaFinanceiraId: entityId,
       eventoId: eventId,
       idempotencyKey: `${eventId}:${uid}`,
-      rota: { tela: "financeiro", modulo: "CONTROLE_FINANCEIRO", entidadeId, acao: "ABRIR_DETALHE" },
+      rota: { tela: "financeiro", modulo: "CONTROLE_FINANCEIRO", entidadeId: entityId, acao: "ABRIR_DETALHE" },
       acaoTipo: "ABRIR_CONTA_FINANCEIRA",
       usuarioId: uid,
       destinatarioId: uid,

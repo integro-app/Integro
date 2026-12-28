@@ -12,12 +12,18 @@ function sessaoMasterLocalValida(escopo){return !!State.getTenantId?.() && escop
 function escaparMasterLocal(v){return String(v??"").replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","\'":"&#39;"}[c]));}
 function moedaCentavosMasterLocal(v){return moeda((Number.isSafeInteger(v)?v:0)/100);}
 const modulosMasterLocalCarregados = new Map();
+const modulosMasterLocalPendentes = new Map();
 
 // Listener de usuário validado
 document.addEventListener("usuario-validado", event => {
   const usuario = event.detail || null;
   if (!usuario) return;
+  const escopoAnterior=escopoMasterLocal();
   State.setUsuario(usuario);
+  if(escopoAnterior!==escopoMasterLocal()){
+    modulosMasterLocalCarregados.clear();
+    modulosMasterLocalPendentes.clear();
+  }
   preencherUsuarioTopo();
 
   const iniciar = async () => {
@@ -126,9 +132,14 @@ async function carregarTudoMasterLocal(forcar = false) {
     const carregados = tarefas.filter((_, indice) => resultados[indice].status === "fulfilled").map(([nome]) => nome);
     window.__integroCoreColecoesCarregadas = new Set(carregados);
     renderDashboardMasterLocal();
-    if (typeof renderClientes === "function") renderClientes();
-    window.IntegroConciliacaoUI?.renderClientesOperacionais?.();
-    window.IntegroConciliacaoUI?.tela?.();
+    // A consulta canônica já está pronta no State. Só montar listas pesadas
+    // quando o usuário está realmente na tela; o resumo do Dashboard é mantido.
+    const telaAtual=document.querySelector(".screen.active")?.id || "dashboard";
+    if(telaAtual==="clientes"){
+      if (typeof renderClientes === "function") renderClientes();
+      window.IntegroConciliacaoUI?.renderClientesOperacionais?.();
+    }
+    if(telaAtual==="conciliacao")window.IntegroConciliacaoUI?.tela?.();
     document.dispatchEvent(new CustomEvent("integro-master-local-core-carregado", {
       detail: {
         tenantId: State.getTenantId(),
@@ -150,6 +161,8 @@ async function carregarModuloMasterLocal(modulo, forcar = false) {
   const escopo=escopoMasterLocal();
   if(!sessaoMasterLocalValida(escopo))return;
   const cacheKey=escopo+":"+chave;
+  if (!forcar && modulosMasterLocalPendentes.has(cacheKey))
+    return modulosMasterLocalPendentes.get(cacheKey);
   const ultimo = Number(modulosMasterLocalCarregados.get(cacheKey) || 0);
   if (!forcar && ultimo && agora - ultimo < 30000) return;
 
@@ -223,16 +236,19 @@ async function carregarModuloMasterLocal(modulo, forcar = false) {
       default:
         break;
     }
-    if(sessaoMasterLocalValida(escopo))modulosMasterLocalCarregados.set(cacheKey, Date.now());
+    if(sessaoMasterLocalValida(escopo) && modulosMasterLocalPendentes.get(cacheKey)===promessa)
+      modulosMasterLocalCarregados.set(cacheKey, Date.now());
   };
 
-  try {
-    await executar();
-  } catch (erro) {
+  const promessa=Promise.resolve().then(executar).catch(erro=>{
     console.error(`[ÍNTEGRO] Falha ao carregar módulo ${chave}.`, erro);
-    window.notificarIntegro?.("Não foi possível atualizar este módulo agora.");
+    if(sessaoMasterLocalValida(escopo))window.notificarIntegro?.("Não foi possível atualizar este módulo agora.");
     if(forcar && chave==="conciliacao")throw erro;
-  }
+  }).finally(()=>{
+    if(modulosMasterLocalPendentes.get(cacheKey)===promessa)modulosMasterLocalPendentes.delete(cacheKey);
+  });
+  modulosMasterLocalPendentes.set(cacheKey,promessa);
+  return promessa;
 }
 
 window.carregarModuloMasterLocal = carregarModuloMasterLocal;
@@ -939,7 +955,9 @@ async function recarregarMasterLocal() {
   window.IntegroDataRuntime?.invalidar?.();
   await carregarTudoMasterLocal(true);
   const atual = document.querySelector(".screen.active")?.id || "";
-  if (atual) await carregarModuloMasterLocal(atual, true);
+  // A primeira carga já atualiza o dashboard. Repetir a carga forçada aqui
+  // emitia todas as consultas de coleções novamente.
+  if (atual && atual !== "dashboard") await carregarModuloMasterLocal(atual, true);
 }
 
 window.carregarTudo = recarregarMasterLocal;
@@ -1010,5 +1028,8 @@ window.trocarTela = trocarTela;
 
 document.addEventListener("integro-tela-alterada", evento => {
   const tela = evento.detail?.tela || "";
+  // Caixa possui seu próprio listener de navegação. O controlador externo
+  // ainda recebe a delegação por este roteador, quando for o ativo.
+  if(tela==="caixas" && typeof controladorCaixasExternoAtivo==="function" && controladorCaixasExternoAtivo())return;
   if (tela) carregarModuloMasterLocal(tela).catch(erro => console.warn("[ÍNTEGRO] carga sob demanda", erro));
 });
