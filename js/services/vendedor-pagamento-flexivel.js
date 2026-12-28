@@ -383,6 +383,109 @@
     }
   }
 
+  // Apenas cálculo de apresentação, usando os mesmos valores explícitos da
+  // parcela e a mesma ordenação do servidor. Nenhum lançamento é feito aqui.
+  function centavosConfirmados(registro, inteiro, reaisPossiveis = []) {
+    if (Number.isSafeInteger(registro?.[inteiro]) && registro[inteiro] >= 0) return registro[inteiro];
+    for (const chave of reaisPossiveis) {
+      const bruto = registro?.[chave];
+      if (bruto === null || bruto === undefined || bruto === "" || typeof bruto === "boolean") continue;
+      const n = Number(bruto), arredondado = Math.round(n * 100);
+      if (Number.isFinite(n) && Number.isSafeInteger(arredondado) && n >= 0 && Math.abs(n*100 - arredondado) < 1e-5) return arredondado;
+    }
+    return null;
+  }
+
+  function opcoesSelecaoPagamento(item = {}, totalJaPago = 0) {
+    const saldoItem = centavosConfirmados(item, "saldoDevedorCentavos", ["saldoDevedor"]);
+    const saldoVenda = centavosConfirmados(item.venda, "saldoDevedorCentavos", ["saldoDevedor", "saldoAtual"]);
+    const saldo = saldoVenda !== null && saldoVenda !== saldoItem ? null : saldoItem;
+    const total = Number.isSafeInteger(totalJaPago) && totalJaPago >= 0 ? totalJaPago : null;
+    const limite = saldo !== null && total !== null && Number.isSafeInteger(saldo + total) ? saldo + total : null;
+    const resultado = { saldo, limite, acumulados: [] };
+    // Uma edição do dia substitui o valor total já lançado. Não oferecemos
+    // quantidade nesta situação, pois poderia reinterpretar a edição como
+    // uma cobrança adicional. Quitação usa o limite total do contrato.
+    if (limite === null || total !== 0 || saldo <= 0 || !Array.isArray(item.parcelas) || !item.parcelas.length) return resultado;
+    if (Number.isSafeInteger(Number(item.totalParcelas)) && Number(item.totalParcelas) > 0 &&
+        item.parcelas.length !== Number(item.totalParcelas)) return resultado;
+    const id = p => texto(p.id || p.parcelaId || p.docId);
+    const data = p => texto(p.dataVencimento || p.dataPrevista || p.vencimento || p.dataCobranca).slice(0,10);
+    const numero = p => Number(p.numeroParcela || p.numero || 0);
+    const vistos = new Set(), saldos = [];
+    for (const parcela of [...item.parcelas].sort((a,b)=>numero(a)-numero(b) || data(a).localeCompare(data(b)) || id(a).localeCompare(id(b)))) {
+      const valor = centavosConfirmados(parcela, "valorCentavos", ["valor","valorPrevisto","valorParcela"]);
+      const pago = centavosConfirmados(parcela, "valorPagoCentavos", ["valorPago"]);
+      const parcelaId = id(parcela);
+      if (!parcelaId || vistos.has(parcelaId) || !Number.isSafeInteger(numero(parcela)) ||
+          numero(parcela) <= 0 || valor === null || pago === null || pago > valor) return resultado;
+      vistos.add(parcelaId);
+      if (valor > pago) saldos.push(valor-pago);
+    }
+    if (saldos.reduce((soma,n)=>soma+n,0) !== saldo) return resultado;
+    let soma = 0;
+    resultado.acumulados = saldos.map(n => (soma += n));
+    return resultado;
+  }
+
+  function configurarOpcoesPagamento(campo, item, total) {
+    const doc = global.document;
+    const quantidade = doc?.getElementById("vendedorPagamentoQuantidade");
+    const quitacao = doc?.getElementById("vendedorPagamentoQuitacao");
+    const opcoes = doc?.getElementById("vendedorPagamentoOpcoes");
+    if (!campo || !quantidade || !quitacao || !opcoes || !item) return;
+    const { limite, acumulados } = opcoesSelecaoPagamento(item, total);
+    const temParcelas = acumulados.length > 0;
+    const permiteQuitar = Number.isSafeInteger(limite) && limite > 0;
+    const exibir = (id, visivel) => {
+      const el = doc.getElementById(id);
+      if (el) el.hidden = !visivel;
+    };
+    const formatar = centavos => reais(centavos).toFixed(2).replace(".",",");
+    opcoes.hidden = !temParcelas && !permiteQuitar;
+    exibir("vendedorPagamentoQuantidadeCampo", temParcelas);
+    exibir("vendedorPagamentoQuitacaoCampo", permiteQuitar);
+    if (temParcelas) {
+      quantidade.innerHTML = '<option value="">Valor livre</option>' + acumulados.map((_, i) =>
+        `<option value="${i+1}">${i+1} ${i === 0 ? "parcela" : "parcelas"}</option>`).join("");
+      quantidade.value = "1";
+      campo.value = formatar(acumulados[0]);
+    } else if (total === 0 && permiteQuitar) {
+      // Mantém o valor previsto já carregado, limitado ao saldo confirmado.
+      const nominal = centavosConfirmados(item, "valorParcelaCentavos", ["valorParcela"]);
+      if (nominal !== null) campo.value = formatar(Math.min(nominal, limite));
+    }
+    if (total > 0) {
+      const ajuda = doc.getElementById("integroPagamentoFlexivelAjuda");
+      if (ajuda) ajuda.textContent = "O valor informado substitui o pagamento registrado neste caixa. A quitação considera o total já recolhido.";
+    }
+    let escolhaAnterior = "", valorAnterior = "";
+    quantidade.addEventListener("change", () => {
+      if (quitacao.checked) return;
+      const indice = Number(quantidade.value) - 1;
+      if (Number.isSafeInteger(indice) && indice >= 0 && indice < acumulados.length)
+        campo.value = formatar(acumulados[indice]);
+    });
+    quitacao.addEventListener("change", () => {
+      if (quitacao.checked && permiteQuitar) {
+        escolhaAnterior = quantidade.value;
+        valorAnterior = campo.value;
+        quantidade.disabled = true;
+        campo.value = formatar(limite);
+      } else {
+        quitacao.checked = false;
+        quantidade.disabled = false;
+        quantidade.value = escolhaAnterior;
+        campo.value = valorAnterior || campo.value;
+      }
+    });
+    campo.addEventListener("input", () => {
+      quitacao.checked = false;
+      quantidade.disabled = false;
+      quantidade.value = "";
+    });
+  }
+
   async function abrirPagamentoFlexivel(vendaId) {
     if (typeof abrirPagamentoOriginal !== "function") return notificar("Tela de pagamento indisponível.");
     const status = global.IntegroVendedorAsync?.statusDaCobranca?.({ vendaId })?.status;
@@ -392,6 +495,7 @@
     const total = totalPagoNoCaixa(vendaId, caixa);
     const campo = global.document?.getElementById("vendedorPagamentoValor");
     if (campo && total > 0) campo.value = reais(total).toFixed(2).replace(".", ",");
+    configurarOpcoesPagamento(campo, itemPorVenda(vendaId), total);
     if (campo && !global.document.getElementById("integroPagamentoFlexivelAjuda")) {
       const ajuda = global.document.createElement("small");
       ajuda.id = "integroPagamentoFlexivelAjuda";
@@ -426,6 +530,8 @@
     confirmarPagamento,
     abrirPagamentoFlexivel,
     totalPagoNoCaixa,
+    opcoesSelecaoPagamento,
+    configurarOpcoesPagamento,
     aplicarResultado
   });
 });

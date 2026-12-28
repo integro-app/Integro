@@ -130,9 +130,10 @@
     const field = document.activeElement;
     const saleModal = field?.closest?.(saleModalSelector);
     const financeDrawer = field?.closest?.(financeDrawerSelector);
-    if (field?.closest?.("#adicionarCliente.active") || saleModal || financeDrawer) {
+    const baixaModal = field?.closest?.("#vendedorOperacaoModal.open:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog[open]");
+    if (field?.closest?.("#adicionarCliente.active") || saleModal || financeDrawer || baixaModal) {
       root.style.setProperty("--integro-keyboard-top", viewport.offsetTop + "px");
-      if (saleModal || financeDrawer) schedule();
+      if (saleModal || financeDrawer || baixaModal) schedule();
     }
   }, { passive: true });
   window.addEventListener("resize", schedule, { passive: true });
