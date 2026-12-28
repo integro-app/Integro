@@ -1520,11 +1520,35 @@ service cloud.firestore {
           ]);
       }
 
+      // Descarte irreversível na interface, mantendo o histórico até o expurgo
+      // normal. Não é uma autorização genérica de edição nem de delete.
+      function canDiscardOwnNotificacao() {
+        let old = resource.data;
+        let next = request.resource.data;
+        return next.diff(old).affectedKeys().hasOnly(["descartadaDefinitivamente", "descartadaEm", "descartadaPor", "excluida", "excluidaEm"]) &&
+          next.get("descartadaDefinitivamente", false) == true &&
+          isActiveUser() && isSameTenantRead() && role() != "master_global" &&
+          old.get("destinatarioAuthUid", "") == currentUid() &&
+          old.get("descartadaDefinitivamente", false) != true &&
+          (old.get("excluida", false) == true || old.get("excluido", false) == true || old.get("naLixeira", false) == true) &&
+          !(old.get("tipo", "") in ["MENSAGEM_CHAT", "INADIMPLENCIA_ASSINATURA"]) &&
+          !(old.get("origemTipo", "") in ["CHAT_INTERNO", "ASSINATURA_PLATAFORMA"]) &&
+          next.get("excluida", false) == true &&
+          ((old.get("excluidaEm", null) != null || (old.get("excluidaEmTexto", null) != null && old.get("excluidaEmTexto", "") != ""))
+            ? unchanged(["excluidaEm"]) : next.get("excluidaEm", null) == request.time) &&
+          next.get("descartadaEm", null) == request.time &&
+          next.get("descartadaPor", "") == currentUid();
+      }
+
       allow read: if canReadNotificacao(resource.data);
-      allow create: if revisaoPermiteEscrita() && (isOperationalCreator(request.resource.data) ||
-        (isActiveUser() && isCaptador() && isSameTenantWrite()));
-      allow update: if revisaoPermiteEscrita() && ((isOperationalCreator(request.resource.data) &&
-        isSameTenantRead() && isSameTenantWrite() && isTenantImmutable()) || canUpdateOwnNotificacao());
+      allow create: if revisaoPermiteEscrita() &&
+        !request.resource.data.keys().hasAny(["descartadaDefinitivamente", "descartadaEm", "descartadaPor"]) &&
+        (isOperationalCreator(request.resource.data) || (isActiveUser() && isCaptador() && isSameTenantWrite()));
+      allow update: if revisaoPermiteEscrita() && resource.data.get("descartadaDefinitivamente", false) != true &&
+        (canDiscardOwnNotificacao() ||
+          (unchanged(["descartadaDefinitivamente", "descartadaEm", "descartadaPor"]) &&
+            ((isOperationalCreator(request.resource.data) &&
+              isSameTenantRead() && isSameTenantWrite() && isTenantImmutable()) || canUpdateOwnNotificacao())));
       allow delete: if false;
     }
 

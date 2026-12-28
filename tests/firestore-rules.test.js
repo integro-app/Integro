@@ -18,6 +18,9 @@ const {
   setDoc,
   updateDoc,
   deleteDoc,
+  documentId,
+  startAfter,
+  serverTimestamp,
   where
 } = require("firebase/firestore");
 const { ref, uploadBytes, listAll } = require("firebase/storage");
@@ -1445,4 +1448,28 @@ test("Revisão permite leitura própria e impede escrita por SDK, inclusive perf
    await updateDoc(doc(ctx.firestore(),"usuarios",perfil.uid),{revisaoCaixaId:""});
  });
  await assertSucceeds(updateDoc(doc(db,"usuarios",perfil.uid),{nome:"Depois da revisão"}));
+});
+
+test("lixeira: descarte irreversível só para próprio Auth UID, tenant e item já na lixeira",async()=>{
+  const own=profiles.vendedor1,other=profiles.vendedor2;
+  await testEnv.withSecurityRulesDisabled(async c=>{
+    const db=c.firestore(),base={clientePlataformaId:own.tenant,destinatarioAuthUid:own.uid,excluida:true,tipo:"COMPROMISSO_LEMBRETE",idempotencyKey:"teste"};
+    for(const [id,extra] of [["a",{}],["datada",{excluidaEmTexto:"2026-12-27T08:00:00Z"}],["b",{excluida:false,excluido:true}],["c",{excluida:false,naLixeira:true}],["ativo",{excluida:false}],["lido",{excluida:false,lida:true}],["outro",{destinatarioAuthUid:other.uid}],["externo",{clientePlataformaId:"outro-tenant"}],["chat",{tipo:"MENSAGEM_CHAT"}],["assinatura",{origemTipo:"ASSINATURA_PLATAFORMA"}],["legado",{destinatarioAuthUid:"",usuarioId:own.uid}]]){
+      await setDoc(doc(db,"notificacoes","lixeira_"+id),{...base,...extra});
+    }
+  });
+  const db=appDb(own),ref=(id,database=db)=>doc(database,"notificacoes","lixeira_"+id),patch={descartadaDefinitivamente:true,descartadaEm:serverTimestamp(),descartadaPor:own.uid,excluida:true,excluidaEm:serverTimestamp()};
+  const base=query(collection(db,"notificacoes"),where("clientePlataformaId","==",own.tenant),where("destinatarioAuthUid","==",own.uid),orderBy(documentId()),limit(2));
+  const first=await assertSucceeds(getDocs(base));assert.equal(first.size,2);
+  const rest=await assertSucceeds(getDocs(query(base,startAfter(first.docs.at(-1).id))));assert.ok(rest.size>0);
+  for(const id of ["a","b","c"])await assertSucceeds(updateDoc(ref(id),patch));
+  await assertFails(updateDoc(ref("datada"),patch));
+  const {excluidaEm,...preserve}=patch;await assertSucceeds(updateDoc(ref("datada"),preserve));
+  for(const id of ["ativo","lido","outro","externo","chat","assinatura","legado"])await assertFails(updateDoc(ref(id),patch));
+  await assertFails(updateDoc(ref("a"),{descartadaDefinitivamente:false,excluida:false}));
+  await assertFails(updateDoc(ref("a",appDb(profiles.masterA)),{descartadaDefinitivamente:false,excluida:false}));
+  await assertFails(updateDoc(ref("outro",appDb(profiles.masterA)),{...patch,descartadaPor:profiles.masterA.uid}));
+  await assertFails(deleteDoc(ref("a")));
+  await assertFails(setDoc(ref("new"),{clientePlataformaId:own.tenant,destinatarioAuthUid:own.uid,...patch}));
+  const stored=(await getDoc(ref("a"))).data();assert.equal(stored.idempotencyKey,"teste");assert.equal(stored.descartadaPor,own.uid);assert.equal(stored.descartadaDefinitivamente,true);
 });

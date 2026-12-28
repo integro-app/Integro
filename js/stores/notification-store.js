@@ -6,7 +6,7 @@
   let items = [];
   const listeners = new Set();
 
-  function normalize(list) { return Array.isArray(list) ? list.filter(Boolean) : []; }
+  function normalize(list) { return Array.isArray(list) ? list.filter(item => item && item.descartadaDefinitivamente !== true) : []; }
   function isDeleted(item) { return item?.excluida === true || item?.excluido === true; }
   function notify() {
     const snapshot = api.snapshot();

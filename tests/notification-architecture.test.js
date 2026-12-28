@@ -503,7 +503,7 @@ test("som de notificação respeita primeira carga, duplicatas e silenciamento s
 
 test("índice aditivo corresponde às consultas canonicas de lista e listener",()=>{
   const manifest=JSON.parse(read("firestore.indexes.json"));
-  const index=manifest.indexes.find(i=>i.collectionGroup==="notificacoes"&&i.queryScope==="COLLECTION");
+  const index=manifest.indexes.find(i=>i.collectionGroup==="notificacoes"&&i.queryScope==="COLLECTION"&&i.fields.some(f=>f.fieldPath==="criadoEm"));
   assert.deepEqual(index?.fields,[
     {fieldPath:"clientePlataformaId",order:"ASCENDING"},
     {fieldPath:"destinatarioAuthUid",order:"ASCENDING"},
@@ -544,4 +544,38 @@ test("notificações: falha terminal mantém fotografia confirmada, Atualizar re
   rejectList=true;await assert.rejects(svc.list());assert.equal(seen.at(-1).length,2);
   uid="outro";tenant="outro";assert.equal(svc.status.confirmed,false);assert.equal(svc.status.error,false);
   listeners[1].fn(snap([old,fresh]));assert.equal(plays.length,1);
+});
+
+test("esvaziar lixeira percorre todo o próprio tenant e mantém avisos ativos, outros usuários e histórico",async()=>{
+  const vm=require("node:vm"),records=new Map(),uid="qa",tenant="empresa",user={authUid:uid,clientePlataformaId:tenant,tipoUsuario:"master_local"};
+  const make=(id,extra={})=>records.set(id,{clientePlataformaId:tenant,destinatarioAuthUid:uid,excluida:true,tipo:"COMPROMISSO_LEMBRETE",idempotencyKey:id,...extra});
+  for(let i=0;i<125;i++)make("l"+String(i).padStart(3,"0"));
+  make("legacy",{excluida:false,naLixeira:true,excluidaEmTexto:"2026-12-27T08:00:00Z"});make("ativo",{excluida:false});make("lido",{excluida:false,lida:true});make("outro",{destinatarioAuthUid:"outro"});
+  make("externo",{clientePlataformaId:"externa"});make("chat",{tipo:"MENSAGEM_CHAT"});make("assinatura",{origemTipo:"ASSINATURA_PLATAFORMA"});make("anteriores",{descartadaDefinitivamente:true});
+  const snapshot=id=>({id,exists:records.has(id),data:()=>records.get(id)});
+  let pages=0,transactions=0,failAt=2,sessionChange=false,concurrentRestore="l005";
+  const q=(filters=[],cursor="",max=100,field="")=>({where(f,o,v){assert.equal(o,"==");return q([...filters,[f,v]],cursor,max,field)},orderBy(f){return q(filters,cursor,max,f)},limit(n){return q(filters,cursor,n,field)},startAfter(id){return q(filters,id,max,field)},async get(opts){assert.equal(opts.source,"server");if(field==="__name__")pages++;return {docs:[...records.keys()].filter(id=>id>cursor&&filters.every(([f,v])=>records.get(id)[f]===v)).sort().slice(0,max).map(snapshot),metadata:{fromCache:false,hasPendingWrites:false}};},doc:id=>({id,get:async()=>snapshot(id)}),onSnapshot(){return ()=>{}}});
+  const db={collection:n=>{assert.equal(n,"notificacoes");return q()},async runTransaction(f){
+    transactions++;if(transactions===failAt)throw Error("conexão interrompida");
+    if(concurrentRestore){records.get(concurrentRestore).excluida=false;concurrentRestore="";}
+    const writes=[],ids=await f({get:async ref=>snapshot(ref.id),update:(ref,patch)=>writes.push([ref.id,patch])});
+    if(sessionChange)user.authUid="mudou";
+    for(const [id,patch] of writes)records.set(id,{...records.get(id),...patch});return ids;
+  }};
+  const firebase={auth:()=>({currentUser:{uid:user.authUid}}),firestore:{FieldPath:{documentId:()=>"__name__"},FieldValue:{serverTimestamp:()=>"SERVER"}}};
+  const context=vm.createContext({window:null,usuarioLogado:user,db,firebase,document:{addEventListener(){},dispatchEvent(){}},console:{warn(){}}});context.window=context;
+  vm.runInContext(read("js/stores/notification-store.js"),context);vm.runInContext(read("js/services/notification-service.js"),context);
+  const svc=context.IntegroNotifications;await svc.list();assert.equal(context.IntegroNotificationStore.snapshot().allItems.length<125,true);
+  let failure;try{await svc.emptyTrash();}catch(e){failure=e;}
+  assert.match(failure.message,/conexão/);assert.equal(failure.descartadas,9);
+  assert.equal(records.size,133);assert.equal(records.get("l005").descartadaDefinitivamente,undefined);
+  failAt=0;const done=await svc.emptyTrash();assert.equal(done.descartadas,116);
+  assert.equal((await svc.emptyTrash()).descartadas,0);assert.ok(pages>=5);
+  for(const id of ["ativo","lido","l005","outro","externo","chat","assinatura"])assert.notEqual(records.get(id).descartadaDefinitivamente,true);
+  assert.equal(records.get("legacy").descartadaDefinitivamente,true);assert.equal(records.get("legacy").excluida,true);assert.equal(records.get("legacy").excluidaEmTexto,"2026-12-27T08:00:00Z");assert.equal(records.get("legacy").excluidaEm,undefined);assert.equal(records.get("l000").idempotencyKey,"l000");
+  assert.equal(records.get("l000").descartadaEm,"SERVER");assert.equal(records.get("l000").excluidaEm,"SERVER");assert.equal(records.get("l000").descartadaPor,uid);
+  await svc.list();assert.deepEqual(Array.from(context.IntegroNotificationStore.snapshot().trashItems,x=>x.id),["assinatura"]);
+  await assert.rejects(svc.restore("l000"),/fora do seu acesso/);
+  user.tipoUsuario="master_global";await assert.rejects(svc.emptyTrash(),/indisponível/);
+  user.tipoUsuario="master_local";make("z0");sessionChange=true;await assert.rejects(svc.emptyTrash(),/sessão mudou/);assert.equal(records.get("z0").descartadaDefinitivamente,true);
 });
