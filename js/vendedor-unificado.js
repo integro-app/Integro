@@ -3349,7 +3349,21 @@
   function abrirPagamento(vendaId) {
     const registro = item(vendaId);
     if (!registro) return UIHelpers?.alerta?.("Cobrança não encontrada.");
-    modalBase("Registrar pagamento", `<p class="vendedor-modal-cliente">${registro.clienteApelido || registro.clienteNome}</p><small>${registro.clienteNome}</small><label>Valor recolhido</label><input id="vendedorPagamentoValor" inputmode="decimal" value="${numero(registro.valorParcela).toFixed(2).replace(".", ",")}"><small>Saldo devedor: ${moeda(registro.saldoDevedor)}</small>`, `<button class="ghost-btn" type="button" onclick="fecharModalVendedorOperacao()">Cancelar</button><button id="vendedorPagamentoConfirmar" class="primary-btn" type="button" onclick="confirmarPagamentoVendedorUnificado('${registro.vendaId}')">Confirmar pagamento</button>`);
+    const nomeCompleto = texto(registro.clienteNome);
+    const nomeExibido = texto(registro.clienteApelido) || nomeCompleto || "Cliente";
+    const nomeAdicional = nomeCompleto && nomeExibido.toLocaleLowerCase("pt-BR") !== nomeCompleto.toLocaleLowerCase("pt-BR")
+      ? `<small>${esc(nomeCompleto)}</small>` : "";
+    modalBase("Registrar pagamento", `<div class="vendedor-baixa-form vendedor-pagamento-form">
+      <div class="vendedor-baixa-identidade"><div><strong>${esc(nomeExibido)}</strong>${nomeAdicional}</div><div class="vendedor-baixa-saldo"><small>Saldo devedor</small><strong>${moeda(registro.saldoDevedor)}</strong></div></div>
+      <label for="vendedorPagamentoValor" class="vendedor-baixa-label">Valor recolhido</label>
+      <div class="vendedor-baixa-valor"><span aria-hidden="true">R$</span><input id="vendedorPagamentoValor" inputmode="decimal" autocomplete="off" aria-describedby="integroPagamentoFlexivelAjuda" value="${numero(registro.valorParcela).toFixed(2).replace(".", ",")}"></div>
+      <div id="vendedorPagamentoOpcoes" class="vendedor-baixa-opcoes" hidden>
+        <label id="vendedorPagamentoQuantidadeCampo" class="vendedor-baixa-label" hidden>Parcelas a recolher<select id="vendedorPagamentoQuantidade"><option value="">Valor livre</option></select></label>
+        <label id="vendedorPagamentoQuitacaoCampo" class="vendedor-baixa-quitacao" hidden><input id="vendedorPagamentoQuitacao" type="checkbox" role="switch"><span>Quitar saldo integral</span></label>
+      </div>
+      <small id="integroPagamentoFlexivelAjuda" class="vendedor-baixa-nota">Abate as parcelas mais antigas primeiro, até o limite do saldo devedor.</small>
+    </div>`, `<button class="ghost-btn" type="button" onclick="fecharModalVendedorOperacao()">Cancelar</button><button id="vendedorPagamentoConfirmar" class="primary-btn" type="button" onclick="confirmarPagamentoVendedorUnificado('${registro.vendaId}')">Confirmar pagamento</button>`);
+    document.getElementById("vendedorOperacaoModal")?.querySelector(".vendedor-operacao-modal-head button")?.setAttribute("aria-label", "Fechar");
   }
 
   function pagamentoIdDeterministico(registro = {}, parcela = {}, caixa = {}, valor = 0) {

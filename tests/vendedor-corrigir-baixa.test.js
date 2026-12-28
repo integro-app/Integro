@@ -288,8 +288,8 @@ test("resumo sai dos cards e cada filtro recebe seu contador", () => {
     assert.ok(unificado.includes('data-cobranca-contagem="' + chave + '"'), "contador de " + chave);
   }
   const bootstrap = fs.readFileSync(path.join(__dirname, "../js/v27-bootstrap.js"), "utf8");
-  assert.match(bootstrap, /seller-collection-corrections", "20261126-baixas-mobile&sync=20261225"/);
-  assert.match(bootstrap, /seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile&sync=20261225"/);
+  assert.match(bootstrap, /seller-collection-corrections", "20261126-baixas-mobile&sync=20261225&gaveta=20261228"/);
+  assert.match(bootstrap, /seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile&sync=20261225&gaveta=20261228"/);
 });
 
 
@@ -340,4 +340,60 @@ test("cores distinguem Pago e Não pagamento ativos e inativos sem alterar baixa
   assert.ok(operacao.includes('aria-pressed="${pagoHoje ? "true" : "false"}"'));
   assert.ok(operacao.includes('aria-pressed="${naoPagoHoje ? "true" : "false"}"'));
   assert.doesNotMatch(css, /\.btn\.is-active::after\s*\{/);
+});
+
+test("seleção da gaveta soma parcelas reais em centavos, incluindo parciais e última desigual",()=>{
+ const {opcoesSelecaoPagamento}=require("../js/services/vendedor-pagamento-flexivel");
+ const parcelas=[
+   {id:"p3",numeroParcela:3,valorCentavos:3000,valorPagoCentavos:0},
+   {id:"p1",numeroParcela:1,valorCentavos:3000,valorPagoCentavos:1000},
+   {id:"p2",numeroParcela:2,valorCentavos:3001,valorPagoCentavos:0}
+ ];
+ const item={saldoDevedor:80.01,venda:{saldoDevedorCentavos:8001},parcelas,totalParcelas:3};
+ assert.deepEqual(opcoesSelecaoPagamento(item,0),{saldo:8001,limite:8001,acumulados:[2000,5001,8001]});
+ const servidor=distribuirPagamentoParcelas({parcelas,valorAlvoCentavos:5001,hoje:"2026-12-27"});
+ assert.deepEqual(servidor.alocacoes.map(a=>[a.parcelaId,a.valorCentavos]),[["p1",2000],["p2",3001],["p3",0]]);
+ assert.deepEqual(opcoesSelecaoPagamento({...item,parcelas:[{...parcelas[0],valorPagoCentavos:undefined},...parcelas.slice(1)]},0).acumulados,[]);
+ assert.deepEqual(opcoesSelecaoPagamento({...item,parcelas:parcelas.slice(1)},0).acumulados,[]);
+ assert.deepEqual(opcoesSelecaoPagamento({...item,venda:{saldoDevedorCentavos:8999}},0),{saldo:null,limite:null,acumulados:[]});
+ assert.deepEqual(opcoesSelecaoPagamento({...item,saldoDevedor:30,venda:{saldoDevedorCentavos:3000},parcelas:[{id:"p3",numeroParcela:3,valorCentavos:3000,valorPagoCentavos:0}],totalParcelas:1},0).acumulados,[3000]);
+ // Correção substitui a baixa anterior, não deve somar novamente.
+ assert.deepEqual(opcoesSelecaoPagamento(item,1000),{saldo:8001,limite:9001,acumulados:[]});
+});
+
+test("opções de pagamento não registram valor; alternar quitação restaura seleção e editar ativa valor livre",()=>{
+ const vm=require("node:vm");
+ const source=fs.readFileSync(path.join(__dirname,"../js/services/vendedor-pagamento-flexivel.js"),"utf8");
+ const module={exports:{}};const window={};
+ vm.runInNewContext(source,{window,module,console});
+ const controle=(value="")=>({value,checked:false,disabled:false,hidden:true,handlers:{},addEventListener(tipo,fn){this.handlers[tipo]=fn;}});
+ const campo=controle("30,00"),q=controle(),quitar=controle(),container=controle(),qc=controle(),tc=controle(),ajuda=controle();
+ window.document={getElementById:id=>({vendedorPagamentoQuantidade:q,vendedorPagamentoQuitacao:quitar,vendedorPagamentoOpcoes:container,
+   vendedorPagamentoQuantidadeCampo:qc,vendedorPagamentoQuitacaoCampo:tc,integroPagamentoFlexivelAjuda:ajuda})[id]};
+ const item={valorParcela:30,saldoDevedor:60.01,totalParcelas:2,venda:{saldoDevedorCentavos:6001},parcelas:[
+   {id:"a",numeroParcela:1,valorCentavos:3000,valorPagoCentavos:0},{id:"b",numeroParcela:2,valorCentavos:3001,valorPagoCentavos:0}]};
+ module.exports.configurarOpcoesPagamento(campo,item,0);
+ assert.equal(campo.value,"30,00");assert.equal(q.value,"1");
+ assert.equal(qc.hidden,false);assert.equal(tc.hidden,false);
+ q.value="2";q.handlers.change();assert.equal(campo.value,"60,01");
+ q.value="1";q.handlers.change();quitar.checked=true;quitar.handlers.change();assert.equal(campo.value,"60,01");assert.equal(q.disabled,true);
+ quitar.checked=false;quitar.handlers.change();assert.equal(campo.value,"30,00");assert.equal(q.value,"1");
+ quitar.checked=true;quitar.handlers.change();campo.value="18,75";campo.handlers.input();assert.equal(quitar.checked,false);assert.equal(q.value,"");assert.equal(campo.value,"18,75");
+ module.exports.configurarOpcoesPagamento(campo,{...item,parcelas:[]},0);assert.equal(qc.hidden,true);assert.equal(tc.hidden,false);
+});
+
+test("gavetas de cobrança usam cabeçalho comum, fechamento acessível e teclado responsivo",()=>{
+ const css=fs.readFileSync(path.join(__dirname,"../css/vendedor-operacao.css"),"utf8");
+ const cor=fs.readFileSync(path.join(__dirname,"../js/services/vendedor-cobranca-correcoes.js"),"utf8");
+ const viewport=fs.readFileSync(path.join(__dirname,"../js/integro-field-viewport.js"),"utf8");
+ assert.match(css,/#vendedorOperacaoModal:has\(\.vendedor-pagamento-form\),#integroCorrecaoBaixaDialog/);
+ assert.match(css,/background:#0f2846!important;border-bottom:3px solid #f89726!important/);
+ assert.match(css,/--integro-keyboard-height,var\(--integro-visual-vh,100dvh\)/);
+ assert.match(cor,/id="integroCorrecaoFechar" aria-label="Fechar"/);
+ assert.match(cor,/id="integroCorrecaoMotivo"/);
+ assert.match(cor,/id="integroCorrecaoObservacao"/);
+ assert.match(cor,/Nenhum valor será recolhido/);
+ assert.match(cor,/id="integroCorrecaoConfirmar"/);
+ assert.match(cor,/querySelector\("#integroCorrecaoConfirmar"\).*salvarNaoPagamento\(vendaId\)/);
+ assert.match(viewport,/baixaModal/);
 });

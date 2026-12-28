@@ -12,6 +12,7 @@
   let instalado = false;
   let observer = null;
   const texto = valor => String(valor ?? "").trim();
+  const escapar = valor => texto(valor).replace(/[&<>"']/g, caractere => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;", "\x27":"&#39;"})[caractere]);
   const normalizar = valor => texto(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, "_");
   const centavos = valor => {
     if (Number.isInteger(valor)) return valor;
@@ -279,20 +280,29 @@
     const anterior = historicoNaoPagamento(item, caixa) || {};
     const dialog = document.createElement("dialog");
     dialog.id = "integroCorrecaoBaixaDialog";
-    dialog.style.cssText = "width:min(560px,calc(100vw - 24px));border:0;border-radius:20px;padding:0;box-shadow:0 24px 70px rgba(15,23,42,.28)";
-    dialog.innerHTML = `<form method="dialog" style="padding:20px;display:grid;gap:14px;color:#0f172a">
-      <div><h3 style="margin:0 0 5px">${item.pagoHoje ? "Alterar para não pagamento" : (item.naoPagoHoje ? "Editar não pagamento" : "Registrar não pagamento")}</h3><p style="margin:0;color:#64748b">${item.pagoHoje ? "O pagamento lançado será cancelado e os saldos serão devolvidos automaticamente. Esta correção só é permitida enquanto o caixa estiver aberto." : "Registre o resultado correto da visita antes de fechar o caixa."}</p></div>
-      <label style="display:grid;gap:6px;font-weight:700">Motivo<select id="integroCorrecaoMotivo" style="min-height:46px;border:1px solid #cbd5e1;border-radius:12px;padding:0 10px"><option>Cliente não realizou o pagamento</option><option>Cliente ausente</option><option>Reagendado com o cliente</option><option>Cliente recusou pagamento</option><option>Outro motivo</option></select></label>
-      <label style="display:grid;gap:6px;font-weight:700">Observação<textarea id="integroCorrecaoObservacao" rows="3" style="border:1px solid #cbd5e1;border-radius:12px;padding:10px">${texto(anterior.observacao)}</textarea></label>
-      <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" id="integroCorrecaoCancelar" style="min-height:44px;border:0;border-radius:12px;padding:0 16px">Cancelar</button><button type="button" id="integroCorrecaoConfirmar" style="min-height:44px;border:0;border-radius:12px;padding:0 16px;background:#f97316;color:#fff;font-weight:800">Confirmar</button></div>
+    dialog.className = "vendedor-baixa-dialog";
+    dialog.setAttribute("aria-labelledby", "integroCorrecaoTitulo");
+    const titulo = item.pagoHoje ? "Alterar para não pagamento" : (item.naoPagoHoje ? "Editar não pagamento" : "Registrar não pagamento");
+    const nome = texto(item.clienteApelido || item.clienteNome);
+    const nomeCompleto = texto(item.clienteNome);
+    dialog.innerHTML = `<form method="dialog" class="vendedor-baixa-dialog-form">
+      <div class="vendedor-operacao-modal-head"><h3 id="integroCorrecaoTitulo">${titulo}</h3><button type="button" id="integroCorrecaoFechar" aria-label="Fechar">×</button></div>
+      <div class="vendedor-operacao-modal-body"><div class="vendedor-baixa-form vendedor-nao-pagamento-form">
+        ${nome ? `<div class="vendedor-baixa-identidade"><div><strong>${escapar(nome)}</strong>${nomeCompleto && nome.toLocaleLowerCase("pt-BR") !== nomeCompleto.toLocaleLowerCase("pt-BR") ? `<small>${escapar(nomeCompleto)}</small>` : ""}</div></div>` : ""}
+        <p class="vendedor-baixa-nota ${item.pagoHoje ? "vendedor-baixa-alerta" : ""}">${item.pagoHoje ? "O pagamento lançado será cancelado e os saldos serão devolvidos automaticamente. Esta correção só é permitida enquanto o caixa estiver aberto." : "Registre o resultado da visita. Nenhum valor será recolhido."}</p>
+        <label for="integroCorrecaoMotivo" class="vendedor-baixa-label">Motivo<select id="integroCorrecaoMotivo"><option>Cliente não realizou o pagamento</option><option>Cliente ausente</option><option>Reagendado com o cliente</option><option>Cliente recusou pagamento</option><option>Outro motivo</option></select></label>
+        <label for="integroCorrecaoObservacao" class="vendedor-baixa-label">Observação<textarea id="integroCorrecaoObservacao" rows="3" placeholder="Detalhes da visita, se necessário">${escapar(anterior.observacao)}</textarea></label>
+      </div></div>
+      <div class="vendedor-operacao-modal-actions"><button class="ghost-btn" type="button" id="integroCorrecaoCancelar">Cancelar</button><button class="primary-btn" type="button" id="integroCorrecaoConfirmar">Confirmar</button></div>
     </form>`;
     document.body.appendChild(dialog);
     const select = dialog.querySelector("#integroCorrecaoMotivo");
     if (select && texto(anterior.motivo)) {
       const existe = [...select.options].some(option => option.value === texto(anterior.motivo));
-      if (!existe) select.insertAdjacentHTML("beforeend", `<option>${texto(anterior.motivo)}</option>`);
+      if (!existe) select.insertAdjacentHTML("beforeend", `<option>${escapar(anterior.motivo)}</option>`);
       select.value = texto(anterior.motivo);
     }
+    dialog.querySelector("#integroCorrecaoFechar")?.addEventListener("click", removerDialogo);
     dialog.querySelector("#integroCorrecaoCancelar")?.addEventListener("click", removerDialogo);
     dialog.querySelector("#integroCorrecaoConfirmar")?.addEventListener("click", () => salvarNaoPagamento(vendaId));
     dialog.addEventListener("cancel", evento => { evento.preventDefault(); removerDialogo(); });

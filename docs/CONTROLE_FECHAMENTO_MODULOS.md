@@ -1518,3 +1518,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - 159/159 testes focados (incluindo caixa histórico em 26/12 e data civil 27/12 às 22h18 BRT, data impossível e tentativa no dia seguinte). Próximo aceite: homologar a renovação no dispositivo após publicação autorizada.
 
 - Lote integrado de cadastro, fechamento e renovação autorizado pelo proprietário: 1.288/1.288 testes gerais, HTML, JavaScript, Hosting e sintaxe Functions aprovados localmente. CI remota e implantação ainda pendentes.
+
+### 27/12/2026 — M10/M11: gavetas de baixa e seleção de parcelas (em homologação)
+- Gavetas de pagamento e não pagamento com cabeçalho DS-01, título centrado, fechamento discreto, ações lado a lado, nomes sem repetição, valor em destaque e corpo rolável adaptado ao teclado.
+- Recebimento pré-preenche parcela em aberto, mantém valor livre e permite selecionar quantidade de parcelas confirmadas quando a composição em centavos coincide com o saldo da venda. Quitação integral usa saldo confirmado; desmarcar restaura valor/seleção; digitação libera seleção. Com dados incompletos, não estima quantidade. Durante correção de baixa do dia, valor editável substitui o já lançado, sem tratar como incremento; quitação respeita o limite do backend.
+- Mantidos handlers de confirmação, alocação/validação oficial, operações idempotentes e regra de não pagamento sem lançamento monetário.
+- 85/85 regressões focadas aprovadas, incluindo parcelas desiguais, parciais, última, soma exata, dados incompletos, divergência, edição e interatividade das opções. Chromium 320/390/412/1440 aprovado para ambas as gavetas e o seletor novo, inclusive viewport reduzido pelo teclado, valor parcial, seleção de duas parcelas, quitação, restauração de escolha, digitação livre, rejeição de excesso e confirmação com stub em centavos. Nenhuma gravação em produção. Próximo aceite: validar após publicação autorizada.

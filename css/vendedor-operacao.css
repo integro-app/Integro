@@ -2318,3 +2318,91 @@ html body[data-integro-page] #clientes .vendedor-clientes-gestao .vendedor-clien
   html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-panel[data-cliente-form-panel="dados"]>label:has(#clienteVendedorTipoDocumento){grid-column:1!important}
   html body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-panel[data-cliente-form-panel="dados"]>label:has(#clienteVendedorDocumento){grid-column:2!important}
 }
+
+/* Gavetas de baixa do vendedor: aparência DS-01, sem alterar transações. */
+#vendedorOperacaoModal:has(.vendedor-pagamento-form) .vendedor-operacao-modal-card,
+#integroCorrecaoBaixaDialog.vendedor-baixa-dialog{
+  width:min(480px,calc(100vw - 24px))!important;max-width:100%!important;
+  max-height:min(720px,calc(100dvh - 32px))!important;
+  border:0!important;border-radius:16px!important;padding:0!important;
+  overflow:hidden!important;background:#fff!important;box-sizing:border-box;box-shadow:0 24px 64px rgba(15,23,42,.24);
+}
+#integroCorrecaoBaixaDialog::backdrop{background:rgba(2,6,23,.60)}
+#integroCorrecaoBaixaDialog .vendedor-baixa-dialog-form{
+  margin:0;padding:0!important;display:flex;flex-direction:column;max-height:inherit;min-height:0;color:#122640;background:#fff;
+}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head{
+  display:grid!important;grid-template-columns:40px minmax(0,1fr) 40px!important;gap:0!important;align-items:center!important;flex-shrink:0;
+  min-height:56px;padding:6px 10px!important;background:#0f2846!important;border-bottom:3px solid #f89726!important;
+}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head h3{
+  grid-column:2;grid-row:1;margin:0!important;padding:0!important;text-align:center;color:#fff!important;
+  font-size:clamp(14px,3.6vw,17px)!important;font-weight:650!important;line-height:1.3;overflow-wrap:anywhere;text-transform:none;
+}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head button{
+  grid-column:3;grid-row:1;width:40px!important;height:44px!important;min-width:0!important;min-height:44px!important;padding:0!important;
+  display:grid!important;place-items:center;color:#fff!important;font-size:23px!important;font-weight:400!important;
+  border:0!important;background:transparent!important;border-radius:9px!important;box-shadow:none!important;
+}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-head button:is(:hover,:focus-visible){background:rgba(255,255,255,.12)!important}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-body{
+  display:block!important;overflow-y:auto!important;overflow-x:hidden!important;min-height:0;flex:1 1 auto;
+  padding:18px 20px!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding-block:12px;
+}
+.vendedor-baixa-form{display:grid;gap:11px;min-width:0;color:#122640}
+.vendedor-baixa-form [hidden]{display:none!important}
+.vendedor-baixa-identidade{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:0 0 12px;border-bottom:1px solid #e4eaf1}
+.vendedor-baixa-identidade>div{min-width:0}
+.vendedor-baixa-identidade strong{display:block;font-size:16px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.vendedor-baixa-identidade small{display:block;font-size:12px;color:#65778a;line-height:1.35;margin-top:3px;font-weight:400}
+.vendedor-baixa-saldo{text-align:right}
+.vendedor-baixa-saldo strong{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vendedor-baixa-form .vendedor-baixa-label{display:grid;gap:6px;margin:0!important;font-size:13px!important;font-weight:650!important;color:#34465e!important}
+.vendedor-baixa-valor{display:flex;align-items:center;gap:8px;border:1px solid #c9d5e2;border-radius:13px;background:#f8fafc;padding:0 14px;min-width:0}
+.vendedor-baixa-valor:focus-within{border-color:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.16);background:#fff}
+.vendedor-baixa-valor>span{color:#62748a;font-size:14px;font-weight:600}
+.vendedor-baixa-form .vendedor-baixa-valor #vendedorPagamentoValor{
+  font:inherit!important;font-size:25px!important;font-weight:650!important;font-variant-numeric:tabular-nums;line-height:1.3;color:#122640!important;
+  min-height:56px!important;width:100%;min-width:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;padding:0!important;margin:0!important;
+}
+.vendedor-baixa-form :is(select,textarea){min-width:0;width:100%;border:1px solid #c9d5e2!important;border-radius:11px!important;padding:10px 12px!important;color:#122640!important;background:#fff!important;font:inherit!important;font-size:16px!important;box-sizing:border-box}
+.vendedor-baixa-form select{min-height:46px}
+.vendedor-baixa-form textarea{min-height:82px;resize:vertical}
+.vendedor-baixa-form :is(select,textarea):focus{outline:0;border-color:#f59e0b!important;box-shadow:0 0 0 3px rgba(245,158,11,.15)!important}
+.vendedor-baixa-opcoes{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:center;min-width:0}
+.vendedor-baixa-opcoes:has(#vendedorPagamentoQuantidadeCampo:not([hidden])):has(#vendedorPagamentoQuitacaoCampo:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}
+.vendedor-baixa-form .vendedor-baixa-quitacao{display:flex;align-items:center;gap:7px;min-height:46px;padding:5px 8px;border:1px solid #d9e2ed;border-radius:11px;color:#34465e!important;font-size:12px!important;font-weight:650!important;line-height:1.25}
+.vendedor-baixa-form .vendedor-baixa-quitacao input{appearance:none!important;width:34px!important;height:20px!important;min-height:20px!important;min-width:34px!important;flex:0 0 34px!important;border-radius:12px!important;background:#aebbc9!important;border:0!important;padding:0!important;margin:0!important;position:relative;cursor:pointer}
+.vendedor-baixa-form .vendedor-baixa-quitacao input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .16s ease}
+.vendedor-baixa-form .vendedor-baixa-quitacao input:checked{background:#267b51!important}
+.vendedor-baixa-form .vendedor-baixa-quitacao input:checked::after{transform:translateX(14px)}
+.vendedor-baixa-form .vendedor-baixa-quitacao input:focus-visible{outline:2px solid #f59e0b!important;outline-offset:2px}
+.vendedor-baixa-form .vendedor-baixa-nota{display:block;color:#5f7186!important;font-size:12px!important;font-weight:400!important;line-height:1.45;margin:0!important;overflow-wrap:anywhere}
+.vendedor-baixa-form .vendedor-baixa-alerta{padding:10px;border-radius:9px;background:#fff5e8;color:#914b16!important}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-actions{
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)!important;gap:9px!important;padding:12px 20px!important;flex-shrink:0;background:#fff!important;
+}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-actions button{
+  display:flex!important;align-items:center;justify-content:center;width:100%;min-width:0;min-height:46px!important;height:auto!important;
+  padding:9px 8px!important;white-space:normal!important;font-size:13px!important;line-height:1.3!important;border-radius:10px!important;
+}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-actions .ghost-btn{background:#fff!important;color:#34465e!important;border:1px solid #d3deea!important}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-actions .primary-btn{background:#f18b21!important;color:#14263c!important;border:1px solid #f18b21!important;font-weight:700!important}
+:is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-actions button:disabled{opacity:.6!important;cursor:not-allowed}
+@media(max-width:760px){
+  html body #vendedorOperacaoModal.open:has(.vendedor-pagamento-form){
+    position:fixed!important;inset:var(--integro-keyboard-top,0px) 0 auto!important;
+    height:var(--integro-keyboard-height,var(--integro-visual-vh,100dvh))!important;
+    max-height:none!important;padding:8px!important;place-items:end center!important;overflow:hidden!important;box-sizing:border-box;
+  }
+  html body #vendedorOperacaoModal:has(.vendedor-pagamento-form) .vendedor-operacao-modal-card{
+    width:100%!important;max-width:480px!important;margin:0!important;max-height:100%!important;border-radius:16px!important;
+  }
+  html body #integroCorrecaoBaixaDialog[open]{
+    position:fixed!important;inset:auto 8px 8px!important;top:calc(var(--integro-keyboard-top,0px) + var(--integro-keyboard-height,var(--integro-visual-vh,100dvh)) - 8px)!important;
+    bottom:auto!important;transform:translateY(-100%);margin:0 auto!important;width:calc(100vw - 16px)!important;max-width:480px!important;
+    max-height:calc(var(--integro-keyboard-height,var(--integro-visual-vh,100dvh)) - 16px)!important;
+  }
+  :is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-body{padding:14px 14px 12px!important}
+  :is(#vendedorOperacaoModal:has(.vendedor-pagamento-form),#integroCorrecaoBaixaDialog) .vendedor-operacao-modal-actions{padding:10px 14px max(10px,env(safe-area-inset-bottom))!important}
+}
