@@ -158,6 +158,87 @@
     return {sessoes,totalCentavos:completo?valores.reduce((s,n)=>s+n,0):null,completo,
       anteriores:sessoes.filter(c=>diaCaixa(c)<fim).length,ambiguos:ambiguos.length};
   }
+  // Carteira é estoque por responsável, não fluxo do período. A sessão mais
+  // recente até a data de corte prevalece mesmo quando não houve caixa no dia.
+  function selecionarSessoesCarteira({tenantId,caixas=[],usuarios=[],fim="",hoje=hojeSP(),equipeIds=null,vendedorIds=null}={}) {
+    if(!tenantId||!fim||fim>hoje)return {sessoes:[],completo:false};
+    const aliases=new Map(),porDono=new Map(),donosNoRecorte=new Map(),porId=new Map();
+    for(const u of apenasTenant(usuarios,tenantId)){
+      const canonico=texto(u.authUid||u.uid||u.id||u.usuarioId);
+      if(!canonico)continue;
+      for(const ref of [u.authUid,u.uid,u.id,u.usuarioId,u.vendedorId].map(texto).filter(Boolean)){
+        if(aliases.has(ref)&&aliases.get(ref)!==canonico)aliases.set(ref,null);
+        else if(!aliases.has(ref))aliases.set(ref,canonico);
+      }
+    }
+    let completo=true;
+    for(const c of apenasTenant(caixas,tenantId)){
+      if(!sessaoCaixaRegistrada(c))continue;
+      const dia=diaCaixa(c);
+      if(dia>fim)continue;
+      const id=texto(c.id||c.caixaId||c.docId);
+      if(!dia||!id){completo=false;continue;}
+      porId.set(id,c);
+    }
+    const equipes=equipeIds===null?null:new Set(equipeIds.map(texto));
+    const vendedores=vendedorIds===null?null:new Set(vendedorIds.map(v=>aliases.get(texto(v))||texto(v)));
+    for(const c of porId.values()){
+      const raw=texto(c.vendedorAuthUid||c.vendedorUid||c.vendedorId||c.usuarioId||c.responsavelId);
+      const dono=aliases.has(raw)?aliases.get(raw):raw;
+      if(!dono){
+        if(!equipes||equipes.has(texto(c.equipeId||c.unidadeId)))completo=false;
+        continue;
+      }
+      if(vendedores&&!vendedores.has(dono))continue;
+      const dia=diaCaixa(c);
+      const visto=donosNoRecorte.get(dono);
+      if(!visto||dia>visto.dia)donosNoRecorte.set(dono,{dia,caixas:[c]});
+      else if(dia===visto.dia)visto.caixas.push(c);
+      // Um fechamento realizado depois do recorte não era conhecido naquela
+      // data. Timestamp real, quando presente, usa o fuso operacional.
+      if(fim<hoje){
+        if(!caixaFechadoConfirmado(c))continue;
+        const stamp=c.fechadoEm||c.fechadoEmTexto||c.dataFechamento;
+        const diaFechado=stamp?(typeof stamp==="string"&&/T/.test(stamp)?hojeSP(stamp):diaSP(stamp)):"";
+        if(diaFechado&&diaFechado>fim)continue;
+      }
+      const anterior=porDono.get(dono);
+      if(!anterior||dia>anterior.dia)porDono.set(dono,{dia,caixas:[c]});
+      else if(dia===anterior.dia)anterior.caixas.push(c);
+    }
+    const sessoes=[];
+    for(const [dono,visto] of donosNoRecorte){
+      if(equipes&&!visto.caixas.some(c=>equipes.has(texto(c.equipeId||c.unidadeId))))continue;
+      const grupo=porDono.get(dono);
+      if(!grupo||visto.caixas.length!==1||grupo.caixas.length!==1){completo=false;continue;}
+      const c=grupo.caixas[0];
+      if(!caixaFechadoConfirmado(c)&&!(fim===hoje&&caixaAbertoOperacional(c))){completo=false;continue;}
+      sessoes.push(c);
+    }
+    // Não confundir ausência de histórico confirmado com a carteira zerada.
+    return {sessoes,completo:completo&&sessoes.length>0};
+  }
+  function carteiraConferidaCentavos(caixa,conferido,tenantId){
+    if(!validarConferenciaDashboard(caixa,conferido,tenantId))return null;
+    const principal=conferido.carteiraFinalCentavos,auditoria=conferido.snapshotAuditoria?.carteiraFinalCentavos;
+    const valor=principal??auditoria;
+    if(!Number.isSafeInteger(valor)||valor<0||
+       (principal!=null&&auditoria!=null&&principal!==auditoria))return null;
+    return valor;
+  }
+  function somarCarteirasConferidas(selecao,porCaixa={},tenantId=""){
+    if(!selecao?.completo||!selecao.sessoes.length)return null;
+    let total=0;const vistos=new Set();
+    for(const caixa of selecao.sessoes){
+      const id=texto(caixa.id||caixa.caixaId||caixa.docId);
+      if(!id||vistos.has(id)||!Object.hasOwn(porCaixa,id))return null;
+      const valor=carteiraConferidaCentavos(caixa,porCaixa[id],tenantId);
+      if(valor===null)return null;
+      vistos.add(id);total+=valor;
+      if(!Number.isSafeInteger(total))return null;
+    }
+    return total;
+  }
   const CAMPOS_CONFERENCIA_DASHBOARD = ["totalVendasCentavos","totalVendasNovasCentavos","totalVendasRenovadasCentavos","totalPagamentosCentavos","totalPrevistoCentavos","totalGastosCentavos","totalRetiradasCentavos","totalRecolhimentosCentavos"];
   function validarConferenciaDashboard(caixa, conferido, tenantId) {
     if(!caixa || !conferido || !tenantId || !conferido.conferenciaId ||
@@ -266,5 +347,5 @@
       comContratos:registros.filter(r=>r.contratosAtivos>0).length,registros};
   }
   return Object.freeze({ hojeSP,diaSP,centavos,reais,saldoVenda,saldoCliente,valorVenda,valorPagamento,
-    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,sessaoCaixaRegistrada,caixaFechadoConfirmado,saldoSessaoCaixaCentavos,selecionarSessoesCaixa,validarConferenciaDashboard,somarConferenciasDashboard,classificarVendaLedgerDashboard,calcular,auditarCarteira });
+    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,sessaoCaixaRegistrada,caixaFechadoConfirmado,saldoSessaoCaixaCentavos,selecionarSessoesCaixa,selecionarSessoesCarteira,carteiraConferidaCentavos,somarCarteirasConferidas,validarConferenciaDashboard,somarConferenciasDashboard,classificarVendaLedgerDashboard,calcular,auditarCarteira });
 });
