@@ -8,6 +8,11 @@ html body[data-integro-page]:not([data-integro-page="login"]) {
   --ds01-navy-soft: #11233d;
   --ds01-orange: #ff8a00;
   --ds01-orange-soft: #ffb25c;
+  --ds01-drawer-bg: #fff1e0;
+  --ds01-drawer-ink: #13263e;
+  --ds01-drawer-muted: #50647a;
+  --ds01-drawer-close: #f5dcc0;
+  --ds01-drawer-border: #e8c9a6;
   --ds01-canvas: #f4f6fa;
   --ds01-border: #dce4ee;
   --ds01-muted: #64748b;
@@ -186,15 +191,15 @@ html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge
 html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.aviso,.cx-state.divergent,[data-integro-ui-component="badge"][data-variant="warning"]) {background:var(--ds01-attention-bg)!important;color:var(--ds01-attention)!important;}
 html body[data-integro-page]:not([data-integro-page="login"]) :is(.unified-badge.erro,.unified-badge.debito,[data-integro-ui-component="badge"][data-variant="danger"]) {background:var(--ds01-danger-bg)!important;color:var(--ds01-danger)!important;}
 
-/* Dialog headers: no visibility/z-index/scroll changes. Keep close control readable. */
-html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,.drawer-side .drawer-side-header) {
-  background:var(--ds01-gradient)!important;color:#fff!important;
+/* Gavetas secundárias: âmbar suave, sem mudar geometria, eventos ou visibilidade. */
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) {
+  background:var(--ds01-drawer-bg)!important;color:var(--ds01-drawer-ink)!important;
   border-bottom:3px solid var(--ds01-orange)!important;
 }
-html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,.drawer-side .drawer-side-header) :is(h1,h2,h3,strong) {color:#fff!important;}
-html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,.drawer-side .drawer-side-header) :is(p,small) {color:#d2deef!important;}
-html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,.drawer-side .drawer-side-header) :is(.drawer-close,.close-btn,button[aria-label="Fechar"]) {
-  color:#fff!important;background:rgba(255,255,255,.12)!important;border-color:rgba(255,255,255,.18)!important;
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) :is(h1,h2,h3,strong) {color:var(--ds01-drawer-ink)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) :is(p,small) {color:var(--ds01-drawer-muted)!important;}
+html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header) :is(.drawer-close,.close-btn,button[aria-label="Fechar"]) {
+  color:var(--ds01-drawer-ink)!important;background:var(--ds01-drawer-close)!important;border-color:var(--ds01-drawer-border)!important;
 }
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#drawer .drawer-actions,.drawer-side .drawer-actions,.modal-content .modal-actions,.modal-card .modal-actions) {gap:8px;border-color:var(--ds01-border);}
 
@@ -312,16 +317,16 @@ html body[data-integro-page]:not([data-integro-page="login"])
    contraste e botão de fechar. Os módulos continuam donos dos controles. */
 html body[data-integro-page]:not([data-integro-page="login"])
  :is(.ig-filter-head,.vendedor-filtros-head){
-  background:var(--ds01-gradient)!important;color:#fff!important;
+  background:var(--ds01-drawer-bg)!important;color:var(--ds01-drawer-ink)!important;
   border-bottom:3px solid var(--ds01-orange)!important;
 }
 html body[data-integro-page]:not([data-integro-page="login"])
- :is(.ig-filter-head,.vendedor-filtros-head) :is(h1,h2,h3,strong){color:#fff!important;}
+ :is(.ig-filter-head,.vendedor-filtros-head) :is(h1,h2,h3,strong){color:var(--ds01-drawer-ink)!important;}
 html body[data-integro-page]:not([data-integro-page="login"])
- :is(.ig-filter-head,.vendedor-filtros-head) :is(small,p){color:#d2deef!important;}
+ :is(.ig-filter-head,.vendedor-filtros-head) :is(small,p){color:var(--ds01-drawer-muted)!important;}
 html body[data-integro-page]:not([data-integro-page="login"])
  :is(.ig-filter-head,.vendedor-filtros-head) :is(.ig-filter-close,button[aria-label="Fechar"]){
-  background:rgba(255,255,255,.12)!important;color:#fff!important;border-color:rgba(255,255,255,.20)!important;
+  background:var(--ds01-drawer-close)!important;color:var(--ds01-drawer-ink)!important;border-color:var(--ds01-drawer-border)!important;
 }
 @media(max-width:760px){
   html body[data-integro-page]:not([data-integro-page="login"])
