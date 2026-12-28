@@ -171,8 +171,8 @@ function enterpriseLoad() {
     currentUser: () => user, authUid: () => user.authUid, profile: () => user.tipoUsuario, permissions: () => ({}),
     access: () => ({ canView: allowed, canApprove: false }), root: () => host,
     isOperationalMode: () => !active, mount: () => { mounted++; return true; }, S: () => service,
-    ensureWorkflow: async () => {}, renderAll: () => rendered++, setStatus: message => statuses.push(message),
-    document: { dispatchEvent() {} }, CustomEvent: class {}, console: { error() {} }
+    ensureWorkflow: async () => {}, renderActiveTab: () => {rendered++;return true;}, setStatus: message => statuses.push(message),
+    renderDashboard(){},renderLaunches(){},renderReports(){},document: { dispatchEvent() {},getElementById(){return null;} }, CustomEvent: class {}, console: { error() {} }
   });
   const code = source("js/modules/controle-financeiro-empresarial.js");
   const start=code.indexOf('  let loadScope='),end=code.indexOf('  const kpi=');

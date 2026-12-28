@@ -509,8 +509,8 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
   vm.runInContext(ui,context);
   const actions=context.IntegroControleFinanceiroUI;
   assert.equal(await actions.load(),true);
+  await actions.openTab("aprovacoes");
   assert.equal(badge.textContent,"1");
-  actions.openTab("aprovacoes");
   await actions.decideRequest("req-1","REJEITAR");
   assert.equal(sent.length,0,"motivo em branco não deve disparar a decisão");
   const approval=actions.decideRequest("req-1","APROVAR");
@@ -522,7 +522,7 @@ test("aprovação empresarial impede duplo envio e mantém decisão confirmada s
   release({ok:true,status:"APROVADA"});
   await Promise.all([approval,repeat]);
   assert.match(panel.innerHTML,/APROVADA/);
-  assert.match(nodes.controleFinanceiroEmpresarialRoot.innerHTML, /data-cfe-view="aprovacoes">/);
+  assert.equal(actions.state.tab,"aprovacoes");
   assert.doesNotMatch(panel.innerHTML,/decideRequest/);
   assert.equal(badge.hidden,true);
   assert.ok(notice.some(message=>/aprovada.*recarregar/i.test(message)));
@@ -612,7 +612,7 @@ test("gestão de recorrências mostra próximo vencimento e retoma geração sem
   },{get:(target,key)=>String(key).startsWith("listar")&&key!=="listarRecorrencias"?async()=>[]:target[key]});
   vm.runInContext(ui,context);
   const app=context.IntegroControleFinanceiroUI;
-  assert.equal(await app.load(),true);app.openTab("cadastros");
+  assert.equal(await app.load(),true);await app.openTab("cadastros");
   assert.match(catalog.innerHTML,/Recorrências/);assert.match(catalog.innerHTML,/Próximo vencimento/);
   assert.equal((catalog.innerHTML.match(/data-cfe-generate=/g)||[]).length,1);
   await app.generateRecurrence("rec-concluida");await app.generateRecurrence("rec-inativa");
@@ -659,7 +659,7 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
   assert.doesNotMatch(drawers.at(-1).html,/openAccount|Novo lançamento/);
   app.openDetail("dia-0");assert.match(drawers.at(-1).html,/openPayment/);assert.match(drawers.at(-1).html,/openAccount/);assert.match(drawers.at(-1).html,/openAttachment/);assert.match(drawers.at(-1).html,/configureReminders/);assert.match(drawers.at(-1).html,/askCancel/);
   app.openTab("lancamentos");app.openDetail("dia-0");assert.match(drawers.at(-1).html,/openPayment/);assert.match(drawers.at(-1).html,/openAccount/);
-  app.openAccount("","2026-12-26");assert.match(drawers.at(-1).html,/id="cfeFormVencimento" type="date" value="2026-12-26"/);app.openTab("calendario");
+  await app.openAccount("","2026-12-26");assert.match(drawers.at(-1).html,/id="cfeFormVencimento" type="date" value="2026-12-26"/);app.openTab("calendario");
   app.toggleCalendarZoom();assert.match(cal.innerHTML,/cfe-calendar-grid is-zoomed/);assert.match(cal.innerHTML,/>\+2</);
   app.moveCalendar(1);assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,31);assert.match(cal.innerHTML,/data-cfe-day="2027-01-01"/);assert.doesNotMatch(cal.innerHTML,/Compromisso 0/);
   app.moveCalendar(1);assert.equal((cal.innerHTML.match(/data-cfe-day=/g)||[]).length,28);
@@ -690,7 +690,7 @@ test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros sep
   app.selectFinanceView("graficos");assert.equal(app.state.tab,"dashboard");assert.match(node("cfeDashboard").innerHTML,/id="cfeOverviewCharts"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeContas"|id="cfeCalendario"/);assert.match(node("cfeDashboard").innerHTML,/id="cfeOverviewNew"/);
   app.openTab("lancamentos");assert.equal(app.state.tab,"lancamentos");assert.match(node("cfeLancamentos").innerHTML,/Novo lançamento/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeNovaConta"/);
   app.openTab("relatorios");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeRelatorios").innerHTML,/Pagamentos realizados/);assert.match(node("cfeRelatorios").innerHTML,/Recebimentos realizados/);
-  app.openTab("fornecedores");assert.match(node("cfeFornecedores").innerHTML,/Fornecedor QA/);
+  await app.openTab("fornecedores");assert.match(node("cfeFornecedores").innerHTML,/Fornecedor QA/);
   const menu=fs.readFileSync(path.join(root,"js/integro-menu-categorias.js"),"utf8");
   assert.match(menu,/\['dashboard','Visão geral','dashboard',\['dashboard'\]\]/);assert.match(menu,/\['relatorios','Relatórios','monitoring',\['relatorios'\]\]/);assert.match(menu,/\['lancamentos','Lançamentos','receipt_long',\['lancamentos'\]\]/);
 });
@@ -701,15 +701,15 @@ test("edição de lançamento conserva o valor digitado com vírgula ou ponto de
     const nodes=new Map(),patches=[],notices=[];
     const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
     const context=vm.createContext({
-      document:{getElementById:node,querySelector:()=>({value:"PAGAR"}),querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},
+      document:{getElementById:node,querySelector:s=>s.includes("cfeTipo")?({value:"PAGAR"}):null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},
       CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"},
-      IntegroModuloUtils:{closeDrawer(){},notify:(m,t)=>notices.push([m,t])},
+      IntegroModuloUtils:{openDrawer(){},closeDrawer(){},notify:(m,t)=>notices.push([m,t])},
       IntegroV27FinanceWorkflows:{confirmarSenha:async()=>"token-qa",solicitarAlteracao:async(id,patch)=>{patches.push({id,patch});return{ok:true,aprovado:true};}}
     });
     context.window=context;vm.runInContext(service,context);
     context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,listarContas:async()=>[{id:"qa",clientePlataformaId:"tenant",responsavelAuthUid:"u",valorCentavos:100, saldoCentavos:100,vencimento:"2026-12-27"}],listarCategorias:async()=>[{id:"cat",nome:"Categoria QA"}]},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarCategorias"].includes(k)?async()=>[]:o[k]});
     vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
-    assert.equal(await app.load(),true);
+    assert.equal(await app.load(),true);await app.openAccount("qa");
     for(const [id,value] of Object.entries({cfeEditPassword:"senha QA",cfeFormDescricao:"Conta QA",cfeFormValor:raw,cfeFormVencimento:"2026-12-27",cfeFormCategoria:"cat"}))node(id).value=value;
     await app.saveAccount("qa");
     assert.equal(patches.length,1,JSON.stringify(notices));
@@ -746,7 +746,7 @@ test("resumo parte da data real, separa vencidas e pagas e combina período, tip
   assert.deepEqual(kpis().map(k=>k[0]),["Pago hoje","Vence hoje","Próximos 7 dias","Vencido"]);
   assert.match(kpis()[0][1],/110,00/);assert.match(kpis()[1][1],/200,00/);assert.match(kpis()[2][1],/300,00/);assert.match(kpis()[3][1],/130,00/);
   assert.doesNotMatch(dashboard(),/id="cfeOverviewStart"/);
-  app.openOverviewFilters();assert.match(drawers.at(-1)[2],/cfeOverviewFilterDrawer/);assert.match(drawers.at(-1)[2],/cfeOverviewCategory/);assert.doesNotMatch(drawers.at(-1)[2],/type="search"/);
+  await app.openOverviewFilters();assert.match(drawers.at(-1)[2],/cfeOverviewFilterDrawer/);assert.match(drawers.at(-1)[2],/cfeOverviewCategory/);assert.doesNotMatch(drawers.at(-1)[2],/type="search"/);
   app.selectOverviewQuickDate("ONTEM");assert.equal(node("cfeOverviewStart").value,"2026-12-25");assert.equal(node("cfeOverviewEnd").value,"2026-12-25");
   app.selectOverviewQuickDate("ULTIMOS_7");assert.equal(node("cfeOverviewStart").value,"2026-12-20");assert.equal(node("cfeOverviewEnd").value,"2026-12-26");
   node("cfeMovementIn").checked=true;node("cfeMovementOut").checked=false;app.updateOverviewMovement();assert.equal(node("cfeOverviewType").value,"RECEBER");
@@ -809,7 +809,7 @@ test("novo lançamento envia seleção explícita de recorrência mensal ou sema
     context.window=context;vm.runInContext(service,context);const original=context.IntegroControleFinanceiro;
     context.IntegroControleFinanceiro=new Proxy({...original,listarCategorias:async()=>[{id:"cat",nome:"Cat"}],criarRecorrencia:async data=>{created.push(data);return{id:"rec",dataInicio:original.recurrenceStart(data.dataInicio,data)};},gerarOcorrenciasRecorrencia:async()=>[{id:"account"}]},{get:(o,k)=>String(k).startsWith("listar")&&k!=="listarCategorias"?async()=>[]:o[k]});
     vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
-    assert.equal(await app.load(),true);app.openAccount("","2028-02-01");
+    assert.equal(await app.load(),true);await app.openAccount("","2028-02-01");
     assert.match(drawers.at(-1)[2],/Dia do mês/);assert.match(drawers.at(-1)[2],/Dia da semana/);assert.match(drawers.at(-1)[2],/Manter a data escolhida/);
     const fields={cfeFormDescricao:"Conta QA",cfeFormValor:"12,50",cfeFormVencimento:"2028-02-01",cfeFormCategoria:"cat",cfeFormModo:"RECORRENTE",cfeRecUnidade:unit,cfeRecRegra:"FIXO",cfeRecAjuste:"MANTER",cfeRecIntervalo:"1",cfeRecDiaMes:"31",cfeRecDiaSemana:"1",cfeRecLimite:"3"};
     for(const [id,v] of Object.entries(fields))node(id).value=v;
@@ -829,14 +829,14 @@ test("criação de categoria dentro do lançamento preserva campos, confirma ID 
   context.window=context;vm.runInContext(service,context);
   let reject=true;
   context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,salvarCategoria:async(input,id,opts)=>{calls.push({input,id,opts});if(reject)throw Error("rede");return {id:opts.id,clientePlataformaId:"tenant",...input};}},{get:(o,k)=>String(k).startsWith("listar")?async()=>[]:o[k]});
-  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;assert.equal(await app.load(),true);app.openTab("lancamentos");app.openAccount();
+  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;assert.equal(await app.load(),true);app.openTab("lancamentos");await app.openAccount();
   assert.match(drawers.at(-1)[2],/Nova categoria/);
   node("cfeFormDescricao").value="Internet residencial";node("cfeFormValor").value="100,00";node("cfeFormModo").value="RECORRENTE";node("cfeInlineCategoryName").value="Internet";
   await app.saveInlineCategory();assert.equal(calls.length,1);assert.equal(node("cfeFormCategoria").value,undefined);assert.match(notices.at(-1)[0],/rede/);
   reject=false;await app.saveInlineCategory();assert.equal(calls.length,2);assert.equal(calls[0].opts.id,calls[1].opts.id);assert.equal(node("cfeFormCategoria").value,calls[1].opts.id);assert.match(node("cfeFormCategoria").innerHTML,/Internet/);
   assert.equal(node("cfeFormDescricao").value,"Internet residencial");assert.equal(node("cfeFormValor").value,"100,00");assert.equal(node("cfeFormModo").value,"RECORRENTE");assert.equal(drawers.length,1);
   node("cfeInlineCategoryName").value="internet";await app.saveInlineCategory();assert.equal(calls.length,2);
-  context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:true,configurar:false}}};await app.load();app.openTab("lancamentos");app.openAccount();assert.doesNotMatch(drawers.at(-1)[2],/Nova categoria/);node("cfeInlineCategoryName").value="Outra";await app.saveInlineCategory();assert.equal(calls.length,2);
+  context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:true,configurar:false}}};await app.load();app.openTab("lancamentos");await app.openAccount();assert.doesNotMatch(drawers.at(-1)[2],/Nova categoria/);node("cfeInlineCategoryName").value="Outra";await app.saveInlineCategory();assert.equal(calls.length,2);
   context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}};await app.load();assert.equal(app.canManageLaunches(),false);assert.equal(app.openTab("lancamentos"),false);assert.equal(app.state.tab,"dashboard");
 });
 
@@ -855,14 +855,14 @@ test("senha é verificada em Auth secundário sem trocar sessão e nunca integra
 
 test("backend exige comprovante confirmado antes de gravar baixa, verifica vínculo e preserva idempotência",async()=>{
   const {criarPagamentosFinanceirosEmpresariais}=require("../functions/enterprise-finance-payments");
-  const data=new Map(),tenant="tenant_qa",uid="qa",contaId="conta",op="op";
+  const data=new Map(),readBatches=[],tenant="tenant_qa",uid="qa",contaId="conta",op="op";
   const makeAccount=()=>({clientePlataformaId:tenant,status:"A_VENCER",tipoMovimento:"PAGAR",valorCentavos:10000,valorPagoCentavos:0,saldoCentavos:10000});
   data.set("usuarios/qa",{authUid:uid,acessoLiberado:true,tipoUsuario:"master_local",clientePlataformaId:tenant});
   data.set("configuracoes_empresas/"+tenant,{financeiro:{comprovantePagamentoObrigatorio:true}});
   data.set("financeiro_contas/"+contaId,makeAccount());
   const snap=key=>({exists:data.has(key),data:()=>data.get(key)});
   const db={collection(name){return {doc(id){return {id,key:name+"/"+id,get:async()=>snap(name+"/"+id)};}};},runTransaction:async fn=>{
-    const writes=[];const tx={get:async ref=>snap(ref.key),set:(ref,value)=>writes.push([ref.key,value]),update:(ref,value)=>writes.push([ref.key,{...data.get(ref.key),...value}])};
+    const writes=[];const tx={get:async ref=>snap(ref.key),getAll:async(...refs)=>{readBatches.push(refs.map(ref=>ref.key));return refs.map(ref=>snap(ref.key));},set:(ref,value)=>writes.push([ref.key,value]),update:(ref,value)=>writes.push([ref.key,{...data.get(ref.key),...value}])};
     const result=await fn(tx);for(const [key,value] of writes)data.set(key,value);return result;
   }};
   const expectedPath=`tenants/${tenant}/financeiro-comprovantes/${contaId}/${op}/arquivo`;
@@ -886,6 +886,7 @@ test("backend exige comprovante confirmado antes de gravar baixa, verifica vínc
   data.set("configuracoes_empresas/"+tenant,{financeiro:{comprovantePagamentoObrigatorio:false,comprovanteObrigatorio:true}});
   await api.registrarPagamento({...input,operacaoId:"op-opcional"},ctx);
   assert.equal(data.get("financeiro_contas/"+contaId).saldoCentavos,4000);
+  assert.equal(readBatches.length,7);assert.ok(readBatches.every(batch=>batch.length===3&&batch.includes("configuracoes_empresas/"+tenant)));
 });
 
 test("lembrete inicial integra conta, auditoria e destinatário na mesma gravação",async()=>{
@@ -924,4 +925,77 @@ test("lembretes respeitam hora, destinatário, sigilo e não duplicam a notifica
   assert.equal(data.get("financeiro_lembretes/depois").status,"PENDENTE");assert.equal(data.get("financeiro_lembretes/fora").status,"PENDENTE");
   notification.lida=true;await run();assert.equal(data.get(key).lida,true);
   assert.equal([...data.keys()].filter(k=>k.startsWith("notificacoes/")).length,1);
+});
+
+test("Visão geral confirma os dois conjuntos essenciais sem esperar cadastros, usuários, recorrências ou histórico",async()=>{
+  const vm=require("node:vm"),nodes=new Map(),drawers=[],calls=[],notices=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  let releaseCatalog,releaseHistory,releasePeople;
+  const catalog=new Promise(r=>releaseCatalog=r),history=new Promise(r=>releaseHistory=r),people=new Promise(r=>releasePeople=r);
+  let owner="tenant-a";
+  const currentDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
+  const account=()=>({id:owner+"-conta",clientePlataformaId:owner,descricao:owner+" conta",tipoMovimento:"PAGAR",statusV27:"VENCE_HOJE",vencimento:currentDay,valorCentavos:10000,saldoCentavos:10000});
+  const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u-a",clientePlataformaId:owner},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{notify:(...x)=>notices.push(x),openDrawer:(...x)=>drawers.push(x)}});
+  ctx.window=ctx;vm.runInContext(service,ctx);
+  ctx.IntegroControleFinanceiro=new Proxy({...ctx.IntegroControleFinanceiro},{
+    get(o,k){if(!String(k).startsWith("listar"))return o[k];return async()=>{calls.push([owner,k]);if(k==="listarContas")return[account()];if(k==="listarCategorias"&&owner==="tenant-a")return catalog;if(k==="listarResponsaveis"&&owner==="tenant-a")return people;if(k==="listarAuditoria"&&owner==="tenant-a")return history;return[];};}
+  });
+  vm.runInContext(ui,ctx);const app=ctx.IntegroControleFinanceiroUI;
+  const loaded=await Promise.race([app.load(),new Promise(r=>setImmediate(()=>r("bloqueado")))]);
+  assert.equal(loaded,true);assert.match(node("cfeDashboard").innerHTML,/tenant-a conta/);
+  assert.match(node("cfeDashboard").innerHTML,/R\$\s*100,00/);
+  assert.equal(calls.filter(([,k])=>["listarAuditoria","listarRecorrencias","listarOrcamentos","listarLembretes"].includes(k)).length,0);
+  const filters=app.openOverviewFilters();assert.equal(drawers.length,0,"Não abrir filtro com categorias incompletas");
+  app.openTab("relatorios");releaseCatalog([{id:"cat",nome:"Cat QA"}]);await filters;assert.equal(drawers.length,0,"Não abrir gaveta atrasada em outra tela");
+  app.openTab("dashboard");await app.openOverviewFilters();assert.match(drawers.at(-1)[2],/Cat QA/);
+  const audit=app.openTab("auditoria");assert.match(node("cfeAuditoria").innerHTML,/Carregando dados desta tela/);
+  owner="tenant-b";ctx.usuarioLogado={tipoUsuario:"master_local",authUid:"u-b",clientePlataformaId:owner};
+  assert.equal(await app.load(),true);releaseHistory([{id:"old",acao:"PRIVADO_A"}]);releasePeople([{id:"old-user",nome:"PRIVADO_A"}]);await audit;await new Promise(setImmediate);
+  assert.match(node("cfeDashboard").innerHTML,/tenant-b conta/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/tenant-a conta/);
+  assert.equal(app.state.audit.length,0);assert.equal(app.state.responsibles.length,0);
+});
+
+test("baixa confirmada notifica imediatamente, deduplica e atualiza somente contas e pagamentos",async()=>{
+  const vm=require("node:vm"),nodes=new Map(),calls=[],notices=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",value:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  const day=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(new Date());
+  const account={id:"a",clientePlataformaId:"t",descricao:"Conta QA",tipoMovimento:"PAGAR",statusV27:"VENCE_HOJE",vencimento:day,valorCentavos:10000,saldoCentavos:10000,valorPagoCentavos:0};
+  let confirmed=false,send,releaseAccounts,releasePayments;
+  const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"t"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{notify:(...x)=>notices.push(x),closeDrawer(){}}});
+  ctx.window=ctx;vm.runInContext(service,ctx);
+  ctx.IntegroControleFinanceiro=new Proxy({...ctx.IntegroControleFinanceiro,registrarPagamento:async()=>{calls.push("write");await new Promise(r=>send=r);confirmed=true;return{id:"p"};}},{
+    get(o,k){if(!String(k).startsWith("listar"))return o[k];return async()=>{calls.push(k);if(k==="listarContas")return confirmed?new Promise(r=>releaseAccounts=r):[account];if(k==="listarPagamentos")return confirmed?new Promise(r=>releasePayments=r):[];return[];};}
+  });
+  vm.runInContext(ui,ctx);const app=ctx.IntegroControleFinanceiroUI;
+  assert.equal(await app.load(),true);await new Promise(setImmediate);calls.length=0;
+  node("cfePagValor").value="100,00";node("cfePagData").value=day;
+  const first=app.savePayment("a");const duplicate=app.savePayment("a");await new Promise(setImmediate);
+  assert.deepEqual(calls,["write"]);assert.equal(notices.length,0);
+  send();await new Promise(setImmediate);
+  assert.ok(notices.some(([message])=>message==="Pagamento registrado."));
+  assert.deepEqual(calls,["write","listarContas","listarPagamentos"]);
+  assert.match(node("cfeStatus").textContent,/Atualizando/);
+  assert.equal(await app.openDetail("a"),false,"Aguardando valores do servidor");
+  releaseAccounts([{...account,statusV27:"PAGO",saldoCentavos:0,valorPagoCentavos:10000}]);
+  releasePayments([{id:"p",contaId:"a",clientePlataformaId:"t",dataPagamento:day,valorEfetivoCentavos:10000}]);
+  await Promise.all([first,duplicate]);assert.equal(node("cfeStatus").textContent,"");
+  assert.match(node("cfeDashboard").innerHTML,/Pago hoje<\/small><strong>R\$\s*100,00/);
+  assert.equal(app.state.accounts[0].saldoCentavos,0);
+  assert.equal(calls.filter(k=>k==="write").length,1);
+});
+
+test("Visão geral preserva totais e renderização paginada local com 3.000 contas",async()=>{
+  const vm=require("node:vm"),nodes=new Map();
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  const fmt=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"});
+  const day=n=>fmt.format(new Date(Date.now()+n*86400000));
+  const rows=Array.from({length:3000},(_,i)=>({id:"a"+i,clientePlataformaId:"t",descricao:"Conta "+i,tipoMovimento:"PAGAR",vencimento:day([-1,0,4][i%3]),valorCentavos:10000,saldoCentavos:10000}));
+  const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"t"},IntegroV27FinanceWorkflows:{}});
+  ctx.window=ctx;vm.runInContext(service,ctx);ctx.IntegroControleFinanceiro=new Proxy({...ctx.IntegroControleFinanceiro,listarContas:async()=>rows,listarPagamentos:async()=>[]},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarPagamentos"].includes(k)?async()=>[]:o[k]});
+  vm.runInContext(ui,ctx);assert.equal(await ctx.IntegroControleFinanceiroUI.load(),true);
+  let html=node("cfeDashboard").innerHTML;assert.match(html,/Vence hoje<\/small><strong>R\$\s*100\.000,00/);
+  assert.match(html,/Próximos 7 dias<\/small><strong>R\$\s*100\.000,00/);
+  assert.match(html,/Vencido<\/small><strong>R\$\s*100\.000,00/);
+  assert.equal((html.match(/data-cfe-detail=/g)||[]).length,10);
+  assert.equal(node("cfeAuditoria").innerHTML,"");assert.equal(node("cfeRelatorios").innerHTML,"");
 });
