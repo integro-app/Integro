@@ -3499,7 +3499,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213&pendencias=20261225&ultimas-sessoes=20261226&conferencias=20261228&carteira-recorte=20261228"></script>
   <script src="js/services/master-local-reconciliation.js?v=20261121-v4"></script>
   <script src="js/modules/master-local-reconciliation-ui.js?v=20261121-v6"></script>
-  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2&recolhido=20261226&perf=20261228"></script>
+  <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2&recolhido=20261226&perf=20261228&clientes-dia=20261228"></script>
   <script src="js/painel-unificado.js?v=20261123-visibilidade-permissoes&separacao=20261213-caixa-v1"></script>
   <script src="js/supervisor-unificado.js?v=20260801-1"></script>
   <script src="js/perfis-unificados.js?v=20261112-vendas-dia-sync-v1&revisao=20261226&build=20261101-ui-october-safe2&screen=20261123-visibilidade-telas&baixa-transferida=20261221&ledger-scope=20261222&request-scope=20261222"></script>
@@ -11422,17 +11422,19 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       (venda.ativo===true || ["ativa","ativo","em dia","adiantado","em atraso","atraso grave","inadimplente"].includes(status));
   }
 
-  async function vincularHistoricoVendasAosClientes(lista,database,tid){
+  async function vincularHistoricoVendasAosClientes(lista,database,tid,vigente=()=>true){
     let vendas = Array.isArray(window.vendasCache) ? window.vendasCache.slice() : [];
     if(database && tid){
       try{
         const snap = await database.collection("vendas").where("clientePlataformaId","==",tid).limit(1000).get();
+        if(!vigente())throw new Error("Consulta cancelada.");
         vendas = snap.docs.map(doc=>({...doc.data(),id:doc.id}));
         window.vendasCache = vendas;
       }catch(erro){
         if(!vendas.length) console.warn("Não foi possível confirmar o histórico de vendas dos clientes.", erro);
       }
     }
+    if(!vigente())throw new Error("Consulta cancelada.");
     const vendasPorCliente = new Map();
     vendas.filter(venda=>tid && String(venda.clientePlataformaId||"")===String(tid)).forEach(venda=>{
       const ids = new Set([venda.clienteId,venda.clienteOperacionalId,venda.clienteLegadoId,venda.clienteRefId,venda.cliente?.id].filter(Boolean).map(String));
@@ -11565,11 +11567,16 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     return new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
   }
 
-  function dataComDeslocamentoClientesMaster(dias){
-    const agora = new Date();
-    agora.setDate(agora.getDate() + Number(dias || 0));
-    return agora.toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
+  function deslocarDiaCadastroCliente(dia,dias){
+    const data=new Date(dia+"T12:00:00Z");
+    if(Number.isNaN(data.getTime())||data.toISOString().slice(0,10)!==dia)throw new Error("Data de cadastro inválida.");
+    data.setUTCDate(data.getUTCDate()+Number(dias||0));
+    return data.toISOString().slice(0,10);
   }
+  function dataComDeslocamentoClientesMaster(dias){
+    return deslocarDiaCadastroCliente(dataHojeClientesMaster(),dias);
+  }
+  let ultimoAtalhoPeriodoClientes=null;
 
   window.definirPeriodoClientesMaster = function(tipo,botao){
     const inicio = document.getElementById("filtroClienteDataInicioMaster");
@@ -11584,11 +11591,102 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(tipo === "todos") valorInicio = valorFim = "";
     inicio.value = valorInicio;
     fim.value = valorFim;
+    ultimoAtalhoPeriodoClientes={tipo,inicio:valorInicio,fim:valorFim};
     document.querySelectorAll("[data-clientes-periodo]").forEach(item=>item.classList.toggle("active",item===botao || item.dataset.clientesPeriodo===tipo));
   };
 
-  function periodoPadraoConsultaClientesMaster(){
-    return window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil === "master_local" ? "todos" : "hoje";
+  function periodoPadraoConsultaClientesMaster(){return "hoje";}
+
+  function periodoConsultaClientesMaster(){
+    const inicioCampo=document.getElementById("filtroClienteDataInicioMaster"),fimCampo=document.getElementById("filtroClienteDataFimMaster");
+    let inicio=String(inicioCampo?.value||""),fim=String(fimCampo?.value||"");
+    // O atalho Hoje acompanha o calendário de São Paulo inclusive após meia-noite;
+    // uma escolha manual de datas não é desfeita.
+    if(ultimoAtalhoPeriodoClientes?.tipo==="hoje" && inicio===ultimoAtalhoPeriodoClientes.inicio && fim===ultimoAtalhoPeriodoClientes.fim){
+      window.definirPeriodoClientesMaster("hoje");inicio=inicioCampo.value;fim=fimCampo.value;
+    }
+    if(!inicio&&!fim&&ultimoAtalhoPeriodoClientes?.tipo!=="todos"){
+      window.definirPeriodoClientesMaster("hoje");inicio=inicioCampo.value;fim=fimCampo.value;
+    }
+    if(inicio)deslocarDiaCadastroCliente(inicio,0);
+    if(fim)deslocarDiaCadastroCliente(fim,0);
+    if(inicio&&fim&&inicio>fim)throw new Error("A data inicial deve ser anterior ou igual à final.");
+    return {inicio,fim,todos:!inicio&&!fim&&ultimoAtalhoPeriodoClientes?.tipo==="todos"};
+  }
+
+  // Primeira fração de segundo pertencente ao dia civil em São Paulo.
+  // O cálculo não depende do fuso do telefone e respeita horário de verão histórico.
+  function inicioDiaCadastroSP(dia){
+    const base=Date.parse(deslocarDiaCadastroCliente(dia,0)+"T00:00:00Z");
+    const fmt=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
+    const diaLocal=ms=>{const p=fmt.formatToParts(new Date(ms));return ["year","month","day"].map(k=>p.find(v=>v.type===k).value).join("-");};
+    let min=base-43200000,max=base+43200000;
+    while(min<max){const meio=Math.floor((min+max)/2);if(diaLocal(meio)<dia)min=meio+1;else max=meio;}
+    return new Date(min);
+  }
+
+  async function listarCadastrosPorPeriodo(database,colecao,tid,periodo,vigente){
+    let ref=database.collection(colecao).where("clientePlataformaId","==",tid);
+    if(periodo.inicio)ref=ref.where("criadoEm",">=",inicioDiaCadastroSP(periodo.inicio));
+    if(periodo.fim)ref=ref.where("criadoEm","<",inicioDiaCadastroSP(deslocarDiaCadastroCliente(periodo.fim,1)));
+    if(periodo.inicio||periodo.fim)ref=ref.orderBy("criadoEm","asc");
+    const registros=new Map(),tamanho=100;
+    let cursor=null;
+    while(true){
+      if(!vigente())throw new Error("Consulta cancelada: sessão ou período alterado.");
+      let pagina=ref.limit(tamanho);
+      if(cursor)pagina=pagina.startAfter(cursor);
+      const snap=await pagina.get({source:"server"});
+      if(!vigente())throw new Error("Consulta cancelada: sessão ou período alterado.");
+      if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)throw new Error("Consulta ainda não confirmada pelo servidor.");
+      const docs=snap.docs||[];
+      docs.forEach(doc=>{const item={...doc.data(),id:doc.id};if(String(item.clientePlataformaId||"")===tid&&item.excluido!==true)registros.set(doc.id,item);});
+      if(docs.length<tamanho)break;
+      const ultimo=docs[docs.length-1];
+      if(cursor?.id===ultimo.id)throw new Error("Não foi possível avançar a consulta de clientes.");
+      cursor=ultimo;
+    }
+    return [...registros.values()];
+  }
+
+  async function carregarClientesPeriodoMaster(periodo,consultaVigente){
+    const database=db(),tid=String(tenantId()||""),uid=String(window.firebase?.auth?.()?.currentUser?.uid||"");
+    const perfil=()=>window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil;
+    const vigente=()=>consultaVigente()&&perfil()==="master_local"&&tid===String(tenantId()||"")&&uid===String(window.firebase?.auth?.()?.currentUser?.uid||"");
+    if(!database||!tid||!uid||!vigente())throw new Error("Sessão sem empresa válida para consulta.");
+    const [operacionais,legados]=await Promise.all([
+      listarCadastrosPorPeriodo(database,CLIENTES_COLECAO_PRINCIPAL,tid,periodo,vigente),
+      listarCadastrosPorPeriodo(database,CLIENTES_COLECAO_FALLBACK,tid,periodo,vigente)
+    ]);
+    const documento=c=>String(c.documentoNormalizado||c.documento||c.documentoLimpo||"").replace(/\D/g,"");
+    const idsLegados=new Set(operacionais.map(c=>String(c.clienteLegadoId||"")).filter(Boolean));
+    const idsOperacionais=new Set(operacionais.map(c=>String(c.id)));
+    const docsOperacionais=new Set(operacionais.map(documento).filter(Boolean));
+    const candidatos=legados.filter(c=>!idsLegados.has(c.id)&&!idsOperacionais.has(String(c.clienteOperacionalId||""))&&(!documento(c)||!docsOperacionais.has(documento(c))));
+    // Um espelho antigo com data divergente não pode virar uma segunda ficha
+    // quando seu documento canônico está fora do intervalo escolhido.
+    async function semFicha(c){
+      const base=()=>database.collection(CLIENTES_COLECAO_PRINCIPAL).where("clientePlataformaId","==",tid);
+      const consultas=[base().where("clienteLegadoId","==",c.id).limit(2).get({source:"server"})];
+      if(documento(c))consultas.push(base().where("documentoNormalizado","==",documento(c)).limit(2).get({source:"server"}));
+      const snaps=await Promise.all(consultas);
+      if(!vigente())throw new Error("Consulta cancelada.");
+      if(snaps.some(s=>s.metadata?.fromCache||s.metadata?.hasPendingWrites))throw new Error("Não foi possível confirmar o vínculo do cadastro.");
+      return !snaps.some(s=>s.docs?.some(d=>d.data()?.excluido!==true));
+    }
+    const orfaos=[];
+    // Em Todos os períodos, ambas as bases já foram lidas integralmente.
+    if(periodo.todos)orfaos.push(...candidatos);
+    else for(let i=0;i<candidatos.length;i+=4){
+      if(!vigente())throw new Error("Consulta cancelada.");
+      const lote=candidatos.slice(i,i+4),resultados=await Promise.all(lote.map(semFicha));
+      lote.forEach((c,j)=>{if(resultados[j])orfaos.push(c);});
+    }
+    let lista=[...operacionais,...orfaos.map(c=>({...c,registroLegadoSemVinculo:true}))].filter(clienteVisivelParaUsuario);
+    if(window.__integroSomenteClientesComVenda===true)lista=lista.filter(clientePossuiVenda);
+    if(lista.length)lista=await vincularHistoricoVendasAosClientes(lista,database,tid,vigente);
+    if(!vigente())throw new Error("Consulta cancelada.");
+    return lista;
   }
 
   function dataCadastroClienteMaster(c){
@@ -11651,6 +11749,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <button class="primary-btn" type="button" onclick="buscarClientesEmpresaMaster()" aria-label="Buscar" title="Buscar"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="clientes-busca-rotulo">Buscar</span></button>
         <button class="ghost-btn" type="button" onclick="exportarClientesIntegro(this)" aria-label="Exportar" title="Exportar"><span class="material-symbols-outlined" aria-hidden="true">download</span><span class="clientes-busca-rotulo">Exportar</span></button>
       </div>
+      <p id="clientesConsultaPeriodoAtual" class="clientes-consulta-periodo-atual" role="status" aria-live="polite"></p>
       <div id="filtrosClientesMaster" class="clientes-master-toolbar" hidden>
         <div class="clientes-periodo-filtro">
           <strong>Período de cadastro</strong>
@@ -11718,6 +11817,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const equipes = new Map();
     const vendedores = new Map();
     const origens = new Set();
+    Array.from(selEquipe.selectedOptions||[]).forEach(o=>{if(o.value)equipes.set(o.value,o.textContent);});
+    Array.from(selVendedor.selectedOptions||[]).forEach(o=>{if(o.value)vendedores.set(o.value,o.textContent);});
+    Array.from(selOrigem.selectedOptions||[]).forEach(o=>{if(o.value)origens.add(o.value);});
     (window.equipesCache || []).forEach(e=>{
       const id = e.id || e.equipeId || e.unidadeId;
       if(id) equipes.set(String(id), e.nome || e.nomeEquipe || e.unidadeNome || String(id));
@@ -11946,7 +12048,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const podeExcluir = cargoPermiteTodosClientes() && normalizarTexto(usuarioAtual().tipoUsuario || usuarioAtual().perfil || usuarioAtual().cargoNome || usuarioAtual().cargo || "").includes("master local");
     const possuiHistorico = c=>Boolean(c.vendaAtivaId || c.ultimaVendaId || c.possuiVendaAtiva === true || c.possuiHistoricoVenda === true || Number(c.totalVendas || c.vendasRealizadas || 0) > 0 || c.vendasIds?.length || c.historicoVendas?.length);
     const masterLocal=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
-    const rows = lista.sort((a,b)=>nomeCliente(a).localeCompare(nomeCliente(b),"pt-BR")).map(c=>{
+    const ordenados=lista.slice().sort((a,b)=>nomeCliente(a).localeCompare(nomeCliente(b),"pt-BR")||String(a.id).localeCompare(String(b.id)));
+    const tamanhoPagina=masterLocal?20:ordenados.length;
+    let exibidos=Math.min(tamanhoPagina,ordenados.length);
+    const montarRows=items=>items.map(c=>{
       const status = masterLocal ? situacaoConsultaCliente(c) : statusCliente(c);
       const cls = status === "ATIVO" ? "status-ativo" : status === "INADIMPLENTE" ? "status-inadimplente" : "status-quitado";
       const v = masterLocal ? c._vendaAtivaRecuperacao : null;
@@ -11970,10 +12075,23 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <div class="clientes-table-wrap">
         <table class="clientes-master-table">
           <thead><tr><th>Cliente</th><th>Telefone</th><th>Vendedor</th><th>Equipe</th><th>Score</th><th>Saldo devedor</th><th>Status</th><th>Ações</th></tr></thead>
-          <tbody>${rows}</tbody>
+          <tbody>${montarRows(ordenados.slice(0,exibidos))}</tbody>
         </table>
-      </div>\n      <footer class="integro-table-footer" aria-live="polite">${lista.length.toLocaleString("pt-BR")} ${lista.length === 1 ? "cliente exibido" : "clientes exibidos"}</footer>
+      </div>
+      <footer class="integro-table-footer clientes-paginacao-consulta">
+        <span data-clientes-contagem aria-live="polite">${exibidos.toLocaleString("pt-BR")} de ${ordenados.length.toLocaleString("pt-BR")} clientes</span>
+        ${exibidos<ordenados.length?'<button type="button" class="ghost-btn" data-clientes-mais>Ver mais clientes</button>':""}
+      </footer>
     `;
+    const mais=box.querySelector("[data-clientes-mais]");
+    mais?.addEventListener("click",()=>{
+      const inicio=exibidos;
+      exibidos=Math.min(exibidos+tamanhoPagina,ordenados.length);
+      box.querySelector("tbody")?.insertAdjacentHTML("beforeend",montarRows(ordenados.slice(inicio,exibidos)));
+      const contador=box.querySelector("[data-clientes-contagem]");
+      if(contador)contador.textContent=`${exibidos.toLocaleString("pt-BR")} de ${ordenados.length.toLocaleString("pt-BR")} clientes`;
+      if(exibidos>=ordenados.length)mais.hidden=true;
+    });
     renderRelatoriosClientes(lista);
   }
 
@@ -12041,15 +12159,50 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     box.innerHTML=`<details><summary>Relatórios de clientes</summary><div class="relatorios-clientes-grid">${tabela("Por vendedor",vendedores)}${tabela("Por equipe",equipes)}${tabela("Por origem",origens)}</div></details>`;
   }
 
+  let geracaoConsultaPeriodoClientes=0;
   window.buscarClientesEmpresaMaster = async function(force=false){
+    window.clientesConsultaInicialV14=true;
     montarTelaClientes();
     window.clientesConsultaExecutada = true;
-    await window.carregarConfiguracoesIndicadoresEmpresa?.();
-    const lista = await carregarClientesEmpresa(force);
-    preencherFiltrosClientes(lista);
-    const filtrados = filtrarClientesLista(lista);
-    window.clientesEmpresaMasterResultado = filtrados.slice();
-    renderListaClientesMaster(filtrados);
+    const geracao=++geracaoConsultaPeriodoClientes;
+    const escopo=tenantId()+":"+usuarioId();
+    const estadoPerfil=typeof estadoPerfilClientesMaster==="function"?estadoPerfilClientesMaster():null;
+    const revisaoPerfil=estadoPerfil?.revisao;
+    const master=window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil==="master_local";
+    const aviso=document.getElementById("clientesConsultaPeriodoAtual");
+    let periodo;
+    try{
+      periodo=master?periodoConsultaClientesMaster():null;
+      const vigente=()=>geracao===geracaoConsultaPeriodoClientes&&escopo===tenantId()+":"+usuarioId()&&
+        (!estadoPerfil || (estadoPerfilClientesMaster()===estadoPerfil&&estadoPerfil.revisao===revisaoPerfil))&&
+        (!master || (String(document.getElementById("filtroClienteDataInicioMaster")?.value||"")===periodo.inicio&&
+        String(document.getElementById("filtroClienteDataFimMaster")?.value||"")===periodo.fim));
+      const rotulo=periodo?.todos?"Todos os períodos (inclui cadastros históricos sem data canônica)":periodo?
+        `Cadastro: ${periodo.inicio||"sem início"} até ${periodo.fim||"sem fim"} · Horário de São Paulo`:"";
+      if(aviso&&master)aviso.textContent="Consultando "+rotulo+"…";
+      const [lista]=await Promise.all([master?carregarClientesPeriodoMaster(periodo,vigente):carregarClientesEmpresa(force),window.carregarConfiguracoesIndicadoresEmpresa?.()]);
+      if(!vigente())return;
+      preencherFiltrosClientes(lista);
+      const filtrados=filtrarClientesLista(lista);
+      if(master)window.clientesEmpresaMasterCache=lista;
+      window.clientesEmpresaMasterResultado=filtrados.slice();
+      if(typeof registrarClientesPerfilMaster==="function"&&!registrarClientesPerfilMaster(filtrados,estadoPerfil?.escopo||escopo,revisaoPerfil))return;
+      renderListaClientesMaster(filtrados);
+      if(aviso&&master)aviso.textContent=rotulo+(periodo.todos?"":" · Registros sem data de cadastro canônica estão em Todos os períodos.");
+    }catch(erro){
+      if(geracao!==geracaoConsultaPeriodoClientes||escopo!==tenantId()+":"+usuarioId())return;
+      window.clientesConsultaInicialV14=false;
+      if(aviso)aviso.textContent="Consulta não confirmada. Tente novamente.";
+      if(master){
+        window.clientesEmpresaMasterResultado=[];
+        const lista=document.getElementById("clientesEmpresaMasterLista"),resumo=document.getElementById("clientesEmpresaMasterResumo"),relatorios=document.getElementById("relatoriosClientesMaster");
+        if(lista)lista.innerHTML='<div class="placeholder-dev clientes-consulta-inicial" role="alert"><strong>Não foi possível confirmar este período.</strong><button type="button" class="ghost-btn" onclick="buscarClientesEmpresaMaster(true)">Tentar novamente</button></div>';
+        if(resumo)resumo.textContent="Indicadores aguardando confirmação.";
+        if(relatorios)relatorios.innerHTML="";
+      }
+      notificarIntegro(erro.message||"Não foi possível consultar clientes.");
+      throw erro;
+    }
   };
 
   window.limparFiltrosClientesMaster = function(){

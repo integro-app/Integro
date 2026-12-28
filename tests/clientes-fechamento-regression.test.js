@@ -159,15 +159,14 @@ test("Clientes com venda ativa: período livre, equipe da venda e folha sem baix
   assert.equal(client._vendaAtivaRecuperacao.saldoDevedorCentavos,56000);
   assert.equal(clients[1]._vendaAtivaRecuperacao,null);
   assert.equal(clients[2]._vendaAtivaRecuperacao,null);
-  assert.equal(ctx.periodoPadraoConsultaClientesMaster(),"todos");
+  assert.equal(ctx.periodoPadraoConsultaClientesMaster(),"hoje");
   values.filtroClienteStatusMaster=[];
   values.filtroClienteEquipeMaster=[];
   ids.buscaClienteMaster={value:"sem-venda"};
   ctx.window.definirPeriodoClientesMaster(ctx.periodoPadraoConsultaClientesMaster());
-  assert.equal(ctx.filtrarClientesLista(clients)[0].id,"sem-venda");
-  ctx.window.definirPeriodoClientesMaster("hoje");
-  assert.equal(ctx.filtrarClientesLista(clients).length,0,"Hoje continua funcionando quando escolhido");
+  assert.equal(ctx.filtrarClientesLista(clients).length,0,"Padrão retorna somente cadastros de hoje");
   ctx.window.definirPeriodoClientesMaster("todos");
+  assert.equal(ctx.filtrarClientesLista(clients)[0].id,"sem-venda");
   ctx.window.__integroSomenteClientesComVenda=true;
   assert.equal(ctx.filtrarClientesLista(clients).length,0,"mantém a restrição quando a flag está ativa");
   ctx.window.__integroSomenteClientesComVenda=false;
@@ -285,4 +284,84 @@ test("consulta usa valores inteiros, status visual e controles acessíveis no Ex
   assert.match(css,/data-cliente-kpi="saldoEmAberto"\]\{grid-column:1\/-1!important/);
   assert.match(css,/data-cliente-status="ATIVO"\]/);
   assert.match(css,/data-cliente-status="INADIMPLENTE"\]/);
+});
+
+test("consulta Master Local inicia hoje civil de SP, avança dia à meia-noite e preserva intervalo explícito",()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  function deslocarDiaCadastroCliente("),fim=html.indexOf("  function dataCadastroClienteMaster(",inicio);
+ let hoje="2026-12-28";
+ const campos={filtroClienteDataInicioMaster:{value:""},filtroClienteDataFimMaster:{value:""}};
+ const ctx={window:null,document:{getElementById:id=>campos[id],querySelectorAll:()=>[]},dataHojeClientesMaster:()=>hoje,Intl,Date};
+ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ assert.equal(ctx.periodoPadraoConsultaClientesMaster(),"hoje");
+ ctx.definirPeriodoClientesMaster("hoje");
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.periodoConsultaClientesMaster())),{inicio:"2026-12-28",fim:"2026-12-28",todos:false});
+ hoje="2026-12-29";assert.equal(ctx.periodoConsultaClientesMaster().inicio,"2026-12-29");
+ ctx.definirPeriodoClientesMaster("7dias");assert.equal(ctx.periodoConsultaClientesMaster().inicio,"2026-12-23");
+ campos.filtroClienteDataInicioMaster.value="2026-11-01";campos.filtroClienteDataFimMaster.value="2026-11-30";
+ assert.equal(ctx.periodoConsultaClientesMaster().fim,"2026-11-30");
+ ctx.definirPeriodoClientesMaster("todos");assert.equal(ctx.periodoConsultaClientesMaster().todos,true);
+ ctx.definirPeriodoClientesMaster(ctx.periodoPadraoConsultaClientesMaster());assert.equal(ctx.periodoConsultaClientesMaster().inicio,"2026-12-29");
+ assert.equal(ctx.inicioDiaCadastroSP("2026-12-28").toISOString(),"2026-12-28T03:00:00.000Z");
+ assert.equal(ctx.inicioDiaCadastroSP("2018-01-02").toISOString(),"2018-01-02T02:00:00.000Z");
+});
+
+test("consulta por cadastro combina tenant e dia no servidor, cursores completos e fonte confirmada",async()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  function deslocarDiaCadastroCliente("),fim=html.indexOf("  function dataCadastroClienteMaster(",inicio);
+ const ctx={window:null,Intl,Date};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ const registro=(id,t,d)=>({id,data:()=>({clientePlataformaId:t,criadoEm:d})});
+ const docs=Array.from({length:125},(_,i)=>registro("c"+String(i).padStart(3,"0"),"empresa-a",new Date("2026-12-28T18:00:00Z")));
+ docs.push(registro("outro-dia","empresa-a",new Date("2026-12-28T02:59:59Z")),registro("fora","empresa-b",new Date("2026-12-28T18:00:00Z")));
+ const chamadas=[];
+ const database={collection:n=>{const filtros=[],ordens=[];let limite,apos=null;const ref={where:(...f)=>{filtros.push(f);return ref},orderBy:(...o)=>{ordens.push(o);return ref},limit:l=>{limite=l;return ref},startAfter:c=>{apos=c;return ref},get:async opts=>{
+   assert.equal(opts.source,"server");assert.equal(limite,100);assert.equal(filtros[0][0],"clientePlataformaId");assert.equal(filtros[0][2],"empresa-a");
+   assert.equal(filtros[1][2].toISOString(),"2026-12-28T03:00:00.000Z");assert.equal(filtros[2][2].toISOString(),"2026-12-29T03:00:00.000Z");assert.equal(ordens[0][0],"criadoEm");
+   const encontrados=docs.filter(d=>d.data().clientePlataformaId==="empresa-a"&&d.data().criadoEm>=filtros[1][2]&&d.data().criadoEm<filtros[2][2]);
+   const offset=apos?encontrados.findIndex(d=>d.id===apos.id)+1:0;chamadas.push({offset,n});return {docs:encontrados.slice(offset,offset+limite)};
+ }};return ref;}};
+ const resultado=await ctx.listarCadastrosPorPeriodo(database,"clientes_operacionais","empresa-a",{inicio:"2026-12-28",fim:"2026-12-28"},()=>true);
+ assert.equal(resultado.length,125);assert.deepEqual(chamadas.map(c=>c.offset),[0,100]);assert.equal(new Set(resultado.map(c=>c.id)).size,125);
+ for(const c of ["clientes","clientes_operacionais"])assert.ok(JSON.parse(source("firestore.indexes.json")).indexes.some(i=>i.collectionGroup===c&&i.fields.map(f=>f.fieldPath).join(",")==="clientePlataformaId,criadoEm"));
+});
+
+test("58 clientes são renderizados em lotes estáveis 20+20+18 sem perder a contagem total",()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  function renderListaClientesMaster("),fim=html.indexOf('  document.addEventListener("click",evento=>{\n    const atalho',inicio);
+ let onMore,markup="",acumulado="",kpi=0;const button={hidden:false,addEventListener:(event,fn)=>{onMore=fn}},contador={textContent:""};
+ const box={set innerHTML(v){markup=v;},querySelector:s=>s==="[data-clientes-mais]"?button:s==="[data-clientes-contagem]"?contador:s==="tbody"?{insertAdjacentHTML:(p,h)=>{acumulado+=h}}:null};
+ const ctx={window:{IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"})}},document:{getElementById:()=>box},renderResumoClientes:l=>{kpi=l.length},renderRelatoriosClientes(){},cargoPermiteTodosClientes:()=>false,usuarioAtual:()=>({}),normalizarTexto:x=>x,nomeCliente:c=>c.nome,situacaoConsultaCliente:()=> "INATIVO",documentoCliente:()=>"",telefoneCliente:()=>"",nomeUsuarioPorId:()=>"-",nomeEquipePorId:()=>"-",scoreCliente:()=>50,saldoConsultaClienteCentavos:()=>0,moeda:n=>"R$ "+n,esc:x=>String(x??"")};
+ vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ const clientes=Array.from({length:58},(_,i)=>({id:"c"+i,nome:"Cliente "+String(i+1).padStart(2,"0")}));
+ ctx.renderListaClientesMaster(clientes);
+ assert.equal(kpi,58);assert.equal((markup.match(/data-cliente-status=/g)||[]).length,20);assert.match(markup,/20 de 58 clientes/);
+ onMore();assert.equal((acumulado.match(/data-cliente-status=/g)||[]).length,20);assert.equal(contador.textContent,"40 de 58 clientes");
+ onMore();assert.equal((acumulado.match(/data-cliente-status=/g)||[]).length,38);assert.match(acumulado,/Cliente 58/);assert.equal(contador.textContent,"58 de 58 clientes");assert.equal(button.hidden,true);
+});
+
+test("rota Clientes Master Local delega consulta do período sem baixar a carteira inteira",async()=>{
+ const vm=require("node:vm"),js=source("js/master-local.js");
+ const inicio=js.indexOf("async function carregarModuloMasterLocal("),fim=js.indexOf("window.carregarModuloMasterLocal =",inicio);
+ let oficiais=0,amplas=0;
+ const ctx={window:{IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"})},buscarClientesEmpresaMaster:async()=>{oficiais++}},State:{getUsuario:()=>({authUid:"uid-a"})},console,
+   modulosMasterLocalCarregados:new Map(),modulosMasterLocalPendentes:new Map(),escopoMasterLocal:()=>"empresa-a:uid-a",sessaoMasterLocalValida:()=>true,
+   carregarClientes:()=>{amplas++},carregarCarteiraOperacionalMasterLocal:()=>{amplas++}};
+ vm.createContext(ctx);vm.runInContext(js.slice(inicio,fim),ctx);
+ await ctx.carregarModuloMasterLocal("clientes",true);
+ assert.equal(oficiais,1);assert.equal(amplas,0);
+});
+
+test("botão Consultar entrega o período escolhido à busca do servidor e usa os resultados confirmados",async()=>{
+ const vm=require("node:vm"),html=source("master-local.html");
+ const inicio=html.indexOf("  let geracaoConsultaPeriodoClientes=0;"),fim=html.indexOf("  window.limparFiltrosClientesMaster =",inicio);
+ const campos={filtroClienteDataInicioMaster:{value:"2026-12-28"},filtroClienteDataFimMaster:{value:"2026-12-28"},clientesConsultaPeriodoAtual:{textContent:""}};
+ const confirmados=[{id:"c1",clientePlataformaId:"empresa-a"}],queries=[];let renderizados;
+ const ctx={window:null,document:{getElementById:id=>campos[id]||null},montarTelaClientes(){},tenantId:()=>"empresa-a",usuarioId:()=>"uid-a",
+   IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"})},usuarioAtual:()=>({}),periodoConsultaClientesMaster:()=>({inicio:campos.filtroClienteDataInicioMaster.value,fim:campos.filtroClienteDataFimMaster.value,todos:false}),
+   carregarClientesPeriodoMaster:async(periodo,vigente)=>{assert.equal(vigente(),true);queries.push(periodo);return confirmados},
+   carregarClientesEmpresa:()=>assert.fail("Não pode carregar carteira ampla"),preencherFiltrosClientes(){},filtrarClientesLista:lista=>lista,renderListaClientesMaster:lista=>{renderizados=lista},notificarIntegro:m=>assert.fail(m)};
+ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(html.slice(inicio,fim),ctx);
+ await ctx.buscarClientesEmpresaMaster();
+ assert.equal(queries[0].inicio,"2026-12-28");assert.equal(queries[0].fim,"2026-12-28");
+ assert.equal(renderizados,confirmados);assert.match(campos.clientesConsultaPeriodoAtual.textContent,/Horário de São Paulo/);assert.equal(ctx.clientesConsultaInicialV14,true);
 });
