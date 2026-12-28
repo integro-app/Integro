@@ -10,7 +10,7 @@ const el=(extra={})=>({value:"",innerHTML:"",className:"",style:{},classList:{ad
  setAttribute(){},removeAttribute(){},...extra});
 const sale=(id,more={})=>({id,clienteNome:id,clientePlataformaId:"empresa-a",equipeId:"norte",clienteId:"cliente-"+id,
  statusVenda:"ATIVA",ativo:true,saldoDevedorCentavos:12000,...more});
-function app(rows,related={}){
+function app(rows,related={},options={}){
  const selectors=new Map(),events=new Map(),teams=[],calls=[],redirects=[];
  const list=el({querySelector:()=>null}),search=el(),status=el(),begin=el(),end=el(),vendedor=el(),tipo=el(),horaInicio=el(),horaFim=el(),documento=el(),telefone=el();
  for(const [key,value] of Object.entries({"#vendaBuscaTexto":search,"#vendaFiltroStatus":status,"#vendaFiltroTipo":tipo,
@@ -25,7 +25,7 @@ function app(rows,related={}){
    orderBy(sort){trail.sort=sort;return this;},startAfter(cursor){trail.cursor=cursor;return this;},
    limit(max){trail.max=max;return this;},async get(){
     calls.push(trail);
-    const source=name==="vendas"?rows:(related[name]||[]).filter(v=>filters.every(([field,op,value])=>op==="in"?value.includes(field==="__name__"?v.id:v[field]):v[field]===value));
+    const source=name==="vendas"?rows.filter(v=>!filters.some(([field,op,value])=>field==="dataVenda"&&op==="=="&&v[field]!==value)):(related[name]||[]).filter(v=>filters.every(([field,op,value])=>op==="in"?value.includes(field==="__name__"?v.id:v[field]):v[field]===value));
     const slice=source.slice(trail.cursor?source.findIndex(v=>v.id===trail.cursor)+1:0).slice(0,trail.max??10000);
     return {docs:slice.map(({id,...v})=>({id,data:()=>v}))};
    }};
@@ -34,7 +34,10 @@ function app(rows,related={}){
  const window={State:{getUsuario:()=>({}),getTenantId:()=>"empresa-a"},firebase:{firestore:api,auth:()=>({currentUser:{uid:"master-a"}})},
   IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local",tenantId:"empresa-a"})},
   IntegroRecuperacaoCredito:{abrirDaVenda:args=>redirects.push(args)}};
- vm.runInNewContext(script,{window,document,Intl,Date,setTimeout(){},notificarIntegro(){}});
+ const FixedDate=class extends Date{constructor(...args){super(...(args.length?args:["2026-12-29T02:59:00Z"]));}};
+ vm.runInNewContext(script,{window,document,Intl,Date:FixedDate,setTimeout(){},notificarIntegro(){}});
+ window.prepararDatasFiltroVendasMasterLocal();
+ if(!options.defaultToday)begin.value=end.value="";
  function click(dataset,hasAttribute=()=>false){return events.get("click")({target:{closest:()=>({dataset,hasAttribute})}});}
  return {window,list,search,status,begin,end,teams,calls,redirects,click,horaInicio,horaFim,documento,telefone};
 }
@@ -59,7 +62,7 @@ test("Vendas do Master Local combina equipe, faixa de dias de São Paulo e statu
  assert.doesNotMatch(x.list.innerHTML,/Norte ativa/);
  assert.deepEqual(x.calls[0],{name:"vendas",field:"clientePlataformaId",op:"==",value:"empresa-a",sort:"__name__",max:81});
 });
-test("sem datas ou outros critérios consulta o histórico e pagina além de 80 registros",async()=>{
+test("sem datas explicitamente selecionadas consulta o histórico e pagina além de 80 registros",async()=>{
  const rows=Array.from({length:81},(_,i)=>sale("Venda "+i,{dataVenda:i===0?"2018-06-01":""}));
  const x=app(rows);
  await x.window.buscarVendasMasterLocal();
@@ -138,6 +141,7 @@ test("Vendas abre apenas com pesquisa, filtro e busca e preserva o reset na gave
  const x=app([sale("Venda de teste")]);
  await x.window.buscarVendasMasterLocal();assert.match(x.list.innerHTML,/Venda de teste/);
  x.window.limparFiltrosVendasMasterLocal();assert.equal(x.list.innerHTML,"");assert.equal(x.list.className,"vendas-initial-state");
+ assert.equal(x.begin.value,"2026-12-28");assert.equal(x.end.value,"2026-12-28");
  x.horaInicio.value="17:00";x.horaFim.value="08:00";
  await x.window.buscarVendasMasterLocal();assert.match(x.list.innerHTML,/hora inicial não pode/);assert.equal(x.list.className,"vendas-empty-state");
 });
@@ -209,4 +213,20 @@ test("Master Local confere e recompõe extrato somente após autorização expl�
  assert.equal(calls[1].acao,"RECONSTRUIR_LEDGER");assert.equal(calls[1].valorEsperadoCentavos,25200);
  assert.equal(calls[1].caixaId,"cx");assert.equal(calls[1].confirmarRecomposicao,true);
  assert.match(alvo.innerHTML,/Nenhum saldo foi movimentado/);
+});
+
+test("Master Local preenche hoje civil de São Paulo e consulta somente dataVenda do dia no servidor",async()=>{
+ const x=app([sale("Hoje",{dataVenda:"2026-12-28"}),sale("Amanhã",{dataVenda:"2026-12-29"}),sale("Ontem",{dataVenda:"2026-12-27"})],{}, {defaultToday:true});
+ assert.equal(x.begin.value,"2026-12-28");assert.equal(x.end.value,"2026-12-28");
+ await x.window.buscarVendasMasterLocal();
+ assert.match(x.list.innerHTML,/Hoje/);assert.doesNotMatch(x.list.innerHTML,/Ontem|Amanhã/);
+ assert.equal(x.calls.filter(c=>c.name==="vendas").length,1);
+ assert.equal(x.calls[0].field,"dataVenda");assert.equal(x.calls[0].value,"2026-12-28");
+ x.begin.value=x.end.value="2026-12-27";await x.window.buscarVendasMasterLocal();
+ assert.match(x.list.innerHTML,/Ontem/);assert.doesNotMatch(x.list.innerHTML,/Hoje|Amanhã/);
+ x.begin.value=x.end.value="";await x.window.buscarVendasMasterLocal();assert.match(x.list.innerHTML,/Ontem/);assert.match(x.list.innerHTML,/Hoje/);
+ const index=JSON.parse(fs.readFileSync("firestore.indexes.json","utf8"));
+ assert.ok(index.indexes.some(i=>i.collectionGroup==="vendas"&&i.fields.map(f=>f.fieldPath).join(",")==="clientePlataformaId,dataVenda"));
+ const drawer=fs.readFileSync("js/integro-filter-drawer.js","utf8");
+ assert.match(drawer,/ig-vendas-equipes-picker/);assert.match(drawer,/equipes selecionadas/);assert.match(drawer,/profile==='master_local'/);
 });

@@ -1568,3 +1568,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Calendário preserva busca, filtros, data real, legenda, navegação/zoom e eventos; remove título/contagem redundantes, subtítulo e instrução extensa, compacta a navegação em uma linha e usa a largura disponível no mobile.
 - Gaveta do dia, inclusive vazio, oferece Novo lançamento só para perfil com permissão de editar; reutiliza formulário existente com vencimento pré-preenchido, sem alterar fluxo de gravação, validações, regras ou dados reais.
 - 54/54 testes focados; Chromium isolado em 320/390/412/1440 com dados fictícios: navegação mensal, zoom, dia com conta e vazio, data pré-preenchida e perfil somente leitura, sem rolagem horizontal da página. Homologação física e publicação aguardam autorização.
+
+### 28/12/2026 — Vendas Master Local: recorte diário e seleção compacta de equipes (em homologação)
+- Data inicial/final iniciam na data civil de São Paulo; limpar filtros restaura hoje, mudança de perfil/sessão reinicia o padrão, consulta histórica segue disponível sob demanda. A busca padrão usa igualdade tenant + dataVenda canônica do dia no servidor (índice aditivo), reduzindo leitura de histórico; datas históricas/sem datas mantêm o fluxo legado e filtros completos. Não altera dados de venda ou permissões.
+- Gaveta de equipes usa multisseletor recolhível com resumo (todas, nome ou quantidade), checkboxes e lista rolável, preservando seleção/aplicar/limpar; só a busca de vendas Master Local é alterada.
+- 52/52 testes focados; Chromium isolado 320/390/412/1440, 24 equipes fictícias, seleção múltipla, reabertura/reset, duas vendas do dia e histórico excluído da query padrão. Índice remoto e homologação física após autorização de publicação.

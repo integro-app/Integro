@@ -2686,8 +2686,8 @@ body.integro-data-refreshing .section-card{
  .ig-sale-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 </style>
-<link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2&mobile=20261224&vendas=4">
-<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=5"></script>
+<link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2&mobile=20261224&vendas=5">
+<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=6"></script>
 <link rel="stylesheet" href="css/integro-chat-mobile.css?v=20261101-ui-october-safe2&fix=20261104-chat-func-v1&viewport=20261224&retorno=2">
 
 
@@ -15326,6 +15326,18 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     };
   }
 
+  let escopoDatasVenda='',diaPadraoVenda='';
+  function prepararDatasVenda(force=false){
+    const scope=scopeVendas(),inicio=qs('#vendaFiltroDataInicio'),fim=qs('#vendaFiltroDataFim');
+    if(!scope||!inicio||!fim)return;
+    const hoje=diaSP.format(new Date()),novoEscopo=escopoDatasVenda!==scope.key;
+    if(scope.perfil==='master_local'){
+      if(force||novoEscopo||diaPadraoVenda!==hoje&&inicio.value===diaPadraoVenda&&fim.value===diaPadraoVenda)inicio.value=fim.value=hoje;
+      diaPadraoVenda=hoje;
+    }else if(novoEscopo){inicio.value=fim.value='';diaPadraoVenda='';}
+    escopoDatasVenda=scope.key;
+  }
+  window.prepararDatasFiltroVendasMasterLocal=prepararDatasVenda;
   function ensureVendasTela(){
     const sec = qs('#vendas');
     if(!sec) return;
@@ -15335,7 +15347,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     // IMPORTANTE: não remontar a tela se ela já existe.
     // Antes, cada clique em Buscar/Aplicar Filtros chamava ensureVendasTela(),
     // que recriava todo o HTML e apagava os valores selecionados nos filtros.
-    if(qs('#vendaBuscaTexto', card) && qs('#listaVendas', card)) return;
+    if(qs('#vendaBuscaTexto', card) && qs('#listaVendas', card)){prepararDatasVenda();return;}
 
     card.innerHTML = `
       <div class="section-header vendas-master-header">
@@ -15372,6 +15384,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       </div>
       <div id="listaVendas" class="vendas-initial-state"></div>
     `;
+    prepararDatasVenda(true);
   }
 
   let equipesConsulta={key:'',lista:null,promise:null};
@@ -15397,6 +15410,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   };
 
   window.carregarEquipesFiltroVendasMasterLocal=async function(){
+    prepararDatasVenda();
     const scope=scopeVendas();if(!scope)return;
     if(equipesConsulta.key===scope.key&&equipesConsulta.lista)return;
     if(equipesConsulta.key===scope.key&&equipesConsulta.promise)return equipesConsulta.promise;
@@ -15488,6 +15502,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     ['vendaBuscaTexto','vendaFiltroVendedor','vendaFiltroDataInicio','vendaFiltroDataFim','vendaFiltroHoraInicio','vendaFiltroHoraFim','vendaFiltroDocumento','vendaFiltroTelefone'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
     ['vendaFiltroStatus','vendaFiltroTipo'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
     qsa('input[name="vendaEquipeFiltro"]').forEach(chk => chk.checked = false);
+    prepararDatasVenda(true);
     atualizarResumoFiltrosVendas();
     if(resetResultado){
       consulta=null;
@@ -15579,7 +15594,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
           if(res?.ok!==true||res.modo!=="LISTA"||!Array.isArray(res.vendas))throw Error("Consulta gerencial não confirmada.");
           rows=res.vendas;next=res.cursor||"";
         }else{
-          let q=window.firebase.firestore().collection('vendas').where('clientePlataformaId','==',current.scope.tenant).orderBy(compat.FieldPath.documentId());
+          let q=window.firebase.firestore().collection('vendas').where('clientePlataformaId','==',current.scope.tenant);
+          // O backend grava dataVenda como dia operacional civil ISO. No dia real padrão,
+          // buscar apenas esse dia no servidor; histórico explícito mantém a leitura legada.
+          if(current.serverDay)q=q.where('dataVenda','==',current.serverDay);
+          q=q.orderBy(compat.FieldPath.documentId());
           if(current.next)q=q.startAfter(current.next);
           const {docs}=await q.limit(size+1).get({source:'server'});
           const chunk=docs.slice(0,size);rows=chunk.map(d=>({...d.data(),id:d.id}));next=docs.length>size?chunk.at(-1).id:'';
@@ -15615,7 +15634,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       consulta=null;box.className='vendas-empty-state';box.innerHTML='<strong>A data inicial não pode ser posterior à data final.</strong>';return;
     }
     if(f.horaInicio&&f.horaFim&&f.horaInicio>f.horaFim){consulta=null;box.className='vendas-empty-state';box.innerHTML='<strong>A hora inicial não pode ser posterior à final.</strong>';return;}
-    const current={scope:gerencial,filtros:f,items:new Map(),next:'',loading:false};
+    const serverDay=gerencial?.perfil==='master_local'&&f.dataInicio===f.dataFim&&f.dataInicio===diaSP.format(new Date())?f.dataInicio:'';
+    const current={scope:gerencial,filtros:f,serverDay,items:new Map(),next:'',loading:false};
     consulta=current;
     if(gerencial){
       box.className='vendas-empty-state';box.innerHTML='<p>Consultando vendas…</p>';return carregarPagina(current);
@@ -26432,7 +26452,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
 })();
 </script>
   <script src="js/modules/unified-module-utils.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1"></script>
-  <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261221-leads-1&mobile=20261224&vendas=4">
+  <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261221-leads-1&mobile=20261224&vendas=5">
   <script src="js/modules/cliente-360.js?v=20261101-ui-october-safe2"></script>
   <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2&fluxos=20261216-1&recolhido=20261226"></script>
   <script src="js/modules/financeiro-unificado.js?v=20260805-producao-otimizada1&separacao=20261213-caixa-v1&fix=20261213-caixa-v2&adm=20261214-carteira1&relatorio=20261214-m18-2&detalhe=20261214&reconciliacao=20261214-historico2&fluxos=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&correcao-destino=20261223&diagnostico-visual=20261224&aprovacoes=20261224&mov-menu=20261224&aceite=20261225b"></script>
