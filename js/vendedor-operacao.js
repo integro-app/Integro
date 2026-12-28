@@ -426,6 +426,9 @@
     }
     linhaStatus.querySelector(".vendedor-sync-badge")?.remove();
     if (visual.syncBadge) linhaStatus.insertAdjacentHTML("beforeend", visual.syncBadge);
+    // O visual do envio pendente não representa o HTML anterior confirmado.
+    elemento.__integroCobrancaHtml = null;
+    lista.__integroCarteiraHtml = null;
     return true;
   }
 
@@ -598,6 +601,48 @@
     };
   }
 
+  // Recalcular carteira/filtros sempre; poupar apenas a reconstrução do DOM
+  // dos cartões cujo conteúdo integral permaneceu idêntico.
+  function reconciliarCartoes(listaEl, cartoes, html, contexto) {
+    const filhos = listaEl.children;
+    const montarTudo = () => {
+      listaEl.innerHTML = html;
+      if (listaEl.children?.length === cartoes.length)
+        Array.from(listaEl.children).forEach((no, i) => { no.__integroCobrancaHtml = cartoes[i]; });
+    };
+    if (contexto && listaEl.__integroCarteiraHtml === html && listaEl.__integroCarteiraContexto === contexto) return;
+    if (!contexto || listaEl.__integroCarteiraContexto !== contexto || !filhos?.length ||
+        !cartoes.length || typeof listaEl.insertBefore !== "function" ||
+        typeof global.document?.createElement !== "function") {
+      montarTudo();
+    } else {
+      const porHtml = new Map();
+      for (const no of Array.from(filhos)) {
+        if (typeof no.__integroCobrancaHtml !== "string") continue;
+        const grupo = porHtml.get(no.__integroCobrancaHtml) || [];
+        grupo.push(no);
+        porHtml.set(no.__integroCobrancaHtml, grupo);
+      }
+      const selecionados = cartoes.map(cartao => porHtml.get(cartao)?.shift() || null);
+      const preservar = new Set(selecionados.filter(Boolean));
+      // Remova apenas os cartões alterados/filtrados, antes de reordenar.
+      for (const no of Array.from(filhos)) if (!preservar.has(no)) no.remove();
+      const template = global.document.createElement("template");
+      cartoes.forEach((cartao, i) => {
+        let no = selecionados[i];
+        if (!no) {
+          template.innerHTML = cartao;
+          no = template.content.firstElementChild;
+          no.__integroCobrancaHtml = cartao;
+        }
+        const atual = listaEl.children[i] || null;
+        if (atual !== no) listaEl.insertBefore(no, atual);
+      });
+    }
+    listaEl.__integroCarteiraHtml = html;
+    listaEl.__integroCarteiraContexto = contexto;
+  }
+
   function renderizar() {
     const listaEl = global.document?.getElementById("listaCobrancas");
     if (!listaEl) return [];
@@ -606,15 +651,19 @@
     const lista = ordenar(aplicarFiltros(carteira));
     cobrancasRenderizadas = new Map(lista.filter(item => item.vendaId).map(item => [item.vendaId, item]));
     atualizarContagensFiltrosCobranca(carteira);
-    const html = lista.length ? lista.map(card).join("") : `
+    const cartoes = lista.map(card);
+    const html = cartoes.length ? cartoes.join("") : `
       <div class="empty-state-operacao">
         <strong>Nenhum cliente encontrado</strong>
         <p>Não há clientes com saldo devedor em aberto nos filtros selecionados.</p>
       </div>`;
-    if (listaEl.__integroCarteiraHtml !== html) {
-      listaEl.innerHTML = html;
-      listaEl.__integroCarteiraHtml = html;
-    }
+    const usuario = obterUsuario();
+    const uid = id(global.firebase?.auth?.()?.currentUser?.uid || usuario.authUid || usuario.uid);
+    const tenant = tenantUsuario(usuario);
+    const contexto = uid && tenant ? JSON.stringify([uid, tenant,
+      global.IntegroV27Session?.sessionId?.() || "",
+      global.obterCaixaAbertoVendedor?.()?.id || global.caixaAtual?.id || ""]) : "";
+    reconciliarCartoes(listaEl, cartoes, html, contexto);
     try { global.atualizarEstadoBotaoFechamento?.(); } catch (_) {}
     try { global.aplicarBloqueioCaixaFechado?.(); } catch (_) {}
     return lista;
