@@ -209,6 +209,29 @@
       .integro-fechamento-dialog::backdrop{background:rgba(15,23,42,.64);backdrop-filter:blur(3px)}
       .integro-fechamento-head{padding:22px 22px 10px;display:flex;gap:14px;align-items:flex-start;justify-content:space-between}.integro-fechamento-head h2{margin:0;font-size:24px}.integro-fechamento-head p{margin:6px 0 0;color:#64748b;line-height:1.45}.integro-fechamento-close{border:0;background:#f1f5f9;border-radius:12px;width:42px;height:42px;font-size:24px;cursor:pointer}
       .integro-fechamento-body{padding:12px 22px 22px}.integro-fechamento-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.integro-fechamento-card{border:1px solid #e2e8f0;border-radius:16px;padding:14px;background:#fff}.integro-fechamento-card.destaque{grid-column:1/-1;background:#fff7ed;border-color:#fed7aa}.integro-fechamento-card small{display:block;color:#64748b;font-weight:700;margin-bottom:5px}.integro-fechamento-card strong{font-size:21px}
+      /* Demonstrativo do caixa: uma única conta, sem cards monetários repetidos. */
+      .integro-fechamento-demonstrativo{border:1px solid #dae3ee;border-radius:14px;background:#fff;overflow:hidden;color:#172b46;min-width:0}
+      .integro-fechamento-lancamentos{margin:0;padding:4px 14px 0}
+      .integro-fechamento-linha,.integro-fechamento-resultado{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;gap:12px;min-width:0}
+      .integro-fechamento-linha{padding:9px 0;border-bottom:1px solid #e8edf3;font-size:14px;line-height:1.4}
+      .integro-fechamento-linha dt,.integro-fechamento-resultado dt{display:flex;align-items:center;gap:9px;min-width:0;font-weight:600;text-transform:none}
+      .integro-fechamento-linha dd,.integro-fechamento-resultado dd{margin:0;text-align:right;min-width:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.3;font-weight:650}
+      .integro-fechamento-operador{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:7px;background:#eef3f9;color:#34597e;font-weight:750;font-size:15px}
+      .integro-fechamento-linha[data-operador="+"] .integro-fechamento-operador{background:#e8f5ee;color:#24754b}
+      .integro-fechamento-linha[data-operador="−"] .integro-fechamento-operador{background:#f9eaeb;color:#ab3d46}
+      .integro-fechamento-linha[data-operador="+"] dd{color:#236b47}
+      .integro-fechamento-linha[data-operador="−"] dd{color:#9d3945}
+      .integro-fechamento-linha small,.integro-fechamento-resultado small,.integro-fechamento-carteira small{display:block;font-size:11px;line-height:1.35;font-weight:400;margin-top:3px;text-transform:none}
+      .integro-fechamento-linha small,.integro-fechamento-carteira small{color:#63758b}
+      .integro-fechamento-resultado{margin:0 -14px;background:linear-gradient(115deg,#0a2342,#17466f);color:#fff;padding:13px 14px;font-size:16px}
+      .integro-fechamento-resultado dt{color:#fff}
+      .integro-fechamento-resultado small{color:#cbd8eb}
+      .integro-fechamento-resultado dd{color:#fff;font-size:clamp(20px,3vw,30px);letter-spacing:-.5px}
+      .integro-fechamento-resultado .integro-fechamento-operador{background:rgba(255,255,255,.15);color:#fff}
+      .integro-fechamento-demonstrativo-nota{padding:8px 14px;margin:0;color:#52677e;font-size:12px;line-height:1.45}
+      .integro-fechamento-carteira{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:10px;align-items:center;border-left:3px solid #b2873e;padding:11px 12px;margin-top:10px;background:#faf6ed;border-radius:9px;color:#705222;font-weight:650;font-size:13px}
+      .integro-fechamento-carteira strong{font-size:17px;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere;line-height:1.35}
+      @media(max-width:390px){.integro-fechamento-lancamentos{padding-inline:10px}.integro-fechamento-linha,.integro-fechamento-resultado{gap:7px}.integro-fechamento-linha{font-size:13px}.integro-fechamento-linha dt,.integro-fechamento-resultado dt{gap:6px}.integro-fechamento-operador{width:20px;height:20px;flex-basis:20px}.integro-fechamento-resultado{margin-inline:-10px;padding-inline:10px}.integro-fechamento-resultado dd{font-size:20px}}
       .integro-fechamento-visitas{margin-top:16px}.integro-fechamento-visitas h3{font-size:15px;color:#0f2743;margin:0 0 9px;font-weight:800}.integro-fechamento-visitas .integro-fechamento-card{background:#f8fafc}
       .integro-fechamento-aviso{margin-top:14px;padding:12px 14px;border:1px solid #fed7aa;border-radius:13px;background:#fff7ed;color:#9a3412;line-height:1.5;font-size:13px}.integro-fechamento-aviso strong{display:block;font-weight:800;margin-bottom:3px}.integro-fechamento-aviso.liberado{border-color:#bbf7d0;background:#f0fdf4;color:#166534}
       .integro-fechamento-conferencia{margin-top:18px;padding:16px;border-radius:18px;background:#f8fafc;border:1px solid #e2e8f0}.integro-fechamento-conferencia label{display:block;font-weight:800;margin-bottom:8px}.integro-fechamento-conferencia input{width:100%;height:52px;border:1px solid #cbd5e1;border-radius:14px;padding:0 14px;font-size:20px;font-weight:800;outline:none}.integro-fechamento-conferencia input:focus{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.12)}.integro-fechamento-validacao{min-height:22px;margin-top:9px;font-weight:700;font-size:13px}.integro-fechamento-validacao.ok{color:#15803d}.integro-fechamento-validacao.erro{color:#b91c1c}
@@ -269,12 +292,7 @@
     return `<div class="integro-fechamento-painel-carregando" role="status" aria-live="polite">
       <div class="integro-fechamento-head"><div><h2>Conferência do caixa</h2><p>Resumo do caixa aberto. Atualizando valores oficiais…</p></div></div>
       <div class="integro-fechamento-body">
-        <div class="integro-fechamento-grid">
-          <div class="integro-fechamento-card destaque" data-ds01-finance="caixa" data-ds01-finance-mode="full"><small>Caixa atual</small><strong class="integro-fechamento-aguardando">Atualizando…</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="caixa" data-ds01-finance-mode="compact"><small>Caixa inicial</small><strong class="integro-fechamento-aguardando">—</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recolhido</small><strong class="integro-fechamento-aguardando">—</strong></div>
-          <div class="integro-fechamento-card"><small>Visitas com baixa</small><strong class="integro-fechamento-aguardando">—</strong></div>
-        </div>
+        ${htmlMovimentacoesCaixa()}
         <p class="integro-fechamento-painel-info">A consulta não fecha o caixa. Você pode voltar para Cobranças ou Vendas a qualquer momento.</p>
       </div>
     </div>`;
@@ -533,12 +551,43 @@
     return { podeFechar: motivos.length === 0, pendencias, motivos };
   }
 
+  // Exibição exclusivamente dos valores confirmados no snapshot. A soma
+  // local serve apenas para não apresentar uma igualdade matemática falsa;
+  // o resultado e as validações permanecem os oficiais do servidor.
+  function htmlMovimentacoesCaixa(snapshot = null) {
+    const valor = chave => Number.isSafeInteger(snapshot?.[chave]) ? snapshot[chave] : null;
+    const moeda = n => Number.isSafeInteger(n) ? moedaCentavos(n) : "—";
+    const retiradas = valor("totalRetiradasCentavos");
+    const recolhimentos = valor("totalRecolhimentosCentavos");
+    const retiros = retiradas !== null && recolhimentos !== null ? retiradas + recolhimentos : null;
+    const linhas = [
+      ["", "Caixa inicial", valor("caixaInicialCentavos"), "caixa"],
+      ["+", "Ingressos", valor("totalIngressosCentavos"), "ingressos"],
+      ["+", "Recolhido", valor("totalPagamentosCentavos"), "recebido"],
+      ["−", "Vendas novas", valor("totalVendasNovasCentavos"), "vendas"],
+      ["−", "Renovações", valor("totalVendasRenovadasCentavos"), "vendas"],
+      ["−", "Gastos", valor("totalGastosCentavos"), "gastos"],
+      ["−", "Retiros", retiros, "retiros"]
+    ];
+    const atual = valor("caixaFinalEsperadoCentavos");
+    const completo = linhas.every(linha => Number.isSafeInteger(linha[2])) && atual !== null;
+    const confere = completo && linhas.reduce((total, [sinal, , n]) => total + (sinal === "−" ? -n : n), 0) === atual;
+    const observacao = !snapshot ? "" : !completo
+      ? "Alguns valores ainda não foram confirmados; o caixa atual é o saldo oficial."
+      : !confere ? "O saldo oficial considera também ajustes ou outros lançamentos do caixa. Confira o extrato se necessário." : "";
+    return `<section class="integro-fechamento-demonstrativo" aria-label="Composição do caixa">
+      <dl class="integro-fechamento-lancamentos">
+        ${linhas.map(([sinal,nome,n,tipo]) => `<div class="integro-fechamento-linha" data-categoria="${tipo}" data-operador="${sinal}"><dt><span class="integro-fechamento-operador" aria-hidden="true">${sinal || "·"}</span><span>${nome}${tipo === "retiros" && Number.isSafeInteger(recolhimentos) && recolhimentos !== 0 ? `<small>Inclui recolhimento do caixa: ${moeda(recolhimentos)}</small>` : ""}</span></dt><dd>${moeda(n)}</dd></div>`).join("")}
+        <div class="integro-fechamento-resultado" data-categoria="caixa"><dt><span class="integro-fechamento-operador" aria-hidden="true">${confere ? "=" : "·"}</span><span>Caixa atual<small>Saldo esperado</small></span></dt><dd>${moeda(atual)}</dd></div>
+      </dl>
+      ${observacao ? `<p class="integro-fechamento-demonstrativo-nota" role="note">${observacao}</p>` : ""}
+    </section>
+    <div class="integro-fechamento-carteira" data-categoria="carteira"><span>Carteira final<small>Saldo devedor da carteira</small></span><strong>${moeda(valor("carteiraFinalCentavos"))}</strong></div>`;
+  }
+
   function htmlResumo(snapshot, caixa, inline = false) {
-    const resumo = resumoOficial(snapshot, caixa);
     const situacao = impedimentosFechamento(snapshot, operacoesAindaSincronizando());
     const totalVisitas = Math.max(0, inteiro(snapshot.totalCobrancas));
-    const totalPagas = Math.max(0, inteiro(snapshot.totalPagas));
-    const totalNaoPagas = Math.max(0, inteiro(snapshot.totalNaoPagas));
     const visitadas = Math.max(0, inteiro(snapshot.totalVisitadas));
     const progressoPercentual = totalVisitas > 0 ? Math.min(100, Math.round(visitadas / totalVisitas * 100)) : 0;
     const pendentesOficiais = Array.isArray(snapshot.pendenciasCobrancas) ? snapshot.pendenciasCobrancas : [];
@@ -578,27 +627,11 @@
       </div>`}
       <div class="integro-fechamento-body">
         <div class="integro-fechamento-secao-cabeca"><h3>Movimentações do caixa</h3>${inline ? "" : "<small>Valores confirmados pelo servidor</small>"}</div>
-        <div class="integro-fechamento-grid">
-          <div class="integro-fechamento-card destaque" data-ds01-finance="caixa" data-ds01-finance-mode="full"><small>Caixa atual</small><strong>${moedaCentavos(resumo.caixaAtualCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="caixa" data-ds01-finance-mode="compact"><small>Caixa inicial</small><strong>${moedaCentavos(resumo.caixaInicialCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="vendas" data-ds01-finance-mode="compact"><small>Vendas novas</small><strong>${moedaCentavos(resumo.vendasNovasCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="vendas" data-ds01-finance-mode="compact"><small>Renovação</small><strong>${moedaCentavos(resumo.renovacoesCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="ingressos" data-ds01-finance-mode="compact"><small>Ingressos</small><strong>${moedaCentavos(resumo.ingressosCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="gastos" data-ds01-finance-mode="compact"><small>Gastos</small><strong>${moedaCentavos(resumo.gastosCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="retiros" data-ds01-finance-mode="compact"><small>Retiros</small><strong>${moedaCentavos(resumo.retiradasCentavos + resumo.recolhimentosCentavos)}</strong>${resumo.recolhimentosCentavos ? `<small>Inclui recolhimento do caixa: ${moedaCentavos(resumo.recolhimentosCentavos)}</small>` : ""}</div>
-          <div class="integro-fechamento-card" data-ds01-finance="recebido" data-ds01-finance-mode="compact"><small>Recolhido</small><strong>${moedaCentavos(resumo.pagamentosCentavos)}</strong></div>
-          <div class="integro-fechamento-card" data-ds01-finance="carteira" data-ds01-finance-mode="compact"><small>Carteira final</small><strong>${moedaCentavos(resumo.carteiraFinalCentavos)}</strong></div>
-        </div>
-        ${inline ? "" : `<div class="integro-fechamento-equacao"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span><p><strong>Conciliação automática:</strong> caixa inicial + recolhido de clientes + ingressos − vendas − gastos − retiros (incluindo recolhimentos do caixa), considerando os ajustes oficiais. O valor esperado acima é calculado pelo servidor.</p></div>`}
+        ${htmlMovimentacoesCaixa(snapshot)}
+        ${inline ? "" : `<p class="integro-fechamento-demonstrativo-nota">Conciliação automática: valores do servidor. A carteira não integra a soma do caixa.</p>`}
         <div class="integro-fechamento-visitas" aria-label="Resumo das visitas">
-          <div class="integro-fechamento-secao-cabeca"><h3>Visitas e baixas</h3><small>Controle de produtividade</small></div>
+          <div class="integro-fechamento-secao-cabeca"><h3>Visitas e baixas</h3></div>
           <div class="integro-fechamento-progresso"><div><strong>${visitadas} de ${totalVisitas} visitas com baixa</strong><span>${progressoPercentual}%</span></div><progress max="100" value="${progressoPercentual}" aria-label="Progresso das visitas com baixa"></progress></div>
-          <div class="integro-fechamento-grid">
-            <div class="integro-fechamento-card"><small>Previstas</small><strong>${totalVisitas}</strong></div>
-            <div class="integro-fechamento-card"><small>Com baixa</small><strong>${visitadas}</strong></div>
-            <div class="integro-fechamento-card"><small>Pagas</small><strong>${totalPagas}</strong></div>
-            <div class="integro-fechamento-card"><small>Não pagas</small><strong>${totalNaoPagas}</strong></div>
-          </div>
         </div>
         <div class="integro-fechamento-aviso ${situacao.podeFechar ? "liberado" : "pendente"}" role="status">
           <strong>${situacao.podeFechar ? "Visitas concluídas. Confira o dinheiro do caixa." : "Consulta liberada — fechamento ainda bloqueado"}</strong>

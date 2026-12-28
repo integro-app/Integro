@@ -3555,7 +3555,9 @@
     if (saldoAtivo && !clientePodeIniciarNovaVenda(cliente)) return UIHelpers?.alerta?.("Cliente com saldo devedor acima de R$ 1. A política da empresa exige quitação ou autorização antes de uma nova venda.");
     const avisoSaldo = saldoAtivo ? `<div class="vendedor-venda-alerta-saldo"><span class="material-symbols-rounded">policy</span><div><strong>Cliente possui saldo ativo</strong><small>${autorizacaoVendaComSaldoCliente(cliente) ? "Existe uma autorização temporária. Ela vale somente para o mesmo valor aprovado." : "Ao registrar, a venda será enviada para análise do Supervisor/Gerente antes de ser liberada."}</small></div></div>` : "";
     const tipo = clienteTemHistoricoVenda(cliente) ? "RENOVACAO" : "NOVA";
-    modalBase(tipo === "RENOVACAO" ? "Renovação" : "Nova venda", `<div class="vendedor-nova-venda-form"><div class="integro-venda-etapa"><span>02</span><div><strong>Simulação da operação</strong><small>Confira as condições antes de confirmar no servidor</small></div></div><div class="vendedor-nova-venda-cliente"><strong>${esc(cliente.apelido || cliente.nome || cliente.nomeCompleto)}</strong><small>${esc(cliente.nomeCompleto || cliente.nome || "")}</small></div>${avisoSaldo}<label>Valor emprestado (R$)<input id="novaVendaValor" inputmode="decimal" placeholder="0,00" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Juros (%)<input id="novaVendaJuros" inputmode="decimal" value="0" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Quantidade de parcelas<input id="novaVendaParcelas" inputmode="numeric" value="1" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Frequência<select id="novaVendaFrequencia"><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal</option><option value="MENSAL">Mensal</option></select></label><label>Primeira cobrança<input id="novaVendaPrimeiraCobranca" type="date" value="${dataCaixa()}"></label><div class="integro-venda-simulacao" aria-live="polite"><div><small>Principal</small><strong id="novaVendaSimulacaoPrincipal">—</strong></div><div><small>Juros previstos</small><strong id="novaVendaSimulacaoJuros">—</strong></div><div><small>Total da venda</small><strong id="novaVendaSimulacaoTotal">—</strong></div><div class="integro-venda-simulacao-destaque"><small>Parcela estimada</small><strong id="novaVendaSimulacaoParcela">—</strong></div></div><p class="integro-venda-nota">Simulação informativa. O Firebase valida caixa, cliente, limite e permissões antes de registrar a venda.</p></div>`, `<button class="ghost-btn" type="button" onclick="abrirListaNovaVendaVendedor()">Voltar</button><button id="confirmarNovaVendaVendedorBtn" class="primary-btn" type="button" onclick="confirmarNovaVendaVendedor()">Confirmar e registrar venda</button>`);
+    // A primeira cobrança segue o dia civil de São Paulo, não a data histórica do caixa reaberto.
+    const primeiraData = hoje();
+    modalBase(tipo === "RENOVACAO" ? "Renovação" : "Nova venda", `<div class="vendedor-nova-venda-form"><div class="integro-venda-etapa"><span>02</span><div><strong>Simulação da operação</strong><small>Confira as condições antes de confirmar no servidor</small></div></div><div class="vendedor-nova-venda-cliente"><strong>${esc(cliente.apelido || cliente.nome || cliente.nomeCompleto)}</strong><small>${esc(cliente.nomeCompleto || cliente.nome || "")}</small></div>${avisoSaldo}<label>Valor emprestado (R$)<input id="novaVendaValor" inputmode="decimal" placeholder="0,00" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Juros (%)<input id="novaVendaJuros" inputmode="decimal" value="0" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Quantidade de parcelas<input id="novaVendaParcelas" inputmode="numeric" value="1" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Frequência<select id="novaVendaFrequencia"><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal</option><option value="MENSAL">Mensal</option></select></label><label>Primeira cobrança<input id="novaVendaPrimeiraCobranca" type="date" min="${primeiraData}" value="${primeiraData}" required></label><div class="integro-venda-simulacao" aria-live="polite"><div><small>Principal</small><strong id="novaVendaSimulacaoPrincipal">—</strong></div><div><small>Juros previstos</small><strong id="novaVendaSimulacaoJuros">—</strong></div><div><small>Total da venda</small><strong id="novaVendaSimulacaoTotal">—</strong></div><div class="integro-venda-simulacao-destaque"><small>Parcela estimada</small><strong id="novaVendaSimulacaoParcela">—</strong></div></div><p class="integro-venda-nota">Simulação informativa. O Firebase valida caixa, cliente, limite e permissões antes de registrar a venda.</p></div>`, `<button class="ghost-btn" type="button" onclick="abrirListaNovaVendaVendedor()">Voltar</button><button id="confirmarNovaVendaVendedorBtn" class="primary-btn" type="button" onclick="confirmarNovaVendaVendedor()">Confirmar e registrar venda</button>`);
     atualizarSimulacaoVenda();
   }
 
@@ -3566,15 +3568,24 @@
     const valor = numero(texto(document.getElementById("novaVendaValor")?.value).replace(/\./g, "").replace(",", "."));
     const juros = numero(texto(document.getElementById("novaVendaJuros")?.value).replace(",", "."));
     const parcelas = Number(document.getElementById("novaVendaParcelas")?.value);
-    const frequencia = texto(document.getElementById("novaVendaFrequencia")?.value || "DIARIA");
-    const primeiraCobranca = texto(document.getElementById("novaVendaPrimeiraCobranca")?.value || dataCaixa());
+    const frequencia = texto(document.getElementById("novaVendaFrequencia")?.value);
+    const campoPrimeiraCobranca = document.getElementById("novaVendaPrimeiraCobranca");
+    const primeiraCobranca = texto(campoPrimeiraCobranca?.value);
+    const dataAtualSP = hoje();
+    if (campoPrimeiraCobranca) campoPrimeiraCobranca.min = dataAtualSP;
     if (!Number.isFinite(valor) || valor <= 0 || !Number.isSafeInteger(parcelas) || parcelas < 1 || parcelas > 90)
       return UIHelpers?.alerta?.("Informe um valor positivo e de 1 a 90 parcelas inteiras.");
     if (!Number.isFinite(juros) || juros < 0 || juros > 1000)
       return UIHelpers?.alerta?.("Informe uma taxa de juros válida entre 0% e 1000%.");
-    if (!["DIARIA", "SEMANAL", "QUINZENAL", "MENSAL"].includes(frequencia) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(primeiraCobranca) || primeiraCobranca < hoje())
-      return UIHelpers?.alerta?.("Confira a frequência e a data da primeira cobrança.");
+    if (!["DIARIA", "SEMANAL", "QUINZENAL", "MENSAL"].includes(frequencia))
+      return UIHelpers?.alerta?.("Selecione uma frequência válida para a cobrança.");
+    const dataCalendario = /^\d{4}-\d{2}-\d{2}$/.test(primeiraCobranca)
+      ? new Date(primeiraCobranca + "T12:00:00Z") : null;
+    if (!dataCalendario || !Number.isFinite(dataCalendario.getTime()) ||
+        dataCalendario.toISOString().slice(0,10) !== primeiraCobranca)
+      return UIHelpers?.alerta?.("Informe uma data válida para a primeira cobrança.");
+    if (primeiraCobranca < dataAtualSP)
+      return UIHelpers?.alerta?.("A primeira cobrança não pode ser retroativa. Selecione hoje ou uma data futura.");
     const principalCentavos = Math.round(valor * 100);
     if (principalCentavos < 1) return UIHelpers?.alerta?.("Valor inferior a um centavo.");
     const total = Math.round(principalCentavos * (1 + juros / 100)) / 100;
