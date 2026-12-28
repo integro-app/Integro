@@ -11,7 +11,7 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db, clock=()=>
     return Math.max(0, Math.round((b.getTime() - a.getTime()) / 86400000));
   }
   function ativo(user = {}) {
-    return user.acessoLiberado === true && !["BLOQUEADO", "INATIVO", "SUSPENSO"].includes(texto(user.status).toUpperCase());
+    return user.acessoLiberado === true && user.ativo!==false && !["BLOQUEADO", "INATIVO", "SUSPENSO","EXCLUIDO"].includes(texto(user.status).toUpperCase());
   }
   function perfilFinanceiro(user = {}) {
     const role = texto(user.tipoUsuario).toLowerCase();
@@ -155,7 +155,7 @@ function criarProcessadorLembretesFinanceiros({ functions, admin, db, clock=()=>
 
   return functions
     .region("southamerica-east1")
-    .pubsub.schedule("0 * * * *")
+    .pubsub.schedule("*/5 * * * *")
     .timeZone("America/Sao_Paulo")
     .onRun(processar);
 }
