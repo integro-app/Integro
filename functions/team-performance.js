@@ -27,13 +27,14 @@ function add(row,key,value) {
 // Um registro por lançamento confirmado, nunca somar caixa, carteira, vendas
 // e pagamentos novamente. Recuperação tem fonte própria e não é recebimento comum.
 function aggregate({team,tenant,dates,boxes,ledger,cases,receipts,recoveryComplete=true}) {
-  const summary = Object.fromEntries(dates.map(d=>[d,{...values(),caixas:0,inadimplentes:0,registros:0}]));
+  const summary = Object.fromEntries(dates.map(d=>[d,{...values(),caixas:0,caixasFechados:0,inadimplentes:0,registros:0}]));
   const matched = new Map();
   for (const b of boxes) {
     if (tenantOf(b)!==tenant || b.equipeId!==team || !summary[b.dataOperacional] || b.excluido===true || ["CANCELADO","CANCELADA","ESTORNADO","ESTORNADA"].includes(normalized(b.status))) continue;
     if(matched.has(b.id))continue;
     matched.set(b.id,b);
     summary[b.dataOperacional].caixas++;
+    if(normalized(b.status)==="FECHADO")summary[b.dataOperacional].caixasFechados++;
   }
   const seen = new Set();
   for (const l of ledger) {

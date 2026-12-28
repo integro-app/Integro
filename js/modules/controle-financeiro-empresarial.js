@@ -672,22 +672,33 @@
   function openTab(tab,rerender=true){if(!access().canView)return false;if(tab==="lancamentos"&&!canManageLaunches())return false;if(["contas","calendario"].includes(tab)){state.overview.view=tab==="contas"?"lista":"calendario";syncOverviewCalendar();tab="dashboard";}actionSequence++;state.tab=tab;const newEntry=document.getElementById("cfeNovaConta");if(newEntry)newEntry.hidden=!access().canEdit||financeGroup(tab)!=="lancamentos";document.querySelectorAll("[data-cfe-view]").forEach(x=>x.hidden=x.dataset.cfeView!==tab);document.querySelectorAll("[data-cfe-tab]").forEach(x=>x.classList.toggle("active",x.dataset.cfeTab===financeGroup(tab)));if(rerender)return renderActiveTab();}
 
 
-  const reminderHours=chosen=>Array.from({length:24},(_,i)=>{const hour=String(i).padStart(2,"0")+":00";return `<option value="${hour}"${hour===chosen?" selected":""}>${hour}</option>`;}).join("");
-  function initialReminderForm(){
+  function reminderOffset(due,date){
+    const valid=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
+    const delta=valid(due)&&valid(date)?(Date.parse(due+"T00:00:00Z")-Date.parse(date+"T00:00:00Z"))/86400000:NaN;
+    if(!Number.isInteger(delta)||delta<0||delta>365)throw Error("Escolha uma data entre o vencimento e 365 dias antes.");
+    return delta;
+  }
+  const reminderHourValid=hora=>/^([01]\d|2[0-3]):[0-5]\d$/.test(hora||"");
+  function reminderRecipients(prefix,chosen){
+    const people=[{authUid:authUid(),nome:"Eu"},...state.responsibles.filter(u=>(u.authUid||u.id)!==authUid()&&u.ativo!==false)];
+    return `<fieldset class="cfe-form-full cfe-reminder-options"><legend>Notificar (escolha uma ou mais pessoas)</legend>${people.map(u=>{const uid=u.authUid||u.id;return `<label><input type="checkbox" data-cfe-recipient="${prefix}" value="${esc(uid)}"${chosen.includes(uid)?" checked":""}> <span>${esc(u.nome||u.nomeCompleto||u.email)}</span></label>`;}).join("")}</fieldset>`;
+  }
+  const selectedRecipients=prefix=>[...new Set([...document.querySelectorAll(`[data-cfe-recipient="${prefix}"]:checked`)].map(i=>i.value))];
+  function initialReminderForm(due){
     const resp=authUid();
     return `<section class="cfe-form-section"><div class="cfe-form-grid"><label class="cfe-form-full">Definir lembrete<select id="cfeFormReminderEnabled" onchange="IntegroControleFinanceiroUI.toggleInitialReminder()"><option value="NAO">Não</option><option value="SIM">Sim</option></select></label>
-      <div class="cfe-form-full cfe-form-grid" id="cfeFormReminderFields" hidden><label>Antecedência<select id="cfeFormReminderOffset" onchange="IntegroControleFinanceiroUI.toggleInitialReminder()"><option value="0">No vencimento</option><option value="1">1 dia antes</option><option value="3">3 dias antes</option><option value="7">7 dias antes</option><option value="CUSTOM">Outro prazo</option></select></label><label id="cfeFormReminderCustomBox" hidden>Quantos dias antes<input id="cfeFormReminderDays" type="number" min="0" max="365" value="2"></label>
-      <label>Horário (Brasília)<select id="cfeFormReminderHour">${reminderHours("09:00")}</select></label><label class="cfe-form-full">Notificar<select id="cfeFormReminderRecipient"><option value="${esc(resp)}">Eu</option>${optionList(state.responsibles.filter(u=>(u.authUid||u.id)!==resp),"",u=>u.nome||u.nomeCompleto||u.email)}</select></label><small class="cfe-form-full">A notificação será entregue pelo Íntegro no horário selecionado, conforme a execução do serviço de lembretes.</small></div></div></section>`;
+      <div class="cfe-form-full cfe-form-grid" id="cfeFormReminderFields" hidden><label>Antecedência<select id="cfeFormReminderOffset" onchange="IntegroControleFinanceiroUI.toggleInitialReminder()"><option value="DATA">Data específica</option><option value="0">No vencimento</option><option value="1">1 dia antes</option><option value="3">3 dias antes</option><option value="7">7 dias antes</option><option value="CUSTOM">Outro prazo</option></select></label><label id="cfeFormReminderCustomBox" hidden>Quantos dias antes<input id="cfeFormReminderDays" type="number" min="0" max="365" value="2"></label>
+      <label id="cfeFormReminderDateBox">Data do lembrete<input id="cfeFormReminderDate" type="date" value="${esc(due)}"></label><label>Horário (Brasília)<input id="cfeFormReminderHour" type="time" step="60" value="09:00"></label>${reminderRecipients("initial",[resp])}<small class="cfe-form-full">Em parcelas e recorrências, a data define a mesma antecedência (0 a 365 dias) para cada vencimento. A entrega é verificada a cada 5 minutos e pode atrasar cerca de 5 minutos, mais o tempo de processamento.</small></div></div></section>`;
   }
   function toggleInitialReminder(){
     const enabled=document.getElementById("cfeFormReminderEnabled")?.value==="SIM",fields=document.getElementById("cfeFormReminderFields"),custom=document.getElementById("cfeFormReminderCustomBox");
-    if(fields)fields.hidden=!enabled;if(custom)custom.hidden=!enabled||document.getElementById("cfeFormReminderOffset")?.value!=="CUSTOM";
+    if(fields)fields.hidden=!enabled;if(custom)custom.hidden=!enabled||document.getElementById("cfeFormReminderOffset")?.value!=="CUSTOM";const dateBox=document.getElementById("cfeFormReminderDateBox");if(dateBox)dateBox.hidden=!enabled||document.getElementById("cfeFormReminderOffset")?.value!=="DATA";
   }
   function initialReminderFromForm(){
     if(document.getElementById("cfeFormReminderEnabled")?.value!=="SIM")return {};
-    const choice=document.getElementById("cfeFormReminderOffset")?.value,days=Number(choice==="CUSTOM"?document.getElementById("cfeFormReminderDays")?.value:choice),hora=document.getElementById("cfeFormReminderHour")?.value,uid=document.getElementById("cfeFormReminderRecipient")?.value;
-    if(!Number.isInteger(days)||days<0||days>365||!/^([01]\d|2[0-3]):00$/.test(hora||"")||!uid||![authUid(),...state.responsibles.map(u=>u.authUid||u.id)].includes(uid))throw Error("Confira a antecedência, o horário e quem receberá o lembrete.");
-    return {lembreteAtivo:true,lembreteDiasAntes:days,lembreteHora:hora,lembreteDestinatarioAuthUid:uid};
+    const choice=document.getElementById("cfeFormReminderOffset")?.value,days=choice==="DATA"?reminderOffset(document.getElementById("cfeFormVencimento")?.value,document.getElementById("cfeFormReminderDate")?.value):Number(choice==="CUSTOM"?document.getElementById("cfeFormReminderDays")?.value:choice),hora=document.getElementById("cfeFormReminderHour")?.value,uids=selectedRecipients("initial");
+    if(!Number.isInteger(days)||days<0||days>365||!reminderHourValid(hora)||!uids.length||!uids.every(uid=>[authUid(),...state.responsibles.map(u=>u.authUid||u.id)].includes(uid)))throw Error("Confira a data, o horário e quem receberá o lembrete.");
+    return {lembreteAtivo:true,lembreteDiasAntes:days,lembreteHora:hora,lembreteDestinatariosAuthUid:uids};
   }
   function accountForm(a={}){
     const centerEnabled=config().financeiro?.centroCustoAtivo===true,forms=(config().financeiro?.formasPagamento||[]).filter(x=>x.ativo!==false),currentResp=a.responsavelAuthUid||authUid();
@@ -719,7 +730,7 @@
           <label>Data final (opcional)<input id="cfeRecFim" type="date"></label><label>Limite de ocorrências<input id="cfeRecLimite" type="number" min="0" value="0"><small>0 = sem limite</small></label>
           <p class="cfe-form-full cfe-form-preview" id="cfeRecPreview" role="status"></p>
         </div></div></section>`}
-      ${a.id?"":initialReminderForm()}
+      ${a.id?"":initialReminderForm(due)}
       <details class="cfe-form-section cfe-form-optional"${a.id?" open":""}><summary>Mais detalhes <span>Opcional</span></summary><div class="cfe-form-grid">
         ${centerEnabled?`<label>Centro de custo<select id="cfeFormCentro"><option value="">Sem centro</option>${optionList(state.costCenters,a.centroCustoId)}</select></label>`:""}
         <label>Fornecedor<select id="cfeFormFornecedor"><option value="">Opcional</option>${optionList(state.suppliers,a.fornecedorId)}</select></label>
@@ -1169,12 +1180,12 @@
     const account=state.accounts.find(a=>a.id===id);
     if(!access().canEdit||!belongs(account,id)||["PAGO","CANCELADA"].includes(statusOf(account))||Number(account.saldoCentavos)<=0)return;
     const records=state.reminders.filter(r=>r.contaId===id&&r.clientePlataformaId===currentUser().clientePlataformaId);
-    const pending=records.find(r=>r.status==="PENDENTE"),recipient=pending?.responsavelAuthUid||account.responsavelAuthUid||authUid(),hour=pending?.horaLembrete||"09:00";
+    const pending=records.find(r=>r.status==="PENDENTE"),recipients=[...new Set(records.filter(r=>r.status==="PENDENTE").map(r=>r.responsavelAuthUid||account.responsavelAuthUid||authUid()))],hour=pending?.horaLembrete||"09:00";if(!recipients.length)recipients.push(account.responsavelAuthUid||authUid());
     const days=[...new Set([7,3,1,0,...records.map(r=>Number(r.diasAntes)).filter(n=>Number.isInteger(n)&&n>=0&&n<=365)])].sort((a,b)=>b-a);
     U().openDrawer(account.descricao,"",`<div id="cfeReminderForm"><h3>Configurar lembretes</h3><p>Vencimento: ${dateLabel(account.vencimento)}</p><div id="cfeReminderOptions" class="cfe-reminder-options">${days.map(v=>{
-      const r=records.find(x=>Number(x.diasAntes)===v),sent=r?.status==="ENVIADO",checked=!records.length||sent||r?.status==="PENDENTE";
-      return `<label><input type="checkbox" data-cfe-reminder="${v}"${checked?" checked":""}${sent?" disabled":""}> <span>${v===0?"No vencimento":v===1?"1 dia antes":`${v} dias antes`}</span>${sent?'<small>Enviado</small>':""}</label>`;
-    }).join("")}</div><div class="cfe-payment-grid"><label>Outra antecedência (dias)<input id="cfeReminderCustom" type="number" min="0" max="365" placeholder="Opcional"></label><label>Horário (Brasília)<select id="cfeReminderHour">${reminderHours(hour)}</select></label><label style="grid-column:1/-1">Notificar<select id="cfeReminderRecipient"><option value="${esc(authUid())}"${recipient===authUid()?" selected":""}>Eu</option>${optionList(state.responsibles.filter(u=>(u.authUid||u.id)!==authUid()),recipient,u=>u.nome||u.nomeCompleto||u.email)}</select></label></div><p class="cfe-reminder-note">Desmarque avisos pendentes para cancelá-los. Os enviados ficam no histórico.</p><div class="drawer-actions cfe-reminder-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.backFromReminders('${esc(id)}')">Voltar</button><button id="cfeRefSalvar" class="primary-btn" onclick="IntegroControleFinanceiroUI.saveReminders('${esc(id)}')">Salvar lembretes</button></div></div>`);
+      const matching=records.filter(x=>Number(x.diasAntes)===v),sent=matching.some(r=>r.status==="ENVIADO"),checked=matching.some(r=>r.status==="PENDENTE");
+      return `<label><input type="checkbox" data-cfe-reminder="${v}"${checked?" checked":""}> <span>${v===0?"No vencimento":v===1?"1 dia antes":`${v} dias antes`}</span>${sent?'<small>Enviado</small>':""}</label>`;
+    }).join("")}</div><div class="cfe-payment-grid"><label>Outra antecedência (dias)<input id="cfeReminderCustom" type="number" min="0" max="365" placeholder="Opcional"></label><label>Data adicional<input id="cfeReminderDate" type="date" min="${addDays(account.vencimento,-365)}" max="${esc(account.vencimento)}"></label><label>Horário (Brasília)<input id="cfeReminderHour" type="time" step="60" value="${esc(hour)}"></label>${reminderRecipients("existing",recipients)}</div><p class="cfe-reminder-note">Cada data selecionada notificará todas as pessoas marcadas. A entrega é verificada a cada 5 minutos e pode atrasar cerca de 5 minutos, mais o processamento. Desmarque avisos pendentes para cancelá-los; os enviados ficam no histórico.</p><div class="drawer-actions cfe-reminder-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.backFromReminders('${esc(id)}')">Voltar</button><button id="cfeRefSalvar" class="primary-btn" onclick="IntegroControleFinanceiroUI.saveReminders('${esc(id)}')">Salvar lembretes</button></div></div>`);
     const close=document.querySelector?.("#drawer:has(#cfeReminderForm) .drawer-close");if(close){close.textContent="×";close.setAttribute("aria-label","Voltar aos detalhes da conta");close.onclick=()=>backFromReminders(id);}
     const overlay=document.querySelector?.("#drawer:has(#cfeReminderForm) .drawer-overlay");if(overlay)overlay.onclick=()=>backFromReminders(id);
   }
@@ -1185,7 +1196,8 @@
     if(!belongs(account,id)||["PAGO","CANCELADA"].includes(statusOf(account)))return;
     const diasAntes=[...document.querySelectorAll("[data-cfe-reminder]:checked")].map(x=>Number(x.dataset.cfeReminder));
     const raw=document.getElementById("cfeReminderCustom")?.value;if(raw){const custom=Number(raw);if(!Number.isInteger(custom)||custom<0||custom>365){notify("Informe a antecedência entre 0 e 365 dias.","err");return;}diasAntes.push(custom);}
-    const hora=document.getElementById("cfeReminderHour")?.value||"",recipient=document.getElementById("cfeReminderRecipient")?.value||"";
+    const date=document.getElementById("cfeReminderDate")?.value;try{if(date)diasAntes.push(reminderOffset(account.vencimento,date));}catch(e){notify(e.message,"err");return;}
+    const hora=document.getElementById("cfeReminderHour")?.value||"",recipient=selectedRecipients("existing");if(!reminderHourValid(hora)||diasAntes.length&&!recipient.length){notify("Confira horário e destinatários.","err");return;}
     return saveReferenceForm("cfeReminderOptions","lembretes",id,{diasAntes:[...new Set(diasAntes)],hora,recipient},async(input,accountId,opts)=>{
       const ids=await S().salvarLembretes(accountId,input.diasAntes,input.recipient,{...opts,horaLembrete:input.hora});
       if(!Array.isArray(ids))throw Error("O servidor não confirmou os lembretes.");
