@@ -32,7 +32,7 @@
     destino.innerHTML = `
       <div class="usuarios-permissoes-shell">
         <div class="usuarios-permissoes-head">
-          <div><small>CONFIGURAÇÕES DA EMPRESA</small><h2>Usuários e permissões</h2><p>Crie usuários e equipes, defina cargos e escolha exatamente quais telas e ações cada cargo pode utilizar.</p></div>
+          <div><h2>Usuários e permissões</h2></div>
         </div>
         <div class="usuarios-permissoes-tabs" role="tablist">
           <button type="button" data-up-tab="usuarios" onclick="IntegroUsuariosPermissoes.abrir('usuarios')"><span class="material-symbols-rounded">group</span>Usuários</button>
