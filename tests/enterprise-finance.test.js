@@ -392,6 +392,8 @@ test("PDF e Excel do Financeiro Empresarial registram a mesma empresa, período,
   assert.equal(wb.getWorksheet("Detalhado").rowCount,3);
   assert.equal(wb.getWorksheet("Fluxo realizado").rowCount,2);
   assert.equal(wb.getWorksheet("Baixas efetivas").rowCount,2);
+  assert.equal(wb.getWorksheet("Fluxo realizado").getCell("C2").value,30);
+  assert.equal(wb.getWorksheet("Baixas efetivas").getCell("F2").value,30);
   assert.ok(wb.getWorksheet("Análise"));
   assert.match(pdf,/Fluxo realizado por dia/);
   assert.deepEqual(audit.map(([f,x,c])=>[f,x.start,x.end,c]),[
@@ -699,7 +701,7 @@ test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros sep
   vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
   assert.equal(app.openEnterprise("cadastros"),true);assert.equal(app.state.tab,"cadastros");assert.equal(node("cfeNovaConta").hidden,true);
   const pending=app.load();await Promise.resolve();await Promise.resolve();release([]);assert.equal(await pending,true);
-  assert.equal(app.state.tab,"cadastros");assert.match(node("cfeCadastros").innerHTML,/Gerenciar fornecedores/);assert.match(node("cfeCadastros").innerHTML,/Novo fornecedor/);assert.match(node("cfeCadastros").innerHTML,/Categorias/);assert.match(node("cfeCadastros").innerHTML,/Centros de custo/);
+  assert.equal(app.state.tab,"cadastros");assert.match(node("cfeCadastros").innerHTML,/<h3>Fornecedores<\/h3>[\s\S]*openTab\(\'fornecedores\'\)[^>]*>Gerenciar<\/button>/);assert.match(node("cfeCadastros").innerHTML,/Novo fornecedor/);assert.match(node("cfeCadastros").innerHTML,/Categorias/);assert.match(node("cfeCadastros").innerHTML,/Centros de custo/);
   assert.equal(node("cfeNovaConta").hidden,true);
   app.openTab("dashboard");assert.match(node("cfeDashboard").innerHTML,/id="cfeOverviewQuickSearch"[\s\S]*aria-label="Filtros[\s\S]*aria-label="Visualização:/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeOverviewNew"|aria-label="Novo lançamento"/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('contas'\)/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('calendario'\)/);assert.equal(node("cfeNovaConta").hidden,true);
   app.selectFinanceView("contas");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,true);app.selectFinanceView("calendario");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeDashboard").innerHTML,/id="cfeCalendario"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeContas"/);assert.doesNotMatch(node("controleFinanceiroEmpresarialRoot").innerHTML,/data-cfe-view="(contas|calendario)"/);

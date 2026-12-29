@@ -55,7 +55,8 @@ test("V27.2 mantém financeiro empresarial independente e completo", () => {
   assert.match(financeUi, /A receber/);
   assert.match(financeUi, /select\("Company","Empresa"/);
   assert.match(financeUi, /select\("Supplier","Fornecedor"/);
-  assert.match(financeUi, /Comparativo entre períodos/);
+  assert.match(financeUi, /Comparativo por vencimento/);
+  assert.match(financeUi, /Comparativo realizado/);
   assert.match(financeUi, /Exportar PDF\/Excel/);
   assert.match(financeService, /financeiro_orcamentos/);
   assert.match(financeService, /financeiro_exportacoes/);
