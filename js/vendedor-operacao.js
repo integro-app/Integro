@@ -408,6 +408,14 @@
     const registro = cobrancasRenderizadas.get(id(vendaId));
     const lista = global.document?.getElementById("listaCobrancas");
     if (!registro || !lista || !global.CSS?.escape) return false;
+    // Reaplique os filtros no mesmo turno do clique. Uma baixa em envio não
+    // pertence à lista de trabalho "Sem baixa"; falhas voltam à lista pelo
+    // estado real, sem alterar o saldo, histórico ou contadores financeiros.
+    const filtros = filtrosAtivos();
+    if (filtros.pendentes || filtros.pagos || filtros.naoPagos) {
+      renderizar();
+      return true;
+    }
     const elemento = lista.querySelector(`.cobranca-card-operacional[data-venda-id="${global.CSS.escape(id(vendaId))}"]`);
     const lateral = elemento?.querySelector(".cobranca-lateral-clean");
     const linhaStatus = elemento?.querySelector(".cobranca-status-row");
@@ -526,7 +534,14 @@
       }
       const filtraStatus = filtros.pendentes || filtros.pagos || filtros.naoPagos;
       const filtraSituacao = filtros.atrasados || filtros.emDia || filtros.adiantados;
-      if (filtraStatus && !((filtros.pendentes && item.pendenteHoje) || (filtros.pagos && item.pagoHoje) || (filtros.naoPagos && item.naoPagoHoje))) return false;
+      if (filtraStatus) {
+        // Só a projeção de navegação usa a intenção em andamento. O card
+        // continua identificando o envio e bloqueando repetição; dadosAtuais,
+        // resumoHoje e fechamento continuam usando lançamentos confirmados.
+        const visual = baixaVisual(item, global.IntegroVendedorAsync?.statusDaCobranca?.(item));
+        const pendente = item.pendenteHoje && !(visual.sincronizando && (visual.pagoHoje || visual.naoPagoHoje));
+        if (!((filtros.pendentes && pendente) || (filtros.pagos && visual.pagoHoje) || (filtros.naoPagos && visual.naoPagoHoje))) return false;
+      }
       if (filtraSituacao && !((filtros.atrasados && item.situacao === "ATRASADO") || (filtros.emDia && item.situacao === "EM_DIA") || (filtros.adiantados && item.situacao === "ADIANTADO"))) return false;
       return true;
     });
@@ -539,10 +554,11 @@
     const base = carteira.filter(item => item.cobrancaIniciada !== false && (carteiraCompleta
       ? Number(item.saldoClienteTotal ?? item.saldoDevedor) > 0.01
       : item.comCobrancaHoje));
+    const visuais = base.map(item => ({item, visual: baixaVisual(item, global.IntegroVendedorAsync?.statusDaCobranca?.(item))}));
     const contagens = {
-      pendentes: base.filter(item => item.pendenteHoje).length,
-      pagos: base.filter(item => item.pagoHoje).length,
-      naoPagos: base.filter(item => item.naoPagoHoje).length,
+      pendentes: visuais.filter(({item,visual}) => item.pendenteHoje && !(visual.sincronizando && (visual.pagoHoje || visual.naoPagoHoje))).length,
+      pagos: visuais.filter(({visual}) => visual.pagoHoje).length,
+      naoPagos: visuais.filter(({visual}) => visual.naoPagoHoje).length,
       atrasados: base.filter(item => item.situacao === "ATRASADO").length,
       emDia: base.filter(item => item.situacao === "EM_DIA").length,
       adiantados: base.filter(item => item.situacao === "ADIANTADO").length
