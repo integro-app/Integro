@@ -21141,15 +21141,16 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       #indicacoes .indicacoes-table::-webkit-scrollbar-thumb:hover{background:#64748b}
       #indicacoes .indicacoes-empty-state{min-height:150px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:22px;text-align:center;color:#64748b;background:#fff;border:1px dashed #cbd5e1;border-radius:14px;box-sizing:border-box}
       #indicacoes .indicacoes-empty-state>.material-symbols-outlined{font-size:34px;color:#94a3b8}#indicacoes .indicacoes-empty-state>strong{color:#071a33;font-size:16px}#indicacoes .indicacoes-empty-state>small{max-width:520px;font-weight:700;line-height:1.45}#indicacoes .indicacoes-empty-state.error{border-color:#fecaca;background:#fffafa}#indicacoes .indicacoes-empty-state.error>.material-symbols-outlined{color:#dc2626}#indicacoes .indicacoes-empty-state .ghost-btn{margin-top:7px;display:inline-flex;align-items:center;gap:7px}
-      #indicacoes .indicacoes-table table{width:100%;min-width:1320px;max-width:none;table-layout:fixed;border-collapse:separate;border-spacing:0 9px;}
-      #indicacoes .indicacoes-table th:nth-child(1),#indicacoes .indicacoes-table td:nth-child(1){width:22%}
+      #indicacoes .indicacoes-table table{width:100%;min-width:1500px;max-width:none;table-layout:fixed;border-collapse:separate;border-spacing:0 9px;}
+      #indicacoes .indicacoes-table th:nth-child(1),#indicacoes .indicacoes-table td:nth-child(1){width:18%}
       #indicacoes .indicacoes-table th:nth-child(2),#indicacoes .indicacoes-table td:nth-child(2){width:12%}
-      #indicacoes .indicacoes-table th:nth-child(3),#indicacoes .indicacoes-table td:nth-child(3){width:16%}
-      #indicacoes .indicacoes-table th:nth-child(4),#indicacoes .indicacoes-table td:nth-child(4){width:11%}
+      #indicacoes .indicacoes-table th:nth-child(3),#indicacoes .indicacoes-table td:nth-child(3){width:12%}
+      #indicacoes .indicacoes-table th:nth-child(4),#indicacoes .indicacoes-table td:nth-child(4){width:15%}
       #indicacoes .indicacoes-table th:nth-child(5),#indicacoes .indicacoes-table td:nth-child(5){width:10%}
-      #indicacoes .indicacoes-table th:nth-child(6),#indicacoes .indicacoes-table td:nth-child(6){width:12%}
-      #indicacoes .indicacoes-table th:nth-child(7),#indicacoes .indicacoes-table td:nth-child(7){width:10%}
-      #indicacoes .indicacoes-table th:nth-child(8),#indicacoes .indicacoes-table td:nth-child(8){width:7%}
+      #indicacoes .indicacoes-table th:nth-child(6),#indicacoes .indicacoes-table td:nth-child(6){width:10%}
+      #indicacoes .indicacoes-table th:nth-child(7),#indicacoes .indicacoes-table td:nth-child(7){width:9%}
+      #indicacoes .indicacoes-table th:nth-child(8),#indicacoes .indicacoes-table td:nth-child(8){width:8%}
+      #indicacoes .indicacoes-table th:nth-child(9),#indicacoes .indicacoes-table td:nth-child(9){width:6%}
       #indicacoes .indicacoes-table .indicacoes-list-head{
         position:sticky;
         top:0;
@@ -21201,7 +21202,20 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       #indicacoes .indicacoes-table.modo-cards tr{padding:16px;border:1px solid #e2e8f0;border-radius:16px;background:#fff}
       #indicacoes .indicacoes-table.modo-cards td{display:grid;grid-template-columns:110px 1fr;gap:9px;padding:8px 0;border:0;white-space:normal}
       #indicacoes .indicacoes-table.modo-cards td::before{content:attr(data-label);color:#64748b;font-size:10px;font-weight:900;text-transform:uppercase}
-      #indicacoes .indicacao-status-pill{display:inline-flex;border-radius:999px;padding:7px 10px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:900;white-space:nowrap}
+      html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status]{--lead-status-color:#3679c1}
+       html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status="CONVERTIDA"]{--lead-status-color:#16835d}
+       html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status="EM_ATENDIMENTO"]{--lead-status-color:#f28c16}
+       html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status="ATRIBUIDA"]{--lead-status-color:#0284c7}
+       html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status="DEVOLVIDA"]{--lead-status-color:#c79416}
+       html body #indicacoes #listaIndicacoesMasterLocal tr:is([data-lead-status="RECUSADA"],[data-lead-status="CANCELADA"]){--lead-status-color:#dc3b46}
+       html body #indicacoes #listaIndicacoesMasterLocal tr:is([data-lead-status="NAO_CONVERTIDA"],[data-lead-status="DUPLICADA"]){--lead-status-color:#64748b}
+       html body #indicacoes #listaIndicacoesMasterLocal:not(.modo-cards) tr[data-lead-status]>td:first-child{border-left:5px solid var(--lead-status-color)!important}
+       html body #indicacoes #listaIndicacoesMasterLocal.modo-cards tr[data-lead-status]{border-left:5px solid var(--lead-status-color)!important}
+       @media(max-width:760px){
+         html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status]{border-left:5px solid var(--lead-status-color)!important}
+         html body #indicacoes #listaIndicacoesMasterLocal:not(.modo-cards) tr[data-lead-status]>td:first-child{border-left:0!important}
+       }
+       #indicacoes .indicacao-status-pill{display:inline-flex;border-radius:999px;padding:7px 10px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:900;white-space:nowrap}
       #indicacoes .indicacao-status-pill.status-convertida{background:#dcfce7;color:#15803d}
       #indicacoes .indicacao-status-pill.status-atendimento{background:#fff7ed;color:#c2410c}
       #indicacoes .indicacao-status-pill.status-encerrada{background:#f1f5f9;color:#475569}
@@ -22054,6 +22068,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       origem:indicacao.origemIndicacao || indicacao.origem,
       responsavel:indicacao.vendedorDestinoNome || indicacao.vendedorNome,
       captador:indicacao.indicadoPorNome,
+      produto:indicacao.produtoNome || indicacao.produtoSegmentoNome,
       criacao:dataIndicacaoML(indicacao)?.toISOString() || "",
       atualizacao:dataAtualizacaoIndicacaoML(indicacao)?.toISOString() || ""
     };
@@ -22101,8 +22116,8 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     }
     window.__erroIndicacoesMasterLocal = "";
     const listaOrdenada = ordenarListaIndicacoes(lista);
-    el.innerHTML = `<table><thead class="indicacoes-list-head"><tr>${cabecalhoOrdenavelIndicacoes("cliente","Nome")}${cabecalhoOrdenavelIndicacoes("documento","Documento")}${cabecalhoOrdenavelIndicacoes("contato","Contato")}${cabecalhoOrdenavelIndicacoes("status","Status")}${cabecalhoOrdenavelIndicacoes("origem","Origem")}${cabecalhoOrdenavelIndicacoes("responsavel","Responsável")}${cabecalhoOrdenavelIndicacoes("captador","Captador")}${cabecalhoOrdenavelIndicacoes("criacao","Data de criação")}${cabecalhoOrdenavelIndicacoes("atualizacao","Última atualização")}</tr></thead><tbody>${
-      listaOrdenada.map(i=>`<tr onclick="abrirDetalheIndicacaoMasterLocal('${escInd(i.id)}')">
+    el.innerHTML = `<table><thead class="indicacoes-list-head"><tr>${cabecalhoOrdenavelIndicacoes("cliente","Nome")}${cabecalhoOrdenavelIndicacoes("documento","Documento")}${cabecalhoOrdenavelIndicacoes("contato","Contato")}${cabecalhoOrdenavelIndicacoes("status","Status")}${cabecalhoOrdenavelIndicacoes("origem","Origem")}${cabecalhoOrdenavelIndicacoes("responsavel","Responsável")}${cabecalhoOrdenavelIndicacoes("captador","Captador")}${cabecalhoOrdenavelIndicacoes("criacao","Data de criação")}${cabecalhoOrdenavelIndicacoes("atualizacao","Última atualização")}${cabecalhoOrdenavelIndicacoes("produto","Produto")}</tr></thead><tbody>${
+      listaOrdenada.map(i=>`<tr data-lead-status="${escInd(codigoStatusIndicacaoConfigurado(i.statusIndicacao || i.status || "RECEBIDA"))}" onclick="abrirDetalheIndicacaoMasterLocal('${escInd(i.id)}')">
         <td data-label="Cliente"><div class="indicacao-cliente-cell"><span class="indicacao-cliente-avatar">${escInd(iniciaisIndicacao(i.nomeClienteSnapshot || i.nome))}</span><div class="indicacao-cliente-info"><strong title="${escInd(i.nomeClienteSnapshot || i.nome || "Cliente")}">${escInd(i.nomeClienteSnapshot || i.nome || "Cliente")}</strong></div></div></td>
         <td data-label="Documento">${escInd(documentoVisualIndicacao(i.documentoNormalizado || i.documento))}</td>
         <td data-label="Telefone">${escInd(i.telefonePrincipal || i.telefoneNormalizado || "-")}</td>
@@ -22112,12 +22127,13 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
         <td data-label="Captador">${escInd(i.indicadoPorNome || "-")}</td>
         <td data-label="Data de criação"><div class="indicacao-data-cell"><strong>${escInd(formatarDataIndicacaoML(dataIndicacaoML(i)))}</strong></div></td>
         <td data-label="Última atualização"><div class="indicacao-data-cell"><strong>${escInd(formatarDataIndicacaoML(dataAtualizacaoIndicacaoML(i),true))}</strong><small title="${escInd(i.atualizadoPorNome || i.atualizadoPor || "")}">${escInd(i.atualizadoPorNome || i.atualizadoPor || "")}</small></div></td>
+        <td data-label="Produto">${escInd(i.produtoNome || i.produtoSegmentoNome || "Não definido")}</td>
       </tr>`).join("")
     }</tbody></table>`;
-    const ordemColunas = [0,3,8,5,6,7,1,2];
+    const ordemColunas = [0,3,9,8,5,6,7,1,2];
     el.querySelectorAll("tr").forEach(tr=>{
       const celulas=[...tr.children];
-      if(celulas.length===9) tr.replaceChildren(...ordemColunas.map(indice=>celulas[indice]));
+      if(celulas.length===10) tr.replaceChildren(...ordemColunas.map(indice=>celulas[indice]));
     });
   }
 

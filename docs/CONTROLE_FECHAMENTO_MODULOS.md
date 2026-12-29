@@ -1694,3 +1694,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Complemento de Leads: os seis indicadores existentes foram transferidos de Gerenciar leads para Relatórios, acima dos gráficos, mantendo cálculo/IDs originais e a consulta operacional independente.
 
 - Gerenciar leads: somente barra de busca, Filtros e Buscar na linha superior; resultados logo abaixo; ações anteriores preservadas no menu secundário após os resultados. Mobile compactado com ícones e rótulos acessíveis.
+
+- Cards/linhas Gerenciar leads: faixa lateral semântica por status normalizado (recebida/atribuída azul, atendimento laranja, convertida verde, devolvida amarelo, recusada/cancelada vermelho, não convertida/duplicada cinza), preservando badges e ações.
+
+- Gerenciar leads: campo Produto no card/lista ordenável, exibe nome de segmentação atribuído ou Não definido quando ausente. Catálogo e atribuição por empresa constituem dependência funcional a desenvolver separadamente; não inferir produto de CPF/CNPJ nem preencher valores históricos.
