@@ -294,7 +294,8 @@
           if(seen.has(receipt.id))continue;
           seen.add(receipt.id);
           const group=create("details","","rc-receipt");
-          group.append(create("summary",money(receipt.valorCentavos)+" · Parcela "+receipt.parcela+" · "+(receipt.estornado?"Estornado":"Recolhido")));
+          const numeros=(receipt.alocacoesParcelas||[]).map(a=>a.parcela);
+          group.append(create("summary",money(receipt.valorCentavos)+" · "+(numeros.length>1?"Parcelas "+numeros.join(", "):"Parcela "+receipt.parcela)+" · "+(receipt.estornado?"Estornado":"Recolhido")));
           group.append(create("p","Comprovante interno: "+receipt.id),create("p",brDate(receipt.dia)+" · "+receipt.meio+" · "+(destinations[receipt.destino]||"Destino não identificado")));
           if(receipt.estornado)group.append(create("p","Motivo: "+receipt.motivoEstorno));
           else{
@@ -340,38 +341,73 @@
       }
       const pending=parcelas.filter(p=>p.pagoCentavos<p.valorCentavos);
       if(!pending.length)return;
-      if(!["CAIXA_RECUPERACAO","REPASSE_VENDEDOR"].includes(destinoRecebimento)){
-        output.append(create("p","Antes de baixar, escolha um destino disponível em Configurações → Financeiro → Destino dos recebimentos."));
-        return;
-      }
-      output.append(create("h5","Registrar recebimento"));
+      output.append(create("h5","Registrar pagamento do acordo"));
       const form=create("form","","rc-settlement");
-      form.innerHTML=`<label>Parcela<select name="parcela" required></select></label>
-        <label>Valor recebido (R$)<input name="valor" inputmode="decimal" maxlength="22" required placeholder="Ex.: 30,00"></label>
+      form.innerHTML=`<label>Valor recebido (R$)<input name="valor" inputmode="decimal" maxlength="22" required placeholder="Ex.: 30,00"></label>
+        <label class="rc-paid-confirm"><input name="quitarTotal" type="checkbox"> Quitar saldo integral</label>
+        <p data-payment-balance class="rc-case-meta"></p>
+        <label>Destino do recebimento<select name="modoDestino">
+          <option value="ORIGEM">Caixa do último vendedor (origem do caso)</option>
+          <option value="SELECIONADO">Selecionar outro vendedor</option>
+          <option value="RATEIO">Ratear entre dívidas de vendedores</option>
+          ${destinoRecebimento==="CAIXA_RECUPERACAO"?'<option value="RECUPERACAO">Caixa da Recuperação</option>':""}
+        </select></label>
+        <label data-seller-field hidden>Vendedor<select name="vendedor"><option value="">Selecione</option></select></label>
+        <div data-rateio-field hidden class="rc-case-actions"></div>
         <label>Forma de pagamento<select name="meio" required><option value="">Selecione</option><option>PIX</option><option value="DINHEIRO">Dinheiro</option><option value="TRANSFERENCIA">Transferência</option><option value="OUTRO">Outro</option></select></label>
-        <label class="rc-paid-confirm"><input name="confirmar" type="checkbox" required> Confirmo que este valor já foi recebido</label>
+        <label class="rc-paid-confirm"><input name="confirmar" type="checkbox" required> Confirmo que o valor foi recebido</label>
         <button type="submit" class="clientes-btn buscar">Registrar pagamento</button>`;
-      const fields=form.elements, parcel=fields.namedItem("parcela"), value=fields.namedItem("valor");
-      parcel.replaceChildren(...pending.map(p=>option(p.numero,"Parcela "+p.numero+" · falta "+money(p.valorCentavos-p.pagoCentavos))));
-      output.append(create("p","Destino: "+destinations[destinoRecebimento]+(destinoRecebimento==="REPASSE_VENDEDOR"?" · exige caixa aberto e único do vendedor de origem; não retorna dívida à carteira.":"")),form);
-      let saving=false, operation="", signature="";
+      const fields=form.elements,value=fields.namedItem("valor"),modo=fields.namedItem("modoDestino"),quitar=fields.namedItem("quitarTotal"),vendedor=fields.namedItem("vendedor");
+      const amountAvailable=pending.reduce((sum,p)=>sum+p.valorCentavos-p.pagoCentavos,0);
+      const casos=(res.casosRelacionados||[]).filter(c=>c.status==="ACORDO_FORMALIZADO"&&Number.isSafeInteger(c.saldoAcordoCentavos)&&c.saldoAcordoCentavos>0&&c.vendedorOrigemAuthUid);
+      const rateioField=form.querySelector("[data-rateio-field]");
+      rateioField.append(create("strong","Selecionar acordos do mesmo documento"));
+      for(const c of casos){
+        const label=create("label","","rc-paid-confirm"),input=create("input","");
+        input.type="checkbox";input.value=c.id;input.checked=true;input.disabled=c.id===res.caso.id;
+        input.dataset.rateioCase="true";label.append(input,create("span",(c.vendedorNome||"Vendedor de origem")+" · "+money(c.saldoAcordoCentavos)));
+        rateioField.append(label);
+      }
+      const opcoes=Array.isArray(res.vendedoresDisponiveis)?res.vendedoresDisponiveis:[];
+      vendedor.append(...opcoes.map(c=>option(c.id,c.nome||"Vendedor")));
+      if(!opcoes.length)modo.querySelector('option[value="SELECIONADO"]').disabled=true;
+      if(casos.length<2)modo.querySelector('option[value="RATEIO"]').disabled=true;
+      if(destinoRecebimento==="CAIXA_RECUPERACAO")modo.value="RECUPERACAO";
+      const idsRateio=()=>Array.from(rateioField.querySelectorAll("input:checked")).map(input=>input.value);
+      const saldo=()=>modo.value==="RATEIO"?casos.filter(c=>idsRateio().includes(c.id)).reduce((sum,c)=>sum+c.saldoAcordoCentavos,0):amountAvailable;
+      const format=v=>(v/100).toFixed(2).replace(".",",");
+      value.value=format(pending[0].valorCentavos-pending[0].pagoCentavos);
+      const refresh=()=>{
+        form.querySelector("[data-seller-field]").hidden=modo.value!=="SELECIONADO";
+        vendedor.required=modo.value==="SELECIONADO";
+        rateioField.hidden=modo.value!=="RATEIO";
+        value.readOnly=quitar.checked;if(quitar.checked)value.value=format(saldo());
+        form.querySelector("[data-payment-balance]").textContent="Saldo disponível: "+money(saldo())+(modo.value==="RATEIO"?" · rateio proporcional aos saldos dos acordos selecionados.":"");
+        value.setCustomValidity("");
+      };
+      modo.onchange=quitar.onchange=rateioField.onchange=refresh;refresh();
+      output.append(form);
+      let saving=false,operation="",signature="";
       form.onsubmit=async e=>{
-        e.preventDefault();
-        if(saving||!current())return;
-        const selected=pending.find(p=>p.numero===Number(parcel.value)), amount=cents(text(value.value));
-        if(!selected||!amount||amount>selected.valorCentavos-selected.pagoCentavos){
-          value.setCustomValidity("Informe um valor válido até o saldo da parcela.");value.reportValidity();return;
+        e.preventDefault();if(saving||!current())return;
+        const amount=cents(text(value.value)),meio=fields.namedItem("meio").value,ids=idsRateio();
+        if(!amount||amount>saldo()||(quitar.checked&&amount!==saldo())||(modo.value==="RATEIO"&&ids.length<2)){
+          value.setCustomValidity("Confira o valor e selecione os acordos para rateio.");value.reportValidity();return;
         }
-        const meio=fields.namedItem("meio").value, currentSignature=[selected.numero,amount,meio].join(":");
+        const currentSignature=JSON.stringify([amount,meio,modo.value,vendedor.value,modo.value==="RATEIO"?ids:[],quitar.checked]);
         if(currentSignature!==signature){signature=currentSignature;operation=global.crypto.randomUUID();}
-        saving=true;const go=form.querySelector("button");go.disabled=true;feedback.textContent="Conferindo o recebimento…";
+        saving=true;const go=form.querySelector("button[type=submit]");go.disabled=true;feedback.textContent="Conferindo o recebimento…";
         try{
-          await onSaved(await call("REGISTRAR_RECEBIMENTO",{casoId:res.caso.id,parcela:selected.numero,valorCentavos:amount,meio,
-            destinoEsperado:destinoRecebimento,operacaoId:operation}),"Recebimento registrado. O comprovante está abaixo.");
+          const parameters={casoId:res.caso.id,valorCentavos:amount,meio,operacaoId:operation,quitarTotal:quitar.checked};
+          const result=modo.value==="RATEIO"?await call("REGISTRAR_RECEBIMENTO_RATEADO",{...parameters,casosIds:ids}):
+            await call("REGISTRAR_RECEBIMENTO",{...parameters,modo:"SALDO",modoDestino:modo.value==="RECUPERACAO"?"CONFIGURACAO":"VENDEDOR",
+              destinoEsperado:modo.value==="RECUPERACAO"?"CAIXA_RECUPERACAO":"REPASSE_VENDEDOR",...(modo.value==="SELECIONADO"?{vendedorDestinoAuthUid:vendedor.value}:{})});
+          await onSaved(result,"Recebimento confirmado. O lançamento de acordo consta no caixa selecionado.");
+          if(modo.value==="RATEIO")void load(true);
         }catch(error){if(current())feedback.textContent=text(error.message)||"Não foi possível registrar.";}
         finally{if(current()){saving=false;go.disabled=false;}}
       };
-      value.oninput=parcel.onchange=()=>value.setCustomValidity("");
+      value.oninput=()=>value.setCustomValidity("");
     }
     async function openDetails(caseId,mode,button,initial){
       if(key!==scope()||!key||panel.hidden)return false;
@@ -388,7 +424,7 @@
       const day=editor.elements.namedItem("dia"), value=editor.elements.namedItem("valor"), notes=editor.elements.namedItem("observacao");
       const line=(label,content)=>output.append(create("p",label+": "+content));
       try{
-        const res=initial||await call("DETALHE",{casoId:caseId});
+        const res=initial&&(mode!=="acordo"||initial.destinosConsultados)?initial:await call("DETALHE",{casoId:caseId,incluirDestinos:mode==="acordo"});
         if(!current())return false;
         const c=res.cliente, item=res.caso;detailData=res;dq("#rcCaseDialogTitle").textContent=c.nome||"Cliente";
         feedback.textContent="";
@@ -431,6 +467,13 @@
           line("Valor acordado",money(item.acordo.valorCentavos));line("Vencimento",brDate(item.acordo.dia));
           line("Condições",item.acordo.condicoes);
           if(item.saldoAcordoCentavos!==null)line("Saldo do acordo",money(item.saldoAcordoCentavos));
+          if(res.bloqueioVendaRecuperacaoAte)line("Prazo de bloqueio",brDate(res.bloqueioVendaRecuperacaoAte));
+          if(item.status==="ACORDO_QUITADO"&&!res.recuperacaoLiberada){
+            const form=create("form","","rc-settlement");form.append(create("h5","Liberar cadastro quitado"));
+            const select=create("select","");select.required=true;select.append(option("","Selecione o vendedor responsável"),...(res.vendedoresDisponiveis||[]).map(v=>option(v.id,v.nome)));
+            const btn=create("button","Liberar e atribuir vendedor","clientes-btn buscar");btn.type="submit";form.append(select,btn);output.append(form);
+            form.onsubmit=async e=>{e.preventDefault();if(!select.value||!current()||btn.disabled)return;btn.disabled=true;try{await call("LIBERAR_CADASTRO_QUITADO",{casoId:caseId,vendedorDestinoAuthUid:select.value});if(current()){await openDetails(caseId,"acordo",opener);feedback.textContent="Cadastro liberado; prazo/autorizações de novas vendas continuam vigentes.";}}catch(error){if(current())feedback.textContent=text(error.message)||"Não foi possível liberar o cadastro.";}finally{if(btn.isConnected)btn.disabled=false;}};
+          }
           settlement(res,current,async (result,message)=>{
             if(view!==generation||key!==scope())return;
             const old=Array.from(list.children).find(n=>n.dataset.rcCase===caseId);
