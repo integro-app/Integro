@@ -69,7 +69,7 @@ test("leads: operador com permissao indicacoes.criar pode criar cliente-base lea
   assert.match(bloco, /possuiVendaAtiva", false\) == false/);
   assert.match(bloco, /saldoDevedorCentavos", 0\) == 0/);
   assert.match(bloco, /data\.keys\(\)\.hasOnly/);
-  assert.match(rules, /allow create: if revisaoPermiteEscrita\(\) && \(approvalSafeNewClient\(request\.resource\.data\) && \(canCreateClienteLead\(request\.resource\.data\)/);
+  assert.match(rules, /allow create: if revisaoPermiteEscrita\(\) && \(approvalSafeNewClient\(request\.resource\.data\) && !possuiCamposPrivadosRecuperacao\(request\.resource\.data\) && \(canCreateClienteLead\(request\.resource\.data\)/);
 });
 
 test("leads: indicacao nova aceita operador autorizado sem permitir criacao pelo vendedor", () => {
@@ -95,7 +95,9 @@ test("M02: deploy REST exclusivo do Firestore valida fonte e release antes de af
 test("M02: helpers especificos ficam nos matches para reduzir custo de compilacao", () => {
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
-  assert.equal(funcoesTotais, 140, "Descarte adiciona exclusivamente um helper local, preservando as travas financeiras e operacionais.");
+  assert.equal(funcoesTotais, 142, "Dois helpers de recuperação protegem os campos e a política de venda; as demais travas permanecem.");
+  assert.match(rules, /function possuiCamposPrivadosRecuperacao\(data\)/);
+  assert.match(rules, /function politicaRecuperacaoAtiva\(tenantId\)/);
   assert.match(rules, /function validTenantProfile\(user\)/);
   assert.match(rules, /function isLocalProfile\(data\)/);
   assert.ok(funcoesGlobais <= 65, "Helpers especificos nao devem voltar ao escopo global");

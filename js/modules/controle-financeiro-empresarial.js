@@ -1508,13 +1508,13 @@
       }));
       ["valor", "pago", "saldo"].forEach(key => { details.getColumn(key).numFmt = '"R$" #,##0.00'; });
       if(snapshot.flow){
-        const analysis=wb.addWorksheet("Análise");analysis.columns=[{header:"Indicador",width:40},{header:"Valor",width:60}];snapshot.reportInfo.forEach(row=>analysis.addRow(row));
+        const analysis=wb.addWorksheet("Análise");analysis.columns=[{header:"Indicador",key:"indicador",width:40},{header:"Valor",key:"valor",width:60}];snapshot.reportInfo.forEach(([indicador,valor])=>analysis.addRow({indicador,valor}));
         if(!snapshot.flow.incomplete){
           const cash=wb.addWorksheet("Fluxo realizado"),items=wb.addWorksheet("Baixas efetivas");
-          cash.columns=[{header:"Data",width:15},{header:"Entradas",width:18},{header:"Saídas",width:18}];
-          [...snapshot.flow.days].sort(([a],[b])=>a.localeCompare(b)).forEach(([d,v])=>cash.addRow([d,v.RECEBER/100,v.PAGAR/100]));
-          items.columns=[{header:"Data",width:15},{header:"Movimento",width:18},{header:"Descrição",width:35},{header:"Categoria",width:25},{header:"Fornecedor / fonte",width:25},{header:"Valor",width:18}];
-          snapshot.flow.details.forEach(p=>items.addRow([p.date,p.type,p.description,p.category,p.source,p.value/100]));
+          cash.columns=[{header:"Data",key:"data",width:15},{header:"Entradas",key:"entradas",width:18},{header:"Saídas",key:"saidas",width:18}];
+          [...snapshot.flow.days].sort(([a],[b])=>a.localeCompare(b)).forEach(([d,v])=>cash.addRow({data:d,entradas:v.RECEBER/100,saidas:v.PAGAR/100}));
+          items.columns=[{header:"Data",key:"data",width:15},{header:"Movimento",key:"movimento",width:18},{header:"Descrição",key:"descricao",width:35},{header:"Categoria",key:"categoria",width:25},{header:"Fornecedor / fonte",key:"fonte",width:25},{header:"Valor",key:"valor",width:18}];
+          snapshot.flow.details.forEach(p=>items.addRow({data:p.date,movimento:p.type,descricao:p.description,categoria:p.category,fonte:p.source,valor:p.value/100}));
           cash.getColumn(2).numFmt=cash.getColumn(3).numFmt=items.getColumn(6).numFmt='"R$" #,##0.00';
         }
       }

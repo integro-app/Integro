@@ -1080,6 +1080,10 @@ service cloud.firestore {
     }
 
     match /vendas/{id} {
+      function politicaRecuperacaoAtiva(tenantId) {
+        let path=/databases/$(database)/documents/configuracoes_empresas/$(tenantId);
+        return exists(path) && get(path).data.get("clientes",{}).get("inadimplenciaRecuperacao",{}).get("ativo",false)==true;
+      }
       // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
       function canCreateVenda(data) {
         return isActiveUser() && isSameTenantWrite() &&
@@ -1362,10 +1366,6 @@ service cloud.firestore {
 
     function possuiCamposPrivadosRecuperacao(data) {
       return data.keys().hasAny(["recuperacaoCreditoId","ultimaRecuperacaoCreditoId","recuperacaoLiberada","bloqueioVendaRecuperacaoAte","autorizacaoVendaRecuperacao"]);
-    }
-    function politicaRecuperacaoAtiva(tenantId) {
-      let path=/databases/$(database)/documents/configuracoes_empresas/$(tenantId);
-      return exists(path) && get(path).data.get("clientes",{}).get("inadimplenciaRecuperacao",{}).get("ativo",false)==true;
     }
     function approvalSafeNewClient(data) {
       return !approvalPolicyActive(data.get("clientePlataformaId", "")) ||
