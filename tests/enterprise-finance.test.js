@@ -390,6 +390,10 @@ test("PDF e Excel do Financeiro Empresarial registram a mesma empresa, período,
   assert.equal(values.get("A receber"),20);
   assert.equal(values.get("Pago no período"),30);
   assert.equal(wb.getWorksheet("Detalhado").rowCount,3);
+  assert.equal(wb.getWorksheet("Fluxo realizado").rowCount,2);
+  assert.equal(wb.getWorksheet("Baixas efetivas").rowCount,2);
+  assert.ok(wb.getWorksheet("Análise"));
+  assert.match(pdf,/Fluxo realizado por dia/);
   assert.deepEqual(audit.map(([f,x,c])=>[f,x.start,x.end,c]),[
     ["PDF","2026-12-01","2026-12-09",2],["EXCEL","2026-12-01","2026-12-09",2]
   ]);

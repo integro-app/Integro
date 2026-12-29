@@ -582,7 +582,7 @@
     const byAccount=new Map(filteredAccounts({ignorePeriod:true}).map(a=>[a.id,a]));
     const tenant=currentUser().clientePlataformaId;
     const groups={PAGAR:{total:0,category:Object.create(null),source:Object.create(null),count:0},RECEBER:{total:0,category:Object.create(null),source:Object.create(null),count:0}};
-    const days=new Map(),seen=new Set();let incomplete=0;
+    const days=new Map(),seen=new Set(),details=[];let incomplete=0;
     for(const p of state.payments){
       if(p.estornado===true||(p.clientePlataformaId&&p.clientePlataformaId!==tenant))continue;
       const a=byAccount.get(p.contaId);if(!a||(a.clientePlataformaId&&a.clientePlataformaId!==tenant))continue;
@@ -592,12 +592,12 @@
       if(p.id&&seen.has(p.id))continue;if(p.id)seen.add(p.id);
       const type=a.tipoMovimento||"PAGAR",group=groups[type],v=p.valorEfetivoCentavos??p.valorPagoCentavos??p.valorCentavos;
       if(!group||!Number.isSafeInteger(v)||v<0||!Number.isSafeInteger(group.total+v)){incomplete++;continue;}
-      group.total+=v;group.count++;
+      group.total+=v;group.count++;details.push({date,type,value:v,accountId:a.id,description:a.descricao||"",category:a.categoriaNome||"Não informado",source:a.fornecedorNome||"Não informado"});
       const cat=a.categoriaNome||"Não informado",source=a.fornecedorNome||"Não informado";
       group.category[cat]=(group.category[cat]||0)+v;group.source[source]=(group.source[source]||0)+v;
       const day=days.get(date)||{PAGAR:0,RECEBER:0};day[type]+=v;days.set(date,day);
     }
-    return {groups,days,incomplete};
+    return {groups,days,incomplete,details};
   }
   function flowChart(flow){
     if(!flow.days.size)return '<div class="unified-empty"><strong>Sem baixas neste período.</strong></div>';
@@ -656,7 +656,7 @@
       h.innerHTML='<div class="unified-panel"><div role="status">Dados financeiros ainda não confirmados. Atualize a consulta para exibir totais e exportações.</div><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.load(true)">Atualizar dados</button></div>';
       return;
     }
-    const {r}=reportData(),cmp=comparisonReport(),flow=realizedReport();h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Relatórios financeiros</h3><p>Previsto pelo vencimento; realizado pela data efetiva das baixas.</p></div><div>${access().canExport?'<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openExport()">Exportar contas por vencimento (PDF/Excel)</button>':""}</div></div><div class="unified-filterbar"><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('HOJE')">Hoje</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('SEMANA')">7 dias</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('MES')">Este mês</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('LIMPAR')">Todas as datas</button><input id="cfeReportInicio" type="date" value="${esc(state.filters.start)}" onchange="IntegroControleFinanceiroUI.readFilters()"><input id="cfeReportFim" type="date" value="${esc(state.filters.end)}" onchange="IntegroControleFinanceiroUI.readFilters()"><select id="cfeChartType" onchange="IntegroControleFinanceiroUI.changeChart(this.value)"><option value="bars">Barras</option><option value="line">Linha</option><option value="pie">Pizza</option><option value="table">Tabela</option></select></div><h3>Previsto · saldos atuais das contas com vencimento no período</h3><div class="unified-kpi-grid">${kpi("Total em aberto",r.totalAbertoCentavos,"Saldo empresarial")}${kpi("A pagar",r.aPagarCentavos,"Obrigações")}${kpi("A receber",r.aReceberCentavos,"Receitas")}</div>${payReceiveChart(r)}${realizedPanel(flow,cmp)}${cmp?`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Comparativo por vencimento</h3><p>${cmp.period} versus ${cmp.previousPeriod}</p><p>Saldo atual e baixas do subconjunto de contas com vencimento em cada período; não representa fotografia histórica.</p></div></div><div class="unified-kpi-grid">${kpi("Em aberto",cmp.current.totalAbertoCentavos,comparisonHint(cmp.deltaOpen))}${kpi("Pago",cmp.current.totalPagoCentavos,comparisonHint(cmp.deltaPaid))}</div></div>`:""}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px"><div class="unified-panel"><h3>Valor nominal por categoria (vencimentos)</h3><div id="cfeChartCategory">${chartSvg(r.porCategoria,state.report.chart)}</div></div><div class="unified-panel"><h3>Baixas por forma de pagamento (contas do recorte)</h3><div id="cfeChartPayment">${chartSvg(r.porFormaPagamento,state.report.chart)}</div></div><div class="unified-panel"><h3>Valor nominal por fornecedor (vencimentos)</h3>${chartSvg(r.porFornecedor,state.report.chart)}</div><div class="unified-panel"><h3>Valor nominal por centro de custo (vencimentos)</h3>${chartSvg(r.porCentroCusto,state.report.chart)}</div></div></div>`;document.getElementById("cfeChartType").value=state.report.chart;}
+    const {r}=reportData(),cmp=comparisonReport(),flow=realizedReport();h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Relatórios financeiros</h3><p>Previsto pelo vencimento; realizado pela data efetiva das baixas.</p></div><div>${access().canExport?'<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openExport()">Exportar PDF/Excel</button>':""}</div></div><div class="unified-filterbar"><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('HOJE')">Hoje</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('SEMANA')">7 dias</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('MES')">Este mês</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('LIMPAR')">Todas as datas</button><input id="cfeReportInicio" type="date" value="${esc(state.filters.start)}" onchange="IntegroControleFinanceiroUI.readFilters()"><input id="cfeReportFim" type="date" value="${esc(state.filters.end)}" onchange="IntegroControleFinanceiroUI.readFilters()"><select id="cfeChartType" onchange="IntegroControleFinanceiroUI.changeChart(this.value)"><option value="bars">Barras</option><option value="line">Linha</option><option value="pie">Pizza</option><option value="table">Tabela</option></select></div><h3>Previsto · saldos atuais das contas com vencimento no período</h3><div class="unified-kpi-grid">${kpi("Total em aberto",r.totalAbertoCentavos,"Saldo empresarial")}${kpi("A pagar",r.aPagarCentavos,"Obrigações")}${kpi("A receber",r.aReceberCentavos,"Receitas")}</div>${payReceiveChart(r)}${realizedPanel(flow,cmp)}${cmp?`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Comparativo por vencimento</h3><p>${cmp.period} versus ${cmp.previousPeriod}</p><p>Saldo atual e baixas do subconjunto de contas com vencimento em cada período; não representa fotografia histórica.</p></div></div><div class="unified-kpi-grid">${kpi("Em aberto",cmp.current.totalAbertoCentavos,comparisonHint(cmp.deltaOpen))}${kpi("Pago",cmp.current.totalPagoCentavos,comparisonHint(cmp.deltaPaid))}</div></div>`:""}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px"><div class="unified-panel"><h3>Valor nominal por categoria (vencimentos)</h3><div id="cfeChartCategory">${chartSvg(r.porCategoria,state.report.chart)}</div></div><div class="unified-panel"><h3>Baixas por forma de pagamento (contas do recorte)</h3><div id="cfeChartPayment">${chartSvg(r.porFormaPagamento,state.report.chart)}</div></div><div class="unified-panel"><h3>Valor nominal por fornecedor (vencimentos)</h3>${chartSvg(r.porFornecedor,state.report.chart)}</div><div class="unified-panel"><h3>Valor nominal por centro de custo (vencimentos)</h3>${chartSvg(r.porCentroCusto,state.report.chart)}</div></div></div>`;document.getElementById("cfeChartType").value=state.report.chart;}
   function changeChart(type){state.report.chart=type;renderReports();}
 
   function renderApprovals(){
@@ -1306,6 +1306,10 @@
       subtitle="Dados confirmados • recorte completo, sem limite da página";
       preview=`<div class="unified-details cfe-export-preview"><div><strong>Recorte</strong><span>${esc(selection.description)}</span></div><div><strong>Período</strong><span>${esc(selection.period)}</span></div><div><strong>Lançamentos</strong><span>${selection.rows.length}</span></div>${selection.filterLines.map(line=>`<div><strong>Filtro</strong><span>${esc(line)}</span></div>`).join("")}</div>`;
     }
+    if(mode==="reports"){
+      subtitle="Dados confirmados • previsto e realizado no mesmo período";
+      preview=`<div class="unified-details cfe-export-preview"><div><strong>Período</strong><span>${esc(state.filters.start||"Sem data inicial")} a ${esc(state.filters.end||"Sem data final")}</span></div><div><strong>Conteúdo</strong><span>Contas por vencimento, fluxo realizado pela data da baixa, comparativos e rankings.</span></div></div>`;
+    }
     document.querySelector?.("#cfeDashboard .cfe-display-menu[open]")?.removeAttribute?.("open");
     U().openDrawer("Exportar relatório",subtitle,`${preview}<div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportPdf('${mode}')">PDF</button><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportExcel('${mode}')">Excel</button></div>`);
   }
@@ -1354,8 +1358,11 @@
       throw Error("Existem valores não confirmados neste recorte; confira os lançamentos antes de exportar.");
     const total=overview?S().resumoRelatorios(rows,payments.map(p=>({...p,valorEfetivoCentavos:p.valorEfetivoCentavos??p.valorPagoCentavos}))):r;
     if(overview&&reportTotals(total).some(([,v])=>!Number.isSafeInteger(v)))throw Error("Totais não confirmados para exportação.");
+    const flow=overview?null:realizedReport(filters),comparison=overview?null:comparisonReport();
+    const reportInfo=flow?reportExportInfo(flow,comparison,r):[];
+    const affectedCount=overview?rows.length:new Set([...rows.map(a=>a.id),...flow.details.map(p=>p.accountId)]).size;
     const auditFilters=overview?{...queryFilters,effectiveStart:selection.start,effectiveEnd:selection.end,recorte:selection.description}:filters;
-    return {uid,tenant,filters:auditFilters,queryFilters,rows,total,confirmation,overview,view:state.overview.view,description:selection.description,filterLines:selection.filterLines,
+    return {uid,tenant,filters:auditFilters,queryFilters,rows,total,confirmation,overview,flow,comparison,reportInfo,affectedCount,view:state.overview.view,description:selection.description,filterLines:selection.filterLines,
       operator:user.nome||user.nomeCompleto||user.email||uid,issued:new Date().toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}),period:selection.period};
   }
   function assertExportScope(snapshot) {
@@ -1368,8 +1375,37 @@
 
   async function auditExport(snapshot, format) {
     assertExportScope(snapshot);
-    await S().registrarExportacao(format, snapshot.filters, snapshot.rows.length);
+    await S().registrarExportacao(format, snapshot.filters, snapshot.affectedCount);
     assertExportScope(snapshot);
+  }
+
+  function reportExportInfo(flow,cmp,r){
+    const result=[];
+    const line=(label,value)=>result.push([label,value]);
+    const ranking=(label,map,limit=8)=>{line(label,"");Object.entries(map||{}).sort((a,b)=>b[1]-a[1]).slice(0,limit).forEach(([name,v])=>line(name,money(v)));};
+    line("Previsto","Saldo atual das contas com vencimento no recorte");
+    if(flow.incomplete)line("Fluxo realizado","Há baixas sem data ou valor confirmado; total não exibido.");
+    else{
+      line("Recebimentos realizados",money(flow.groups.RECEBER.total));line("Pagamentos realizados",money(flow.groups.PAGAR.total));
+      line("Resultado líquido",money(flow.groups.RECEBER.total-flow.groups.PAGAR.total));
+      if(cmp?.previousFlow&&!cmp.previousFlow.incomplete){
+        line("Comparativo realizado",cmp.period+" versus "+cmp.previousPeriod);
+        for(const [type,label] of [["RECEBER","Entradas"],["PAGAR","Saídas"]]){
+          const current=flow.groups[type].total,previous=cmp.previousFlow.groups[type].total;
+          line(label+" anterior",money(previous));line(label+" variação",comparisonHint(previous?Math.round((current-previous)/previous*100):current?null:0));
+        }
+      }
+      ranking("Maiores gastos por categoria",flow.groups.PAGAR.category);
+      ranking("Melhores entradas por categoria",flow.groups.RECEBER.category);
+      ranking("Maiores gastos por fornecedor",flow.groups.PAGAR.source);
+      ranking("Melhores entradas por fonte",flow.groups.RECEBER.source);
+    }
+    if(cmp){line("Comparativo por vencimento",cmp.period+" versus "+cmp.previousPeriod);line("Em aberto",comparisonHint(cmp.deltaOpen));line("Pago",comparisonHint(cmp.deltaPaid));}
+    ranking("Valor nominal por categoria",r.porCategoria);
+    ranking("Baixas por forma de pagamento",r.porFormaPagamento);
+    ranking("Valor nominal por fornecedor",r.porFornecedor);
+    ranking("Valor nominal por centro de custo",r.porCentroCusto);
+    return result;
   }
 
   function reportTotals(total) {
@@ -1388,6 +1424,8 @@
         `Empresa: ${snapshot.tenant}`, `Responsável: ${snapshot.operator}`,
         `Emitido em: ${snapshot.issued}`, `Período: ${snapshot.period}`, ...(snapshot.overview?[`Recorte: ${snapshot.description}`,...snapshot.filterLines]:[]), "",
         ...reportTotals(snapshot.total).map(([label, value]) => `${label}: ${pdfMoney(value)}`), "",
+        ...snapshot.reportInfo.map(([label,value])=>`${label}: ${value}`),
+        ...(snapshot.flow&&!snapshot.flow.incomplete?["Fluxo realizado por dia",...[...snapshot.flow.days].sort(([a],[b])=>a.localeCompare(b)).map(([date,v])=>`${dateLabel(date)} | Entradas: ${pdfMoney(v.RECEBER)} | Saídas: ${pdfMoney(v.PAGAR)}`),"Baixas efetivas",...snapshot.flow.details.map(p=>`${dateLabel(p.date)} | ${p.type} | ${p.description} | ${pdfMoney(p.value)}`)]:[]),"",
         ...snapshot.rows.flatMap(account => [
           `${account.tipoMovimento === "RECEBER" ? "RECEBER" : "PAGAR"} | ${account.vencimento || "-"} | ${labelStatus(statusOf(account))}`,
           ...(String(account.descricao || "").replace(/\s+/g, " ").match(/.{1,85}/g) || []),
@@ -1429,6 +1467,17 @@
         saldo:Number(a.saldoCentavos || 0)/100, status:labelStatus(statusOf(a))
       }));
       ["valor", "pago", "saldo"].forEach(key => { details.getColumn(key).numFmt = '"R$" #,##0.00'; });
+      if(snapshot.flow){
+        const analysis=wb.addWorksheet("Análise");analysis.columns=[{header:"Indicador",width:40},{header:"Valor",width:60}];snapshot.reportInfo.forEach(row=>analysis.addRow(row));
+        if(!snapshot.flow.incomplete){
+          const cash=wb.addWorksheet("Fluxo realizado"),items=wb.addWorksheet("Baixas efetivas");
+          cash.columns=[{header:"Data",width:15},{header:"Entradas",width:18},{header:"Saídas",width:18}];
+          [...snapshot.flow.days].sort(([a],[b])=>a.localeCompare(b)).forEach(([d,v])=>cash.addRow([d,v.RECEBER/100,v.PAGAR/100]));
+          items.columns=[{header:"Data",width:15},{header:"Movimento",width:18},{header:"Descrição",width:35},{header:"Categoria",width:25},{header:"Fornecedor / fonte",width:25},{header:"Valor",width:18}];
+          snapshot.flow.details.forEach(p=>items.addRow([p.date,p.type,p.description,p.category,p.source,p.value/100]));
+          cash.getColumn(2).numFmt=cash.getColumn(3).numFmt=items.getColumn(6).numFmt='"R$" #,##0.00';
+        }
+      }
       const buffer = await wb.xlsx.writeBuffer();
       await auditExport(snapshot, "EXCEL");
       const blob = new Blob([buffer], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
