@@ -73,7 +73,7 @@
   async function ensureSalesApprovals() {
     if (!page.endsWith("/supervisor.html") && !page.endsWith("/master-local.html")) return false;
     try {
-      await loadIfMissing(() => Boolean(global.IntegroV27SalesApproval), "js/services/v27-sales-approval-service.js", "sales-approval");
+      await loadIfMissing(() => Boolean(global.IntegroV27SalesApproval), "js/services/v27-sales-approval-service.js", "sales-approval","20261228-pos-recuperacao");
       global.IntegroV27SalesApproval?.install?.();
       return true;
     } catch (error) {

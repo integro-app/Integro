@@ -482,7 +482,7 @@ service cloud.firestore {
       // Regras de conversão e o isolamento entre empresas continuam obrigatórios.
       return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
         resource.data.get("recuperacaoCreditoId", "") == "" &&
-        unchanged(["recuperacaoCreditoId", "clientePlataformaId", "criadoEm"]) &&
+        unchanged(["recuperacaoCreditoId", "ultimaRecuperacaoCreditoId", "recuperacaoLiberada", "bloqueioVendaRecuperacaoAte", "autorizacaoVendaRecuperacao", "clientePlataformaId", "criadoEm"]) &&
         (
           ((isMasterLocal() || isGerente() || isFinanceiro()) &&
             conversaoClienteValida(clienteId)) ||
@@ -1084,12 +1084,14 @@ service cloud.firestore {
       function canCreateVenda(data) {
         return isActiveUser() && isSameTenantWrite() &&
           !data.keys().hasAny(["recuperacaoCreditoId"]) &&
+          !politicaRecuperacaoAtiva(userTenantId()) &&
           data.caixaId is string &&
           data.get("clienteOperacionalId", data.get("clienteId", "")) is string &&
           data.get("clienteOperacionalId", data.get("clienteId", "")).size() > 0 &&
           exists(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))) &&
           get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data.clientePlataformaId == userTenantId() &&
           get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data.get("recuperacaoCreditoId", "") == "" &&
+          get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data.get("bloqueioVendaRecuperacaoAte", "") in ["", null] &&
           data.get("clienteId", data.get("clienteOperacionalId", "")) == data.get("clienteOperacionalId", data.get("clienteId", "")) &&
           (isMasterLocal() || isOwnSellerData(get(/databases/$(database)/documents/clientes_operacionais/$(data.get("clienteOperacionalId", data.get("clienteId", "")))).data)) &&
           exists(/databases/$(database)/documents/caixas/$(data.caixaId)) &&
@@ -1199,12 +1201,12 @@ service cloud.firestore {
       allow read: if isOperationalReader(resource.data) || canReadFinance(resource.data);
       // Revisões de vendas com pagamentos pertencem somente ao backend transacional.
       // Reserva do ID também impede registros falsos que ocupem o protocolo oficial.
-      allow create: if revisaoPermiteEscrita() && (!id.matches("^rvp_v27_.*") &&
+      allow create: if revisaoPermiteEscrita() && (!id.matches("^rvp_v27_.*") && !id.matches("^vsa_rec_.*") && !request.resource.data.keys().hasAny(["motivoAnalise","ultimaRecuperacaoCreditoId","bloqueioVendaRecuperacaoAte"]) &&
         request.resource.data.get("tipo", "") != "REVISAO_VENDA_COM_PAGAMENTO" &&
         request.resource.data.get("tipoSolicitacao", "") != "REVISAO_VENDA_COM_PAGAMENTO" &&
         (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || !(request.resource.data.get("tipoSolicitacao",request.resource.data.get("tipo","")) in ["GASTO","GASTOS","DESPESA","DESPESAS"])) &&
         canCreateSolicitacao(request.resource.data));
-      allow update: if revisaoPermiteEscrita() && (!id.matches("^rvp_v27_.*") &&
+      allow update: if revisaoPermiteEscrita() && (!id.matches("^rvp_v27_.*") && !id.matches("^vsa_rec_.*") && resource.data.get("motivoAnalise","")!="POS_RECUPERACAO" && unchanged(["motivoAnalise","ultimaRecuperacaoCreditoId","bloqueioVendaRecuperacaoAte"]) &&
         resource.data.get("tipo", "") != "REVISAO_VENDA_COM_PAGAMENTO" &&
         resource.data.get("tipoSolicitacao", "") != "REVISAO_VENDA_COM_PAGAMENTO" &&
         canUpdateSolicitacao());
@@ -1358,6 +1360,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    function possuiCamposPrivadosRecuperacao(data) {
+      return data.keys().hasAny(["recuperacaoCreditoId","ultimaRecuperacaoCreditoId","recuperacaoLiberada","bloqueioVendaRecuperacaoAte","autorizacaoVendaRecuperacao"]);
+    }
+    function politicaRecuperacaoAtiva(tenantId) {
+      let path=/databases/$(database)/documents/configuracoes_empresas/$(tenantId);
+      return exists(path) && get(path).data.get("clientes",{}).get("inadimplenciaRecuperacao",{}).get("ativo",false)==true;
+    }
     function approvalSafeNewClient(data) {
       return !approvalPolicyActive(data.get("clientePlataformaId", "")) ||
         (data.get("saldoDevedorCentavos", 0) == 0 && data.get("saldoDevedor", 0) == 0 &&
@@ -1369,7 +1378,7 @@ service cloud.firestore {
     match /clientes_operacionais/{id} {
       allow read: if isOperationalReader(resource.data) ||
         (isActiveUser() && isCaptador() && isSameTenantRead());
-      allow create: if revisaoPermiteEscrita() && (approvalSafeNewClient(request.resource.data) && !request.resource.data.keys().hasAny(["recuperacaoCreditoId"]) &&
+      allow create: if revisaoPermiteEscrita() && (approvalSafeNewClient(request.resource.data) && !possuiCamposPrivadosRecuperacao(request.resource.data) &&
         (canCreateClienteLead(request.resource.data) ||
         (isActiveUser() && isSameTenantWrite() &&
           (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data))))));
@@ -1380,7 +1389,7 @@ service cloud.firestore {
     match /clientes/{id} {
       allow read: if isOperationalReader(resource.data) ||
         (isActiveUser() && isCaptador() && isSameTenantRead());
-      allow create: if revisaoPermiteEscrita() && (approvalSafeNewClient(request.resource.data) && (canCreateClienteLead(request.resource.data) ||
+      allow create: if revisaoPermiteEscrita() && (approvalSafeNewClient(request.resource.data) && !possuiCamposPrivadosRecuperacao(request.resource.data) && (canCreateClienteLead(request.resource.data) ||
         (isActiveUser() && isSameTenantWrite() &&
           (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data))))));
       allow update: if revisaoPermiteEscrita() && (canUpdateClienteOperacional(id) && (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || unchanged(["saldoDevedor","saldoDevedorCentavos","saldoAtual","saldo","valorEmAberto","totalPago","totalPagoCentavos","possuiVendaAtiva","vendaAtivaId"])));

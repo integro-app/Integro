@@ -118,6 +118,7 @@
       atraso: { amareloDias: 5, laranjaDias: 10, vermelhoDias: 15, inadimplenteDias: 5 },
       duplicidade: { cadastro: "BLOQUEAR", venda: "BLOQUEAR" },
       vendaComSaldoAtivo: { permitirAnalise: false },
+      inadimplenciaRecuperacao: { ativo: false, penalidadeScore: 30, bloqueioDias: 30, permitirAutorizacao: true },
       carenciaAposQuitacaoDias: 0,
       exigirResponsavelAtivoParaVenda: true
     },
@@ -293,6 +294,12 @@
           venda: escolha(clientes.duplicidade?.venda, ["BLOQUEAR", "PERMITIR", "EXIGIR_AUTORIZACAO"], "BLOQUEAR")
         },
         vendaComSaldoAtivo: { permitirAnalise: clientes.vendaComSaldoAtivo?.permitirAnalise === true },
+        inadimplenciaRecuperacao: {
+          ativo: clientes.inadimplenciaRecuperacao?.ativo === true,
+          penalidadeScore: inteiro(clientes.inadimplenciaRecuperacao?.penalidadeScore, 30, 0, 100),
+          bloqueioDias: inteiro(clientes.inadimplenciaRecuperacao?.bloqueioDias, 30, 0, 3650),
+          permitirAutorizacao: clientes.inadimplenciaRecuperacao?.permitirAutorizacao !== false
+        },
         carenciaAposQuitacaoDias: 0,
         exigirResponsavelAtivoParaVenda: true
       },

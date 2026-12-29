@@ -1,6 +1,7 @@
 "use strict";
 
 const core = require("./financial-core");
+const recoverySalePolicy = require("./recovery-sale-policy");
 
 function criarAprovacoesVendaV27({ admin, functions, db }) {
   const texto = core.texto;
@@ -107,6 +108,9 @@ function criarAprovacoesVendaV27({ admin, functions, db }) {
         erro("permission-denied", "Solicitação fora da empresa atual.");
       if (normalizar(solicitacao.tipo || solicitacao.tipoSolicitacao) !== "VENDA_COM_SALDO_ATIVO")
         erro("failed-precondition", "Solicitação não pertence ao fluxo de análise de vendas.");
+      const posRecuperacao=solicitacao.motivoAnalise==="POS_RECUPERACAO";
+      if(posRecuperacao&&(!solicitacaoId.startsWith("vsa_rec_")||motivo.length<3))
+        erro("invalid-argument","Informe justificativa para decidir a venda após recuperação.");
       if (!podeDecidir(usuario, solicitacao))
         erro("permission-denied", "Sem permissão para decidir esta solicitação.");
       const novoStatus = decisao === "APROVAR" ? "APROVADA" : "REJEITADA";
@@ -131,6 +135,24 @@ function criarAprovacoesVendaV27({ admin, functions, db }) {
       if (!vendedorUid || !/^[a-zA-Z0-9_-]{1,180}$/.test(vendedorUid))
         erro("failed-precondition", "Vendedor autenticado não identificado na solicitação.");
       if (decisao === "APROVAR") {
+        if(posRecuperacao){
+          const [perfilSnap,configAtual,configLegada]=await Promise.all([
+            transaction.get(db.collection("usuarios").doc(usuario.id)),
+            transaction.get(db.collection("configuracoes_empresas").doc(tenantId)),
+            transaction.get(db.collection("configuracoes_empresa").doc(tenantId))
+          ]);
+          const perfilAtual=perfilSnap.data()||{},config=configAtual.exists?(configAtual.data()||{}):configLegada.exists?(configLegada.data()||{}):{};
+          const restricao=recoverySalePolicy.bloqueio(cliente);
+          if(!ativo(perfilAtual)||texto(perfilAtual.authUid)!==uid||texto(perfilAtual.clientePlataformaId)!==tenantId||uid===vendedorUid||!podeDecidir(perfilAtual,solicitacao))
+            erro("permission-denied","Perfil de aprovação ou equipe alterados.");
+          if(!recoverySalePolicy.configuracao(config).permitirAutorizacao||!restricao.ativo||restricao.emRecuperacao||!restricao.consistente||clienteColecao!=="clientes_operacionais"||
+             !recoverySalePolicy.documento(cliente)||recoverySalePolicy.documento(cliente)!==texto(solicitacao.documentoNormalizado)||
+             texto(cliente.ultimaRecuperacaoCreditoId)!==texto(solicitacao.ultimaRecuperacaoCreditoId)||restricao.ate!==texto(solicitacao.bloqueioVendaRecuperacaoAte))
+            erro("failed-precondition","Restrição ou documento do cliente mudou. Solicite nova análise.");
+          const auth=cliente.autorizacaoVendaRecuperacao;
+          if(auth?.status==="ATIVA"&&Number(auth.expiraEmMs)>Date.now()&&texto(auth.solicitacaoId)!==solicitacaoId)
+            erro("failed-precondition","Já existe autorização ativa para outra solicitação.");
+        }
         const responsavelAtual = texto(cliente.vendedorAuthUid || cliente.vendedorUid ||
           cliente.responsavelAuthUid || cliente.vendedorId);
         if (responsavelAtual !== vendedorUid)
@@ -144,7 +166,7 @@ function criarAprovacoesVendaV27({ admin, functions, db }) {
         if (!Number.isSafeInteger(saldoRegistrado) || saldoRegistrado !== saldoAtual)
           erro("failed-precondition", "Saldo do cliente mudou após a solicitação. Refaça a análise.");
         const solicitacaoEmAberto = texto(cliente.vendaComSaldoAutorizacaoSolicitacaoId);
-        if (cliente.vendaComSaldoAutorizada === true &&
+        if (!posRecuperacao && cliente.vendaComSaldoAutorizada === true &&
             Number(cliente.vendaComSaldoAutorizadaAteMs || 0) > Date.now() &&
             solicitacaoEmAberto && solicitacaoEmAberto !== solicitacaoId)
           erro("failed-precondition", "Já existe autorização ativa para outra solicitação.");
@@ -160,7 +182,14 @@ function criarAprovacoesVendaV27({ admin, functions, db }) {
         decididoEm: ts(),
         atualizadoEm: ts()
       }, { merge: true });
-      if (decisao === "APROVAR") {
+      if (decisao === "APROVAR" && posRecuperacao) {
+        transaction.set(clienteRef,{
+          autorizacaoVendaRecuperacao:{status:"ATIVA",clientePlataformaId:tenantId,clienteId,documentoNormalizado:recoverySalePolicy.documento(cliente),
+            vendedorAuthUid:vendedorUid,ultimaRecuperacaoCreditoId:texto(cliente.ultimaRecuperacaoCreditoId),bloqueioVendaRecuperacaoAte:texto(cliente.bloqueioVendaRecuperacaoAte),
+            valorEmprestadoCentavos:Number(solicitacao.valorEmprestadoCentavos),condicoes:recoverySalePolicy.termos(solicitacao),solicitacaoId,aprovadoPorAuthUid:uid,motivo,expiraEmMs:Date.now()+24*60*60*1000},
+          atualizadoEm:ts()
+        },{merge:true});
+      } else if (decisao === "APROVAR") {
         transaction.set(clienteRef, {
           vendaComSaldoAutorizada: true,
           vendaComSaldoAutorizadaParaUid: vendedorUid,
@@ -180,8 +209,8 @@ function criarAprovacoesVendaV27({ admin, functions, db }) {
         }, { merge: true });
       }
       transaction.create(logRef, {
-        tipo: "VENDA_COM_SALDO_ATIVO_DECISAO",
-        tipoAcao: decisao === "APROVAR" ? "VENDA_COM_SALDO_ATIVO_APROVADA" : "VENDA_COM_SALDO_ATIVO_REJEITADA",
+        tipo: posRecuperacao?"VENDA_POS_RECUPERACAO_DECISAO":"VENDA_COM_SALDO_ATIVO_DECISAO",
+        tipoAcao: posRecuperacao?(decisao==="APROVAR"?"VENDA_POS_RECUPERACAO_APROVADA":"VENDA_POS_RECUPERACAO_REJEITADA"):(decisao === "APROVAR" ? "VENDA_COM_SALDO_ATIVO_APROVADA" : "VENDA_COM_SALDO_ATIVO_REJEITADA"),
         clientePlataformaId: tenantId, solicitacaoId, clienteId,
         vendedorAuthUid: vendedorUid, usuarioAuthUid: uid,
         usuarioNome: texto(usuario.nome || usuario.email), decisao, motivo,
