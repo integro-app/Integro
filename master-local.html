@@ -21286,7 +21286,19 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       #indicacoes .indicacoes-subnav button:hover{background:#fffaf5;color:#c85f00}#indicacoes .indicacoes-subnav button.active{background:#fff7ed;color:#c85f00;box-shadow:inset 0 -3px #ff8a00}
       #indicacoes .indicacoes-view{display:grid;gap:16px;min-width:0}#indicacoes .indicacoes-view[hidden]{display:none!important}
       #indicacoes .indicacoes-leads-toolbar{display:grid;grid-template-columns:minmax(280px,1fr) auto auto auto auto;gap:10px;align-items:stretch}#indicacoes .indicacoes-leads-toolbar .clientes-search-field{height:50px}
-      #indicacoes .indicacoes-leads-toolbar>button,#indicacoes .indicacoes-actions-menu>summary{min-height:50px;height:50px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+      html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;gap:6px!important;align-items:stretch!important}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar .indicacoes-filtros-busca{grid-column:auto!important;margin:0!important;min-width:0!important}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar .clientes-search-field{min-width:0!important;width:100%!important}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar>button{min-width:0!important;width:auto!important;padding:0 12px!important}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-acoes-secundarias{display:flex;justify-content:flex-end;margin-top:8px}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-acoes-secundarias .indicacoes-actions-popover{top:auto!important;bottom:calc(100% + 6px)!important}
+       @media(max-width:760px){
+         html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar{grid-template-columns:minmax(0,1fr) 44px 44px!important}
+         html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar>button{min-height:44px!important;width:44px!important;padding:0!important;font-size:0!important;gap:0!important}
+         html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar>button>.material-symbols-outlined{display:inline-block!important;font-size:22px!important}
+         html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar .indicacoes-filter-action>span:not(.material-symbols-outlined):not(.indicacoes-filter-badge){display:none!important}
+       }
+       #indicacoes .indicacoes-leads-toolbar>button,#indicacoes .indicacoes-actions-menu>summary{min-height:50px;height:50px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
       #indicacoes .indicacoes-actions-menu{position:relative}#indicacoes .indicacoes-actions-menu>summary{width:50px;padding:0;border:1px solid #dbe4ef;border-radius:14px;background:#fff;color:#071a33;cursor:pointer;list-style:none}#indicacoes .indicacoes-actions-menu>summary::-webkit-details-marker{display:none}
       #indicacoes .indicacoes-actions-popover{position:absolute;z-index:80;top:calc(100% + 8px);right:0;width:190px;padding:7px;border:1px solid #dbe4ef;border-radius:14px;background:#fff;box-shadow:0 18px 40px rgba(15,23,42,.16)}
       #indicacoes .indicacoes-actions-popover button{width:100%;min-height:44px;display:flex;align-items:center;gap:9px;padding:0 11px;border:0;border-radius:10px;background:transparent;color:#334155;font:inherit;font-size:13px;font-weight:800;cursor:pointer}#indicacoes .indicacoes-actions-popover button:hover{background:#fff7ed;color:#c85f00}
@@ -21322,16 +21334,18 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
         <div id="indicacoesConsultaML" class="indicacoes-panel" data-integro-ui-component="surface">
           <div class="indicacoes-leads-toolbar">
             <div class="indicacoes-filtros-busca"><div class="clientes-search-field"><span class="material-symbols-outlined">search</span><input id="indicacaoFiltroTextoML" type="search" placeholder="Nome, telefone ou CPF" aria-label="Buscar nome, telefone ou documento" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();buscarIndicacoesMasterLocal()}"></div></div>
-            <details class="indicacoes-actions-menu"><summary aria-label="Mais ações" title="Mais ações"><span class="material-symbols-outlined">more_horiz</span></summary><div class="indicacoes-actions-popover">
+
+            <button class="indicacoes-filter-action" type="button" aria-label="Filtros" title="Filtros" onclick="toggleFiltrosIndicacoesMasterLocal()"><span class="material-symbols-outlined">tune</span><span>Filtros<small id="indicacoesResumoFiltroML">Todos os registros</small></span><span id="indicacoesFiltroBadgeML" class="indicacoes-filter-badge"></span></button>
+            <button class="ghost-btn indicacoes-refresh-action indicacoes-search-action" type="button" aria-label="Buscar" title="Buscar" onclick="buscarIndicacoesMasterLocal()"><span class="material-symbols-outlined">search</span> Buscar</button>
+
+          </div>
+          <div class="integro-table-frame"><div id="listaIndicacoesMasterLocal" class="indicacoes-table table-wrap"></div><footer id="contadorIndicacoesMasterLocal" class="integro-table-footer" aria-live="polite">0 leads exibidos</footer></div>
+          <div class="indicacoes-acoes-secundarias"><details class="indicacoes-actions-menu"><summary aria-label="Mais ações" title="Mais ações"><span class="material-symbols-outlined">more_horiz</span></summary><div class="indicacoes-actions-popover">
+              <button type="button" onclick="this.closest('details').removeAttribute('open');abrirNovaIndicacaoMasterLocal()"><span class="material-symbols-outlined">person_add</span> Novo lead</button>
               <button type="button" onclick="this.closest('details').removeAttribute('open');abrirImportacaoIndicacoesIntegro()"><span class="material-symbols-outlined">upload_file</span> Importar</button>
               <button type="button" onclick="this.closest('details').removeAttribute('open');exportarIndicacoesMasterLocal()"><span class="material-symbols-outlined">download</span> Exportar</button>
               ${window.IntegroAcesso?.acessoUsuario?.(window.State?.getUsuario?.()||{})?.perfil==="master_local"?'<button type="button" onclick="this.closest(\'details\').removeAttribute(\'open\');IntegroNavegacaoUnificada.abrirPorId(\'captacao\')"><span class="material-symbols-outlined">campaign</span> Captação</button>':""}
-            </div></details>
-            <button class="indicacoes-filter-action" type="button" onclick="toggleFiltrosIndicacoesMasterLocal()"><span class="material-symbols-outlined">tune</span><span>Filtros<small id="indicacoesResumoFiltroML">Todos os registros</small></span><span id="indicacoesFiltroBadgeML" class="indicacoes-filter-badge"></span></button>
-            <button class="ghost-btn indicacoes-refresh-action indicacoes-search-action" type="button" onclick="buscarIndicacoesMasterLocal()"><span class="material-symbols-outlined">search</span> Buscar</button>
-            <button class="primary-btn indicacoes-new-lead-action" type="button" onclick="abrirNovaIndicacaoMasterLocal()"><span class="material-symbols-outlined">add</span> LEAD</button>
-          </div>
-          <div class="integro-table-frame"><div id="listaIndicacoesMasterLocal" class="indicacoes-table table-wrap"></div><footer id="contadorIndicacoesMasterLocal" class="integro-table-footer" aria-live="polite">0 leads exibidos</footer></div>
+            </div></details></div>
         </div>
       </div>
       <div id="indicacoesRelatoriosViewML" class="indicacoes-view" hidden>
