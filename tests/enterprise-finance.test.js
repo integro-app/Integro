@@ -1129,11 +1129,12 @@ test("solicitação de criação não materializa conta; aprovação por outro o
   const functions={https:{HttpsError:class extends Error{constructor(code,message){super(message);this.code=code;}}}};
   const admin={firestore:{FieldValue:{serverTimestamp:()=>"ts"}},auth:()=>({verifyIdToken:async()=>({uid:"approver",auth_time:Math.floor(Date.now()/1000),firebase:{sign_in_provider:"password"}})})};
   const flow=criarFluxosFinanceirosV27({admin,functions,db}),ctx=uid=>({auth:{uid}});
-  const request={tipo:"CRIACAO",operacaoId:"operation001",patch:{descricao:"Compra QA",tipoMovimento:"PAGAR",categoriaId:"cat",valorCentavos:10001,vencimento:"2026-12-31",modo:"PARCELADA",parcelas:3}};
+  const request={tipo:"CRIACAO",operacaoId:"operation001",patch:{descricao:"Compra QA",tipoMovimento:"PAGAR",categoriaId:"cat",valorCentavos:10001,vencimento:"2026-12-31",modo:"PARCELADA",parcelas:3,lembreteAtivo:true,lembreteDiasAntes:1,lembreteHora:"14:37",lembreteDestinatariosAuthUid:["requester","readonly","requester"]}};
+  const reminders=()=>[...docs.entries()].filter(([p])=>p.startsWith("financeiro_lembretes/")).map(([,d])=>d);
   const count=()=>[...docs.keys()].filter(p=>p.startsWith("financeiro_contas/")).length;
   await assert.rejects(flow.solicitarAlteracao(request,ctx("readonly")),/Sem permissão/);
   const pending=await flow.solicitarAlteracao(request,ctx("requester"));
-  assert.equal(pending.status,"PENDENTE");assert.equal(count(),0);
+  assert.equal(pending.status,"PENDENTE");assert.equal(count(),0);assert.equal(reminders().length,0);
   assert.equal((await flow.solicitarAlteracao(request,ctx("requester"))).solicitacaoId,pending.solicitacaoId);
   await assert.rejects(flow.decidirSolicitacao({solicitacaoId:pending.solicitacaoId,decisao:"APROVAR"},ctx("requester")),/própria/);
   assert.equal(count(),0);
@@ -1141,8 +1142,12 @@ test("solicitação de criação não materializa conta; aprovação por outro o
   const created=[...docs.entries()].filter(([p])=>p.startsWith("financeiro_contas/")).map(([,d])=>d);
   assert.deepEqual(created.map(a=>a.valorCentavos),[3334,3334,3333]);assert.deepEqual(created.map(a=>a.vencimento),["2026-12-31","2027-01-31","2027-02-28"]);
   assert.ok(created.every(a=>a.criadoPorAuthUid==="requester"&&a.aprovadoPorAuthUid==="approver"&&a.valorPagoCentavos===0&&a.clientePlataformaId===tenant));
+  assert.equal(reminders().length,6);assert.ok(reminders().every(r=>r.status==="PENDENTE"&&r.horaLembrete==="14:37"&&r.clientePlataformaId===tenant));
+  assert.deepEqual([...new Set(reminders().map(r=>r.dataLembrete))],["2026-12-30","2027-01-30","2027-02-27"]);
   await assert.rejects(flow.decidirSolicitacao({solicitacaoId:pending.solicitacaoId,decisao:"APROVAR"},ctx("approver")),/já foi decidida/);
   const rejected=await flow.solicitarAlteracao({...request,operacaoId:"operation002"},ctx("requester"));
-  await flow.decidirSolicitacao({solicitacaoId:rejected.solicitacaoId,decisao:"REJEITAR",motivo:"Não autorizado"},ctx("approver"));assert.equal(count(),3);
+  await flow.decidirSolicitacao({solicitacaoId:rejected.solicitacaoId,decisao:"REJEITAR",motivo:"Não autorizado"},ctx("approver"));assert.equal(count(),3);assert.equal(reminders().length,6);
+  put("usuarios/externo",{...user("externo",{}),clientePlataformaId:"tenant-b"});
+  await assert.rejects(flow.solicitarAlteracao({...request,operacaoId:"operation004",patch:{...request.patch,lembreteDestinatariosAuthUid:["externo"]}},ctx("requester")),/fora da empresa/);
   await assert.rejects(flow.solicitarAlteracao({...request,operacaoId:"operation003",patch:{...request.patch,modo:"RECORRENTE"}},ctx("requester")),/Solicitações aceitam/);
 });

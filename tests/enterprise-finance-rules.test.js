@@ -18,6 +18,7 @@ const profiles = {
   editor: { uid: "cfe_editor", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true, editar: true, anexar: true } } },
   payer: { uid: "cfe_payer", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true, baixar: true, anexar: true } } },
   config: { uid: "cfe_config", tenant: "tenant_a", role: "administrativo", permissoes: { controleFinanceiro: { ver: true, configurar: true } } },
+  requester: {uid:"cfe_requester",tenant:"tenant_a",role:"administrativo",permissoes:{controleFinanceiro:{ver:true,solicitar_criacao:true,editar:false}}},
   blocked: { uid: "cfe_blocked", tenant: "tenant_a", role: "financeiro", status: "BLOQUEADO" }
 };
 
@@ -490,4 +491,13 @@ test("export-only: par atômico de exportação e auditoria, sem outros privilé
   await assertFails(setDoc(doc(db,"financeiro_categorias","blocked_export_config"),{clientePlataformaId:"tenant_a",nome:"QA"}));
   await assertFails(setDoc(doc(db,"financeiro_pagamentos","blocked_export_pay"),paymentData(profile)));
   await assertFails(uploadBytes(ref(ctx(profile).storage(),"tenants/tenant_a/financeiro/contas/conta_a/export-only.pdf"),new Uint8Array([37,80,68,70]),{contentType:"application/pdf"}));
+});
+
+test("solicitar criação não permite gravar conta, recorrência, lembrete ou solicitação direto no SDK",async()=>{
+  const db=ctx(profiles.requester).firestore(),p=profiles.requester;
+  await assertSucceeds(getDoc(doc(db,"financeiro_contas","conta_a")));
+  await assertFails(setDoc(doc(db,"financeiro_contas","bypass_solicitante"),accountData(p)));
+  await assertFails(setDoc(doc(db,"financeiro_recorrencias","bypass_solicitante"),{clientePlataformaId:p.tenant,criadoPorAuthUid:p.uid,ativo:true}));
+  await assertFails(setDoc(doc(db,"financeiro_lembretes","bypass_solicitante"),{clientePlataformaId:p.tenant,contaId:"conta_a",status:"PENDENTE",responsavelAuthUid:p.uid}));
+  await assertFails(setDoc(doc(db,"financeiro_solicitacoes","bypass_solicitante"),{clientePlataformaId:p.tenant,solicitanteAuthUid:p.uid,tipo:"CRIACAO",status:"APROVADA"}));
 });

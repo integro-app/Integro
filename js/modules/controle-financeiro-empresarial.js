@@ -60,13 +60,13 @@
     const current=()=>auxiliary.get(group)===job&&loadContext()===context&&loadScope===context&&access().canView;
     job.promise=(async()=>{
       try{
-        if(group==="people"&&access().canEdit)await ensureWorkflow();
+        if(group==="people"&&canManageLaunches())await ensureWorkflow();
         if(!current())return false;
         const pairs=await Promise.all(auxMethods[group].map(async ([key,method])=>{
           const svc=S(),fn=svc?.[method];
           const optional=["listarOrcamentos","listarSolicitacoes","listarResponsaveis"].includes(method);
           if(typeof fn!=="function"&&!optional)throw Error("Consulta financeira indisponível.");
-          const rows=group==="people"&&!access().canEdit?[]:typeof fn==="function"?await fn.call(svc,...(group==="requests"?[{todas:access().canApprove}]:[])):[];
+          const rows=group==="people"&&!canManageLaunches()?[]:typeof fn==="function"?await fn.call(svc,...(group==="requests"?[{todas:access().canApprove}]:[])):[];
           if(!Array.isArray(rows))throw Error("Resposta incompleta do Controle Financeiro.");
           return [key,rows];
         }));
@@ -734,7 +734,7 @@
         <label>Valor previsto *<input id="cfeFormValor" inputmode="decimal" value="${a.valorCentavos?String((a.valorCentavos/100).toFixed(2)).replace(".",","):""}" placeholder="0,00"></label>
         <label>Vencimento / início *<input id="cfeFormVencimento" type="date" value="${esc(due)}" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()"></label>
         <div><label>Categoria *<select id="cfeFormCategoria"><option value="">Selecione</option>${optionList(state.categories,a.categoriaId)}</select></label>${access().canConfigure?`<details id="cfeInlineCategory" class="cfe-form-optional"><summary style="margin-top:8px">+ Nova categoria</summary><label>Nome da categoria *<input id="cfeInlineCategoryName" type="text" maxlength="120" placeholder="Ex.: Internet"></label><button id="cfeInlineCategorySave" type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.saveInlineCategory()">Criar e selecionar</button></details>`:""}</div>
-        <label>Responsável<select id="cfeFormResponsavel"><option value="">Criador</option>${optionList(state.responsibles,currentResp,u=>[u.nome||u.nomeCompleto||u.email,u.cargoNome||u.tipoUsuario].filter(Boolean).join(" · "))}</select></label>
+        <label>Responsável<select id="cfeFormResponsavel"${requestOnlyCreation()?" disabled":""}><option value="">Criador</option>${requestOnlyCreation()?"":optionList(state.responsibles,currentResp,u=>[u.nome||u.nomeCompleto||u.email,u.cargoNome||u.tipoUsuario].filter(Boolean).join(" · "))}</select></label>
       </div></section>
       ${a.id?"":`<section class="cfe-form-section"><h3>Frequência e vencimento</h3><div class="cfe-form-grid">
         <label class="cfe-form-full">Lançamento<select id="cfeFormModo" onchange="IntegroControleFinanceiroUI.toggleAccountMode()"><option value="UNICA">Único</option><option value="PARCELADA">Parcelado</option>${requestOnlyCreation()?"":'<option value="RECORRENTE">Recorrente</option>'}</select></label>
@@ -751,7 +751,7 @@
           <label>Data final (opcional)<input id="cfeRecFim" type="date"></label><label>Limite de ocorrências<input id="cfeRecLimite" type="number" min="0" value="0"><small>0 = sem limite</small></label>
           <p class="cfe-form-full cfe-form-preview" id="cfeRecPreview" role="status"></p>
         </div></div></section>`}
-      ${a.id?"":requestOnlyCreation()?'<p class="cfe-form-help">Lembretes e recorrências podem ser configurados por um usuário autorizado após a aprovação.</p>':initialReminderForm(due)}
+      ${a.id?"":initialReminderForm(due)}${!a.id&&requestOnlyCreation()?'<p class="cfe-form-help">O lembrete só será ativado após aprovação. Recorrências exigem criação direta autorizada.</p>':""}
       <details class="cfe-form-section cfe-form-optional"${a.id?" open":""}><summary>Mais detalhes <span>Opcional</span></summary><div class="cfe-form-grid">
         ${centerEnabled?`<label>Centro de custo<select id="cfeFormCentro"><option value="">Sem centro</option>${optionList(state.costCenters,a.centroCustoId)}</select></label>`:""}
         <label>Fornecedor<select id="cfeFormFornecedor"><option value="">Opcional</option>${optionList(state.suppliers,a.fornecedorId)}</select></label>
@@ -871,7 +871,7 @@
       const parcelas=Number(document.getElementById("cfeFormParcelas")?.value||2);
       if(mode==="PARCELADA"&&(!Number.isInteger(parcelas)||parcelas<2||parcelas>120||amountCents<parcelas))
         throw new Error("Informe de 2 a 120 parcelas, com ao menos R$ 0,01 em cada.");
-      if(!id&&!requestOnlyCreation())Object.assign(data,initialReminderFromForm());
+      if(!id)Object.assign(data,initialReminderFromForm());
       if(!id&&requestOnlyCreation()&&!["UNICA","PARCELADA"].includes(mode))throw Error("Recorrência exige cadastro autorizado.");
       const signature=JSON.stringify([id,context,mode,data,parcelas,recurrence,requestOnlyCreation()]);
       if(draft&&draft.signature!==signature)

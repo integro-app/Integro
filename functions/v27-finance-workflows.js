@@ -44,7 +44,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
   }
   async function listAssignedUsers(_data,context) {
     const {user,tenantId}=await session(context);
-    if(!canEdit(user))error("permission-denied","Sem permissão para selecionar responsáveis.");
+    if(!canEdit(user)&&!canRequestCreation(user))error("permission-denied","Sem permissão para selecionar responsáveis.");
     const snap=await db.collection("usuarios").where("clientePlataformaId","==",tenantId).limit(1001).get();
     if(snap.size>1000)error("resource-exhausted","A lista de funcionários excede o limite de consulta.");
     const responsaveis=snap.docs.map(d=>d.data()).filter(u=>active(u)&&text(u.clientePlataformaId)===tenantId&&text(u.authUid))
@@ -217,10 +217,19 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     }
     account.valorCentavos=raw.valorCentavos;
     const mode=text(raw.modo||"UNICA"),count=mode==="PARCELADA"?raw.parcelas:1;
-    if(!["UNICA","PARCELADA"].includes(mode)||raw.lembreteAtivo===true)error("invalid-argument","Solicitações aceitam conta única ou parcelada sem lembrete. Recorrência e lembrete exigem cadastro autorizado.");
+    if(!["UNICA","PARCELADA"].includes(mode))error("invalid-argument","Solicitações aceitam conta única ou parcelada. Recorrência exige cadastro autorizado.");
     if(!account.descricao||!account.categoriaId||!["PAGAR","RECEBER"].includes(account.tipoMovimento)||!validCivilDate(account.vencimento)||!Number.isSafeInteger(account.valorCentavos)||!Number.isInteger(count)||count<1||(mode==="PARCELADA"&&count<2)||count>120||account.valorCentavos<count)
       error("invalid-argument","Confira descrição, categoria, valor, vencimento e parcelas.");
-    return {...account,modo:mode,parcelas:count};
+    let reminder={};
+    if(raw.lembreteAtivo===true){
+      const days=raw.lembreteDiasAntes,hour=text(raw.lembreteHora),recipients=raw.lembreteDestinatariosAuthUid;
+      if(!Array.isArray(recipients)||!recipients.length||recipients.length>366||recipients.some(r=>typeof r!=="string"||!r||r.includes("/")||r.length>128)||!Number.isInteger(days)||days<0||days>365||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(hour))
+        error("invalid-argument","Confira antecedência, horário e destinatários.");
+      const uids=[...new Set(recipients)].sort();
+      if(count*(2+uids.length)+5>490)error("resource-exhausted","Reduza as parcelas ou os destinatários para aprovar tudo atomicamente.");
+      reminder={lembreteAtivo:true,lembreteDiasAntes:days,lembreteHora:hour,lembreteDestinatariosAuthUid:uids};
+    }
+    return {...account,modo:mode,parcelas:count,...reminder};
   }
   async function validateCreationCatalogs(tx,patch,tenantId){
     const result={...patch};
@@ -231,6 +240,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
       if(!doc.exists||record?.clientePlataformaId!==tenantId||record.ativo===false)error("failed-precondition","Cadastro de referência indisponível na empresa.");
       if(name)result[name]=text(record.nome);
     }
+    for(const uid of patch.lembreteDestinatariosAuthUid||[])await targetUser(uid,tenantId,tx);
     return result;
   }
   function creationDue(date,index){
@@ -280,6 +290,10 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
       for(const item of items){
         const value=base+(item.index<rest?1:0),account={...fields,descricao:parcelas===1?fields.descricao:fields.descricao+" "+(item.index+1)+"/"+parcelas,valorCentavos:value,valorPagoCentavos:0,saldoCentavos:value,vencimento:creationDue(fields.vencimento,item.index),responsavelAuthUid:req.solicitanteAuthUid,responsavelNome:req.solicitanteNome,responsavelSolicitadoAuthUid:"",responsavelSolicitadoNome:"",recorrenciaId:"",recorrente:false,parcelamentoId:parcelas>1?requestId:"",parcelaNumero:parcelas>1?item.index+1:0,parcelasTotal:parcelas>1?parcelas:0,status:"A_VENCER",statusV27:"AGUARDANDO_VENCIMENTO",anexos:[],clientePlataformaId:tenantId,criadoPorAuthUid:req.solicitanteAuthUid,criadoPorId:requester.id,criadoPorNome:req.solicitanteNome,aprovacaoSolicitacaoId:requestId,aprovadoPorAuthUid:uid,criadoEmTexto:nowText(),criadoEm:ts(),atualizadoEmTexto:nowText(),atualizadoEm:ts()};
         tx.set(item.accountRef,account);
+        for(const recipient of account.lembreteDestinatariosAuthUid||[]){
+          const reminderId="lem_"+item.id+"_"+account.lembreteDiasAntes+"_"+encodeURIComponent(recipient);
+          tx.set(db.collection("financeiro_lembretes").doc(reminderId),{clientePlataformaId:tenantId,contaId:item.id,diasAntes:account.lembreteDiasAntes,dataLembrete:shiftCivilDate(account.vencimento,-account.lembreteDiasAntes),horaLembrete:account.lembreteHora,vencimento:account.vencimento,descricao:account.descricao,valorCentavos:account.saldoCentavos,responsavelAuthUid:recipient,status:"PENDENTE",motivoCancelamento:"",criadoEmTexto:account.criadoEmTexto,atualizadoEmTexto:account.atualizadoEmTexto,criadoEm:account.criadoEm,atualizadoEm:account.atualizadoEm});
+        }
         tx.set(db.collection("financeiro_auditoria").doc("criacao_"+item.id),{clientePlataformaId:tenantId,acao:"CRIAR_CONTA_APROVADA",entidadeTipo:"CONTA",entidadeId:item.id,antes:null,depois:account,usuarioAuthUid:uid,usuarioNome:text(fresh.nome||fresh.email),metadados:{solicitacaoId:requestId,solicitanteAuthUid:req.solicitanteAuthUid,confirmacao:"SENHA"},criadoEmTexto:nowText(),criadoEm:ts()});
       }
       tx.set(confirmation.ref,confirmation.data);
