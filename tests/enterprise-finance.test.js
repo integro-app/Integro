@@ -1113,3 +1113,36 @@ test("relatório realizado inclui baixa de conta vencida fora do período e igno
   app.state.payments.push({id:"p4",contaId:"out",dataPagamento:"2026-12-11"});app.openTab("relatorios");
   assert.match(view.innerHTML,/Há baixas sem data ou valor confirmado/);
 });
+
+test("solicitação de criação não materializa conta; aprovação por outro operador gera parcelas uma única vez",async()=>{
+  const {criarFluxosFinanceirosV27}=require("../functions/v27-finance-workflows");
+  const docs=new Map(),put=(p,d)=>docs.set(p,d);
+  const tenant="tenant-qa",user=(id,permissions)=>({authUid:id,clientePlataformaId:tenant,acessoLiberado:true,status:"ATIVO",tipoUsuario:"administrativo",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,...permissions}},nome:id});
+  put("usuarios/requester",user("requester",{solicitar_criacao:true,aprovar:true,editar:false}));
+  put("usuarios/approver",user("approver",{aprovar:true}));put("usuarios/readonly",user("readonly",{}));
+  put("financeiro_categorias/cat",{clientePlataformaId:tenant,nome:"Categoria QA"});
+  let sequence=0;
+  const snapshot=(ref)=>({id:ref.id,ref,exists:docs.has(ref.path),data:()=>docs.get(ref.path)});
+  const makeRef=(path)=>({path,id:path.split("/").at(-1),get:async()=>snapshot(makeRef(path))});
+  const query=(collection,filters=[])=>({where:(field,op,val)=>query(collection,[...filters,[field,val]]),limit(){return this;},doc:(id)=>makeRef(collection+"/"+(id||"auto"+(++sequence))),get:async()=>{const list=[...docs.keys()].filter(p=>p.startsWith(collection+"/")&&filters.every(([field,v])=>docs.get(p)[field]===v)).map(p=>snapshot(makeRef(p)));return {docs:list,size:list.length,empty:!list.length};}});
+  const db={collection:name=>query(name),runTransaction:async(fn)=>{const writes=[];const result=await fn({get:ref=>ref.get(),set:(ref,d,opt)=>writes.push([ref,d,opt])});for(const [ref,d,opt] of writes)put(ref.path,opt?.merge?{...docs.get(ref.path),...d}:d);return result;}};
+  const functions={https:{HttpsError:class extends Error{constructor(code,message){super(message);this.code=code;}}}};
+  const admin={firestore:{FieldValue:{serverTimestamp:()=>"ts"}},auth:()=>({verifyIdToken:async()=>({uid:"approver",auth_time:Math.floor(Date.now()/1000),firebase:{sign_in_provider:"password"}})})};
+  const flow=criarFluxosFinanceirosV27({admin,functions,db}),ctx=uid=>({auth:{uid}});
+  const request={tipo:"CRIACAO",operacaoId:"operation001",patch:{descricao:"Compra QA",tipoMovimento:"PAGAR",categoriaId:"cat",valorCentavos:10001,vencimento:"2026-12-31",modo:"PARCELADA",parcelas:3}};
+  const count=()=>[...docs.keys()].filter(p=>p.startsWith("financeiro_contas/")).length;
+  await assert.rejects(flow.solicitarAlteracao(request,ctx("readonly")),/Sem permissão/);
+  const pending=await flow.solicitarAlteracao(request,ctx("requester"));
+  assert.equal(pending.status,"PENDENTE");assert.equal(count(),0);
+  assert.equal((await flow.solicitarAlteracao(request,ctx("requester"))).solicitacaoId,pending.solicitacaoId);
+  await assert.rejects(flow.decidirSolicitacao({solicitacaoId:pending.solicitacaoId,decisao:"APROVAR"},ctx("requester")),/própria/);
+  assert.equal(count(),0);
+  await flow.decidirSolicitacao({solicitacaoId:pending.solicitacaoId,decisao:"APROVAR",confirmacaoToken:"confirmacao-senha-qa-0001"},ctx("approver"));
+  const created=[...docs.entries()].filter(([p])=>p.startsWith("financeiro_contas/")).map(([,d])=>d);
+  assert.deepEqual(created.map(a=>a.valorCentavos),[3334,3334,3333]);assert.deepEqual(created.map(a=>a.vencimento),["2026-12-31","2027-01-31","2027-02-28"]);
+  assert.ok(created.every(a=>a.criadoPorAuthUid==="requester"&&a.aprovadoPorAuthUid==="approver"&&a.valorPagoCentavos===0&&a.clientePlataformaId===tenant));
+  await assert.rejects(flow.decidirSolicitacao({solicitacaoId:pending.solicitacaoId,decisao:"APROVAR"},ctx("approver")),/já foi decidida/);
+  const rejected=await flow.solicitarAlteracao({...request,operacaoId:"operation002"},ctx("requester"));
+  await flow.decidirSolicitacao({solicitacaoId:rejected.solicitacaoId,decisao:"REJEITAR",motivo:"Não autorizado"},ctx("approver"));assert.equal(count(),3);
+  await assert.rejects(flow.solicitarAlteracao({...request,operacaoId:"operation003",patch:{...request.patch,modo:"RECORRENTE"}},ctx("requester")),/Solicitações aceitam/);
+});
