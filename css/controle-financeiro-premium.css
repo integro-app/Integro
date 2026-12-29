@@ -534,3 +534,11 @@ html body [data-controle-financeiro-empresarial] .cfe-calendar-compact button {d
 html body[data-integro-page] #drawer.show:has(#cfeCalendarDay) .drawer-side-header h2{font-size:clamp(16px,4.1vw,20px)!important;line-height:1.2!important}
 html body[data-integro-page] #drawer.show:has(#cfeCalendarDay) .drawer-side-header p{font-size:13px!important;color:var(--ds01-drawer-muted,#e5edf7)!important;margin:4px 0 0!important;line-height:1.25!important}
 html body[data-integro-page] #drawer.show #cfeCalendarDay .unified-empty{min-height:0!important;padding:20px 12px!important;font-size:13px!important;line-height:1.4!important}
+
+/* Histórico individual em ordem cronológica inversa, sem tabela larga. */
+#cfeAccountHistory .cfe-account-history-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#cfeAccountHistory .cfe-account-history-list>li{border-inline-start:3px solid #ff8a00;background:#f8fafc;border-radius:8px;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+#cfeAccountHistory .cfe-account-history-list>li>strong{color:#13263e;font-size:14px}
+#cfeAccountHistory .cfe-account-history-list>li>div,#cfeAccountHistory>small{font-size:12px;color:#50647a;line-height:1.4}
+#cfeAccountHistory .cfe-account-history-list>li>ul{padding-inline-start:16px;margin:6px 0 0;font-size:13px;color:#13263e;line-height:1.4}
+#cfeAccountHistory>small{display:block;margin-top:8px}

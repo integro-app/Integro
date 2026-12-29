@@ -43,11 +43,11 @@
     try {
       if (!global.firebase?.storage) await loadScript("https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js", "firebase-storage-compat-9.22.0");
       await loadIfMissing(() => Boolean(global.IntegroV27Policy), "js/services/v27-policy-service.js", "policy", "20261216-session30");
-      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiro), "js/services/enterprise-finance-service.js", "enterprise-finance-service", "20261227-financeiro-perf-v2&lembretes=20261228-v1");
+      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiro), "js/services/enterprise-finance-service.js", "enterprise-finance-service", "20261227-financeiro-perf-v2&lembretes=20261228-v1&historico-conta=20261228-v1");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinanceV27Guard), "js/services/enterprise-finance-v27-guard.js", "enterprise-finance-v27-guard");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinancePaymentGuard), "js/services/enterprise-finance-payment-guard.js", "enterprise-finance-payment-guard");
-      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui", "20261227-financeiro-perf-v6&visao-geral=20261228-v2&calendario=20261228-v2&lembretes=20261228-v1&lancamentos=20261228-v1&cadastros=20261228-v2&relatorios=20261228-v3");
-      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroPremium), "js/modules/controle-financeiro-premium.js", "enterprise-finance-premium", "20261227-refino-visao-geral-v4&visao-geral=20261228-v2&calendario=20261228-v2");
+      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui", "20261227-financeiro-perf-v6&visao-geral=20261228-v2&calendario=20261228-v2&lembretes=20261228-v1&lancamentos=20261228-v1&cadastros=20261228-v2&relatorios=20261228-v3&solicitar=20261228-v2&historico-conta=20261228-v1");
+      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroPremium), "js/modules/controle-financeiro-premium.js", "enterprise-finance-premium", "20261227-refino-visao-geral-v4&visao-geral=20261228-v2&calendario=20261228-v2&historico-conta=20261228-v1");
       global.IntegroEnterpriseFinanceV27Guard?.install?.();
       global.IntegroEnterpriseFinancePaymentGuard?.install?.();
       return true;
