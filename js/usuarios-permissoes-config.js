@@ -32,7 +32,7 @@
     destino.innerHTML = `
       <div class="usuarios-permissoes-shell">
         <div class="usuarios-permissoes-head">
-          <div><small>CONFIGURAÇÕES DA EMPRESA</small><h2>Usuários e permissões</h2><p>Crie usuários e equipes, defina cargos e escolha exatamente quais telas e ações cada cargo pode utilizar.</p></div>
+          <div><h2>Usuários e permissões</h2></div>
         </div>
         <div class="usuarios-permissoes-tabs" role="tablist">
           <button type="button" data-up-tab="usuarios" onclick="IntegroUsuariosPermissoes.abrir('usuarios')"><span class="material-symbols-rounded">group</span>Usuários</button>
@@ -84,7 +84,7 @@
     { id:"clientes", nome:"Clientes", acoes:["ver","criar","editar","excluir","direcionar","atender"] },
     { id:"caixas", nome:"Caixas", acoes:["ver","abrir","fechar","reabrir"] },
     { id:"solicitacoes", nome:"Solicitações", acoes:["ver","criar","aprovar","recusar"] },
-    { id:"controleFinanceiro", nome:"Controle Financeiro", acoes:["ver","editar","baixar","anexar","configurar","aprovar","exportar","estornar"] },
+    { id:"controleFinanceiro", nome:"Controle Financeiro", acoes:["ver","editar","solicitar_criacao","baixar","anexar","configurar","aprovar","exportar","estornar"] },
     { id:"financeiro", nome:"Financeiro", acoes:["ver","reconciliar","regularizar","estornar"] },
     { id:"relatorios", nome:"Relatórios", acoes:["ver","exportar"] },
     { id:"indicadores", nome:"Indicadores", acoes:["ver"] },
@@ -97,7 +97,7 @@
   function permissaoUsuarioAtual(usuario) { return usuario?.permissoesUsuario || usuario?.permissoes || usuario?.permissoesCargo || {}; }
 
   function renderMatrizUsuario(permissoes) {
-    return `<div class="up-user-permission-grid">${MATRIZ_USUARIO.map(modulo => `<section><div class="up-user-permission-head"><strong>${escape(modulo.nome)}</strong><button type="button" onclick="IntegroUsuariosPermissoes.marcarModuloUsuario('${modulo.id}',true)">Marcar tudo</button></div><div class="up-user-permission-actions">${modulo.acoes.map(acao => `<label><input type="checkbox" data-up-user-module="${modulo.id}" data-up-user-action="${acao}" ${permissoes?.[modulo.id]?.[acao] === true ? "checked" : ""}><span>${escape(acao.replace(/_/g," "))}</span></label>`).join("")}</div></section>`).join("")}</div>`;
+    return `<div class="up-user-permission-grid">${MATRIZ_USUARIO.map(modulo => `<section><div class="up-user-permission-head"><strong>${escape(modulo.nome)}</strong><button type="button" onclick="IntegroUsuariosPermissoes.marcarModuloUsuario('${modulo.id}',true)">Marcar tudo</button></div><div class="up-user-permission-actions">${modulo.acoes.map(acao => `<label><input type="checkbox" data-up-user-module="${modulo.id}" data-up-user-action="${acao}" ${permissoes?.[modulo.id]?.[acao] === true ? "checked" : ""}><span>${escape(modulo.id==="controleFinanceiro"&&acao==="editar"?"criar direto / editar":modulo.id==="controleFinanceiro"&&acao==="solicitar_criacao"?"solicitar criação":acao.replace(/_/g," "))}</span></label>`).join("")}</div></section>`).join("")}</div>`;
   }
 
   function usuarioNoTenant(id) {

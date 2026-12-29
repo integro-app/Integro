@@ -6,7 +6,7 @@ const vm=require("node:vm");
 const html=fs.readFileSync("master-local.html","utf8");
 const start=html.indexOf("/* ===== ÍNTEGRO PATCH FINAL - MASTER LOCAL:");
 const script=html.slice(start,html.indexOf("</script>",start));
-const el=(extra={})=>({value:"",innerHTML:"",className:"",style:{},classList:{add(){},remove(){}},
+const el=(extra={})=>({value:"",innerHTML:"",className:"",style:{},dataset:{},classList:{add(){},remove(){},toggle(){}},
  setAttribute(){},removeAttribute(){},...extra});
 const sale=(id,more={})=>({id,clienteNome:id,clientePlataformaId:"empresa-a",equipeId:"norte",clienteId:"cliente-"+id,
  statusVenda:"ATIVA",ativo:true,saldoDevedorCentavos:12000,dataVenda:"2026-12-28",...more});
@@ -230,4 +230,24 @@ test("Master Local preenche hoje civil de São Paulo e consulta somente dataVend
  assert.ok(index.indexes.some(i=>i.collectionGroup==="vendas"&&i.fields.map(f=>f.fieldPath).join(",")==="clientePlataformaId,dataVenda"));
  const drawer=fs.readFileSync("js/integro-filter-drawer.js","utf8");
  assert.match(drawer,/ig-vendas-equipes-picker/);assert.match(drawer,/equipes selecionadas/);assert.match(drawer,/'master_local','gerente','supervisor'/);
+});
+
+test("Ficha de venda consolida baixas por data real, mantém parcelas e estornos auditáveis",()=>{
+ const begin=script.indexOf("  function centavosRegistro("),end=script.indexOf("  let detalheVendaToken=",begin);
+ const helpers=vm.runInNewContext(script.slice(begin,end)+";({agruparPagamentosVenda,htmlRegistrosVenda})",{
+   normalStatus:v=>String(v||"").toLowerCase().replace(/_/g," "),esc:v=>String(v??""),dinheiro:v=>"R$ "+v.toFixed(2),dataVenda:v=>String(v.dataVenda||""),dataBR:v=>v._data.split("-").reverse().join("/")
+ });
+ const paid=Array.from({length:10},(_,i)=>({id:"payment-"+i,parcelaId:"parc-"+i,status:"CONFIRMADO",syncStatus:"SINCRONIZADO",dataPagamento:"2026-12-25",dataOperacional:"2026-12-24",valorCentavos:2800}));
+ const payments=[...paid,paid[0],{id:"rev",status:"ESTORNADO",dataPagamento:"2026-12-25",valorCentavos:5000},{id:"pending",status:"PENDENTE",dataPagamento:"2026-12-25",valorCentavos:5000}];
+ const result=helpers.agruparPagamentosVenda(payments);
+ assert.equal(result.groups.length,1);assert.equal(result.groups[0].day,"2026-12-25");assert.equal(result.groups[0].total,28000);assert.equal(result.groups[0].items.length,10);assert.equal(result.other.length,2);
+ const parcels=[{id:"parc-0",status:"PAGA",numeroParcela:1,valorParcelaCentavos:2800,valorPagoCentavos:2800,vencimento:"2027-01-04"},{id:"parc-11",status:"PENDENTE",numeroParcela:12,valorParcelaCentavos:2800,valorPagoCentavos:0,vencimento:"2027-01-05"}];
+ const html=helpers.htmlRegistrosVenda({totalPagoCentavos:28000},parcels,payments);
+ assert.match(html,/25\/12\/2026 · 10 baixa\(s\)[\s\S]*R\$ 280.00/);
+ assert.match(html,/Parcelas pendentes \(1\)/);
+ assert.match(html,/Cronograma contratual completo \(2 parcelas\)/);
+ assert.match(html,/Estornos e registros não confirmados \(2\)/);
+ assert.match(html,/payment-9/);
+ assert.match(script,/if\(acoes\)\{montarEstornoGerencialVenda/);
+ assert.match(script,/data-venda-id=/);
 });

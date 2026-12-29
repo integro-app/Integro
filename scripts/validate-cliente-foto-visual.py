@@ -77,6 +77,7 @@ with sync_playwright() as pw:
         page.locator(".telefone-ref-nome").fill("REFERÊNCIA FICTÍCIA")
         page.locator(".telefone-ref-numero").fill("11977776666")
         page.locator("#opClienteArquivos").set_input_files({"name":"documento-ficticio.pdf","mimeType":"application/pdf","buffer":b"%PDF-1.0 fixture"})
+        page.locator("[data-anexo-categoria=\"0\"]").select_option("DOCUMENTO")
         page.locator("#btnSalvarClienteOp").click()
         page.wait_for_function("messages.some(x=>x.includes('Falha fictícia'))")
         assert page.evaluate("writes.length===6 && dbData.get('clientes_operacionais/op-b').nome==='CLIENTE FICTÍCIO B'")
@@ -87,7 +88,7 @@ with sync_playwright() as pw:
         assert page.locator("#opClienteApelido").input_value()=="NOVO APELIDO"
         assert page.locator("#opClienteLogradouro").input_value()=="RUA FICTÍCIA"
         assert page.locator(".telefone-ref-nome").input_value()=="REFERÊNCIA FICTÍCIA"
-        assert page.evaluate("['clientes_operacionais/op-b','clientes/leg-b'].every(k=>{let c=dbData.get(k);return c.nomeCompleto==='FICTÍCIO ATUALIZADO'&&c.documentoNormalizado==='98765432101'&&c.telefonesNormalizados.includes('11988887777')&&c.telefonesNormalizados.includes('11977776666')&&c.dadosBancarios.banco==='FICTICIO'&&c.anexos.length===2&&c.saldoDevedorCentavos===12000&&c.observacoes==='TESTE DE ALTERAÇÃO'})")
+        assert page.evaluate("['clientes_operacionais/op-b','clientes/leg-b'].every(k=>{let c=dbData.get(k);return c.nomeCompleto==='FICTÍCIO ATUALIZADO'&&c.documentoNormalizado==='98765432101'&&c.telefonesNormalizados.includes('11988887777')&&c.telefonesNormalizados.includes('11977776666')&&c.dadosBancarios.banco==='FICTICIO'&&c.anexos.length===2&&c.anexos.some(a=>a.nome==='documento-ficticio.pdf'&&a.categoria==='DOCUMENTO')&&c.saldoDevedorCentavos===12000&&c.observacoes==='TESTE DE ALTERAÇÃO'})")
         page.get_by_role("button",name="Fechar",exact=True).click()
         page.get_by_text("Cliente B",exact=True).click()
         assert page.locator("#opClienteNome").input_value()=="FICTÍCIO ATUALIZADO"
