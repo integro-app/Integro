@@ -12,8 +12,9 @@
   const permissions=()=>(currentUser().usarPermissoesPersonalizadas===true?currentUser().permissoesUsuario:currentUser().permissoes)?.controleFinanceiro||{};
   function access(){const u=currentUser(),p=profile(),perms=permissions(),master=p==="master_local",manager=master||p==="gerente",finance=["financeiro","supervisor_financeiro"].includes(p),canView=master||perms.ver===true;
     const allow=(key,legacy=false)=>canView&&(master||perms[key]===true||(u.usarPermissoesPersonalizadas!==true&&!Object.prototype.hasOwnProperty.call(perms,key)&&legacy));
-    return{profile:p,master,manager,finance,canView,canEdit:allow("editar",manager||finance),canPay:allow("baixar",manager||finance),canAttach:allow("anexar",manager||finance||perms.editar===true||perms.baixar===true),canConfigure:allow("configurar",manager||finance||perms.editar===true),canApprove:allow("aprovar",manager||p==="supervisor_financeiro"||u.responsavelFinanceiro===true),canExport:allow("exportar",manager||u.responsavelFinanceiro===true),canReverse:manager&&allow("estornar",true)};}
-  const canManageLaunches=()=>access().canEdit;
+    return{profile:p,master,manager,finance,canView,canRequestCreation:allow("solicitar_criacao",false),canEdit:allow("editar",manager||finance),canPay:allow("baixar",manager||finance),canAttach:allow("anexar",manager||finance||perms.editar===true||perms.baixar===true),canConfigure:allow("configurar",manager||finance||perms.editar===true),canApprove:allow("aprovar",manager||p==="supervisor_financeiro"||u.responsavelFinanceiro===true),canExport:allow("exportar",manager||u.responsavelFinanceiro===true),canReverse:manager&&allow("estornar",true)};}
+  const canManageLaunches=()=>access().canEdit||access().canRequestCreation;
+  const requestOnlyCreation=()=>!access().canEdit&&access().canRequestCreation;
   const root=()=>document.getElementById("controleFinanceiroEmpresarialRoot");
   const settingsCatalog=()=>{const n=global.IntegroNavegacaoUnificada;return access().canView&&n?.permitido?.(currentUser(),n.itemPorId?.("configuracoes"))===true;};
   const isCatalogTab=tab=>["cadastros","fornecedores"].includes(tab);
@@ -33,7 +34,7 @@
   const isOperationalMode=()=>!document.getElementById("financeiro")?.classList.contains("active") && document.getElementById("financeiro")?.style.display!=="block";
   const config=()=>global.configuracoesEmpresa||global.configEmpresa||{};
 
-  function mount(force=false){const host=root(),a=access();if(isOperationalMode())return false;if(!host||!a.canView){if(host)host.replaceChildren();return false;}const tabs=[["dashboard","dashboard","Visão geral"],...(canManageLaunches()?[["lancamentos","receipt_long","Lançamentos"]]:[]),["fornecedores","storefront","Fornecedores"],["cadastros","tune","Cadastros"],["lembretes","notifications_active","Lembretes"],["relatorios","monitoring","Relatórios"],["aprovacoes","approval","Aprovações"],["auditoria","policy","Histórico"]];host.innerHTML=`<div class="unified-profile-module integro-shared-module" data-controle-financeiro-empresarial><header class="unified-profile-head integro-shared-header"><div><h2 data-cfe-heading>Controle Financeiro</h2><p data-cfe-subtitle>Financeiro empresarial independente dos caixas, vendas e movimentações operacionais.</p></div></header><nav class="unified-profile-tabs integro-shared-nav">${tabs.filter(([id])=>financeGroup(id)===id&&id!=="lembretes"&&!(settingsCatalog()&&isCatalogTab(id))).map(([id,icon,label])=>`<button class="unified-profile-tab${id===financeGroup(state.tab)?" active":""}" type="button" data-cfe-tab="${id}" onclick="IntegroControleFinanceiroUI.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}${id==="aprovacoes"?' <b id="cfeAprovacoesPendentes" hidden></b>':""}</button>`).join("")}</nav><div id="cfeStatus" class="unified-status"></div>${tabs.map(([id])=>`<section id="cfe${id[0].toUpperCase()+id.slice(1)}" data-cfe-view="${id}"${id!==state.tab?" hidden":""}></section>`).join("")}</div>`;const button=document.getElementById("cfeNovaConta");if(button)button.hidden=!a.canEdit||financeGroup(state.tab)!=="lancamentos";state.mounted=true;syncCatalogHeading();return true;}
+  function mount(force=false){const host=root(),a=access();if(isOperationalMode())return false;if(!host||!a.canView){if(host)host.replaceChildren();return false;}const tabs=[["dashboard","dashboard","Visão geral"],...(canManageLaunches()?[["lancamentos","receipt_long","Lançamentos"]]:[]),["fornecedores","storefront","Fornecedores"],["cadastros","tune","Cadastros"],["lembretes","notifications_active","Lembretes"],["relatorios","monitoring","Relatórios"],["aprovacoes","approval","Aprovações"],["auditoria","policy","Histórico"]];host.innerHTML=`<div class="unified-profile-module integro-shared-module" data-controle-financeiro-empresarial><header class="unified-profile-head integro-shared-header"><div><h2 data-cfe-heading>Controle Financeiro</h2><p data-cfe-subtitle>Financeiro empresarial independente dos caixas, vendas e movimentações operacionais.</p></div></header><nav class="unified-profile-tabs integro-shared-nav">${tabs.filter(([id])=>financeGroup(id)===id&&id!=="lembretes"&&!(settingsCatalog()&&isCatalogTab(id))).map(([id,icon,label])=>`<button class="unified-profile-tab${id===financeGroup(state.tab)?" active":""}" type="button" data-cfe-tab="${id}" onclick="IntegroControleFinanceiroUI.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}${id==="aprovacoes"?' <b id="cfeAprovacoesPendentes" hidden></b>':""}</button>`).join("")}</nav><div id="cfeStatus" class="unified-status"></div>${tabs.map(([id])=>`<section id="cfe${id[0].toUpperCase()+id.slice(1)}" data-cfe-view="${id}"${id!==state.tab?" hidden":""}></section>`).join("")}</div>`;const button=document.getElementById("cfeNovaConta");if(button)button.hidden=!canManageLaunches()||financeGroup(state.tab)!=="lancamentos";state.mounted=true;syncCatalogHeading();return true;}
   function setStatus(message="",type="info"){const el=document.getElementById("cfeStatus");if(!el)return;el.textContent=message;el.className=`unified-status${message?` show ${type}`:""}`;}
   async function ensureWorkflow(){if(global.IntegroV27FinanceWorkflows)return true;await new Promise((resolve,reject)=>{const existing=document.querySelector('script[data-cfe-workflow="1"]');if(existing){existing.addEventListener("load",resolve,{once:true});setTimeout(resolve,0);return;}const script=document.createElement("script");script.src="js/services/v27-finance-workflows.js?v=20261227-confirmacao-v1";script.dataset.cfeWorkflow="1";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});return Boolean(global.IntegroV27FinanceWorkflows);}
   let loadScope="",currentLoad=null,reportConfirmation=null;
@@ -59,13 +60,13 @@
     const current=()=>auxiliary.get(group)===job&&loadContext()===context&&loadScope===context&&access().canView;
     job.promise=(async()=>{
       try{
-        if(group==="people"&&access().canEdit)await ensureWorkflow();
+        if(group==="people"&&canManageLaunches())await ensureWorkflow();
         if(!current())return false;
         const pairs=await Promise.all(auxMethods[group].map(async ([key,method])=>{
           const svc=S(),fn=svc?.[method];
           const optional=["listarOrcamentos","listarSolicitacoes","listarResponsaveis"].includes(method);
           if(typeof fn!=="function"&&!optional)throw Error("Consulta financeira indisponível.");
-          const rows=group==="people"&&!access().canEdit?[]:typeof fn==="function"?await fn.call(svc,...(group==="requests"?[{todas:access().canApprove}]:[])):[];
+          const rows=group==="people"&&!canManageLaunches()?[]:typeof fn==="function"?await fn.call(svc,...(group==="requests"?[{todas:access().canApprove}]:[])):[];
           if(!Array.isArray(rows))throw Error("Resposta incompleta do Controle Financeiro.");
           return [key,rows];
         }));
@@ -336,7 +337,7 @@
     if(state.overview.view==="cards"&&state.overview.search.trim()){const matching=overviewCardGroups(overviewData()).filter(g=>g[3].length);if(matching.length===1)state.overview.section=matching[0][0];}
     renderDashboard(true);
   }
-  function openOverviewNew(){if(access().canEdit&&financeConfirmed()){openTab("lancamentos");openAccount();}}
+  function openOverviewNew(){if(canManageLaunches()&&financeConfirmed()){openTab("lancamentos");openAccount();}}
   function overviewSelection(d=overviewData(),section=state.overview.section){
     const groups={TODOS:d.all,PAGAR:d.payable,RECEBER:d.receivable,VENCIDO:d.late,PAGO:d.paid,PAGO_HOJE:d.paidToday,VENCE_HOJE:d.dueToday,PROXIMOS_7:d.nextSeven};
     return [...(groups[section]||d.all)].sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)));
@@ -378,7 +379,7 @@
   function renderLaunches(){
     const h=document.getElementById("cfeLancamentos");if(!h)return;
     if(!canManageLaunches()){h.innerHTML="";return;}
-    h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Lançamentos</h3><p>Cadastre contas a pagar ou a receber, inclusive lançamentos parcelados e recorrentes.</p></div><button type="button" id="cfeNovaConta" class="primary-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openAccount()" ${financeConfirmed()?"":"disabled"}><span class="material-symbols-rounded" aria-hidden="true">add</span>Novo lançamento</button></div>${financeConfirmed()?"":unavailableFinance()}</div>`;
+    h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Lançamentos</h3><p>${requestOnlyCreation()?"Solicite contas únicas ou parceladas. A conta somente será efetivada após aprovação.":"Cadastre contas a pagar ou a receber, inclusive lançamentos parcelados e recorrentes."}</p></div><button type="button" id="cfeNovaConta" class="primary-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openAccount()" ${financeConfirmed()?"":"disabled"}><span class="material-symbols-rounded" aria-hidden="true">add</span>${requestOnlyCreation()?"Solicitar lançamento":"Novo lançamento"}</button></div>${financeConfirmed()?"":unavailableFinance()}</div>`;
   }
   function filteredAccounts(options={}){const f=state.filters,term=String(f.search||"").toLowerCase(),ignorePeriod=options.ignorePeriod===true;return state.accounts.filter(a=>{const st=statusOf(a),type=a.tipoMovimento||"PAGAR";return(!f.status||st===f.status)&&(!f.type||type===f.type)&&(!f.company||a.empresaId===f.company)&&(!f.supplier||a.fornecedorId===f.supplier)&&(!f.category||a.categoriaId===f.category)&&(!f.costCenter||a.centroCustoId===f.costCenter)&&(!f.responsible||a.responsavelAuthUid===f.responsible)&&(ignorePeriod||!f.start||a.vencimento>=f.start)&&(ignorePeriod||!f.end||a.vencimento<=f.end)&&(!term||JSON.stringify([a.descricao,a.fornecedorNome,a.categoriaNome,a.empresaNome,a.centroCustoNome,a.responsavelNome,a.linhaDigitavel,a.chavePix]).toLowerCase().includes(term));});}
   function readFilters(){
@@ -456,7 +457,7 @@
     if(!financeConfirmed()||!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
     const {start,end}=calendarMonth();if(day<start||day>end||Number(day.slice(8))<1)return;
     const rows=calendarRows(day),d=overviewData();
-    U().openDrawer("Compromissos do dia",dateLabel(day),`<div id="cfeCalendarDay" class="cfe-calendar-day-detail">${access().canEdit?`<div class="cfe-calendar-day-actions"><button type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.openAccount('', '${day}')"><span class="material-symbols-rounded" aria-hidden="true">add</span>Novo lançamento</button></div>`:""}${accountCards(rows,state.overview.section==="PAGO_HOJE"?d.todayPayments:null)}</div>`);
+    U().openDrawer("Compromissos do dia",dateLabel(day),`<div id="cfeCalendarDay" class="cfe-calendar-day-detail">${canManageLaunches()?`<div class="cfe-calendar-day-actions"><button type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.openAccount('', '${day}')"><span class="material-symbols-rounded" aria-hidden="true">add</span>Novo lançamento</button></div>`:""}${accountCards(rows,state.overview.section==="PAGO_HOJE"?d.todayPayments:null)}</div>`);
     bindAccountCards(document.getElementById("cfeCalendarDay"));
     const back=()=>{actionSequence++;U().closeDrawer();document.querySelector?.(`[data-cfe-day="${day}"]`)?.focus?.({preventScroll:true});};
     const close=document.querySelector?.("#drawer:has(#cfeCalendarDay) .drawer-close");
@@ -664,9 +665,9 @@
     const rows=state.requests.filter(r=>access().canApprove||r.solicitanteAuthUid===authUid()||r.responsavelNovoAuthUid===authUid());
     const badge=document.getElementById("cfeAprovacoesPendentes");
     if(badge){const count=rows.filter(r=>r.status==="PENDENTE").length;badge.hidden=count===0;badge.textContent=count?String(count):"";}
-    h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Aprovações</h3><p>Atribuições, edições e cancelamentos posteriores ao dia do lançamento.</p></div></div>${rows.length?rows.map(r=>{
-      const actions=pendingApproval?.id===r.id?'<span role="status">Enviando decisão…</span>':access().canApprove&&r.status==="PENDENTE"?`<div class="drawer-actions" style="flex-wrap:wrap"><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.openApprove('${esc(r.id)}')">Aprovar</button><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.openReject('${esc(r.id)}')">Rejeitar</button></div>`:"";
-      return referenceCard(state.accounts.find(a=>a.id===r.contaId)?.descricao||r.contaId,[r.tipo,r.solicitanteNome||"-"],actions,r.status);
+    h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Aprovações</h3><p>Criações solicitadas, atribuições, edições e cancelamentos.</p></div></div>${rows.length?rows.map(r=>{
+      const actions=pendingApproval?.id===r.id?'<span role="status">Enviando decisão…</span>':access().canApprove&&r.status==="PENDENTE"&&(r.tipo!=="CRIACAO"||r.solicitanteAuthUid!==authUid())?`<div class="drawer-actions" style="flex-wrap:wrap"><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.openApprove('${esc(r.id)}')">Aprovar</button><button class="ghost-btn"${pendingApproval?" disabled":""} onclick="IntegroControleFinanceiroUI.openReject('${esc(r.id)}')">Rejeitar</button></div>`:"";
+      return referenceCard(r.tipo==="CRIACAO"?r.patch?.descricao||"Novo lançamento":state.accounts.find(a=>a.id===r.contaId)?.descricao||r.contaId,[r.tipo,r.solicitanteNome||"-",...(r.tipo==="CRIACAO"?[r.patch?.tipoMovimento==="RECEBER"?"A receber":"A pagar",money(r.patch?.valorCentavos),dateLabel(r.patch?.vencimento),r.patch?.parcelas>1?r.patch.parcelas+" parcelas":"Conta única"]:[])],actions,r.status);
     }).join(""):'<div class="unified-empty"><strong>Nenhuma solicitação.</strong></div>'}</div>`;
   }
   function renderAudit(){const h=document.getElementById("cfeAuditoria");if(!h)return;h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Histórico do módulo</h3><p>Trilha imutável de alterações financeiras.</p></div></div>${state.audit.length?`<div class="unified-table-wrap"><table class="unified-table"><tbody>${state.audit.slice(0,500).map((a,i)=>`<tr onclick="IntegroControleFinanceiroUI.openAudit(${i})"><td>${esc(a.acao)}</td><td>${esc(a.entidadeTipo)} • ${esc(a.entidadeId)}</td><td>${esc(a.usuarioNome||"-")}</td><td>${esc(String(a.criadoEmTexto||"").replace("T"," ").slice(0,19))}</td></tr>`).join("")}</tbody></table></div>`:'<div class="unified-empty"><strong>Sem histórico.</strong></div>'}</div>`;}
@@ -689,7 +690,7 @@
     });
   }
   function syncCatalogHeading(){const h=root(),active=settingsCatalog()&&isCatalogTab(state.tab);const title=h?.querySelector?.("[data-cfe-heading]"),sub=h?.querySelector?.("[data-cfe-subtitle]"),tabs=h?.querySelector?.(".unified-profile-tabs");if(title)title.textContent=active?"Configurações": "Controle Financeiro";if(sub)sub.textContent=active?"Cadastros financeiros":"Financeiro empresarial independente dos caixas, vendas e movimentações operacionais.";if(tabs)tabs.hidden=active;}
-  function openTab(tab,rerender=true){if(!access().canView)return false;if(tab==="lancamentos"&&!canManageLaunches())return false;if(["contas","calendario"].includes(tab)){state.overview.view=tab==="contas"?"lista":"calendario";syncOverviewCalendar();tab="dashboard";}actionSequence++;state.tab=tab;syncCatalogHeading();if(!isOperationalMode())global.IntegroNavegacaoUnificada?.ativarItem?.("financeiro");const newEntry=document.getElementById("cfeNovaConta");if(newEntry)newEntry.hidden=!access().canEdit||financeGroup(tab)!=="lancamentos";document.querySelectorAll("[data-cfe-view]").forEach(x=>x.hidden=x.dataset.cfeView!==tab);document.querySelectorAll("[data-cfe-tab]").forEach(x=>x.classList.toggle("active",x.dataset.cfeTab===financeGroup(tab)));if(rerender)return renderActiveTab();}
+  function openTab(tab,rerender=true){if(!access().canView)return false;if(tab==="lancamentos"&&!canManageLaunches())return false;if(["contas","calendario"].includes(tab)){state.overview.view=tab==="contas"?"lista":"calendario";syncOverviewCalendar();tab="dashboard";}actionSequence++;state.tab=tab;syncCatalogHeading();if(!isOperationalMode())global.IntegroNavegacaoUnificada?.ativarItem?.("financeiro");const newEntry=document.getElementById("cfeNovaConta");if(newEntry)newEntry.hidden=!canManageLaunches()||financeGroup(tab)!=="lancamentos";document.querySelectorAll("[data-cfe-view]").forEach(x=>x.hidden=x.dataset.cfeView!==tab);document.querySelectorAll("[data-cfe-tab]").forEach(x=>x.classList.toggle("active",x.dataset.cfeTab===financeGroup(tab)));if(rerender)return renderActiveTab();}
 
 
   function reminderOffset(due,date){
@@ -733,10 +734,10 @@
         <label>Valor previsto *<input id="cfeFormValor" inputmode="decimal" value="${a.valorCentavos?String((a.valorCentavos/100).toFixed(2)).replace(".",","):""}" placeholder="0,00"></label>
         <label>Vencimento / início *<input id="cfeFormVencimento" type="date" value="${esc(due)}" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()"></label>
         <div><label>Categoria *<select id="cfeFormCategoria"><option value="">Selecione</option>${optionList(state.categories,a.categoriaId)}</select></label>${access().canConfigure?`<details id="cfeInlineCategory" class="cfe-form-optional"><summary style="margin-top:8px">+ Nova categoria</summary><label>Nome da categoria *<input id="cfeInlineCategoryName" type="text" maxlength="120" placeholder="Ex.: Internet"></label><button id="cfeInlineCategorySave" type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.saveInlineCategory()">Criar e selecionar</button></details>`:""}</div>
-        <label>Responsável<select id="cfeFormResponsavel"><option value="">Criador</option>${optionList(state.responsibles,currentResp,u=>[u.nome||u.nomeCompleto||u.email,u.cargoNome||u.tipoUsuario].filter(Boolean).join(" · "))}</select></label>
+        <label>Responsável<select id="cfeFormResponsavel"${requestOnlyCreation()?" disabled":""}><option value="">Criador</option>${requestOnlyCreation()?"":optionList(state.responsibles,currentResp,u=>[u.nome||u.nomeCompleto||u.email,u.cargoNome||u.tipoUsuario].filter(Boolean).join(" · "))}</select></label>
       </div></section>
       ${a.id?"":`<section class="cfe-form-section"><h3>Frequência e vencimento</h3><div class="cfe-form-grid">
-        <label class="cfe-form-full">Lançamento<select id="cfeFormModo" onchange="IntegroControleFinanceiroUI.toggleAccountMode()"><option value="UNICA">Único</option><option value="PARCELADA">Parcelado</option><option value="RECORRENTE">Recorrente</option></select></label>
+        <label class="cfe-form-full">Lançamento<select id="cfeFormModo" onchange="IntegroControleFinanceiroUI.toggleAccountMode()"><option value="UNICA">Único</option><option value="PARCELADA">Parcelado</option>${requestOnlyCreation()?"":'<option value="RECORRENTE">Recorrente</option>'}</select></label>
         <label id="cfeParcelasBox" class="cfe-form-full" hidden>Número de parcelas<input id="cfeFormParcelas" type="number" min="2" max="120" value="2"></label>
         <div id="cfeRecBox" class="cfe-form-full cfe-form-grid" hidden>
           <label>Frequência<select id="cfeRecUnidade" onchange="IntegroControleFinanceiroUI.toggleRecurrenceOptions()"><option value="DIA">Diária</option><option value="SEMANA">Semanal</option><option value="QUINZENA">A cada 15 dias</option><option value="MES" selected>Mensal</option><option value="ANO">Anual</option></select></label>
@@ -750,7 +751,7 @@
           <label>Data final (opcional)<input id="cfeRecFim" type="date"></label><label>Limite de ocorrências<input id="cfeRecLimite" type="number" min="0" value="0"><small>0 = sem limite</small></label>
           <p class="cfe-form-full cfe-form-preview" id="cfeRecPreview" role="status"></p>
         </div></div></section>`}
-      ${a.id?"":initialReminderForm(due)}
+      ${a.id?"":initialReminderForm(due)}${!a.id&&requestOnlyCreation()?'<p class="cfe-form-help">O lembrete só será ativado após aprovação. Recorrências exigem criação direta autorizada.</p>':""}
       <details class="cfe-form-section cfe-form-optional"${a.id?" open":""}><summary>Mais detalhes <span>Opcional</span></summary><div class="cfe-form-grid">
         ${centerEnabled?`<label>Centro de custo<select id="cfeFormCentro"><option value="">Sem centro</option>${optionList(state.costCenters,a.centroCustoId)}</select></label>`:""}
         <label>Fornecedor<select id="cfeFormFornecedor"><option value="">Opcional</option>${optionList(state.suppliers,a.fornecedorId)}</select></label>
@@ -764,11 +765,11 @@
     </div>`;
   }
   function payloadFromForm(){const company=selected(state.companies,document.getElementById("cfeFormEmpresa")?.value),supplier=selected(state.suppliers,document.getElementById("cfeFormFornecedor")?.value),category=selected(state.categories,document.getElementById("cfeFormCategoria")?.value),center=selected(state.costCenters,document.getElementById("cfeFormCentro")?.value),resp=state.responsibles.find(u=>String(u.authUid||u.id)===String(document.getElementById("cfeFormResponsavel")?.value));return{tipoMovimento:document.querySelector('input[name="cfeTipo"]:checked')?.value||"PAGAR",descricao:document.getElementById("cfeFormDescricao")?.value,valor:document.getElementById("cfeFormValor")?.value,vencimento:document.getElementById("cfeFormVencimento")?.value,competencia:document.getElementById("cfeFormCompetencia")?.value,empresaId:company?.id,empresaNome:company?.nome,fornecedorId:supplier?.id,fornecedorNome:supplier?.nome,categoriaId:category?.id,categoriaNome:category?.nome,centroCustoId:center?.id,centroCustoNome:center?.nome,responsavelAuthUid:resp?.authUid||resp?.id||authUid(),responsavelNome:resp?.nome||resp?.nomeCompleto||resp?.email||currentUser().nome,formaPagamentoPrevista:document.getElementById("cfeFormForma")?.value,bancoContaId:document.getElementById("cfeFormBanco")?.value,linhaDigitavel:document.getElementById("cfeFormLinha")?.value,chavePix:document.getElementById("cfeFormPix")?.value,observacao:document.getElementById("cfeFormObs")?.value};}
-  function openAccount(id="",day=""){if(!access().canEdit)return;return withAux(["catalogs","banks","people"],()=>renderAccountForm(id,day));}
+  function openAccount(id="",day=""){if(id?!access().canEdit:!canManageLaunches())return;return withAux(["catalogs","banks","people"],()=>renderAccountForm(id,day));}
   function renderAccountForm(id="",day=""){
-    if(!access().canEdit)return;
+    if(id?!access().canEdit:!canManageLaunches())return;
     const a=state.accounts.find(x=>x.id===id)||(!id&&/^\d{4}-\d{2}-\d{2}$/.test(day)?{vencimento:day}:{});
-    U().openDrawer(id?"Editar lançamento":"Novo lançamento",id?"Alterações posteriores ao dia de criação seguem aprovação.":"Conta a pagar ou a receber",`${accountForm(a)}${id?passwordPanel("cfeEditPassword","Confira os dados atualizados e confirme sua senha para salvar."):""}<div class="drawer-actions cfe-form-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.closeAccount()">Cancelar</button><button id="cfeSalvarConta" class="primary-btn" type="button" onclick="IntegroControleFinanceiroUI.saveAccount('${esc(id)}')">${id?"Solicitar/Salvar alteração":"Criar lançamento"}</button></div>`);
+    U().openDrawer(id?"Editar lançamento":requestOnlyCreation()?"Solicitar lançamento":"Novo lançamento",id?"Alterações posteriores ao dia de criação seguem aprovação.":requestOnlyCreation()?"A conta só será criada após aprovação.":"Conta a pagar ou a receber",`${accountForm(a)}${id?passwordPanel("cfeEditPassword","Confira os dados atualizados e confirme sua senha para salvar."):""}<div class="drawer-actions cfe-form-actions"><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.closeAccount()">Cancelar</button><button id="cfeSalvarConta" class="primary-btn" type="button" onclick="IntegroControleFinanceiroUI.saveAccount('${esc(id)}')">${id?"Solicitar/Salvar alteração":requestOnlyCreation()?"Enviar para aprovação":"Criar lançamento"}</button></div>`);
     const close=document.querySelector?.("#drawer:has(.cfe-account-form) .drawer-close");
     if(close){close.textContent="×";close.setAttribute("aria-label","Fechar lançamento");close.onclick=closeAccount;}
     const overlay=document.querySelector?.("#drawer:has(.cfe-account-form) .drawer-overlay");if(overlay)overlay.onclick=closeAccount;
@@ -808,7 +809,7 @@
       rec.dataset.inicializada="1";
     }toggleRecurrenceOptions();}
   }
-  const sensitiveRequest=type=>["EDICAO","CANCELAMENTO","EXCLUSAO","EDICAO_LOTE"].includes(String(type||"").toUpperCase());
+  const sensitiveRequest=type=>["CRIACAO","EDICAO","CANCELAMENTO","EXCLUSAO","EDICAO_LOTE"].includes(String(type||"").toUpperCase());
   const passwordPanel=(id,hint)=>`<section class="cfe-account-form cfe-form-section"><h3>Confirmação de segurança</h3><p class="cfe-form-help">${esc(hint)}</p><label>Confirme sua senha<input id="${id}" type="password" autocomplete="current-password" required></label></section>`;
   function guardSensitiveDrawer(busy){
     const close=document.querySelector?.("#drawer .drawer-close"),overlay=document.querySelector?.("#drawer .drawer-overlay");
@@ -853,7 +854,7 @@
   }
   async function saveAccount(id=""){
     const field=document.getElementById("cfeFormDescricao"),button=document.getElementById("cfeSalvarConta");
-    if(!field||!access().canEdit)return;
+    if(!field||(id?!access().canEdit:!canManageLaunches()))return;
     let draft=accountDrafts.get(field);
     if(draft?.busy||draft?.finished||inlineCategoryDrafts.get(document.getElementById("cfeInlineCategoryName"))?.busy)return;
     try{
@@ -871,12 +872,14 @@
       if(mode==="PARCELADA"&&(!Number.isInteger(parcelas)||parcelas<2||parcelas>120||amountCents<parcelas))
         throw new Error("Informe de 2 a 120 parcelas, com ao menos R$ 0,01 em cada.");
       if(!id)Object.assign(data,initialReminderFromForm());
-      const signature=JSON.stringify([id,context,mode,data,parcelas,recurrence]);
+      if(!id&&requestOnlyCreation()&&!["UNICA","PARCELADA"].includes(mode))throw Error("Recorrência exige cadastro autorizado.");
+      const signature=JSON.stringify([id,context,mode,data,parcelas,recurrence,requestOnlyCreation()]);
       if(draft&&draft.signature!==signature)
         throw new Error("Há um lançamento anterior em confirmação. Restaure os dados enviados ou confira o histórico antes de cadastrar outro.");
       if(!draft){draft={signature,key:accountCreationKey(),context,assigned:new Set()};accountDrafts.set(field,draft);}
       draft.busy=true;if(button)button.disabled=true;
-      const stillCurrent=()=>loadContext()===context&&access().canEdit;
+      const requestOnly=!id&&requestOnlyCreation();
+      const stillCurrent=()=>loadContext()===context&&(id?access().canEdit:requestOnly?access().canRequestCreation:access().canEdit);
       if(id){
         const patch={...data,valorCentavos:amountCents};
         delete patch.valor;
@@ -892,6 +895,9 @@
         }
         draft.finished=true;
         if(stillCurrent())notify(result.aprovado?"Alteração aplicada.":"Alteração enviada para aprovação.");
+      }else if(requestOnly){
+        if(!draft.requested){const result=await W().solicitarAlteracao("",{...data,valorCentavos:amountCents,modo:mode,parcelas},"CRIACAO","",{operacaoId:draft.key});if(result?.ok!==true||!result.solicitacaoId)throw Error("Solicitação não confirmada. Tente novamente.");draft.requested=result;}
+        draft.finished=true;if(stillCurrent())notify(draft.requested.status==="APROVADA"?"Esta solicitação já foi aprovada.":draft.requested.status==="REJEITADA"?"Esta solicitação já foi rejeitada.":"Solicitação registrada; nenhum lançamento foi efetivado.");
       }else{
         const desiredResp=data.responsavelAuthUid;
         data.responsavelAuthUid=authUid();
@@ -1244,17 +1250,17 @@
   async function saveRecurrence(){notify("Use a opção Recorrente no formulário do lançamento.");}
 
   function openApprove(id){
-    const r=selected(state.requests,id);if(pendingApproval||!access().canApprove||r?.status!=="PENDENTE")return;
+    const r=selected(state.requests,id);if(pendingApproval||!access().canApprove||r?.status!=="PENDENTE"||(r.tipo==="CRIACAO"&&r.solicitanteAuthUid===authUid()))return;
     if(!sensitiveRequest(r.tipo))return decideRequest(id,"APROVAR");
     const account=selected(state.accounts,r.contaId);
-    const details=r.lote?`<p>${r.lote.alvos?.length||0} contas futuras · deslocamento de ${Number(r.lote.deslocamentoDias||0)} dia(s)</p>${(r.lote.alvos||[]).map(a=>`<p>${esc(a.descricao)} · ${dateLabel(a.vencimento)} · ${money(a.valorCentavos)}</p>`).join("")}`:`<p>${esc(account?.descricao||r.contaId)} · ${money(account?.valorCentavos)} · ${dateLabel(account?.vencimento)}</p>`;
+    const details=r.tipo==="CRIACAO"?`<p>${esc(r.patch?.descricao)} · ${money(r.patch?.valorCentavos)} · ${dateLabel(r.patch?.vencimento)} · ${r.patch?.parcelas||1} parcela(s)</p>`:r.lote?`<p>${r.lote.alvos?.length||0} contas futuras · deslocamento de ${Number(r.lote.deslocamentoDias||0)} dia(s)</p>${(r.lote.alvos||[]).map(a=>`<p>${esc(a.descricao)} · ${dateLabel(a.vencimento)} · ${money(a.valorCentavos)}</p>`).join("")}`:`<p>${esc(account?.descricao||r.contaId)} · ${money(account?.valorCentavos)} · ${dateLabel(account?.vencimento)}</p>`;
     U().openDrawer("Confirmar aprovação",r.tipo,`${details}<p>${esc(r.motivo||"")}</p><div class="unified-details">${Object.entries(r.lote?.patch||r.patch||{}).map(([key,value])=>`<div><strong>${esc(({descricao:"Descrição",valorCentavos:"Valor",observacao:"Observação",vencimento:"Vencimento"})[key]||key)}</strong><span>${esc(key==="valorCentavos"?money(value):key==="vencimento"?dateLabel(value):value||"—")}</span></div>`).join("")}</div>${passwordPanel("cfeApprovePassword","Confira o impacto e confirme sua senha.")}<button id="cfeConfirmarAprovacao" type="button" class="primary-btn" onclick="IntegroControleFinanceiroUI.decideRequest('${esc(id)}','APROVAR')">Confirmar aprovação</button>`);
     guardSensitiveDrawer(()=>Boolean(pendingApproval));
   }
   function openReject(id){if(pendingApproval||!access().canApprove||selected(state.requests,id)?.status!=="PENDENTE")return;U().openDrawer("Rejeitar solicitação","Informe o motivo.",`<label>Motivo<textarea id="cfeRejectReason"></textarea></label><div class="drawer-actions"><button class="danger-btn" id="cfeConfirmarRejeicao" onclick="IntegroControleFinanceiroUI.decideRequest('${esc(id)}','REJEITAR')">Rejeitar</button></div>`);}
   async function decideRequest(id,decision){
     const request=selected(state.requests,id);
-    if(pendingApproval||!access().canApprove||request?.status!=="PENDENTE"||!["APROVAR","REJEITAR"].includes(decision))return;
+    if(pendingApproval||!access().canApprove||request?.status!=="PENDENTE"||(request.tipo==="CRIACAO"&&request.solicitanteAuthUid===authUid())||!["APROVAR","REJEITAR"].includes(decision))return;
     const reason=decision==="REJEITAR"?String(document.getElementById("cfeRejectReason")?.value||"").trim():"";
     if(decision==="REJEITAR"&&reason.length<3){notify("Informe o motivo da rejeição.","err");return;}
     const flow=W(), uid=authUid(), tenant=flow?.tenant?.();

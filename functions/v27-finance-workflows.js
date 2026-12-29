@@ -25,6 +25,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
       (user.usarPermissoesPersonalizadas!==true && !Object.prototype.hasOwnProperty.call(m,key) && legacy));
   }
   function canEdit(user={}) { return action(user,"editar",["GERENTE","FINANCEIRO","SUPERVISOR_FINANCEIRO"].includes(role(user))); }
+  function canRequestCreation(user={}) { return action(user,"solicitar_criacao",false); }
   function canApprove(user={}) { return action(user,"aprovar",["GERENTE","SUPERVISOR_FINANCEIRO"].includes(role(user))||user.responsavelFinanceiro===true); }
   function canReverse(user={}) { return ["MASTER_LOCAL","GERENTE"].includes(role(user)) && action(user,"estornar",true); }
 
@@ -43,7 +44,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
   }
   async function listAssignedUsers(_data,context) {
     const {user,tenantId}=await session(context);
-    if(!canEdit(user))error("permission-denied","Sem permissão para selecionar responsáveis.");
+    if(!canEdit(user)&&!canRequestCreation(user))error("permission-denied","Sem permissão para selecionar responsáveis.");
     const snap=await db.collection("usuarios").where("clientePlataformaId","==",tenantId).limit(1001).get();
     if(snap.size>1000)error("resource-exhausted","A lista de funcionários excede o limite de consulta.");
     const responsaveis=snap.docs.map(d=>d.data()).filter(u=>active(u)&&text(u.clientePlataformaId)===tenantId&&text(u.authUid))
@@ -207,8 +208,105 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
       error("failed-precondition","A série foi alterada ou possui mais de 120 contas elegíveis. Atualize e confira novamente.");
     return {alvos:rows.map(a=>({account:a,patch:validateChange(a,{...patch,...(shift?{vencimento:shiftCivilDate(a.vencimento,shift)}:{})})})).map(item=>{if(item.patch.vencimento&&item.patch.vencimento<=core.hojeSP())error("failed-precondition","O novo vencimento deve continuar no futuro.");return item;}),aPartirDe:from,deslocamentoDias:shift,patch,field,group};
   }
+  const creationCatalogs=[["categoriaId","categoriaNome","financeiro_categorias"],["empresaId","empresaNome","financeiro_empresas"],["fornecedorId","fornecedorNome","financeiro_fornecedores"],["centroCustoId","centroCustoNome","financeiro_centros_custo"],["bancoContaId",null,"financeiro_contas_bancarias"]];
+  function creationInput(raw={}){
+    const account={};
+    for(const k of ["descricao","tipoMovimento","empresaId","fornecedorId","categoriaId","centroCustoId","vencimento","competencia","formaPagamentoPrevista","bancoContaId","linhaDigitavel","chavePix","observacao"]){
+      if(raw[k]!=null&&typeof raw[k]!=="string")error("invalid-argument","Campo inválido.");
+      account[k]=text(raw[k]);if(account[k].length>2000)error("invalid-argument","Campo excede o limite.");
+    }
+    account.valorCentavos=raw.valorCentavos;
+    const mode=text(raw.modo||"UNICA"),count=mode==="PARCELADA"?raw.parcelas:1;
+    if(!["UNICA","PARCELADA"].includes(mode))error("invalid-argument","Solicitações aceitam conta única ou parcelada. Recorrência exige cadastro autorizado.");
+    if(!account.descricao||!account.categoriaId||!["PAGAR","RECEBER"].includes(account.tipoMovimento)||!validCivilDate(account.vencimento)||!Number.isSafeInteger(account.valorCentavos)||!Number.isInteger(count)||count<1||(mode==="PARCELADA"&&count<2)||count>120||account.valorCentavos<count)
+      error("invalid-argument","Confira descrição, categoria, valor, vencimento e parcelas.");
+    let reminder={};
+    if(raw.lembreteAtivo===true){
+      const days=raw.lembreteDiasAntes,hour=text(raw.lembreteHora),recipients=raw.lembreteDestinatariosAuthUid;
+      if(!Array.isArray(recipients)||!recipients.length||recipients.length>366||recipients.some(r=>typeof r!=="string"||!r||r.includes("/")||r.length>128)||!Number.isInteger(days)||days<0||days>365||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(hour))
+        error("invalid-argument","Confira antecedência, horário e destinatários.");
+      const uids=[...new Set(recipients)].sort();
+      if(count*(2+uids.length)+5>490)error("resource-exhausted","Reduza as parcelas ou os destinatários para aprovar tudo atomicamente.");
+      reminder={lembreteAtivo:true,lembreteDiasAntes:days,lembreteHora:hour,lembreteDestinatariosAuthUid:uids};
+    }
+    return {...account,modo:mode,parcelas:count,...reminder};
+  }
+  async function validateCreationCatalogs(tx,patch,tenantId){
+    const result={...patch};
+    for(const [id,name,collection] of creationCatalogs){
+      const value=patch[id];if(!value){if(name)result[name]="";continue;}
+      if(value.includes("/")||value.length>500)error("invalid-argument","Cadastro de referência inválido.");
+      const doc=await tx.get(db.collection(collection).doc(value)),record=doc.data();
+      if(!doc.exists||record?.clientePlataformaId!==tenantId||record.ativo===false)error("failed-precondition","Cadastro de referência indisponível na empresa.");
+      if(name)result[name]=text(record.nome);
+    }
+    for(const uid of patch.lembreteDestinatariosAuthUid||[])await targetUser(uid,tenantId,tx);
+    return result;
+  }
+  function creationDue(date,index){
+    const [y,m,d]=date.split("-").map(Number),first=new Date(Date.UTC(y,m-1+index,1));
+    const limit=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+    first.setUTCDate(Math.min(d,limit));return first.toISOString().slice(0,10);
+  }
+  async function requestCreation(data,actor){
+    const {uid,user,tenantId}=actor;
+    if(!canRequestCreation(user))error("permission-denied","Sem permissão para solicitar lançamento.");
+    const operation=text(data.operacaoId);
+    if(!/^[A-Za-z0-9_-]{8,150}$/.test(operation))error("invalid-argument","Identificador inválido.");
+    const patch=creationInput(data.patch),requestId="fc_"+digest(tenantId+"|"+uid+"|"+operation);
+    const signature=digest(canonical(patch)),ref=db.collection("financeiro_solicitacoes").doc(requestId);
+    return db.runTransaction(async tx=>{
+      const prior=await tx.get(ref);
+      if(prior.exists){const prev=prior.data();if(prev.clientePlataformaId!==tenantId||prev.solicitanteAuthUid!==uid||prev.assinatura!==signature)error("failed-precondition","Identificador já utilizado com outros dados.");return {ok:true,aprovado:false,solicitacaoId:requestId,status:prev.status};}
+      const fresh=await userByUid(uid,tx);
+      if(!fresh||!active(fresh)||fresh.clientePlataformaId!==tenantId||!canRequestCreation(fresh))error("permission-denied","Permissão para solicitar lançamento revogada.");
+      const normalized=await validateCreationCatalogs(tx,patch,tenantId),targets=(await approvers(tx,tenantId)).filter(id=>id!==uid);
+      if(!targets.length)error("failed-precondition","Não há outro aprovador autorizado na empresa.");
+      const request={clientePlataformaId:tenantId,tipo:"CRIACAO",status:"PENDENTE",contaId:"",patch:normalized,assinatura:signature,solicitanteAuthUid:uid,solicitanteNome:text(fresh.nome||fresh.email),criadoEmTexto:nowText(),criadoEm:ts(),atualizadoEmTexto:nowText(),atualizadoEm:ts()};
+      tx.set(ref,request);
+      tx.set(db.collection("financeiro_auditoria").doc("criacao_solicitada_"+requestId),{clientePlataformaId:tenantId,acao:"SOLICITAR_CRIACAO",entidadeTipo:"SOLICITACAO_FINANCEIRA",entidadeId:requestId,antes:null,depois:request,usuarioAuthUid:uid,usuarioNome:request.solicitanteNome,criadoEmTexto:nowText(),criadoEm:ts()});
+      notifyApprovers(tx,targets,tenantId,requestId,"Novo lançamento solicitado",request.solicitanteNome+" solicitou criação de uma conta.");
+      return {ok:true,aprovado:false,solicitacaoId:requestId,status:"PENDENTE"};
+    });
+  }
+  async function decideCreation(tx,ref,req,actor,data,decision,reason){
+    const {uid,user,tenantId}=actor,requestId=req.id;
+    if(req.solicitanteAuthUid===uid)error("permission-denied","Não é permitido aprovar ou rejeitar a própria solicitação.");
+    const fresh=await userByUid(uid,tx);
+    if(!fresh||!active(fresh)||fresh.clientePlataformaId!==tenantId||!canApprove(fresh))error("permission-denied","Permissão de aprovação revogada.");
+    const requester=await userByUid(req.solicitanteAuthUid,tx);
+    let proof=null,confirmation=null,patch=null,items=[];
+    if(decision==="APROVAR"){
+      if(!requester||!active(requester)||requester.clientePlataformaId!==tenantId||!canRequestCreation(requester))error("failed-precondition","Solicitante inativo ou sem permissão. Rejeite e peça nova solicitação.");
+      proof=await passwordProof(data,uid);confirmation=await requireUnusedProof(tx,uid,tenantId,proof);
+      patch=await validateCreationCatalogs(tx,creationInput(req.patch),tenantId);
+      for(let i=0;i<patch.parcelas;i++){
+        const id=patch.parcelas===1?requestId:requestId+"_"+String(i+1).padStart(3,"0");
+        const accountRef=db.collection("financeiro_contas").doc(id),existing=await tx.get(accountRef);
+        if(existing.exists)error("failed-precondition","Já existe uma conta com este identificador.");
+        items.push({id,accountRef,index:i});
+      }
+      const {modo,parcelas,...fields}=patch,base=Math.floor(fields.valorCentavos/parcelas),rest=fields.valorCentavos%parcelas;
+      for(const item of items){
+        const value=base+(item.index<rest?1:0),account={...fields,descricao:parcelas===1?fields.descricao:fields.descricao+" "+(item.index+1)+"/"+parcelas,valorCentavos:value,valorPagoCentavos:0,saldoCentavos:value,vencimento:creationDue(fields.vencimento,item.index),responsavelAuthUid:req.solicitanteAuthUid,responsavelNome:req.solicitanteNome,responsavelSolicitadoAuthUid:"",responsavelSolicitadoNome:"",recorrenciaId:"",recorrente:false,parcelamentoId:parcelas>1?requestId:"",parcelaNumero:parcelas>1?item.index+1:0,parcelasTotal:parcelas>1?parcelas:0,status:"A_VENCER",statusV27:"AGUARDANDO_VENCIMENTO",anexos:[],clientePlataformaId:tenantId,criadoPorAuthUid:req.solicitanteAuthUid,criadoPorId:requester.id,criadoPorNome:req.solicitanteNome,aprovacaoSolicitacaoId:requestId,aprovadoPorAuthUid:uid,criadoEmTexto:nowText(),criadoEm:ts(),atualizadoEmTexto:nowText(),atualizadoEm:ts()};
+        tx.set(item.accountRef,account);
+        for(const recipient of account.lembreteDestinatariosAuthUid||[]){
+          const reminderId="lem_"+item.id+"_"+account.lembreteDiasAntes+"_"+encodeURIComponent(recipient);
+          tx.set(db.collection("financeiro_lembretes").doc(reminderId),{clientePlataformaId:tenantId,contaId:item.id,diasAntes:account.lembreteDiasAntes,dataLembrete:shiftCivilDate(account.vencimento,-account.lembreteDiasAntes),horaLembrete:account.lembreteHora,vencimento:account.vencimento,descricao:account.descricao,valorCentavos:account.saldoCentavos,responsavelAuthUid:recipient,status:"PENDENTE",motivoCancelamento:"",criadoEmTexto:account.criadoEmTexto,atualizadoEmTexto:account.atualizadoEmTexto,criadoEm:account.criadoEm,atualizadoEm:account.atualizadoEm});
+        }
+        tx.set(db.collection("financeiro_auditoria").doc("criacao_"+item.id),{clientePlataformaId:tenantId,acao:"CRIAR_CONTA_APROVADA",entidadeTipo:"CONTA",entidadeId:item.id,antes:null,depois:account,usuarioAuthUid:uid,usuarioNome:text(fresh.nome||fresh.email),metadados:{solicitacaoId:requestId,solicitanteAuthUid:req.solicitanteAuthUid,confirmacao:"SENHA"},criadoEmTexto:nowText(),criadoEm:ts()});
+      }
+      tx.set(confirmation.ref,confirmation.data);
+    }
+    const status=decision==="APROVAR"?"APROVADA":"REJEITADA",update={status,contaId:items[0]?.id||"",contasIds:items.map(i=>i.id),decisaoPorAuthUid:uid,decisaoPorNome:text(fresh.nome||fresh.email),motivoDecisao:reason,decididoEmTexto:nowText(),decididoEm:ts(),atualizadoEmTexto:nowText(),atualizadoEm:ts(),...(confirmation?{confirmacaoDecisao:"SENHA"}:{})};
+    tx.set(ref,update,{merge:true});
+    tx.set(db.collection("financeiro_auditoria").doc("decisao_"+requestId),{clientePlataformaId:tenantId,acao:"SOLICITACAO_"+decision,entidadeTipo:"SOLICITACAO_FINANCEIRA",entidadeId:requestId,antes:req,depois:{...req,...update},usuarioAuthUid:uid,usuarioNome:text(fresh.nome||fresh.email),criadoEmTexto:nowText(),criadoEm:ts()});
+    if(requester&&active(requester)&&requester.clientePlataformaId===tenantId)tx.set(notifyRef(req.solicitanteAuthUid,requestId+"_decision"),notification(tenantId,req.solicitanteAuthUid,canRead(requester)?{titulo:"Solicitação "+(status==="APROVADA"?"aprovada":"rejeitada"),mensagem:status==="APROVADA"?"Seu lançamento foi aprovado.":"Solicitação rejeitada: "+reason,entidadeTipo:"SOLICITACAO_FINANCEIRA",entidadeId:requestId,rota:{tela:"financeiro",aba:"aprovacoes",entidadeId:requestId}}:{titulo:"Compromisso atualizado",mensagem:"Uma solicitação foi atualizada.",entidadeTipo:"COMPROMISSO",rota:{}}));
+    return {ok:true,status,contasIds:update.contasIds};
+  }
   async function requestChange(data, context) {
     const actor=await session(context),{uid,user,tenantId}=actor;
+    if(norm(data?.tipo)==="CRIACAO")return requestCreation(data,actor);
     if(!canEdit(user))error("permission-denied","Sem permissão para alterar lançamento.");
     const requestType=norm(data?.tipo||"EDICAO");if(!sensitiveTypes.has(requestType))error("invalid-argument","Tipo de alteração inválido.");
     const proof=await passwordProof(data,uid),operation=text(data?.operacaoId);
@@ -257,6 +355,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     return db.runTransaction(async tx => {
       const snap = await tx.get(ref); if (!snap.exists) error("not-found", "Solicitação não encontrada.");
       const req = { id:requestId, ...snap.data() }; if (text(req.clientePlataformaId) !== tenantId) error("permission-denied", "Solicitação fora da empresa atual."); if (norm(req.status) !== "PENDENTE") error("failed-precondition", "Solicitação já foi decidida.");
+      if(norm(req.tipo)==="CRIACAO")return decideCreation(tx,ref,req,actor,data,decision,reason);
       const account = await accountById(req.contaId, tenantId, tx);
       const kind=norm(req.tipo),sensitive=decision==="APROVAR"&&sensitiveTypes.has(kind);
       const proof=sensitive?await passwordProof(data,uid):null,confirmation=proof?await requireUnusedProof(tx,uid,tenantId,proof):null;
