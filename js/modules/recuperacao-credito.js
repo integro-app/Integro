@@ -36,6 +36,13 @@
     narrow.addEventListener("change",positionSearch);
     let key="", generation=0,cursor="", candidateCursor="", fetchingCandidates=false, busy=false, loading=false, candidates=new Map(), sent=new Set();
     let listRequest=0, summaryRequest=0, retrySummary=false, activeFilters={}, vendaSelecionada=null;
+    const managePanel=find("rcManagePanel"),reportsPanel=find("rcReportsPanel"),tabs=find("rcViewTabs");
+    function selectView(view,refresh=true){
+      const reports=view==="relatorios";managePanel.hidden=reports;reportsPanel.hidden=!reports;
+      tabs.querySelectorAll("[data-rc-view]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.rcView===view)));
+      if(reports&&refresh&&key===scope())void loadSummary();
+    }
+    tabs.addEventListener("click",e=>{const btn=e.target.closest("[data-rc-view]");if(btn)selectView(btn.dataset.rcView);});
     const integer=n=>n.toLocaleString("pt-BR");
     const brDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||"")?value.split("-").reverse().join("/"):"";
     const dialog=doc.createElement("dialog");
@@ -91,7 +98,7 @@
         if(view!==generation||request!==summaryRequest||key!==scope())return;
         total.textContent=money(res.saldoCentavos);
         const cash=res.caixasRecuperacao;
-        find("rcRecoveryBalances").textContent=cash?"Caixa da Recuperação: "+money(cash.CAIXA_RECUPERACAO):"";
+        find("rcRecoveryBalances").textContent=cash?money(cash.CAIXA_RECUPERACAO):"—";
         count.textContent=integer(res.clientes)+(res.clientes===1?" cliente encaminhado":" clientes encaminhados");
         for(const [element,field] of [["rcProposals","propostas"],["rcAgreements","efetivados"]]){
           const value=res[field];
@@ -164,7 +171,7 @@
       return element;
     }
     function card(item){
-      const node=create("details","","rc-case integro-shared-surface");node.dataset.rcCase=item.id;node.dataset.rcTeam=item.equipeNome||"";node.dataset.rcSeller=item.vendedorNome||"";
+      const node=create("details","","rc-case integro-shared-surface");node.dataset.rcStatus=item.status==="ACORDO_QUITADO"?"QUITADO":item.acordo?"ACORDO":item.proposta?"PROPOSTA":"A_NEGOCIAR";node.dataset.rcCase=item.id;node.dataset.rcTeam=item.equipeNome||"";node.dataset.rcSeller=item.vendedorNome||"";
       const face=create("summary","","rc-case-face");
       const header=create("span","","rc-case-head");
       header.append(create("strong",item.clienteNome||"Cliente"),create("small",item.status==="ACORDO_QUITADO"?"Acordo quitado":item.acordo?"Acordo formalizado":item.proposta?"Proposta em aberto":"A negociar","rc-case-meta"));
@@ -445,6 +452,7 @@
       }
     }
     function focusReferral(selected){
+      selectView("gerenciar",false);
       if(vendaSelecionada?.vendaId!==selected.vendaId)reason.value="";
       vendaSelecionada=selected;
       hydrate();
@@ -463,7 +471,7 @@
       if(!key||!surface)return;
       surface.append(panel);
       tell("");more.hidden=true;candidateMore.hidden=true;
-      panel.hidden=false;screen.dataset.rcActive="true";
+      panel.hidden=false;screen.dataset.rcActive="true";selectView("gerenciar",false);
       if(selected){
         focusReferral(selected);
       }else{

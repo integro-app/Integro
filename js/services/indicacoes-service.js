@@ -289,6 +289,7 @@
       dataRecebimento: dados.dataRecebimento || agoraTexto,
       dataEntrada: String(dados.dataRecebimento || dados.dataEntrada || agoraTexto).slice(0, 10),
       dataAtribuicao: statusIndicacao === "ATRIBUIDA" ? agoraTexto : "",
+      ...(statusIndicacao==="ATRIBUIDA"?{direcionadoPorAuthUid:authUidUsuario(usuario),direcionadoPorNome:nomeUsuario(usuario)}:{}),
       dataInicioAtendimento: "",
       dataNaoConversao: "",
       dataConversao: "",
@@ -730,6 +731,7 @@
       status: "ATRIBUIDA",
       statusLead: "NOVO_LEAD",
       dataAtribuicao: agora,
+      direcionadoPorAuthUid:authUidUsuario(usuario),direcionadoPorNome:nomeUsuario(usuario),
       __permissaoIndicacao: "podeAtribuirIndicacao"
     }, usuario, "INDICACAO_ATRIBUIDA");
     const snap = await db.collection("indicacoes").doc(indicacaoId).get();
@@ -918,6 +920,7 @@
       status:statusNovo,
       statusLead:vendedorAlterado ? "NOVO_LEAD" : (statusNovo === "ATRIBUIDA" ? (atual.statusLead || "NOVO_LEAD") : statusNovo),
       dataAtribuicao:vendedorAlterado ? (window.IntegroOperacional?.dataHoraSP?.() || new Date().toISOString()) : (atual.dataAtribuicao || ""),
+      ...(vendedorAlterado?{direcionadoPorAuthUid:authUidUsuario(usuario),direcionadoPorNome:nomeUsuario(usuario)}:{}),
       db,
       __permissaoIndicacao:vendedorAlterado ? "podeAtribuirIndicacao" : "podeEditarIndicacao"
     }, usuario, vendedorAlterado ? "INDICACAO_REDISTRIBUIDA" : "INDICACAO_EDITADA");

@@ -450,6 +450,30 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         clienteNome:core.texto(cliente.nomeCompleto||cliente.nome||cliente.apelido||"Cliente"),
         operacaoId,valorEmprestadoCentavos,valorTotalCentavos,taxaJuros,quantidadeParcelas,frequencia,primeiraCobranca,tipoVenda,
         saldoClienteEsperadoCentavos:saldoClienteCentavos,diaOperacional:dataOperacional,origem:core.texto(entrada.origem||"vendedor")};
+      // A indicação e a primeira venda usam a mesma transação. Consulta
+      // limitada ao vínculo canônico do cliente e sua empresa.
+      const origemLead=clienteLocalizado.colecao==="clientes_operacionais" &&
+        (Boolean(cliente.indicacaoId)||core.normalizarStatus(cliente.statusCliente||cliente.status)==="LEAD"||
+        ["INDICACAO","LEAD"].includes(core.normalizarStatus(cliente.origem||cliente.origemCliente)));
+      let leadConfirmado=null;
+      const converterClienteLead=tipoVenda==="NOVA"&&origemLead&&core.normalizarStatus(cliente.statusAtendimento)!=="CONVERTIDO";
+      if(converterClienteLead){
+        const leads=await transaction.get(db.collection("indicacoes")
+          .where("clientePlataformaId","==",tenantId).where("clienteOperacionalId","==",clienteIdCanonico));
+        const ativos=leads.docs.filter(doc=>["ATRIBUIDA","EM_ATENDIMENTO"].includes(core.normalizarStatus(doc.data()?.statusIndicacao||doc.data()?.status)));
+        if(ativos.length>1)erro("failed-precondition","Mais de um lead ativo para este cliente. Revise o direcionamento.");
+        if(ativos.length){
+          const lead=ativos[0].data()||{};
+          const dono=core.texto(lead.vendedorAuthUid||lead.vendedorDestinoAuthUid);
+          const documentoCliente=core.texto(cliente.documentoNormalizado||cliente.documento).replace(/\D/g,"");
+          const documentoLead=core.texto(lead.documentoNormalizado||lead.documento).replace(/\D/g,"");
+          if(dono?dono!==uid:![uid,vendedorId].includes(core.texto(lead.vendedorDestinoId||lead.vendedorId)))
+            erro("permission-denied","O lead está direcionado a outro vendedor.");
+          if(documentoCliente&&documentoLead&&documentoCliente!==documentoLead)
+            erro("failed-precondition","Documento do lead diverge da ficha. Corrija o cadastro.");
+          leadConfirmado=ativos[0].ref;
+        }
+      }
       const gate=await approvalWorkflow.guard(transaction,{tenantId,actorUid:uid,responsavelUid:uid,
         equipeId:core.texto(caixa.equipeId||usuario.equipeId),caixaId,operacaoId,tipo:"VENDA",valorCentavos:valorEmprestadoCentavos,payload:proposta},internal);
       if(gate.pendente)return gate;
@@ -586,6 +610,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         vendaAtivaId: vendaId,
         status: "ATIVO",
         statusCliente: "ATIVO",
+        ...(converterClienteLead?{statusAtendimento:"CONVERTIDO",convertido:true,vendaId,indicacaoId:leadConfirmado?.id||cliente.indicacaoId||"",dataConversaoTexto:new Date().toISOString(),bloqueioDuplicidadePosConversao:true}:{}),
         ultimaVendaId: vendaId,
         ultimaVendaValorCentavos: valorTotalCentavos,
         ultimaVendaValor: core.reais(valorTotalCentavos),
@@ -600,6 +625,10 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         atualizadoEm: agora
       });
 
+      if(leadConfirmado){
+        transaction.update(leadConfirmado,{status:"CONVERTIDA",statusIndicacao:"CONVERTIDA",statusLead:"CONVERTIDA",vendaId,valorVendaCentavos:valorTotalCentavos,dataConversao:new Date().toISOString(),atualizadoPor:uid,atualizadoPorNome:vendedorNome,atualizadoEm:agora,ultimaAlteracaoTipo:"INDICACAO_CONVERTIDA"});
+        transaction.create(db.collection("logs").doc(),{tipoAcao:"INDICACAO_CONVERTIDA",clientePlataformaId:tenantId,usuarioAuthUid:uid,usuarioId:vendedorId,usuarioNome:vendedorNome,indicacaoId:leadConfirmado.id,clienteId:clienteIdCanonico,vendaId,criadoEm:agora});
+      }
       transaction.create(db.collection("logs").doc(), {
         tipoAcao: "VENDA_CRIADA",
         origem: core.texto(entrada.origem || "vendedor"),
