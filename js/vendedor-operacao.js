@@ -454,6 +454,10 @@
     return `
       <article class="cobranca-card-operacional ${status.classe}" data-cliente-id="${escapar(item.clienteId)}" data-venda-id="${escapar(item.vendaId)}" tabindex="0" title="Abrir opções do cliente" onclick="abrirOpcoesCardCobranca(event,this)" onkeydown="if(event.target===this &amp;&amp; (event.key==='Enter'||event.key===' ')){event.preventDefault();abrirOpcoesCardCobranca(event,this)}">
         <span class="cobranca-lateral-clean" style="background:${status.cor}" aria-hidden="true"></span>
+        <div class="cobranca-status-row av-cobranca-status" style="--av-cobranca-status:${corFinanceira}">
+            <span class="cobranca-chip-status cobranca-situacao-financeira" style="color:${corFinanceira};background:${corFinanceira}18;border-color:${corFinanceira}55">${escapar(situacaoVisual(item))}</span>
+            ${syncBadge}
+        </div>
 
         <div class="cobranca-cliente-clean">
           <div class="cobranca-cliente-linha">
@@ -467,10 +471,7 @@
               <span class="material-symbols-rounded" aria-hidden="true">send</span>
             </button>
           </div>
-          <div class="cobranca-status-row">
-            <span class="cobranca-chip-status cobranca-situacao-financeira" style="color:${corFinanceira};background:${corFinanceira}18;border-color:${corFinanceira}55">${escapar(situacaoVisual(item))}</span>
-            ${syncBadge}
-          </div>
+
           <div class="cobranca-progress-clean">
             <div class="cobranca-progresso-topo"><span>Progresso de parcelas</span><strong>${escapar(item.progressoTexto)}</strong></div>
             <div class="cobranca-progresso-wrap"><span class="cobranca-progresso-fill" style="width:${percentual}%"></span></div>
@@ -485,7 +486,7 @@
 
         <div class="cobranca-actions-clean">
           <button class="btn btn-pago-clean ${pagoHoje ? "is-active" : ""}" type="button" aria-pressed="${pagoHoje ? "true" : "false"}" ${bloquear ? "disabled" : ""} onclick="event.stopPropagation(); abrirPagamentoCliente('${escapar(item.vendaId)}')"><span class="material-symbols-rounded">check_circle</span><span>Pago</span></button>
-          <button class="btn btn-nao-pago-clean ${naoPagoHoje ? "is-active" : ""}" type="button" aria-pressed="${naoPagoHoje ? "true" : "false"}" ${bloquear ? "disabled" : ""} ${item.pagoHoje ? 'title="O pagamento já foi registrado. Edite pelo botão Pago."' : ""} onclick="event.stopPropagation(); abrirNaoPagamentoVenda('${escapar(item.vendaId)}')"><span class="material-symbols-rounded">cancel</span><span>Não pagamento</span></button>
+          <button class="btn btn-nao-pago-clean ${naoPagoHoje ? "is-active" : ""}" type="button" aria-pressed="${naoPagoHoje ? "true" : "false"}" ${bloquear ? "disabled" : ""} ${item.pagoHoje ? 'title="O pagamento já foi registrado. Edite pelo botão Pago."' : ""} onclick="event.stopPropagation(); abrirNaoPagamentoVenda('${escapar(item.vendaId)}')"><span class="material-symbols-rounded">cancel</span><span>Não pago</span></button>
         </div>
       </article>`;
   }
