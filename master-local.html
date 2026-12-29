@@ -2687,7 +2687,7 @@ body.integro-data-refreshing .section-card{
 }
 </style>
 <link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2&mobile=20261224&vendas=5&busca-unica=20261228-1">
-<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=6&busca-unica=20261228-1"></script>
+<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=6&busca-unica=20261228-1&periodo=20261228-2"></script>
 <link rel="stylesheet" href="css/integro-chat-mobile.css?v=20261101-ui-october-safe2&fix=20261104-chat-func-v1&viewport=20261224&retorno=2">
 
 
@@ -3192,13 +3192,13 @@ body.integro-data-refreshing .section-card{
               </div>
 
               <div class="filter-block">
-                <label for="vendaFiltroDataInicio">Data inicial (opcional)</label>
-                <input id="vendaFiltroDataInicio" type="date" aria-label="Data inicial (opcional)">
+                <label for="vendaFiltroDataInicio">Data inicial</label>
+                <input id="vendaFiltroDataInicio" type="date" aria-label="Data inicial">
               </div>
 
               <div class="filter-block">
-                <label for="vendaFiltroDataFim">Data final (opcional)</label>
-                <input id="vendaFiltroDataFim" type="date" aria-label="Data final (opcional)">
+                <label for="vendaFiltroDataFim">Data final</label>
+                <input id="vendaFiltroDataFim" type="date" aria-label="Data final">
               </div>
 
 <div class="filter-block"><label for="vendaFiltroHoraInicio">Hora inicial</label><input id="vendaFiltroHoraInicio" type="time"></div>
@@ -15642,10 +15642,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const scope=scopeVendas(),inicio=qs('#vendaFiltroDataInicio'),fim=qs('#vendaFiltroDataFim');
     if(!scope||!inicio||!fim)return;
     const hoje=diaSP.format(new Date()),novoEscopo=escopoDatasVenda!==scope.key;
-    if(scope.perfil==='master_local'){
-      if(force||novoEscopo||diaPadraoVenda!==hoje&&inicio.value===diaPadraoVenda&&fim.value===diaPadraoVenda)inicio.value=fim.value=hoje;
-      diaPadraoVenda=hoje;
-    }else if(novoEscopo){inicio.value=fim.value='';diaPadraoVenda='';}
+    if(force||novoEscopo||!inicio.value&&!fim.value||diaPadraoVenda!==hoje&&inicio.value===diaPadraoVenda&&fim.value===diaPadraoVenda)inicio.value=fim.value=hoje;
+    else if(!inicio.value)inicio.value=fim.value;
+    else if(!fim.value)fim.value=inicio.value;
+    diaPadraoVenda=hoje;
     escopoDatasVenda=scope.key;
   }
   window.prepararDatasFiltroVendasMasterLocal=prepararDatasVenda;
@@ -15683,8 +15683,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
             <option value="">Todos</option><option value="ATIVA">Vendas ativas</option><option value="INATIVA">Vendas inativas</option><option value="EM_RECUPERACAO">Encaminhadas à recuperação</option><option value="EM DIA">Em dia</option><option value="ADIANTADO">Adiantado</option><option value="EM ATRASO">Em atraso</option><option value="ATRASO GRAVE">Atraso grave</option><option value="QUITADO">Quitado</option><option value="CANCELADO">Cancelado</option><option value="PENDENTE">Pendente</option>
           </select></div>
           <div class="filter-block"><label for="vendaFiltroTipo">Tipo</label><select id="vendaFiltroTipo"><option value="">Todos</option><option value="NOVA">Nova</option><option value="RENOVAÇÃO">Renovação</option><option value="RENOVACAO">Renovação</option></select></div>
-          <div class="filter-block"><label for="vendaFiltroDataInicio">Data inicial (opcional)</label><input id="vendaFiltroDataInicio" type="date" aria-label="Data inicial (opcional)"></div>
-          <div class="filter-block"><label for="vendaFiltroDataFim">Data final (opcional)</label><input id="vendaFiltroDataFim" type="date" aria-label="Data final (opcional)"></div>
+          <div class="filter-block"><label for="vendaFiltroDataInicio">Data inicial</label><input id="vendaFiltroDataInicio" type="date" aria-label="Data inicial"></div>
+          <div class="filter-block"><label for="vendaFiltroDataFim">Data final</label><input id="vendaFiltroDataFim" type="date" aria-label="Data final"></div>
 <div class="filter-block"><label for="vendaFiltroHoraInicio">Hora inicial</label><input id="vendaFiltroHoraInicio" type="time"></div>
           <div class="filter-block"><label for="vendaFiltroHoraFim">Hora final</label><input id="vendaFiltroHoraFim" type="time"></div>
           <div class="filter-block"><label for="vendaFiltroDocumento">CPF/CNPJ</label><input id="vendaFiltroDocumento" type="text" inputmode="numeric" placeholder="Documento do cliente"></div>
@@ -15901,7 +15901,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       for(let lote=0;lote<(refinar?5:1);lote++){
         let rows,next;
         if(current.scope.equipes.length){
-          const res=await chamarCancelamentoGerencial({acao:"LISTAR",cursor:current.next||""});
+          const res=await chamarCancelamentoGerencial({acao:"LISTAR",cursor:current.next||"",dataInicio:f.dataInicio,dataFim:f.dataFim});
           if(res?.ok!==true||res.modo!=="LISTA"||!Array.isArray(res.vendas))throw Error("Consulta gerencial não confirmada.");
           rows=res.vendas;next=res.cursor||"";
         }else{
@@ -15945,7 +15945,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       consulta=null;box.className='vendas-empty-state';box.innerHTML='<strong>A data inicial não pode ser posterior à data final.</strong>';return;
     }
     if(f.horaInicio&&f.horaFim&&f.horaInicio>f.horaFim){consulta=null;box.className='vendas-empty-state';box.innerHTML='<strong>A hora inicial não pode ser posterior à final.</strong>';return;}
-    const serverDay=gerencial?.perfil==='master_local'&&f.dataInicio===f.dataFim&&f.dataInicio===diaSP.format(new Date())?f.dataInicio:'';
+    const serverDay=gerencial&&f.dataInicio===f.dataFim&&f.dataInicio===diaSP.format(new Date())?f.dataInicio:'';
     const current={scope:gerencial,filtros:f,serverDay,items:new Map(),next:'',loading:false};
     consulta=current;
     if(gerencial){

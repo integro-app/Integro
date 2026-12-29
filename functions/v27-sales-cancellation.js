@@ -51,6 +51,10 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
       if(!gestor)fail("permission-denied","Consulta gerencial restrita.");
       const cursor=text(entrada.cursor);
       if(cursor&&!safeId(cursor))fail("invalid-argument","Cursor inválido.");
+      const hoje=core.hojeSP(), inicio=text(entrada.dataInicio)||text(entrada.dataFim)||hoje, fim=text(entrada.dataFim)||inicio;
+      const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T12:00:00Z'))&&new Date(value+'T12:00:00Z').toISOString().slice(0,10)===value;
+      if(!validDay(inicio)||!validDay(fim)||inicio>fim)fail("invalid-argument","Período inválido.");
+      const diaAtual=inicio===hoje&&fim===hoje;
       // Contratos antigos não têm equipeId. A equipe é verificada pelo caixa
       // original canônico, em vez de ampliar a consulta do supervisor no SDK.
       return db.runTransaction(async tx=>{
@@ -58,7 +62,11 @@ function criarCancelamentosVendaV27({admin,functions,db}) {
         if(!active(atual,uid,tenant)||roleOf(atual)!==role)fail("permission-denied","Perfil não está mais autorizado.");
         const allowed=teams(atual);
         if(role==="SUPERVISOR"&&!allowed.length)fail("permission-denied","Nenhuma equipe autorizada.");
-        let q=db.collection("vendas").where("clientePlataformaId","==",tenant).orderBy(admin.firestore.FieldPath.documentId());
+        let q=db.collection("vendas").where("clientePlataformaId","==",tenant);
+        // Dia padrão seletivo, sem leitura histórica. A consulta histórica é
+        // explícita para preservar os contratos legados (datas não canônicas).
+        if(diaAtual)q=q.where("dataVenda","==",hoje);
+        q=q.orderBy(admin.firestore.FieldPath.documentId());
         if(cursor)q=q.startAfter(cursor);
         const page=await tx.get(q.limit(81));
         const docs=page.docs.slice(0,80);
