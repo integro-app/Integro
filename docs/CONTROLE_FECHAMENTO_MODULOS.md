@@ -1717,3 +1717,12 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 ### 28/12/2026 — Cabeçalhos Íntegro unificados em azul
 - Por nova orientação do proprietário, cabeçalhos de gavetas, formulários e telas seguem o marinho #11233D → #071428 e diagonal laranja #FFB25C → #FF8A00; títulos brancos, ação de fechar/voltar contrastante. Tokens compartilhados substituem a variante âmbar anterior; cabeçalhos principais já aprovados são preservados. Detalhamento de venda recebe o mesmo eixo central e cor, mantendo o fechamento nativo. Botões institucionais, foco laranja, abas e status semânticos permanecem. Sem alteração de dados, lógica ou permissão. Expectativas de cor do CI atualizadas; sem execução local adicional a pedido do proprietário.
+
+### 28/12/2026 — M13 Lançamentos exclusivamente para cadastro (em homologação)
+- Submódulo Lançamentos apresenta somente Novo lançamento (conta a pagar/receber, único, parcelado ou recorrente). Consulta, detalhes, baixas, edição e demais ações de contas existentes permanecem na Visão geral, sujeitas às permissões já configuradas. Acesso ao cadastro requer permissão de edição. Sem alteração de regras, backend ou dados.
+- Teste de contrato atualizado para CI. Conforme orientação, não foram executados testes locais nem QA; publicação depende dos checks obrigatórios.
+
+### 28/12/2026 — M13 Cadastros financeiros em Configurações (em homologação)
+- A rota única de Cadastros passa à categoria Configurações para perfis com acesso a ambas as áreas; perfis exclusivamente financeiros mantêm o acesso anterior sem ganhar acesso às demais configurações. Cabeçalho contextual, grade compacta e ações agrupadas; mantém fornecedores, empresas, categorias, centros de custo, bancos, recorrência e orçamento, seus formulários e permissões. Sem mudança de backend ou dados. CI obrigatório, sem testes locais conforme orientação.
+
+- Criação e edição de fornecedores, categorias, centros de custo, empresas e contas/bancos usam a mesma estrutura de seções, grade responsiva e ações Salvar/Cancelar da gaveta financeira; fechamento protegido durante a confirmação. Cabeçalho herda o padrão transversal DS01; nenhum campo ou fluxo de gravação alterado.

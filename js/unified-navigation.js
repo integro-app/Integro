@@ -67,6 +67,8 @@
   }
 
   function moduloPai(id) {
+    const atual=usuarioAtual || global.State?.getUsuario?.();
+    if(id==="financeiro"&&["cadastros","fornecedores"].includes(global.IntegroControleFinanceiroUI?.state?.tab)&&permitido(atual,itemPorId("configuracoes"))&&permitido(atual,itemPorId("financeiro")))return "configuracoes";
     if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "captador" && id === "captacao") return "captacao";
     if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "vendedor" && ["clientes","adicionarCliente","indicacoes","captacao"].includes(id)) return "operacao";
     if (perfil(usuarioAtual || global.State?.getUsuario?.()) === "master_local") {
