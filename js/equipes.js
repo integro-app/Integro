@@ -64,7 +64,15 @@ function usuariosEquipesDoTenant() {
     String(u.clientePlataformaId || u.empresaId || u.tenantId || "") === tenant) : [];
 }
 
+function podeCriarEquipeEstrutura(){
+  const usuario=State.getUsuario?.()||{};
+  const perfil=String(window.IntegroAcesso?.acessoUsuario?.(usuario)?.perfil||usuario.cargoChave||usuario.tipoUsuario||"").toLowerCase();
+  return Boolean(State.getTenantId?.()&&["master_local","gerente"].includes(perfil)&&usuario.ativo!==false&&usuario.acessoLiberado!==false&&!window.IntegroV27Session?.emRevisao?.());
+}
+
 function renderEquipes() {
+  const criar=document.getElementById("btnCriarEquipeEstrutura");
+  if(criar)criar.hidden=!podeCriarEquipeEstrutura();
   const el = document.getElementById("listaEquipes");
   if (!el) return;
   const todas = equipesDoTenant();
