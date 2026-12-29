@@ -455,7 +455,7 @@ test("gate valida consulta real por índice com tenant sintético e limite de um
  assert.match(script,/A consulta por período de clientes não foi confirmada; Hosting permanecerá na versão anterior/);
 });
 
-test("Master Local abre consulta em repouso e preserva data padrão sem chamada automática",()=>{
+test("Master Local monta filtros sem duplicar consulta e navegação dispara a ação oficial do dia",()=>{
  const html=source("master-local.html"),a=html.indexOf("  function montarTelaClientes(){"),b=html.indexOf("  function preencherFiltrosClientes(lista)",a);
  const montagem=html.slice(a,b);
  assert.match(montagem,/if\(master\)resetarConsultaClientesMaster\(\)/);
@@ -463,6 +463,10 @@ test("Master Local abre consulta em repouso e preserva data padrão sem chamada 
  assert.match(montagem,/onclick="consultarClientesMasterAcao\(\)" aria-label="Consultar"/);
  assert.match(montagem,/if\(e\.key === "Enter"\) window\.consultarClientesMasterAcao\(\)/);
  assert.match(html,/Selecione o período e clique em Consultar/);
+ assert.match(html,/if\(tela === "clientes"\) abrirConsultaClientesMasterNaEntrada\(\)/);
+ const entrada=html.slice(html.indexOf("  function abrirConsultaClientesMasterNaEntrada(){"),html.indexOf("  const trocarTelaBaseClientes"));
+ assert.match(entrada,/window\.limparFiltrosClientesMaster\(\)/);
+ assert.match(entrada,/return window\.consultarClientesMasterAcao\(\)/);
  assert.match(html,/if\(window\.IntegroAcesso\?\.acessoUsuario\?\.\(usuarioAtual\(\)\)\?\.perfil==="master_local"\)resetarConsultaClientesMaster\(\)/);
 });
 test("detalhes técnicos extraem apenas token de índice, sem URL ou parâmetros adicionais",async()=>{

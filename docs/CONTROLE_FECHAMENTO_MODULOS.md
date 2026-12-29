@@ -1686,3 +1686,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Ajuste visual dos filtros Clientes: atalhos nativos selecionados com aria-pressed e contraste navy/âmbar; datas preenchidas e critérios marcados com destaque âmbar suave, estado de foco visível. Sem alteração de valores, escopo ou consultas.
 
 - Complemento autorizado: removido o card informativo Filtros combinados e sua explicação redundante da gaveta Clientes. Período, datas, critérios e ações continuam presentes.
+
+- Clientes / Consultar (28/12): nova orientação do proprietário, consulta automática na entrada do submenu com data civil de hoje, usando a mesma ação oficial de Consultar, sem leitura ampla. Datas juntas na gaveta e seleção em âmbar vivo, com especificidade sobre o tema global. Alteração de código sem testes locais a pedido do proprietário; publicação pelo fluxo oficial.
