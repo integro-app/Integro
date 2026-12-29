@@ -1680,3 +1680,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Clientes / filtros (28/12): removido subtítulo solicitado e evitada triplicação dos atalhos de período. O enhancer global de datas reconhece a região nativa, inclusive após movê-la para a gaveta; mantém exclusivamente Período de cadastro com Hoje/Ontem/7 dias/Este mês/Todos e datas inicial/final logo abaixo. Sem mudanças de consulta, regras ou dados; alterações de layout em lote sem publicação ou novos testes locais conforme orientação do proprietário.
 
 - Ajuste visual dos filtros Clientes: atalhos nativos selecionados com aria-pressed e contraste navy/âmbar; datas preenchidas e critérios marcados com destaque âmbar suave, estado de foco visível. Sem alteração de valores, escopo ou consultas.
+
+- Complemento autorizado: removido o card informativo Filtros combinados e sua explicação redundante da gaveta Clientes. Período, datas, critérios e ações continuam presentes.

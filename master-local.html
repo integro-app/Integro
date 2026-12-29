@@ -12197,7 +12197,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const drawer = document.getElementById("drawer");
     if(!filtros || !drawer) return;
     drawer.className = "drawer show";
-    drawer.innerHTML = `<div class="drawer-overlay" onclick="fecharFiltrosClientesMaster()"></div><div class="drawer-side clientes-filtros-side" data-ig-native-query data-ig-native-period><div class="drawer-side-header"><div><h2>Filtros de clientes</h2></div><button class="drawer-close" type="button" aria-label="Fechar" onclick="fecharFiltrosClientesMaster()">&times;</button></div><div class="drawer-side-body"><div class="clientes-filtros-regra"><span class="material-symbols-outlined">join_inner</span><div><strong>Filtros combinados</strong><small>O resultado precisa atender a todos os critérios preenchidos.</small></div></div><div id="clientesFiltrosDrawerBody"></div></div></div>`;
+    drawer.innerHTML = `<div class="drawer-overlay" onclick="fecharFiltrosClientesMaster()"></div><div class="drawer-side clientes-filtros-side" data-ig-native-query data-ig-native-period><div class="drawer-side-header"><div><h2>Filtros de clientes</h2></div><button class="drawer-close" type="button" aria-label="Fechar" onclick="fecharFiltrosClientesMaster()">&times;</button></div><div class="drawer-side-body"><div id="clientesFiltrosDrawerBody"></div></div></div>`;
     filtros.hidden = false;
     filtros.classList.add("clientes-filtros-drawer");
     document.getElementById("clientesFiltrosDrawerBody")?.appendChild(filtros);
