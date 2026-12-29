@@ -15770,6 +15770,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
           <div class="filter-block"><label for="vendaFiltroDocumento">CPF/CNPJ</label><input id="vendaFiltroDocumento" type="text" inputmode="numeric" placeholder="Documento do cliente"></div>
           <div class="filter-block"><label for="vendaFiltroTelefone">Telefone</label><input id="vendaFiltroTelefone" type="tel" placeholder="DDD e número"></div>
           <div class="filter-block full"><label for="vendaFiltroVendedor">Vendedor</label><input id="vendaFiltroVendedor" type="search" placeholder="Nome do vendedor"></div>
+          <div class="filter-block full"><label for="vendaFiltroOrdenacao">Ordenar</label><select id="vendaFiltroOrdenacao"><option value="DATA_DESC">Mais recentes primeiro</option><option value="DATA_ASC">Mais antigas primeiro</option><option value="CLIENTE_ASC">Cliente A–Z</option><option value="CLIENTE_DESC">Cliente Z–A</option><option value="VALOR_DESC">Maior valor contratado</option><option value="VALOR_ASC">Menor valor contratado</option><option value="SALDO_DESC">Maior saldo devedor</option><option value="SALDO_ASC">Menor saldo devedor</option></select></div>
         </div>
         <div class="vendas-filter-actions"><button class="ghost-btn" type="button" onclick="limparFiltrosVendasMasterLocal(false)">Limpar filtros</button><button class="primary-btn" type="button" onclick="salvarFiltrosVendasMasterLocal()">Salvar filtros</button></div>
       </div>
@@ -15852,6 +15853,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       horaFim: qs('#vendaFiltroHoraFim')?.value || '',
       documento: qs('#vendaFiltroDocumento')?.value || '',
       telefone: qs('#vendaFiltroTelefone')?.value || '',
+      ordenacao: qs('#vendaFiltroOrdenacao')?.value || 'DATA_DESC',
       equipes: equipesSel
     };
   }
@@ -15867,6 +15869,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(filtros.horaInicio||filtros.horaFim)partes.push('horário');
     if(filtros.documento)partes.push('documento');
     if(filtros.telefone)partes.push('telefone');
+    if(filtros.ordenacao!=='DATA_DESC')partes.push('ordenação personalizada');
 
     const resumo = qs('#resumoFiltrosVendas');
     const btn = qs('.vendas-filter-btn');
@@ -15892,6 +15895,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   window.limparFiltrosVendasMasterLocal = function(resetResultado = true){
     ['vendaBuscaTexto','vendaFiltroVendedor','vendaFiltroDataInicio','vendaFiltroDataFim','vendaFiltroHoraInicio','vendaFiltroHoraFim','vendaFiltroDocumento','vendaFiltroTelefone'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
     ['vendaFiltroStatus','vendaFiltroTipo'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
+    const order=qs('#vendaFiltroOrdenacao');if(order)order.value='DATA_DESC';
     qsa('input[name="vendaEquipeFiltro"]').forEach(chk => chk.checked = false);
     prepararDatasVenda(true);
     atualizarResumoFiltrosVendas();
@@ -15955,12 +15959,30 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const transferir=gerencial&&situacao==='ATIVA'&&Number.isSafeInteger(v.saldoDevedorCentavos)&&v.saldoDevedorCentavos>0&&(v.clienteOperacionalId||v.clienteId);
     return `<tr role="row" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><strong>${esc(v._clienteNome)}</strong></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver</button>${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
   }
+  function ordenarResultadosVendas(lista,modo='DATA_DESC'){
+    const tie=(a,b)=>String(a._id||'').localeCompare(String(b._id||''));
+    const compareData=(a,b,dir)=>{
+      const da=String(a._data||''),db=String(b._data||'');
+      if(!da||!db)return (!da&&!db)?tie(a,b):(!da?1:-1);
+      const cmp=da.localeCompare(db)||String(a._hora||'').localeCompare(String(b._hora||''));
+      return cmp*dir||tie(a,b);
+    };
+    return lista.slice().sort((a,b)=>{
+      if(modo==='CLIENTE_ASC'||modo==='CLIENTE_DESC')return String(a._clienteNome||'').localeCompare(String(b._clienteNome||''),'pt-BR',{sensitivity:'base'})*(modo==='CLIENTE_ASC'?1:-1)||tie(a,b);
+      if(['VALOR_ASC','VALOR_DESC','SALDO_ASC','SALDO_DESC'].includes(modo)){
+        const chave=modo.startsWith('SALDO')?'_saldo':'_valorTotal',x=Number(a[chave]),y=Number(b[chave]);
+        if(!Number.isFinite(x)||!Number.isFinite(y))return !Number.isFinite(x)&&!Number.isFinite(y)?tie(a,b):(!Number.isFinite(x)?1:-1);
+        return (x-y)*(modo.endsWith('ASC')?1:-1)||tie(a,b);
+      }
+      return compareData(a,b,modo==='DATA_ASC'?1:-1);
+    });
+  }
   function renderConsulta(current,box){
-    const list=[...current.items.values()];
+    const list=ordenarResultadosVendas([...current.items.values()],current.filtros?.ordenacao);
     box.className=list.length?'vendas-table-wrap':'vendas-empty-state';
     const table=list.length?`<table class="vendas-table" role="table"><thead><tr><th>Cliente</th><th>Documento</th><th>Vendedor</th><th>Equipe</th><th>Tipo</th><th>Status</th><th>Valor emprestado</th><th>Valor total</th><th>Saldo</th><th>Data</th><th>Ações</th></tr></thead><tbody>${list.map(v=>linhaVenda(v,current.scope?.perfil==='master_local')).join('')}</tbody></table>`:
       `<strong>${current.next?'Nenhuma venda correspondente nos registros consultados':'Nenhuma venda encontrada'}</strong><p>${current.next?'Continue a busca nas próximas vendas.':'Revise os filtros e tente novamente.'}</p>`;
-    box.innerHTML=table+(current.next?'<button class="ghost-btn" type="button" data-vendas-mais>Buscar em mais vendas</button>':'');
+    box.innerHTML=table+(current.next?'<small class="vendas-resultados-parciais">Ordenação dos resultados carregados.</small><button class="ghost-btn" type="button" data-vendas-mais>Buscar em mais vendas</button>':'');
   }
   async function chamarCancelamentoGerencial(entrada){
     const fn=window.firebase?.app?.()?.functions?.("southamerica-east1")?.httpsCallable?.("decidirVendaComSaldoV27");
