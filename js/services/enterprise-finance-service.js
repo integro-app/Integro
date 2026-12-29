@@ -130,6 +130,43 @@
   async function listarRecorrencias() { return list(COLLECTIONS.recorrencias, { orderBy: "proximaGeracao", direction: "asc", limit: 1000 }); }
   async function listarLembretes() { return list(COLLECTIONS.lembretes, { orderBy: "dataLembrete", direction: "asc", limit: 3000 }); }
   async function listarAuditoria() { return list(COLLECTIONS.auditoria, { orderBy: "criadoEmTexto", direction: "desc", limit: 3000 }); }
+  // Trilha individual: consultar apenas o tenant e os vínculos reais da conta.
+  // Sem ordem no servidor: igualdade dos campos indexados, ordenação local,
+  // sem limite que silenciosamente corte o histórico antigo.
+  async function listarHistoricoConta(contaId,{todas=false}={}) {
+    assertBase();const id=text(contaId),tenant=tenantId(),uid=authUid();
+    if(!id||id.includes("/"))throw Error("Conta inválida.");
+    const account=await db().collection(COLLECTIONS.contas).doc(id).get({source:"server"});readContext(tenant,uid);
+    if(!account.exists||account.data().clientePlataformaId!==tenant||account.metadata?.fromCache||account.metadata?.hasPendingWrites)throw Error("Conta não confirmada na empresa atual.");
+    async function read(collection,fields){
+      readContext(tenant,uid);let q=db().collection(collection).where("clientePlataformaId","==",tenant);
+      for(const [k,v] of fields)q=q.where(k,"==",v);
+      const snap=await q.get({source:"server"});readContext(tenant,uid);
+      if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)throw Error("Histórico não confirmado no servidor.");
+      const rows=snap.docs.map(d=>({...d.data(),id:d.id}));
+      if(rows.some(r=>r.clientePlataformaId!==tenant))throw Error("Histórico fora da empresa atual.");
+      return rows;
+    }
+    const scopeRequests=todas?[[]]:[[["solicitanteAuthUid",uid]],[["responsavelNovoAuthUid",uid]]];
+    const [direct,after,before,rescheduled,requests]=await Promise.all([
+      read(COLLECTIONS.auditoria,[["entidadeId",id]]),read(COLLECTIONS.auditoria,[["depois.contaId",id]]),
+      read(COLLECTIONS.auditoria,[["antes.contaId",id]]),read(COLLECTIONS.auditoria,[["depois.saldoReprogramadoContaId",id]]),
+      Promise.all(scopeRequests.map(fields=>read(COLLECTIONS.solicitacoes,[["contaId",id],...fields])))
+    ]);
+    const own=direct.filter(r=>r.entidadeTipo==="CONTA"&&r.entidadeId===id);
+    const related=[...after,...before].filter(r=>["PAGAMENTO","SOLICITACAO_FINANCEIRA"].includes(r.entidadeTipo)&&(r.depois?.contaId===id||r.antes?.contaId===id));
+    const residue=rescheduled.filter(r=>r.entidadeTipo==="CONTA"&&r.acao==="REGISTRAR_PAGAMENTO"&&r.depois?.saldoReprogramadoContaId===id);
+    // Edições em lote aprovadas têm um evento imutável por conta, com
+    // referência à solicitação original; ela pode ter outra conta como âncora.
+    const requestIds=[...new Set(own.map(r=>text(r.metadados?.solicitacaoId)).filter(v=>v&&!v.includes("/")))];
+    const decisions=(await Promise.all(requestIds.map(requestId=>read(COLLECTIONS.auditoria,[["entidadeId",requestId]])))).flat().filter(r=>r.entidadeTipo==="SOLICITACAO_FINANCEIRA"&&requestIds.includes(r.entidadeId));
+    const linkedPayments=await read(COLLECTIONS.pagamentos,[["saldoReprogramadoContaId",id]]);
+    const paymentIds=linkedPayments.filter(p=>p.saldoReprogramadoContaId===id).map(p=>p.id);
+    const reversals=(await Promise.all(paymentIds.map(paymentId=>read(COLLECTIONS.auditoria,[["entidadeId",paymentId]])))).flat().filter(r=>r.entidadeTipo==="PAGAMENTO"&&paymentIds.includes(r.entidadeId)&&r.acao==="ESTORNAR_PAGAMENTO");
+    readContext(tenant,uid);
+    const original=account.data();
+    return {auditoria:[...new Map([...own,...related,...residue,...decisions,...reversals].map(r=>[r.id,r])).values()],solicitacoes:[...new Map(requests.flat().filter(r=>r.contaId===id).map(r=>[r.id,r])).values()],criacao:{criadoEm:original.criadoEm,criadoEmTexto:original.criadoEmTexto,criadoPorNome:original.criadoPorNome,criadoPorAuthUid:original.criadoPorAuthUid}};
+  }
   async function listarSolicitacoes({ todas = false } = {}) {
     const options = { orderBy: "criadoEmTexto", direction: "desc", limit: 1000 };
     if (todas) return list(COLLECTIONS.solicitacoes, options);
@@ -785,7 +822,7 @@
   }
 
   global.IntegroControleFinanceiro = Object.freeze({
-    COLLECTIONS, MAX_FILE_BYTES, normalizeStatus, normalizeStatusV27, listarContas, listarPagamentos, listarFornecedores, listarCategorias, listarCentrosCusto, listarEmpresas, listarContasBancarias, listarRecorrencias, listarLembretes, listarAuditoria, listarSolicitacoes, listarOrcamentos, listarResponsaveis,
+    COLLECTIONS, MAX_FILE_BYTES, normalizeStatus, normalizeStatusV27, listarContas, listarPagamentos, listarFornecedores, listarCategorias, listarCentrosCusto, listarEmpresas, listarContasBancarias, listarRecorrencias, listarLembretes, listarAuditoria, listarHistoricoConta, listarSolicitacoes, listarOrcamentos, listarResponsaveis,
     criarConta, atualizarConta, registrarPagamento, cancelarConta, duplicarConta, salvarFornecedor, salvarCategoria, salvarCentroCusto, salvarEmpresa, salvarContaBancaria,
     criarParcelamento, criarRecorrencia, gerarOcorrenciasRecorrencia, salvarLembretes, prepararComprovantePagamento, anexarArquivo, removerArquivo, resumoRelatorios, recurrenceNext, recurrenceDate, recurrenceStart, nextNominalDate, isBusinessDay, adjustBusinessDay, registrarExportacao, salvarOrcamento
   });
