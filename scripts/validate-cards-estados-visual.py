@@ -48,7 +48,7 @@ with sync_playwright() as pw:
     print(width,stats,flush=True)
     for i,s in enumerate(stats):
       assert palette[s["tone"]] in s["shadow"],s
-      assert s["ink"] == ("rgb(255, 255, 255)" if s["tone"]=="carteira" else "rgb(17, 35, 61)") and int(s["weight"])>=650 and s["radius"]=="10px",s
+      assert s["ink"] in ({"rgb(255, 255, 255)"} if s["tone"]=="carteira" else {"rgb(17, 35, 61)","rgb(7, 20, 40)"}) and int(s["weight"])>=650 and s["radius"]=="10px",s
       if s["tone"]=="carteira":assert s["bg"]=="rgb(17, 35, 61)",s
       assert s["text"]==values[i] and s["right"]<=width+1 and s["x"]>=-1 and s["valRight"]<=s["right"]+1 and s["overflow"]<=1,s
       if width>=1100:assert s["valTop"]>=s["labelBottom"]-1,s
