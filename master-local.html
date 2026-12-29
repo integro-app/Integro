@@ -2522,9 +2522,6 @@ body.integro-data-refreshing .section-card{
   html body #recuperacaoCredito #rcPanel :is(.rc-detail-tabs,.rc-agreement-tabs) button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;border-color:#df8500!important}
   html body #recuperacaoCredito #rcPanel .rc-agreement-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
   html body #recuperacaoCredito #rcPanel .rc-history-card{display:grid;gap:4px;padding:12px;border:1px solid #dbe4ef;border-radius:12px;margin:6px 0}
-  html body #recuperacaoCredito #rcPanel .rc-dialog header{background:linear-gradient(105deg,#11233d 0%,#071428 86%,#ff8a00 86%);color:#fff;padding:12px;border-radius:10px;align-items:center}
-  html body #recuperacaoCredito #rcPanel .rc-dialog header h4{flex:1;text-align:center;min-width:0;overflow-wrap:anywhere;color:#fff}
-  html body #recuperacaoCredito #rcPanel .rc-dialog [data-close]{min-width:38px;min-height:38px;background:#10243d;color:white;border-radius:9px;border:1px solid #fff;font-size:22px}
 
   html body #recuperacaoCredito #rcPanel .rc-view-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:5px;background:#eef2f7;border-radius:14px;margin:0 0 10px;}
   html body #recuperacaoCredito #rcPanel .rc-view-tabs button{min-height:44px;border-radius:10px;border:1px solid #dbe4ef;font-weight:800;color:#10243d;background:#fff;}
@@ -13077,7 +13074,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important}
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{min-width:0!important;min-height:44px!important;white-space:normal!important;line-height:1.15!important;padding:8px 5px!important;font-size:clamp(12px,3.1vw,14px)!important}
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;border-color:#d97d00!important;color:#10243d!important}
-    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-atalhos button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;color:#10243d!important;border:1px solid #dc7900!important;box-shadow:inset 0 -3px 0 #d97900!important;opacity:1!important}
+    html body #vendas #resumoFiltrosVendas{display:none!important}
+    html body #vendas .vendas-filter-btn{position:relative!important;overflow:visible!important}
+    html body #vendas .vendas-filter-btn[data-filter-count]::after{content:attr(data-filter-count);position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;box-sizing:border-box;border-radius:999px;padding:0 3px;background:#ff9500;color:#10243d;border:1px solid #fff;font:800 10px/15px system-ui;text-align:center;z-index:2;pointer-events:none}
+        html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-atalhos button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;color:#10243d!important;border:1px solid #dc7900!important;box-shadow:inset 0 -3px 0 #d97900!important;opacity:1!important}
     html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-trigger.tem-selecao{background:#ffc344!important;border-color:#df8500!important;color:#10243d!important}
     html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-trigger.tem-selecao :is(small,strong,.material-symbols-outlined){color:#10243d!important}
     html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-opcoes label:has(input:checked){background:#ffe0a0!important;color:#10243d!important}
@@ -15752,7 +15752,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <button class="ghost-btn vendas-filter-btn" type="button" onclick="toggleFiltrosVendasMasterLocal()"><span class="material-symbols-rounded btn-icon">tune</span>Filtros</button>
         <button class="primary-btn vendas-search-btn" type="button" onclick="buscarVendasMasterLocal()">Buscar</button>
       </div>
-      <div id="resumoFiltrosVendas" class="vendas-filter-summary"></div>
+      <div id="resumoFiltrosVendas" class="vendas-filter-summary" hidden></div>
       <div id="painelFiltrosVendas" class="vendas-filtros-panel" style="display:none;" data-integro-ui-component="surface">
         <div class="vendas-filter-grid">
           <div class="filter-block filter-equipes full">
@@ -15770,6 +15770,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
           <div class="filter-block"><label for="vendaFiltroDocumento">CPF/CNPJ</label><input id="vendaFiltroDocumento" type="text" inputmode="numeric" placeholder="Documento do cliente"></div>
           <div class="filter-block"><label for="vendaFiltroTelefone">Telefone</label><input id="vendaFiltroTelefone" type="tel" placeholder="DDD e número"></div>
           <div class="filter-block full"><label for="vendaFiltroVendedor">Vendedor</label><input id="vendaFiltroVendedor" type="search" placeholder="Nome do vendedor"></div>
+          <div class="filter-block full"><label for="vendaFiltroOrdenacao">Ordenar</label><select id="vendaFiltroOrdenacao"><option value="DATA_DESC">Mais recentes primeiro</option><option value="DATA_ASC">Mais antigas primeiro</option><option value="CLIENTE_ASC">Cliente A–Z</option><option value="CLIENTE_DESC">Cliente Z–A</option><option value="VALOR_DESC">Maior valor contratado</option><option value="VALOR_ASC">Menor valor contratado</option><option value="SALDO_DESC">Maior saldo devedor</option><option value="SALDO_ASC">Menor saldo devedor</option></select></div>
         </div>
         <div class="vendas-filter-actions"><button class="ghost-btn" type="button" onclick="limparFiltrosVendasMasterLocal(false)">Limpar filtros</button><button class="primary-btn" type="button" onclick="salvarFiltrosVendasMasterLocal()">Salvar filtros</button></div>
       </div>
@@ -15852,6 +15853,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       horaFim: qs('#vendaFiltroHoraFim')?.value || '',
       documento: qs('#vendaFiltroDocumento')?.value || '',
       telefone: qs('#vendaFiltroTelefone')?.value || '',
+      ordenacao: qs('#vendaFiltroOrdenacao')?.value || 'DATA_DESC',
       equipes: equipesSel
     };
   }
@@ -15867,20 +15869,17 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(filtros.horaInicio||filtros.horaFim)partes.push('horário');
     if(filtros.documento)partes.push('documento');
     if(filtros.telefone)partes.push('telefone');
+    if(filtros.ordenacao!=='DATA_DESC')partes.push('ordenação personalizada');
 
     const resumo = qs('#resumoFiltrosVendas');
     const btn = qs('.vendas-filter-btn');
     if(!resumo || !btn) return;
 
-    if(partes.length){
-      resumo.classList.add('show');
-      resumo.innerHTML = `<strong>Filtros selecionados:</strong> ${partes.map(p => `<span>${esc(p)}</span>`).join('')}`;
-      btn.classList.add('filtros-ativos');
-    }else{
-      resumo.classList.remove('show');
-      resumo.innerHTML = '';
-      btn.classList.remove('filtros-ativos');
-    }
+
+    resumo.hidden=true;resumo.classList.remove('show');resumo.textContent='';
+    btn.classList.toggle('filtros-ativos',partes.length>0);
+    if(partes.length){btn.dataset.filterCount=String(partes.length);btn.setAttribute('aria-description',partes.length+' filtros ativos');}
+    else{delete btn.dataset.filterCount;btn.removeAttribute('aria-description');}
   }
 
   window.salvarFiltrosVendasMasterLocal = function(){
@@ -15892,6 +15891,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   window.limparFiltrosVendasMasterLocal = function(resetResultado = true){
     ['vendaBuscaTexto','vendaFiltroVendedor','vendaFiltroDataInicio','vendaFiltroDataFim','vendaFiltroHoraInicio','vendaFiltroHoraFim','vendaFiltroDocumento','vendaFiltroTelefone'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
     ['vendaFiltroStatus','vendaFiltroTipo'].forEach(id => { const el = qs('#'+id); if(el) el.value=''; });
+    const order=qs('#vendaFiltroOrdenacao');if(order)order.value='DATA_DESC';
     qsa('input[name="vendaEquipeFiltro"]').forEach(chk => chk.checked = false);
     prepararDatasVenda(true);
     atualizarResumoFiltrosVendas();
@@ -15955,12 +15955,30 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const transferir=gerencial&&situacao==='ATIVA'&&Number.isSafeInteger(v.saldoDevedorCentavos)&&v.saldoDevedorCentavos>0&&(v.clienteOperacionalId||v.clienteId);
     return `<tr role="row" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><strong>${esc(v._clienteNome)}</strong></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver</button>${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
   }
+  function ordenarResultadosVendas(lista,modo='DATA_DESC'){
+    const tie=(a,b)=>String(a._id||'').localeCompare(String(b._id||''));
+    const compareData=(a,b,dir)=>{
+      const da=String(a._data||''),db=String(b._data||'');
+      if(!da||!db)return (!da&&!db)?tie(a,b):(!da?1:-1);
+      const cmp=da.localeCompare(db)||String(a._hora||'').localeCompare(String(b._hora||''));
+      return cmp*dir||tie(a,b);
+    };
+    return lista.slice().sort((a,b)=>{
+      if(modo==='CLIENTE_ASC'||modo==='CLIENTE_DESC')return String(a._clienteNome||'').localeCompare(String(b._clienteNome||''),'pt-BR',{sensitivity:'base'})*(modo==='CLIENTE_ASC'?1:-1)||tie(a,b);
+      if(['VALOR_ASC','VALOR_DESC','SALDO_ASC','SALDO_DESC'].includes(modo)){
+        const chave=modo.startsWith('SALDO')?'_saldo':'_valorTotal',x=Number(a[chave]),y=Number(b[chave]);
+        if(!Number.isFinite(x)||!Number.isFinite(y))return !Number.isFinite(x)&&!Number.isFinite(y)?tie(a,b):(!Number.isFinite(x)?1:-1);
+        return (x-y)*(modo.endsWith('ASC')?1:-1)||tie(a,b);
+      }
+      return compareData(a,b,modo==='DATA_ASC'?1:-1);
+    });
+  }
   function renderConsulta(current,box){
-    const list=[...current.items.values()];
+    const list=ordenarResultadosVendas([...current.items.values()],current.filtros?.ordenacao);
     box.className=list.length?'vendas-table-wrap':'vendas-empty-state';
     const table=list.length?`<table class="vendas-table" role="table"><thead><tr><th>Cliente</th><th>Documento</th><th>Vendedor</th><th>Equipe</th><th>Tipo</th><th>Status</th><th>Valor emprestado</th><th>Valor total</th><th>Saldo</th><th>Data</th><th>Ações</th></tr></thead><tbody>${list.map(v=>linhaVenda(v,current.scope?.perfil==='master_local')).join('')}</tbody></table>`:
       `<strong>${current.next?'Nenhuma venda correspondente nos registros consultados':'Nenhuma venda encontrada'}</strong><p>${current.next?'Continue a busca nas próximas vendas.':'Revise os filtros e tente novamente.'}</p>`;
-    box.innerHTML=table+(current.next?'<button class="ghost-btn" type="button" data-vendas-mais>Buscar em mais vendas</button>':'');
+    box.innerHTML=table+(current.next?'<small class="vendas-resultados-parciais">Ordenação dos resultados carregados.</small><button class="ghost-btn" type="button" data-vendas-mais>Buscar em mais vendas</button>':'');
   }
   async function chamarCancelamentoGerencial(entrada){
     const fn=window.firebase?.app?.()?.functions?.("southamerica-east1")?.httpsCallable?.("decidirVendaComSaldoV27");

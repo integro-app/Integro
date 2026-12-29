@@ -212,7 +212,7 @@ test("detalhe, score, promessa e acordo ficam vinculados à empresa sem mudar ca
  const before=await snapshot();
  const request=(acao,more={})=>({acao,casoId:item.id,...more});
  const detail=await recovery.executar(request("DETALHE"),a);
- assert.deepEqual(detail.cliente,{nome:"Cliente QA",telefone:"5550100",email:"qa@example.test",score:73});
+ assert.deepEqual(detail.cliente,{nome:"Cliente QA",telefone:"5550100",email:"qa@example.test",score:73,documento:""});
  await assert.rejects(recovery.executar(request("DETALHE"),b),denied("not-found"));
  await assert.rejects(recovery.executar(request("DETALHE"),seller),denied("permission-denied"));
  const promise=(dia,versaoEsperada)=>request("REGISTRAR_PROMESSA",{dia,versaoEsperada,observacao:"Retorno combinado"});
