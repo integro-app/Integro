@@ -38,10 +38,12 @@ const wanted=[
   ['pagamentos','caixaId'],
   ['parcelas','vendaId'],
   ['vendas','caixaId'],
-  ['solicitacoes','caixaId']
-].map(([group,field]) => {
+  ['solicitacoes','caixaId'],
+  ['recuperacao_credito','diaEncaminhamento'],
+  ['recebimentos','dia','COLLECTION_GROUP']
+].map(([group,field,queryScope='COLLECTION']) => {
   const index=settings.indexes.find(i=>i.collectionGroup===group &&
-    i.queryScope==='COLLECTION' && i.fields?.length===2 &&
+    i.queryScope===queryScope && i.fields?.length===2 &&
     i.fields[0].fieldPath==='clientePlataformaId' && i.fields[0].order==='ASCENDING' &&
     i.fields[1].fieldPath===field && i.fields[1].order==='ASCENDING');
   if (!index) throw new Error('Índice não declarado: '+group+'/'+field);
@@ -206,4 +208,16 @@ for(const collectionId of ['clientes','clientes_operacionais']){
     console.error('CONSULTA FIRESTORE NÃO CONFIRMADA:',collectionId,String(erro?.message||'').slice(0,420));
     throw new Error('A consulta por período de clientes não foi confirmada; Hosting permanecerá na versão anterior.');
   }
+}
+
+// Confirma também as duas consultas novas do relatório em tenant fictício.
+for(const [collectionId,field,allDescendants] of [['recuperacao_credito','diaEncaminhamento',false],['recebimentos','dia',true]]){
+  const structuredQuery={from:[{collectionId,allDescendants}],where:{compositeFilter:{op:'AND',filters:[
+    {fieldFilter:{field:{fieldPath:'clientePlataformaId'},op:'EQUAL',value:{stringValue:tenantSintetico}}},
+    {fieldFilter:{field:{fieldPath:field},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:'2026-01-01'}}},
+    {fieldFilter:{field:{fieldPath:field},op:'LESS_THAN_OR_EQUAL',value:{stringValue:'2026-01-02'}}}
+  ]}},orderBy:[{field:{fieldPath:field},direction:'ASCENDING'},{field:{fieldPath:'__name__'},direction:'ASCENDING'}],limit:1};
+  const resposta=await request('POST',probeUrl,{structuredQuery});
+  if(!Array.isArray(resposta)||resposta.some(item=>item.error||item.document))throw new Error('Consulta sintética de Recuperação não confirmada.');
+  console.log('CONSULTA FIRESTORE CONFIRMADA:',collectionId,'tenant + '+field+' ASC');
 }

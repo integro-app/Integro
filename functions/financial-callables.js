@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const core = require("./financial-core");
+const recoverySalePolicy = require("./recovery-sale-policy");
 const {resolverLancamentoPagamento}=require("./payment-ledger");
 const {createApprovalWorkflow}=require("./operational-approval-transactions");
 const {vendaTransferida, parcelaTransferida} = require("./transferred-collection-scope");
@@ -354,6 +355,30 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         return { ok: true, modo: "IDEMPOTENTE", vendaId, operacaoId };
       }
 
+      const restricaoRecuperacao=recoverySalePolicy.bloqueio(cliente,dataOperacional);
+      const documentoRecuperacao=recoverySalePolicy.documento(cliente);
+      // Mesmo documento em outra ficha da empresa não pode contornar uma recuperação.
+      if(documentoRecuperacao){
+        const pares=await transaction.get(db.collection("clientes_operacionais")
+          .where("clientePlataformaId","==",tenantId).where("documentoNormalizado","==",documentoRecuperacao).limit(21));
+        if(pares.docs.length>20)erro("failed-precondition","Cadastros do documento exigem revisão de identidade.");
+        if(pares.docs.some(doc=>doc.id!==clienteIdCanonico&&recoverySalePolicy.bloqueio(doc.data()||{},dataOperacional).ativo))
+          erro("failed-precondition","Documento possui restrição de recuperação em outra ficha. Solicite revisão do cadastro.");
+      }
+      let configRecuperacao=configuracaoEmpresa;
+      if(restricaoRecuperacao.ativo){
+        const [atual,legada]=await Promise.all(configRefs.map(ref=>transaction.get(ref)));
+        configRecuperacao=atual.exists?(atual.data()||{}):legada.exists?(legada.data()||{}):{};
+        if(restricaoRecuperacao.emRecuperacao||!restricaoRecuperacao.consistente||!documentoRecuperacao||
+           clienteLocalizado.colecao!=="clientes_operacionais")
+          erro("failed-precondition","Cliente em recuperação ou sem liberação confirmada. Revise a ficha antes de vender.");
+      }
+      const autorizacaoRecuperacaoValida=restricaoRecuperacao.ativo&&recoverySalePolicy.autorizacaoValida(cliente,{
+        clienteId:clienteIdCanonico,tenantId,uid,valorEmprestadoCentavos,condicoes:{taxaJuros,quantidadeParcelas,frequencia,primeiraCobranca,tipoVenda},config:configRecuperacao
+      });
+      const precisaAnaliseRecuperacao=restricaoRecuperacao.ativo&&!autorizacaoRecuperacaoValida;
+      if(precisaAnaliseRecuperacao&&!recoverySalePolicy.configuracao(configRecuperacao).permitirAutorizacao)
+        erro("failed-precondition","Venda bloqueada até "+restricaoRecuperacao.ate+". A empresa não permite autorização antecipada.");
       const saldoClienteCentavos = saldoClienteParaBloqueioVenda(cliente);
       // Nova venda ou renovação nunca elimina saldo anterior, inclusive centavos
       // residuais e saldo aprovado pela análise administrativa.
@@ -365,18 +390,21 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         cliente, uid, valorEmprestadoCentavos,
         { taxaJuros, quantidadeParcelas, frequencia, primeiraCobranca, tipoVenda }
       );
-      if (saldoClienteCentavos > 100 && !autorizacaoSaldoAtivo) {
-        if (!permitirAnaliseSaldoAtivo) {
+      if (precisaAnaliseRecuperacao || (saldoClienteCentavos > 100 && !autorizacaoSaldoAtivo)) {
+        if (!precisaAnaliseRecuperacao && !permitirAnaliseSaldoAtivo) {
           erro("failed-precondition", "Cliente possui saldo devedor ativo. Nova venda bloqueada pela política da empresa.");
         }
-        const solicitacaoRef = db.collection("solicitacoes").doc(solicitacaoSaldoId);
+        const idAnalise=precisaAnaliseRecuperacao?solicitacaoSaldoId.replace(/^vsa_/,"vsa_rec_"):solicitacaoSaldoId;
+        const solicitacaoRef = db.collection("solicitacoes").doc(idAnalise);
         const solicitacaoSnap = await transaction.get(solicitacaoRef);
         const solicitacaoExistente = solicitacaoSnap.exists ? (solicitacaoSnap.data() || {}) : {};
         const statusSolicitacao = core.normalizarStatus(solicitacaoExistente.status);
         if (solicitacaoSnap.exists) {
           if (statusSolicitacao !== "PENDENTE")
             erro("failed-precondition", "Solicitação já decidida. Registre uma nova operação para solicitar análise.");
-          if (core.texto(solicitacaoExistente.operacaoSolicitadaId) !== operacaoId ||
+          if (core.texto(solicitacaoExistente.motivoAnalise) !== (precisaAnaliseRecuperacao?"POS_RECUPERACAO":"") ||
+              (precisaAnaliseRecuperacao&&(core.texto(solicitacaoExistente.ultimaRecuperacaoCreditoId)!==core.texto(cliente.ultimaRecuperacaoCreditoId)||core.texto(solicitacaoExistente.bloqueioVendaRecuperacaoAte)!==restricaoRecuperacao.ate||core.texto(solicitacaoExistente.documentoNormalizado)!==documentoRecuperacao)) ||
+              core.texto(solicitacaoExistente.operacaoSolicitadaId) !== operacaoId ||
               Number(solicitacaoExistente.valorEmprestadoCentavos) !== valorEmprestadoCentavos ||
               Number(solicitacaoExistente.valorTotalVendaCentavos) !== valorTotalCentavos ||
               Number(solicitacaoExistente.taxaJuros) !== taxaJuros ||
@@ -387,7 +415,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
             erro("already-exists", "A operação já possui uma análise com outras condições.");
           return {
             ok: true, pendente: true, modo: "ANALISE_SALDO_ATIVO",
-            solicitacaoId: solicitacaoSaldoId, clienteId: clienteIdCanonico,
+            ...(precisaAnaliseRecuperacao?{motivoAnalise:"POS_RECUPERACAO"}:{}),
+            solicitacaoId: idAnalise, clienteId: clienteIdCanonico,
             clienteNome: core.texto(solicitacaoExistente.clienteNome),
             equipeId: core.texto(solicitacaoExistente.equipeId),
             saldoClienteCentavos, valorEmprestadoCentavos
@@ -397,6 +426,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         transaction.set(solicitacaoRef, {
           clientePlataformaId: tenantId,
           tipo: "VENDA_COM_SALDO_ATIVO",
+          ...(precisaAnaliseRecuperacao?{motivoAnalise:"POS_RECUPERACAO",documentoNormalizado:documentoRecuperacao,ultimaRecuperacaoCreditoId:core.texto(cliente.ultimaRecuperacaoCreditoId),bloqueioVendaRecuperacaoAte:restricaoRecuperacao.ate}:{}),
           status: "PENDENTE",
           clienteId: clienteIdCanonico,
           clienteOperacionalId: clienteIdCanonico,
@@ -430,7 +460,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
           ok: true,
           pendente: true,
           modo: "ANALISE_SALDO_ATIVO",
-          solicitacaoId: solicitacaoSaldoId,
+          ...(precisaAnaliseRecuperacao?{motivoAnalise:"POS_RECUPERACAO"}:{}),
+          solicitacaoId: idAnalise,
           clienteId: clienteIdCanonico,
           clienteNome: core.texto(entrada.clienteNome || cliente.nomeCompleto || cliente.nome || cliente.apelido || "Cliente"),
           equipeId: core.texto(caixa.equipeId || usuario.equipeId),
@@ -622,6 +653,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         vendaComSaldoAutorizadaAteMs: 0,
         vendaComSaldoAutorizacaoSolicitacaoId: "",
         vendaComSaldoAutorizacaoCondicoes: {},
+        ...(autorizacaoRecuperacaoValida?{autorizacaoVendaRecuperacao:null}:{}),
         atualizadoEm: agora
       });
 

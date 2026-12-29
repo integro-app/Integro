@@ -23,8 +23,8 @@ function balanceOf(d){
 }
 const stableMovement=(tenant,caseId,id)=>"rc_repasse_"+createHash("sha256").update(JSON.stringify([tenant,caseId,id])).digest("hex");
 
-async function prepararRepasseVendedor({db,tx,ref,item,actor,id,value,today,reverse,previous,motivo,now,fail}){
-  const seller=texto(item.vendedorOrigemAuthUid);
+async function prepararRepasseVendedor({db,tx,ref,item,actor,id,value,today,reverse,previous,motivo,now,fail,vendedorDestinoAuthUid="",saldosReservados}){
+  const seller=texto(reverse?(previous.vendedorDestinoAuthUid||item.vendedorOrigemAuthUid):(vendedorDestinoAuthUid||item.vendedorOrigemAuthUid));
   // O destino é derivado do caso, nunca escolhido pelo navegador.
   if(!validId(seller))fail("failed-precondition","O vendedor de origem não está identificado; confira o cadastro.");
   let boxRef, box;
@@ -68,19 +68,21 @@ async function prepararRepasseVendedor({db,tx,ref,item,actor,id,value,today,reve
     if((await tx.get(ledgerRef)).exists)
       fail("already-exists","O lançamento já existe sem o comprovante; confira o extrato.");
   }
-  const current=balanceOf(box), total=box.totalIngressosCentavos??0;
+  const reservado=saldosReservados?.get(boxRef.id);
+  const current=reservado?.saldo??balanceOf(box), total=reservado?.ingressos??box.totalIngressosCentavos??0;
   const next=current===null?null:current+(reverse?-value:value), ingressos=total+(reverse?-value:value);
   if(!Number.isSafeInteger(current)||!Number.isSafeInteger(next)||!cents(total)||!cents(ingressos)||
      (reverse&&next<0)||!day(box))
     fail("failed-precondition","Saldo indisponível ou insuficiente no caixa do recebimento.");
-  const mov={clientePlataformaId:actor.tenant,caixaId:boxRef.id,vendedorId:texto(box.vendedorId||seller),
+  saldosReservados?.set(boxRef.id,{saldo:next,ingressos});
+  const mov={clientePlataformaId:actor.tenant,clienteId:item.clienteId,clienteNome:texto(item.clienteNome),origemDescricao:"Acordo",caixaId:boxRef.id,vendedorId:texto(box.vendedorId||seller),
     vendedorAuthUid:seller,vendedorNome:texto(box.vendedorNome),equipeId:texto(box.equipeId),equipeNome:texto(box.equipeNome),
     tipoLancamento:reverse?"ESTORNO":"INGRESSO",natureza:reverse?"DEBITO":"CREDITO",
     origem:"RECUPERACAO_CREDITO",origemId:ledgerId,operacaoId:ledgerId,casoRecuperacaoId:ref.id,
     recebimentoRecuperacaoId:id,valorCentavos:value,valor:value/100,dataOperacional:day(box),
     criadoPorId:actor.uid,criadoPorCargo:"MASTER_LOCAL",criadoEm:now,atualizadoEm:now,
-    statusLancamento:"CONFIRMADO",descricao:reverse?"Estorno de repasse da Recuperação":"Repasse de recebimento da Recuperação",versao:1};
-  return {caixaId:boxRef.id,movimentoId:ledgerId,estornoMovimentoId:reverse?estornoId:null,apply(){
+    statusLancamento:"CONFIRMADO",descricao:reverse?"Estorno de acordo – "+texto(item.clienteNome):"Acordo – "+texto(item.clienteNome),versao:1};
+  return {caixaId:boxRef.id,vendedorDestinoAuthUid:seller,movimentoId:ledgerId,estornoMovimentoId:reverse?estornoId:null,apply(){
     const patch={saldoAtualCentavos:next,saldoAtual:next/100,valorAtual:next/100,caixaAtual:next/100,
       caixaNegativo:next<0,totalIngressosCentavos:ingressos,atualizadoEm:now};
     if(Object.hasOwn(box,"saldo"))patch.saldo=next/100;
@@ -90,7 +92,7 @@ async function prepararRepasseVendedor({db,tx,ref,item,actor,id,value,today,reve
         estornadoPorAuthUid:actor.uid,motivoEstorno:motivo,atualizadoEm:now});
       tx.create(estornoRef,{...mov,lancamentoId:estornoId,origemId:estornoId,operacaoId:estornoId,
         reversaoDeId:ledgerId,motivoEstorno:motivo});
-    }else tx.create(ledgerRef,{...mov,lancamentoId:ledgerId,categoriaTipo:"INGRESSO",categoriaNome:"Recuperação de Crédito"});
+    }else tx.create(ledgerRef,{...mov,lancamentoId:ledgerId,categoriaTipo:"INGRESSO",categoriaNome:"Acordo"});
     tx.create(db.collection("logs").doc(),{tipoAcao:reverse?"RECUPERACAO_REPASSE_ESTORNADO":"RECUPERACAO_REPASSE_RECEBIDO",
       clientePlataformaId:actor.tenant,caixaId:boxRef.id,casoRecuperacaoId:ref.id,recebimentoId:id,
       lancamentoId:reverse?estornoId:ledgerId,usuarioAuthUid:actor.uid,valorCentavos:value,

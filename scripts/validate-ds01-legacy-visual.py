@@ -41,7 +41,7 @@ with sync_playwright() as p:
      page.evaluate(call);modal=page.locator('#'+id);header=modal.locator('.cliente-modal-head')
      assert header.is_visible()
      stat=header.evaluate("""e=>({gradient:getComputedStyle(e).backgroundImage,text:getComputedStyle(e.querySelector('h2')).color,close:getComputedStyle(e.querySelector('button')).backgroundColor})""")
-     assert 'rgb(7, 20, 40)' in stat['gradient'] and stat['text']=='rgb(19, 38, 62)' and stat['close']=='rgb(19, 38, 62)',stat
+     assert 'rgb(7, 20, 40)' in stat['gradient'] and 'rgb(255, 138, 0)' in stat['gradient'] and stat['text']=='rgb(255, 255, 255)' and stat['close']=='rgb(19, 38, 62)',stat
      geometry=header.evaluate("""h=>{const a=h.getBoundingClientRect(),t=h.firstElementChild.getBoundingClientRect(),c=h.querySelector('button').getBoundingClientRect();return{delta:Math.abs(a.x+a.width/2-t.x-t.width/2),right:t.right,close:c.left,width:c.width,height:c.height,menu:getComputedStyle(document.querySelector('.hamburger')).visibility}}""")
      assert geometry['delta']<=2 and geometry['right']<=geometry['close']+1 and geometry['width']>=44 and geometry['height']>=44 and geometry['menu']=='hidden',geometry
      field=modal.locator('select').first;field.focus();assert field.evaluate('e=>getComputedStyle(e).outlineColor')=='rgb(255, 138, 0)'
@@ -79,10 +79,10 @@ with sync_playwright() as p:
   page.evaluate('''()=>{const u={clientePlataformaId:'t',authUid:'u'},c={id:'c',clienteNome:'Cliente fictício',equipeNome:'Norte',vendedorNome:'Vendedor fictício',status:'A_NEGOCIAR',parcelasVencidas:1,saldoDevedorCentavos:12300,diaEncaminhamento:'2026-12-28'};window.State={getUsuario:()=>u};window.IntegroAcesso={acessoUsuario:()=>({tenantId:'t',perfil:'master_local'})};window.trocarTela=()=>true;window.firebase={auth:()=>({currentUser:{uid:'u'},onAuthStateChanged:()=>{}}),app:()=>({functions:()=>({httpsCallable:()=>async ({acao})=>({data:acao==='LISTAR'?{itens:[c]}:acao==='RESUMO'?{saldoCentavos:12300,clientes:1,propostas:0,efetivados:0}:acao==='DETALHE'?{cliente:{nome:'Cliente fictício',score:60},caso:c}:{itens:[]}})})})}}''')
   page.add_script_tag(path=root/'js/modules/recuperacao-credito.js')
   assert page.evaluate('()=>IntegroRecuperacaoCredito.abrirModulo()')
-  page.locator('.rc-case-face').click(timeout=5000);page.get_by_role('button',name='Ver cliente').click()
+  page.locator('.rc-case-face').click(timeout=5000);page.locator('.rc-dialog[open]').wait_for(state='visible',timeout=5000);assert page.get_by_role('button',name='Dados',exact=True).is_visible()
   h=page.locator('.rc-dialog header');assert h.is_visible();assert page.get_by_text('Cliente: Cliente fictício').is_visible()
   stat=h.evaluate("""e=>({image:getComputedStyle(e).backgroundImage,bg:getComputedStyle(e).backgroundColor,title:getComputedStyle(e.querySelector('h4')).color})""")
-  assert "rgb(7, 20, 40)" in stat["image"] and stat["title"]=="rgb(19, 38, 62)",stat
+  assert "rgb(7, 20, 40)" in stat["image"] and "rgb(255, 138, 0)" in stat["image"] and stat["title"]=="rgb(255, 255, 255)",stat
   geometry=h.evaluate("""h=>{const a=h.getBoundingClientRect(),t=h.querySelector('h4').getBoundingClientRect(),c=h.querySelector('button').getBoundingClientRect();return{delta:Math.abs(a.x+a.width/2-t.x-t.width/2),right:t.right,close:c.left,width:c.width,height:c.height,menu:getComputedStyle(document.querySelector('.hamburger')).visibility}}""")
   assert geometry['delta']<=2 and geometry['right']<=geometry['close']+1 and geometry['width']>=44 and geometry['height']>=44 and geometry['menu']=='hidden',geometry
   print("recuperacaoCredito",w,"PASS",flush=True)

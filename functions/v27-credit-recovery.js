@@ -56,12 +56,84 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
     saldoDevedorCentavos:item.saldoDevedorCentavos, parcelasVencidas:item.parcelasVencidas,
     saldoAcordoCentavos:item.saldoAcordoCentavos??null, recebidoCentavos:item.recebidoCentavos??0,
     status:item.status, diaEncaminhamento:item.diaEncaminhamento, motivo:item.motivo,
+    ...(item.documento?{documento:item.documento}:{}),...(item.telefone?{telefone:item.telefone}:{}),
+    ...(Number.isSafeInteger(item.diasAtraso)?{diasAtraso:item.diasAtraso}:{}),
+    ...(Array.isArray(item.vendedores)?{vendedores:item.vendedores}:{}),
     proposta:item.propostaPendente===true && item.proposta ? {dia:item.proposta.dia,
       valorCentavos:item.proposta.valorCentavos,condicoes:item.proposta.condicoes,versao:item.proposta.versao,quantidade:item.proposta.quantidade??1,frequencia:item.proposta.frequencia??"UNICA"} : null,
     propostaVersao:item.proposta?.versao ?? 0,
     promessa:item.promessa ? {dia:item.promessa.dia, observacao:item.promessa.observacao, versao:item.promessa.versao} : null,
     acordo:item.acordo ? {dia:item.acordo.dia, valorCentavos:item.acordo.valorCentavos, condicoes:item.acordo.condicoes,quantidade:item.acordo.quantidade??null,frequencia:item.acordo.frequencia??null} : null
   });
+
+  function clienteEmCaso(client,caseId){
+    return client.recuperacaoCreditoId===caseId||(client.recuperacaoLiberada===true&&client.ultimaRecuperacaoCreditoId===caseId&&!client.recuperacaoCreditoId);
+  }
+  function politicaInadimplencia(config,actor){
+    const p=tenantOf(config)===actor.tenant?config.clientes?.inadimplenciaRecuperacao:null;
+    if(p?.ativo!==true)return null;
+    const penalidade=p.penalidadeScore, dias=p.bloqueioDias;
+    if(!Number.isInteger(penalidade)||penalidade<0||penalidade>100||!Number.isInteger(dias)||dias<0||dias>3650)
+      fail("failed-precondition","Política de recuperação inválida. Revise as configurações.");
+    return {penalidade,dias,permitirAutorizacao:p.permitirAutorizacao===true};
+  }
+  function acrescentarDias(dia,dias){
+    const d=new Date(dia+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+dias);return d.toISOString().slice(0,10);
+  }
+  function identidadeCliente(client={}){
+    return {documento:texto(client.documentoNormalizado||client.documento||client.cpfCnpj).slice(0,30),
+      telefone:texto(client.telefonePrincipal||client.telefone||client.celular||client.whatsapp||client.telefones?.[0]?.numero).slice(0,50)};
+  }
+  function atrasoDesde(dia,hoje){
+    if(!dayIsValid(dia)||!dayIsValid(hoje))return null;
+    return Math.max(0,Math.round((Date.parse(hoje+"T00:00:00Z")-Date.parse(dia+"T00:00:00Z"))/86400000));
+  }
+  async function atrasoCaso(item,actor,read){
+    if(item.status==="ACORDO_QUITADO"||item.saldoDevedorCentavos===0)return 0;
+    const hoje=diaAtual();
+    if(Array.isArray(item.parcelasAcordo)&&item.parcelasAcordo.length){
+      const datas=item.parcelasAcordo.filter(x=>x.pagoCentavos<x.valorCentavos&&dayIsValid(x.dia)).map(x=>x.dia).sort();
+      return datas.length?atrasoDesde(datas[0],hoje):0;
+    }
+    if(dayIsValid(item.primeiroVencimentoEmAberto))return atrasoDesde(item.primeiroVencimentoEmAberto,hoje);
+    if(!idVenda(item.vendaId))return null;
+    const snap=await read(db.collection("parcelas").where("vendaId","==",item.vendaId).limit(LIMIT+1));
+    if(snap.docs.length>LIMIT||!snap.docs.length)return null;
+    const datas=[];
+    for(const d of snap.docs){
+      const parcel=d.data();
+      if(tenantOf(parcel)!==actor.tenant||[parcel.clienteId,parcel.clienteOperacionalId].filter(Boolean).some(k=>k!==item.clienteId))return null;
+      if(!pending(parcel))continue;
+      const valor=parcel.valorParcelaCentavos??parcel.valorCentavos,pago=parcel.valorPagoCentavos??parcel.totalPagoCentavos??0;
+      const vence=texto(parcel.vencimento||parcel.dataVencimento).slice(0,10);
+      if(!Number.isSafeInteger(valor)||!Number.isSafeInteger(pago)||pago>valor)return null;
+      if(valor>pago){if(!dayIsValid(vence))return null;datas.push(vence);}
+    }
+    return datas.length?atrasoDesde(datas.sort()[0],hoje):null;
+  }
+  async function casosMesmoDocumento(client,item,caseId,actor,read){
+    const documento=identidadeCliente(client).documento.replace(/\D/g,"");
+    const casos=new Map([[caseId,{id:caseId,clienteId:item.clienteId,vendedorNome:texto(item.vendedorNome),vendedorOrigemAuthUid:item.vendedorOrigemAuthUid||"",saldoDevedorCentavos:item.saldoDevedorCentavos,saldoAcordoCentavos:item.saldoAcordoCentavos??null,status:item.status}]]);
+    let limitado=false;
+    if([11,14].includes(documento.length)){
+      const snap=await read(db.collection("clientes_operacionais").where("clientePlataformaId","==",actor.tenant).where("documentoNormalizado","==",documento).limit(11));
+      limitado=snap.docs.length>10;
+      await Promise.all(snap.docs.slice(0,10).map(async doc=>{
+        const ficha=doc.data();const vinculo=id(ficha.recuperacaoCreditoId);
+        if(!vinculo||vinculo===caseId||tenantOf(ficha)!==actor.tenant||ficha.excluido===true)return;
+        const caso=(await read(db.collection(COL).doc(vinculo))).data();
+        if(!caso||tenantOf(caso)!==actor.tenant||caso.clienteId!==doc.id||!Number.isSafeInteger(caso.saldoDevedorCentavos))return;
+        casos.set(vinculo,{id:vinculo,clienteId:doc.id,vendedorNome:texto(caso.vendedorNome),vendedorOrigemAuthUid:caso.vendedorOrigemAuthUid||"",saldoDevedorCentavos:caso.saldoDevedorCentavos,saldoAcordoCentavos:caso.saldoAcordoCentavos??null,status:caso.status});
+      }));
+    }
+    return {casos:[...casos.values()],limitado};
+  }
+  async function historicoCliente(client,item,actor,read){
+    const snap=await read(db.collection("vendas").where("clientePlataformaId","==",actor.tenant).where("clienteOperacionalId","==",item.clienteId).limit(51));
+    const vendas=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>tenantOf(x)===actor.tenant&&x.excluido!==true);
+    vendas.sort((a,b)=>texto(b.dataVenda||b.data||b.criadoEmTexto).localeCompare(texto(a.dataVenda||a.data||a.criadoEmTexto)));
+    return {vendas:vendas.slice(0,20).map(v=>({id:v.id,data:texto(v.dataVenda||v.data).slice(0,10),vendedorNome:texto(v.vendedorNome),status:texto(v.statusVenda||v.status),valorCentavos:Number.isSafeInteger(v.valorTotalVendaCentavos)?v.valorTotalVendaCentavos:null,saldoCentavos:Number.isSafeInteger(v.saldoDevedorCentavos)?v.saldoDevedorCentavos:null})),limitado:snap.docs.length>50||vendas.length>20};
+  }
 
   function caseData(snap,actor) {
     const item=snap.data();
@@ -76,20 +148,94 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
     return db.runTransaction(async tx=>{
       const actor=authorized((await tx.get(profile)).data()||{},uid);
       const item=caseData(await tx.get(ref),actor);
-      const client=(await tx.get(db.collection("clientes_operacionais").doc(item.clienteId))).data();
-      if (!client || tenantOf(client)!==actor.tenant || client.recuperacaoCreditoId!==caseId || client.excluido===true)
+      const clientRef=db.collection("clientes_operacionais").doc(item.clienteId);
+      const client=(await tx.get(clientRef)).data();
+      if (!client || tenantOf(client)!==actor.tenant || (!clienteEmCaso(client,caseId)&&!(data.acao==="DETALHE"&&item.status==="ACORDO_QUITADO")) || client.excluido===true)
         fail("failed-precondition","O vínculo com o cadastro do cliente mudou.");
       if (data.acao==="DETALHE") {
         const scoreRaw=client.score ?? client.scoreAtual;
         const score=(typeof scoreRaw==="number" || (typeof scoreRaw==="string" && scoreRaw.trim()))?Number(scoreRaw):NaN;
-        return {caso:publicCase(caseId,item),cliente:{
+        const read=ref=>tx.get(ref);
+        const [diasAtraso,relacionados,historico]=await Promise.all([atrasoCaso(item,actor,read),casosMesmoDocumento(client,item,caseId,actor,read),historicoCliente(client,item,actor,read)]);
+        const identidade=identidadeCliente(client);
+        const vendedores=[...new Set(relacionados.casos.map(c=>c.vendedorNome).filter(Boolean))];
+        let vendedoresDisponiveis=[];
+        if(data.incluirDestinos===true){
+          const users=await tx.get(db.collection("usuarios").where("clientePlataformaId","==",actor.tenant).limit(501));
+          if(users.docs.length>500)fail("failed-precondition","A lista de vendedores excede o limite de seleção.");
+          vendedoresDisponiveis=users.docs.map(doc=>doc.data()).filter(u=>tenantOf(u)===actor.tenant&&id(u.authUid)&&u.ativo!==false&&u.excluido!==true&&u.acessoLiberado===true&&u.empresaBloqueada!==true&&[u.cargoChave,u.cargo,u.perfil,u.tipoUsuario].some(k=>normalizarStatus(k)==="VENDEDOR")&&!["INATIVO","BLOQUEADO","SUSPENSO"].includes(normalizarStatus(u.status))).map(u=>({id:u.authUid,nome:texto(u.nome||u.nomeCompleto)})).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+        }
+        return {vendedoresDisponiveis,destinosConsultados:data.incluirDestinos===true,recuperacaoLiberada:client.recuperacaoLiberada===true&&client.ultimaRecuperacaoCreditoId===caseId,bloqueioVendaRecuperacaoAte:client.bloqueioVendaRecuperacaoAte||"",caso:publicCase(caseId,{...item,...identidade,diasAtraso,vendedores}),historico,casosRelacionados:relacionados.casos,vinculosLimitados:relacionados.limitado,cliente:{
+          documento:identidade.documento,
           nome:texto(client.nome||client.nomeCompleto||client.razaoSocial||item.clienteNome).slice(0,180),
           telefone:texto(client.telefonePrincipal||client.telefone||client.celular||client.whatsapp||
             client.telefones?.[0]?.numero).slice(0,50),email:texto(client.email||client.emailPrincipal).slice(0,180),
           score:Number.isFinite(score)?Math.max(0,Math.min(100,score)):null
         },parcelas:Array.isArray(item.parcelasAcordo)?item.parcelasAcordo:[],hoje:diaAtual(),...await recebimentos.details(tx,ref,actor.tenant,data.recebimentosCursor)};
       }
-      if(["REGISTRAR_RECEBIMENTO","ESTORNAR_RECEBIMENTO"].includes(data.acao))return recebimentos.executar({tx,ref,item,actor,data,publicCase});
+      if(data.acao==="LIBERAR_CADASTRO_QUITADO"){
+        if(item.status!=="ACORDO_QUITADO"||item.saldoDevedorCentavos!==0)fail("failed-precondition","Somente acordo integralmente quitado pode liberar o cadastro.");
+        if(client.recuperacaoLiberada===true&&client.ultimaRecuperacaoCreditoId===caseId&&!client.recuperacaoCreditoId)return publicCase(caseId,item);
+        const seller=id(data.vendedorDestinoAuthUid);
+        if(!seller)fail("invalid-argument","Selecione o vendedor responsável.");
+        const usuario=(await tx.get(db.collection("usuarios").doc(seller))).data();
+        const papel=[usuario?.cargoChave,usuario?.cargo,usuario?.perfil,usuario?.tipoUsuario].map(normalizarStatus);
+        if(!usuario||tenantOf(usuario)!==actor.tenant||usuario.authUid!==seller||!papel.includes("VENDEDOR")||usuario.ativo===false||usuario.excluido===true||usuario.acessoLiberado!==true||usuario.empresaBloqueada===true||["INATIVO","BLOQUEADO","SUSPENSO"].includes(normalizarStatus(usuario.status)))
+          fail("failed-precondition","Vendedor selecionado sem vínculo ativo.");
+        const equipe=texto(usuario.equipeId);
+        if(!equipe)fail("failed-precondition","O vendedor precisa pertencer a uma equipe ativa.");
+        tx.update(clientRef,{recuperacaoCreditoId:"",ultimaRecuperacaoCreditoId:caseId,recuperacaoLiberada:true,autorizacaoVendaRecuperacao:null,statusCliente:"QUITADO",status:"QUITADO",statusAtendimento:"CONVERTIDO",
+          saldoDevedorCentavos:0,saldoDevedor:0,saldo:0,possuiVendaAtiva:false,vendaAtivaId:null,vendedorAuthUid:seller,vendedorUid:seller,vendedorId:texto(usuario.id||seller),vendedorNome:texto(usuario.nome||usuario.nomeCompleto),equipeId:equipe,equipeNome:texto(usuario.equipeNome),atualizadoEm:timestamp()});
+        tx.create(ref.collection("eventos").doc(),{acao:data.acao,clientePlataformaId:actor.tenant,autorAuthUid:uid,vendedorDestinoAuthUid:seller,registradoEm:timestamp()});
+        return publicCase(caseId,item);
+      }
+      if(data.acao==="REGISTRAR_RECEBIMENTO_RATEADO"){
+        const op=id(data.operacaoId),ids=Array.isArray(data.casosIds)?[...new Set(data.casosIds.map(id))].sort():[];
+        const valor=data.valorCentavos;
+        if(!op||ids.length<2||ids.length>10||ids.some(k=>!k)||!ids.includes(caseId)||!Number.isSafeInteger(valor)||valor<=0||!["PIX","DINHEIRO","TRANSFERENCIA","OUTRO"].includes(data.meio))fail("invalid-argument","Confira valor, casos e forma do rateio.");
+        const documento=identidadeCliente(client).documento.replace(/\D/g,"");
+        if(![11,14].includes(documento.length))fail("failed-precondition","Documento completo obrigatório para ratear casos.");
+        const grupoRef=ref.collection("rateios").doc(op),grupo=(await tx.get(grupoRef)).data();
+        if(grupo){
+          if(tenantOf(grupo)!==actor.tenant||grupo.valorCentavos!==valor||grupo.meio!==data.meio||JSON.stringify(grupo.casosIds)!==JSON.stringify(ids))fail("already-exists","Identificador usado para outro rateio.");
+          return {caso:publicCase(caseId,item),rateio:grupo.alocacoes,repetido:true};
+        }
+        const casos=await Promise.all(ids.map(async cid=>{
+          const cRef=db.collection(COL).doc(cid),c=caseData(await tx.get(cRef),actor);
+          const ficha=(await tx.get(db.collection("clientes_operacionais").doc(c.clienteId))).data();
+          if(!ficha||tenantOf(ficha)!==actor.tenant||ficha.excluido===true||ficha.recuperacaoCreditoId!==cid||identidadeCliente(ficha).documento.replace(/\D/g,"")!==documento)
+            fail("failed-precondition","Os casos não pertencem ao mesmo documento desta empresa.");
+          if(c.status!=="ACORDO_FORMALIZADO"||!id(c.vendedorOrigemAuthUid)||!Number.isSafeInteger(c.saldoAcordoCentavos)||c.saldoAcordoCentavos<=0)
+            fail("failed-precondition","Todos os casos do rateio precisam de acordo em aberto e vendedor identificado.");
+          return {cid,ref:cRef,item:c,saldo:c.saldoAcordoCentavos,client:ficha,clientRef:db.collection("clientes_operacionais").doc(c.clienteId)};
+        }));
+        const total=casos.reduce((sum,c)=>sum+c.saldo,0);
+        if(!Number.isSafeInteger(total)||valor>total||(data.quitarTotal===true&&valor!==total))fail("failed-precondition","O saldo dos acordos mudou. Atualize antes de ratear.");
+        const totalBig=BigInt(total),v=BigInt(valor);
+        const aloc=casos.map(c=>({...c,valor:Number(v*BigInt(c.saldo)/totalBig),resto:v*BigInt(c.saldo)%totalBig}));
+        let falta=valor-aloc.reduce((sum,c)=>sum+c.valor,0);
+        aloc.sort((a,b)=>a.resto===b.resto?a.cid.localeCompare(b.cid):a.resto>b.resto?-1:1);
+        for(const c of aloc){if(falta>0){c.valor++;falta--;}}
+        if(falta||aloc.some(c=>c.valor>c.saldo))fail("failed-precondition","Rateio não conciliado.");
+        const reservas=new Map(),prepared=[];
+        for(const c of aloc.filter(c=>c.valor>0)){
+          const childId=createHash("sha256").update(JSON.stringify([caseId,op,c.cid])).digest("hex");
+          const plan=await recebimentos.executar({tx,ref:c.ref,item:c.item,actor,publicCase,client:c.client,clientRef:c.clientRef,defer:true,saldosReservados:reservas,data:{
+            acao:"REGISTRAR_RECEBIMENTO",modo:"SALDO",modoDestino:"VENDEDOR",destinoEsperado:"REPASSE_VENDEDOR",
+            vendedorDestinoAuthUid:c.item.vendedorOrigemAuthUid,valorCentavos:c.valor,meio:data.meio,operacaoId:childId,rateioId:op
+          }});
+          if(!plan?.apply)fail("failed-precondition","Rateio parcialmente registrado; confira os comprovantes.");
+          prepared.push({c,plan,childId});
+        }
+        const detalhes=prepared.map(({c,childId})=>({casoId:c.cid,vendedorAuthUid:c.item.vendedorOrigemAuthUid,valorCentavos:c.valor,recebimentoId:childId}));
+        // Leituras concluídas; cada repasse usa o saldo acumulado reservado do
+        // caixa, e todas as baixas, comprovantes e lançamentos confirmam juntos.
+        prepared.forEach(({plan})=>plan.apply());
+        tx.create(grupoRef,{clientePlataformaId:actor.tenant,casosIds:ids,valorCentavos:valor,meio:data.meio,alocacoes:detalhes,criadoEm:timestamp(),autorAuthUid:actor.uid});
+        const principal=prepared.find(x=>x.c.cid===caseId)?.plan.resultado.caso||publicCase(caseId,item);
+        return {caso:principal,rateio:detalhes};
+      }
+      if(["REGISTRAR_RECEBIMENTO","ESTORNAR_RECEBIMENTO"].includes(data.acao))return recebimentos.executar({tx,ref,item,actor,data,publicCase,client,clientRef});
       if(data.acao==="CADASTRAR_CRONOGRAMA"){
         const original=item.acordo, saldo=amount(item.saldoDevedorCentavos,"Saldo do caso");
         if(!original || item.status!=="ACORDO_FORMALIZADO" || data.confirmo!==true || !saldo)
@@ -235,7 +381,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
     const uid = id(ctx?.auth?.uid);
     if (!uid) fail("unauthenticated","Entre novamente no Íntegro.");
     const profile = db.collection("usuarios").doc(uid);
-    if (["DETALHE","FORMALIZAR_ACORDO","REGISTRAR_PROMESSA","REGISTRAR_PROPOSTA","RETIRAR_PROPOSTA","REGISTRAR_RECEBIMENTO","ESTORNAR_RECEBIMENTO","CADASTRAR_CRONOGRAMA"].includes(data?.acao)) return caseAction(data,uid,profile);
+    if (["DETALHE","FORMALIZAR_ACORDO","REGISTRAR_PROMESSA","REGISTRAR_PROPOSTA","RETIRAR_PROPOSTA","REGISTRAR_RECEBIMENTO","REGISTRAR_RECEBIMENTO_RATEADO","ESTORNAR_RECEBIMENTO","CADASTRAR_CRONOGRAMA","LIBERAR_CADASTRO_QUITADO"].includes(data?.acao)) return caseAction(data,uid,profile);
     if (data?.acao === "CANDIDATOS") {
       const actor=authorized((await profile.get()).data()||{},uid);
       const after=data.cursor ? id(data.cursor) : "";
@@ -266,6 +412,84 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
           saldoAtualCentavos:amount(item.saldoDevedorCentavos,"Saldo atual"),status:item.status};
       })};
     }
+    if(data?.acao==="RELATORIOS"){
+      const actor=authorized((await profile.get()).data()||{},uid);
+      const inicio=data.inicio,fim=data.fim;
+      if(!dayIsValid(inicio)||!dayIsValid(fim)||inicio>fim)fail("invalid-argument","Selecione o período do relatório.");
+      const dias=atrasoDesde(inicio,fim)+1;
+      if(dias>366)fail("invalid-argument","Selecione um intervalo de até 366 dias.");
+      const casos=db.collection(COL).where("clientePlataformaId","==",actor.tenant),MAX=5000;
+      const [receipts,coorte,acordos,vendas]=await Promise.all([
+        db.collectionGroup("recebimentos").where("clientePlataformaId","==",actor.tenant).where("dia",">=",inicio).where("dia","<=",fim).limit(MAX+1).get(),
+        casos.where("diaEncaminhamento",">=",inicio).where("diaEncaminhamento","<=",fim).limit(MAX+1).get(),
+        casos.where("status","==","ACORDO_FORMALIZADO").limit(MAX+1).get(),
+        db.collection("vendas").where("clientePlataformaId","==",actor.tenant).where("dataVenda",">=",inicio).where("dataVenda","<=",fim).limit(MAX+1).get()
+      ]);
+      if([receipts,coorte,acordos,vendas].some(s=>s.docs.length>MAX))fail("failed-precondition","O relatório excede o limite de registros. Selecione um período menor.");
+      const idsCoorte=new Set(coorte.docs.map(doc=>doc.id));
+      let recuperado=0,recuperadoCoorte=0,encaminhado=0,previsto=0;
+      for(const doc of receipts.docs){
+        const d=doc.data(),parent=doc.ref.parent.parent;
+        if(!parent||parent.parent.id!==COL||parent.id!==d.casoId||tenantOf(d)!==actor.tenant||d.estornado===true)continue;
+        const valor=amount(d.valorCentavos,"Recebimento");
+        recuperado+=valor;if(idsCoorte.has(d.casoId))recuperadoCoorte+=valor;
+      }
+      for(const doc of coorte.docs){const d=doc.data();encaminhado+=amount(d.saldoOriginalCentavos??d.saldoDevedorCentavos,"Dívida encaminhada");}
+      for(const doc of acordos.docs){const d=doc.data();for(const parcela of (Array.isArray(d.parcelasAcordo)?d.parcelasAcordo:[])){
+        if(!dayIsValid(parcela.dia)||parcela.dia<inicio||parcela.dia>fim)continue;
+        const total=amount(parcela.valorCentavos,"Parcela"),pago=amount(parcela.pagoCentavos,"Baixa");
+        if(pago>total)fail("failed-precondition","Cronograma inconsistente; revise o acordo.");
+        previsto+=total-pago;
+      }}
+      const validas=vendas.docs.map(d=>d.data()).filter(v=>v.excluido!==true&&!["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(normalizarStatus(v.statusVenda||v.status)));
+      const inadimplentes=validas.filter(v=>Boolean(v.recuperacaoCreditoId)||normalizarStatus(v.statusVenda||v.status)===STATUS).length;
+      if([recuperado,recuperadoCoorte,encaminhado,previsto].some(n=>!Number.isSafeInteger(n)||n<0))fail("failed-precondition","Total do relatório fora do limite seguro.");
+      // Análise descritiva por contrato: somente atributos registrados, sem
+      // classificação individual ou inferência de sexo/idade, e sem grupos pequenos.
+      const perfis={dimensoes:[],indisponivel:false,semClassificacao:0};
+      const ids=[...new Set(validas.map(v=>id(v.clienteOperacionalId||v.clienteId)).filter(Boolean))];
+      if(ids.length>250)perfis.indisponivel=true;
+      else{
+        const fichas=new Map();
+        for(let start=0;start<ids.length;start+=20){
+          await Promise.all(ids.slice(start,start+20).map(async key=>{
+            const cliente=(await db.collection("clientes_operacionais").doc(key).get()).data();
+            if(cliente&&tenantOf(cliente)===actor.tenant&&cliente.excluido!==true)fichas.set(key,cliente);
+          }));
+        }
+        const grupos={idade:new Map(),sexo:new Map(),regiao:new Map(),valor:new Map(),produto:new Map()};
+        const add=(map,rotulo,inadimplente)=>{
+          if(!rotulo)return;
+          const g=map.get(rotulo)||{grupo:rotulo,total:0,inadimplentes:0,adimplentes:0};
+          g.total++;if(inadimplente)g.inadimplentes++;else g.adimplentes++;map.set(rotulo,g);
+        };
+        for(const venda of validas){
+          const c=fichas.get(id(venda.clienteOperacionalId||venda.clienteId))||{};
+          const estado=normalizarStatus(venda.statusVenda||venda.status),estadoCliente=normalizarStatus(c.statusCliente||c.status);
+          const inad=Boolean(venda.recuperacaoCreditoId)||[STATUS,"INADIMPLENTE"].includes(estado);
+          const adim=["QUITADO","QUITADA","EM_DIA","ADIANTADO"].includes(estado)||(["ATIVA","ATIVO"].includes(estado)&&["EM_DIA","ADIANTADO"].includes(estadoCliente));
+          if(!inad&&!adim){perfis.semClassificacao++;continue;}
+          const nascimento=texto(c.dataNascimento||c.nascimento).slice(0,10),diaVenda=texto(venda.dataVenda||venda.data).slice(0,10);
+          if(dayIsValid(nascimento)&&dayIsValid(diaVenda)&&nascimento<=diaVenda){
+            let idade=Number(diaVenda.slice(0,4))-Number(nascimento.slice(0,4))-(diaVenda.slice(5)<nascimento.slice(5)?1:0);
+            const faixa=idade>=18&&idade<=120?(idade<25?"18–24":idade<35?"25–34":idade<45?"35–44":idade<55?"45–54":idade<65?"55–64":"65 ou mais"):"";
+            add(grupos.idade,faixa,inad);
+          }
+          const sexo=texto(c.sexo||c.genero).slice(0,30);
+          add(grupos.sexo,sexo,inad);
+          const cidade=texto(c.cidade||c.endereco?.cidade).slice(0,80),uf=texto(c.uf||c.estado||c.endereco?.uf||c.endereco?.estado).slice(0,30);
+          add(grupos.regiao,[cidade,uf].filter(Boolean).join(" / "),inad);
+          const valor=venda.valorEmprestadoCentavos;
+          if(Number.isSafeInteger(valor)&&valor>0)add(grupos.valor,valor<=50000?"Até R$ 500":valor<=100000?"R$ 501–1.000":valor<=200000?"R$ 1.001–2.000":"Acima de R$ 2.000",inad);
+          add(grupos.produto,texto(c.produtoNome).slice(0,80),inad);
+        }
+        perfis.dimensoes=Object.entries(grupos).map(([chave,map])=>({chave,grupos:[...map.values()].filter(g=>g.total>=5).sort((a,b)=>b.inadimplentes/b.total-a.inadimplentes/a.total||b.total-a.total).map(g=>({...g,taxaInadimplencia:Math.round(g.inadimplentes/g.total*10000)/100}))}));
+      }
+      return {inicio,fim,dias,recuperadoCentavos:recuperado,recuperadoCoorteCentavos:recuperadoCoorte,encaminhadoCentavos:encaminhado,
+        previstoCentavos:previsto,mediaRecuperadoCentavos:Math.round(recuperado/dias),mediaPrevistoCentavos:Math.round(previsto/dias),
+        taxaRecuperacao:encaminhado?Math.round(recuperadoCoorte/encaminhado*10000)/100:null,
+        vendas:validas.length,vendasInadimplentes:inadimplentes,taxaInadimplencia:validas.length?Math.round(inadimplentes/validas.length*10000)/100:null,perfis};
+    }
     if (data?.acao === "RESUMO" || data?.acao === "LISTAR") {
       const actor = authorized((await profile.get()).data()||{},uid);
       const cases = db.collection(COL).where("clientePlataformaId","==",actor.tenant);
@@ -293,6 +517,16 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       let q=cases.orderBy(admin.firestore.FieldPath.documentId());
       if (after) q=q.startAfter(after);
       const result=await q.limit(windowSize+1).get();
+      const clientMemo=new Map();
+      const read=ref=>ref.get();
+      const ficha=(entry,item)=>{
+        if(!id(item.clienteId))return Promise.resolve(null);
+        if(!clientMemo.has(item.clienteId))clientMemo.set(item.clienteId,db.collection("clientes_operacionais").doc(item.clienteId).get().then(snap=>snap.data()||null));
+        return clientMemo.get(item.clienteId).then(client=>client&&tenantOf(client)===actor.tenant&&(clienteEmCaso(client,entry.id)||item.status==="ACORDO_QUITADO")&&client.excluido!==true?client:null);
+      };
+      // Buscas por documento/telefone usam a ficha vinculada no tenant;
+      // leituras delimitadas ao tamanho da página, sem varrer toda carteira.
+      const identificacoes=term?await Promise.all(result.docs.slice(0,windowSize).map(entry=>ficha(entry,entry.data()))):[];
       const items=[];
       let consumed=0;
       for (const entry of result.docs.slice(0,windowSize)) {
@@ -300,7 +534,13 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         const item=entry.data();
         const current=item.status==="ACORDO_QUITADO"?"QUITADO":item.acordo?"ACORDO":item.propostaPendente===true?"PROPOSTA":"A_NEGOCIAR";
         if(etapa&&etapa!==current)continue;
-        if (term&&!normalizedSearch(item.clienteNome).includes(term)) continue;
+        if(term){
+          const client=identificacoes[consumed-1],identidade=identidadeCliente(client||{});
+          const digits=busca.replace(/\D/g,"");
+          const buscaNumerica=digits.length>0&&!/[a-z]/i.test(normalizedSearch(busca));
+          if(!normalizedSearch(item.clienteNome).includes(term)&&!normalizedSearch(client?.nome||client?.nomeCompleto).includes(term)&&
+            !(buscaNumerica&&(identidade.documento.replace(/\D/g,"").includes(digits)||identidade.telefone.replace(/\D/g,"").includes(digits))))continue;
+        }
         if (minimo&&item.saldoDevedorCentavos<minimo) continue;
         if (parcelas&&item.parcelasVencidas<parcelas) continue;
         items.push({entry,item});
@@ -323,7 +563,11 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
           item.equipeNome || lookup("equipes",item.equipeOrigemId),
           item.vendedorNome || lookup("usuarios",item.vendedorOrigemAuthUid)
         ]);
-        return publicCase(entry.id,{...item,equipeNome,vendedorNome});
+        const client=await ficha(entry,item);
+        const identidade=identidadeCliente(client||{});
+        const [diasAtraso,relacionados]=await Promise.all([atrasoCaso(item,actor,read),client?casosMesmoDocumento(client,{...item,vendedorNome},entry.id,actor,read):Promise.resolve({casos:[]})]);
+        const vendedores=[...new Set([vendedorNome,...relacionados.casos.map(c=>c.vendedorNome)].filter(Boolean))];
+        return publicCase(entry.id,{...item,equipeNome,vendedorNome,...identidade,diasAtraso,vendedores});
       }));
       return { itens, cursor:consumed && result.docs.length>consumed ? result.docs[consumed-1].id : "" };
     }
@@ -376,7 +620,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         fail("failed-precondition","O saldo mudou ou não confere. Atualize a lista e revise antes de encaminhar.");
       const parcelas = await tx.get(db.collection("parcelas").where("vendaId","==",vendaDoc.id).limit(LIMIT+1));
       if (!parcelas.docs.length || parcelas.docs.length>LIMIT) fail("failed-precondition","A venda não tem parcelas verificáveis no limite do envio.");
-      let restante=0, vencidas=0;
+      let restante=0, vencidas=0, primeiroVencimentoEmAberto="";
       const hoje=diaAtual();
       for (const item of parcelas.docs) {
         const p=item.data();
@@ -390,22 +634,33 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         const vence=texto(p.vencimento||p.dataVencimento).slice(0,10);
         if(saldo && !/^\d{4}-\d{2}-\d{2}$/.test(vence))fail("failed-precondition","Parcela sem vencimento verificável.");
         restante+=saldo;
+        if(saldo&&(!primeiroVencimentoEmAberto||vence<primeiroVencimentoEmAberto))primeiroVencimentoEmAberto=vence;
         if(saldo && vence<hoje)vencidas++;
       }
       if (!vencidas || restante!==total) fail("failed-precondition","Não há parcela vencida ou o saldo das parcelas não confere.");
+      const cfg=(await tx.get(db.collection("configuracoes_empresas").doc(actor.tenant))).data();
+      const politica=politicaInadimplencia(cfg,actor);
+      const scoreRaw=client.score??client.scoreAtual;
+      const scoreAntes=(scoreRaw!==null&&scoreRaw!==undefined&&scoreRaw!==""&&Number.isFinite(Number(scoreRaw)))?Math.max(0,Math.min(100,Number(scoreRaw))):null;
+      const scoreDepois=politica&&scoreAntes!==null?Math.max(0,scoreAntes-politica.penalidade):scoreAntes;
+      const scoreAplicado=politica&&scoreAntes!==null?scoreAntes-scoreDepois:0;
+      const bloqueio=politica?acrescentarDias(hoje,politica.dias):"";
       const motivo = data.motivo.trim();
       const item = {clientePlataformaId:actor.tenant,clienteId:clientId,vendaId:vendaDoc.id,
         clienteNome:texto(client.nome || client.nomeCompleto || venda.clienteNome).slice(0,180),
         vendedorNome:texto(venda.vendedorNome || client.vendedorNome).slice(0,150),
         equipeNome:texto(venda.equipeNome || client.equipeNome).slice(0,150),
         vendedorOrigemAuthUid:seller,equipeOrigemId:texto(venda.equipeId || client.equipeId),
-        saldoDevedorCentavos:total,parcelasVencidas:vencidas,status:"A_NEGOCIAR",motivo,
-        diaEncaminhamento:hoje,encaminhadoPorAuthUid:uid,criadoEm:timestamp()};
+        saldoDevedorCentavos:total,parcelasVencidas:vencidas,primeiroVencimentoEmAberto,status:"A_NEGOCIAR",motivo,
+        diaEncaminhamento:hoje,encaminhadoPorAuthUid:uid,criadoEm:timestamp(),
+        ...(politica?{politicaScoreAtiva:true,scorePenalidadeAplicada:scoreAplicado,scoreRecuperado:0,scoreAntes,scoreDepois,bloqueioVendaRecuperacaoAte:bloqueio,permitirAutorizacaoRecuperacao:politica.permitirAutorizacao}:{} )};
       tx.create(caseRef,item);
       tx.update(vendaDoc.ref,{ativo:false,status:STATUS,statusVenda:STATUS,recuperacaoCreditoId:caseId,atualizadoEm:timestamp()});
-      tx.update(clientRef,{recuperacaoCreditoId:caseId,statusAtendimento:STATUS,statusCliente:"INADIMPLENTE",status:"INADIMPLENTE",
+      tx.update(clientRef,{recuperacaoCreditoId:caseId,statusAtendimento:STATUS,statusCliente:"INADIMPLENTE",status:"INADIMPLENTE",recuperacaoLiberada:false,autorizacaoVendaRecuperacao:null,
+        ...(politica?{bloqueioVendaRecuperacaoAte:bloqueio,permitirAutorizacaoRecuperacao:politica.permitirAutorizacao,...(scoreDepois!==null?{score:scoreDepois,scoreAtual:scoreDepois}:{})}:{}),
         possuiVendaAtiva:false,vendaAtivaId:null,vendedorAuthUid:"",vendedorUid:"",vendedorId:"",
         responsavelAuthUid:"",responsavelId:"",usuarioId:"",transferidoParaAuthUid:"",vendedorNome:"",responsavelNome:"",equipeId:"",atualizadoEm:timestamp()});
+      if(politica)tx.create(caseRef.collection("eventos").doc("politica_score"),{acao:"PENALIDADE_INADIMPLENCIA",scoreAntes,scoreDepois,penalidadeAplicada:scoreAplicado,bloqueioVendaRecuperacaoAte:bloqueio,clientePlataformaId:actor.tenant,autorAuthUid:uid,registradoEm:timestamp()});
       return {...publicCase(caseId,item),repetido:false};
     });
   }

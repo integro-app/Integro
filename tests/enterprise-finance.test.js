@@ -390,6 +390,12 @@ test("PDF e Excel do Financeiro Empresarial registram a mesma empresa, período,
   assert.equal(values.get("A receber"),20);
   assert.equal(values.get("Pago no período"),30);
   assert.equal(wb.getWorksheet("Detalhado").rowCount,3);
+  assert.equal(wb.getWorksheet("Fluxo realizado").rowCount,2);
+  assert.equal(wb.getWorksheet("Baixas efetivas").rowCount,2);
+  assert.equal(wb.getWorksheet("Fluxo realizado").getCell("C2").value,30);
+  assert.equal(wb.getWorksheet("Baixas efetivas").getCell("F2").value,30);
+  assert.ok(wb.getWorksheet("Análise"));
+  assert.match(pdf,/Fluxo realizado por dia/);
   assert.deepEqual(audit.map(([f,x,c])=>[f,x.start,x.end,c]),[
     ["PDF","2026-12-01","2026-12-09",2],["EXCEL","2026-12-01","2026-12-09",2]
   ]);
@@ -695,7 +701,7 @@ test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros sep
   vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
   assert.equal(app.openEnterprise("cadastros"),true);assert.equal(app.state.tab,"cadastros");assert.equal(node("cfeNovaConta").hidden,true);
   const pending=app.load();await Promise.resolve();await Promise.resolve();release([]);assert.equal(await pending,true);
-  assert.equal(app.state.tab,"cadastros");assert.match(node("cfeCadastros").innerHTML,/Gerenciar fornecedores/);assert.match(node("cfeCadastros").innerHTML,/Novo fornecedor/);assert.match(node("cfeCadastros").innerHTML,/Categorias/);assert.match(node("cfeCadastros").innerHTML,/Centros de custo/);
+  assert.equal(app.state.tab,"cadastros");assert.match(node("cfeCadastros").innerHTML,/<h3>Fornecedores<\/h3>[\s\S]*openTab\(\'fornecedores\'\)[^>]*>Gerenciar<\/button>/);assert.match(node("cfeCadastros").innerHTML,/Novo fornecedor/);assert.match(node("cfeCadastros").innerHTML,/Categorias/);assert.match(node("cfeCadastros").innerHTML,/Centros de custo/);
   assert.equal(node("cfeNovaConta").hidden,true);
   app.openTab("dashboard");assert.match(node("cfeDashboard").innerHTML,/id="cfeOverviewQuickSearch"[\s\S]*aria-label="Filtros[\s\S]*aria-label="Visualização:/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeOverviewNew"|aria-label="Novo lançamento"/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('contas'\)/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('calendario'\)/);assert.equal(node("cfeNovaConta").hidden,true);
   app.selectFinanceView("contas");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,true);app.selectFinanceView("calendario");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeDashboard").innerHTML,/id="cfeCalendario"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeContas"/);assert.doesNotMatch(node("controleFinanceiroEmpresarialRoot").innerHTML,/data-cfe-view="(contas|calendario)"/);
@@ -1078,4 +1084,34 @@ test("lembrete individual com acesso financeiro e compromisso genérico comparti
   assert.equal(records.length,2);assert.ok(reminders.every(([k])=>m.get(k).status==="ENVIADO"));
   const payload=Object.fromEntries(records.map(([k,v])=>[v.destinatarioAuthUid,{...v,id:k.split("/").at(-1)}]));
   assert.match(payload.fin.mensagem,/Pagamento confidencial QA/);assert.equal(payload.fin.rota.entidadeId,a.id);assert.equal(payload.vendor.tipo,"COMPROMISSO_LEMBRETE");assert.doesNotMatch(JSON.stringify(payload.vendor),/Pagamento confidencial QA|12345|contaFinanceiraId|rota|entidadeId/);
+});
+
+
+test("Lançamentos contém somente criação; contas existentes permanecem na Visão geral",()=>{
+  const start=ui.indexOf("  function renderLaunches(){"),end=ui.indexOf("  function filteredAccounts(",start),launch=ui.slice(start,end);
+  assert.ok(start>=0&&end>start);
+  assert.match(launch,/id="cfeNovaConta"/);
+  assert.match(launch,/IntegroControleFinanceiroUI\.openAccount\(\)/);
+  assert.doesNotMatch(launch,/state\.accounts|accountCards|bindAccountCards|cfeLaunchSearch|cfeLaunchType|cfeLaunchStatus|Exibir mais/);
+  assert.match(ui,/const canManageLaunches=\(\)=>access\(\)\.canEdit/);
+  assert.match(ui,/if\(state\.tab==="lancamentos"\)openTab\("dashboard"\)/);
+});
+
+test("relatório realizado inclui baixa de conta vencida fora do período e ignora estorno", async()=>{
+  const vm=require("node:vm"),view={},nodes={financeiro:{classList:{contains:()=>true}},controleFinanceiroEmpresarialRoot:{},cfeRelatorios:view,cfeChartType:{}};
+  const context=vm.createContext({document:{addEventListener(){},querySelectorAll:()=>[],getElementById:id=>nodes[id],dispatchEvent(){}},CustomEvent:class{},IntegroV27FinanceWorkflows:{},usuarioLogado:{tipoUsuario:"master_local",clientePlataformaId:"tenant-qa",authUid:"qa"}});
+  context.window=context;vm.runInContext(service,context);
+  const accounts=[{id:"out",clientePlataformaId:"tenant-qa",tipoMovimento:"PAGAR",vencimento:"2026-11-01",saldoCentavos:0,valorCentavos:5000,categoriaNome:"Material",fornecedorNome:"Loja QA"},
+    {id:"in",clientePlataformaId:"tenant-qa",tipoMovimento:"RECEBER",vencimento:"2026-12-12",saldoCentavos:0,valorCentavos:8000,categoriaNome:"Serviço",fornecedorNome:"Cliente QA"}];
+  const payments=[{id:"p1",contaId:"out",dataPagamento:"2026-12-10",valorEfetivoCentavos:5000},{id:"p2",contaId:"in",dataPagamento:"2026-12-11",valorEfetivoCentavos:8000},{id:"p3",contaId:"out",dataPagamento:"2026-12-10",valorEfetivoCentavos:9000,estornado:true},{id:"p1",contaId:"out",dataPagamento:"2026-12-10",valorEfetivoCentavos:5000}];
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,listarContas:async()=>accounts,listarPagamentos:async()=>payments},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarPagamentos"].includes(k)?async()=>[]:o[k]});
+  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;assert.equal(await app.load(),true);
+  Object.assign(app.state.filters,{start:"2026-12-07",end:"2026-12-13"});app.openTab("relatorios");
+  assert.match(view.innerHTML,/>Pagamentos realizados<\/small><strong>R\$\s*50,00<\/strong>/);
+  assert.match(view.innerHTML,/>Recebimentos realizados<\/small><strong>R\$\s*80,00<\/strong>/);
+  assert.match(view.innerHTML,/>Resultado líquido<\/small><strong>R\$\s*30,00<\/strong>/);
+  assert.match(view.innerHTML,/Maiores gastos por fornecedor[\s\S]*Loja QA/);
+  assert.match(view.innerHTML,/Melhores entradas por fonte[\s\S]*Cliente QA/);
+  app.state.payments.push({id:"p4",contaId:"out",dataPagamento:"2026-12-11"});app.openTab("relatorios");
+  assert.match(view.innerHTML,/Há baixas sem data ou valor confirmado/);
 });

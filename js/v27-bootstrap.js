@@ -46,7 +46,7 @@
       await loadIfMissing(() => Boolean(global.IntegroControleFinanceiro), "js/services/enterprise-finance-service.js", "enterprise-finance-service", "20261227-financeiro-perf-v2&lembretes=20261228-v1");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinanceV27Guard), "js/services/enterprise-finance-v27-guard.js", "enterprise-finance-v27-guard");
       await loadIfMissing(() => Boolean(global.IntegroEnterpriseFinancePaymentGuard), "js/services/enterprise-finance-payment-guard.js", "enterprise-finance-payment-guard");
-      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui", "20261227-financeiro-perf-v6&visao-geral=20261228-v2&calendario=20261228-v2&lembretes=20261228-v1");
+      await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroUI), "js/modules/controle-financeiro-empresarial.js", "enterprise-finance-ui", "20261227-financeiro-perf-v6&visao-geral=20261228-v2&calendario=20261228-v2&lembretes=20261228-v1&lancamentos=20261228-v1&cadastros=20261228-v2&relatorios=20261228-v3");
       await loadIfMissing(() => Boolean(global.IntegroControleFinanceiroPremium), "js/modules/controle-financeiro-premium.js", "enterprise-finance-premium", "20261227-refino-visao-geral-v4&visao-geral=20261228-v2&calendario=20261228-v2");
       global.IntegroEnterpriseFinanceV27Guard?.install?.();
       global.IntegroEnterpriseFinancePaymentGuard?.install?.();
@@ -73,7 +73,7 @@
   async function ensureSalesApprovals() {
     if (!page.endsWith("/supervisor.html") && !page.endsWith("/master-local.html")) return false;
     try {
-      await loadIfMissing(() => Boolean(global.IntegroV27SalesApproval), "js/services/v27-sales-approval-service.js", "sales-approval");
+      await loadIfMissing(() => Boolean(global.IntegroV27SalesApproval), "js/services/v27-sales-approval-service.js", "sales-approval","20261228-pos-recuperacao");
       global.IntegroV27SalesApproval?.install?.();
       return true;
     } catch (error) {
