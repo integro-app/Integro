@@ -144,7 +144,7 @@ function criarRecebimentosRecuperacao({db,fail,timestamp,diaAtual}) {
         if(raw!==undefined&&raw!==null&&raw!==""&&Number.isFinite(Number(raw))){const score=Math.max(0,Math.min(100,Number(raw)+ganho-anterior));clientPatch={score,scoreAtual:score};}
         var scoreRecuperado=ganho;
       }
-      if(settled&&!reverse&&client.recuperacaoCreditoId===ref.id){
+      if(settled&&!reverse&&item.politicaScoreAtiva===true&&client.recuperacaoCreditoId===ref.id){
         const seller=texto(item.vendedorOrigemAuthUid),perfil=validId(seller)?(await tx.get(db.collection("usuarios").doc(seller))).data():null;
         const role=[perfil?.cargoChave,perfil?.cargo,perfil?.perfil,perfil?.tipoUsuario].map(normalizarStatus);
         const elegivel=perfil&&tenantOf(perfil)===actor.tenant&&perfil.authUid===seller&&role.includes("VENDEDOR")&&perfil.ativo!==false&&perfil.excluido!==true&&perfil.acessoLiberado===true&&perfil.empresaBloqueada!==true&&Boolean(texto(perfil.equipeId))&&!["INATIVO","BLOQUEADO","SUSPENSO"].includes(normalizarStatus(perfil.status));
