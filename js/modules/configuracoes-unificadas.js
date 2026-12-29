@@ -109,7 +109,10 @@
         ${DAYS.map(([value, label]) => `<label class="ghost-btn" style="display:inline-flex;gap:7px;align-items:center"><input data-cfg-workday type="checkbox" value="${value}" ${dias.has(value) ? "checked" : ""} ${edit ? "" : "disabled"}>${label}</label>`).join("")}
       </div></div>
       ${edit ? '<div class="config-inline-actions"><button id="cfgSalvarEmpresa" class="primary-btn" type="button" onclick="IntegroConfiguracoesUnificadas.saveEmpresa()"><span class="material-symbols-rounded">save</span>Salvar empresa</button></div>' : '<div class="config-note"><span class="material-symbols-rounded">visibility</span><div><strong>Somente leitura</strong><p>A edição destas regras é exclusiva do Master Local.</p></div></div>'}
-    </div>`;
+    </div><section class="config-block" style="margin-top:14px"><div class="config-block-head"><div><h3>Produtos de clientes</h3><p>Segmentação comercial desta empresa.</p></div></div>
+      <div class="list">${(config.clientes?.produtos||[]).map(p=>`<div class="detail-card"><strong>${esc(p.nome)}</strong></div>`).join("")||'<small>Nenhum produto cadastrado.</small>'}</div>
+      ${edit?`<div class="config-form-grid" style="margin-top:12px"><label>Novo produto<input id="cfgProdutoClienteNome" maxlength="80" placeholder="Ex.: Comerciantes"></label></div><div class="config-inline-actions"><button id="cfgAdicionarProdutoCliente" class="primary-btn" type="button" onclick="IntegroConfiguracoesUnificadas.addProdutoCliente()">Adicionar produto</button></div>`:""}
+    </section>`;
   }
 
   const RULES = Object.freeze([
@@ -291,6 +294,24 @@
     }
   }
 
+  async function addProdutoCliente() {
+    const scope=context();
+    if(!canEdit()||state.formScope!==scope||state.saving?.scope===scope)return false;
+    const nome=String(document.getElementById("cfgProdutoClienteNome")?.value||"").trim();
+    if(!nome)return notify("Informe o nome do produto.","err");
+    const botao=document.getElementById("cfgAdicionarProdutoCliente"),op={scope};
+    state.saving=op;if(botao)botao.disabled=true;
+    try{
+      const config=await service().adicionarProdutoCliente(tenant(),nome,user());
+      if(scope!==context())return false;
+      state.config=config;
+      document.dispatchEvent(new CustomEvent("integro-configuracoes-atualizadas",{detail:{tenantId:tenant(),config}}));
+      notify("Produto cadastrado.","ok");
+      await renderPage(state.active);return true;
+    }catch(error){if(scope===context())notify(error.message||"Não foi possível cadastrar o produto.","err");return false;}
+    finally{if(state.saving===op)state.saving=false;if(botao?.isConnected)botao.disabled=false;}
+  }
+
   async function saveEmpresa() {
     if (!canEdit()) return false;
     const scope = context();
@@ -333,7 +354,7 @@
   global.abrirPaginaConfiguracaoIntegro = page => open(page);
   global.renderConfiguracoesMasterLocal = renderConfiguracoesMasterLocal;
   global.IntegroConfiguracoesUnificadas = Object.freeze({
-    open, load, reload, saveEmpresa, saveRegras, renderConfiguracoesMasterLocal,
+    open, load, reload, saveEmpresa, saveRegras, addProdutoCliente, renderConfiguracoesMasterLocal,
     get active() { return state.active; }
   });
 

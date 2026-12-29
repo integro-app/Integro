@@ -1697,4 +1697,6 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 - Cards/linhas Gerenciar leads: faixa lateral semântica por status normalizado (recebida/atribuída azul, atendimento laranja, convertida verde, devolvida amarelo, recusada/cancelada vermelho, não convertida/duplicada cinza), preservando badges e ações.
 
-- Gerenciar leads: campo Produto no card/lista ordenável, exibe nome de segmentação atribuído ou Não definido quando ausente. Catálogo e atribuição por empresa constituem dependência funcional a desenvolver separadamente; não inferir produto de CPF/CNPJ nem preencher valores históricos.
+- Gerenciar leads: campo Produto no card/lista ordenável, exibe nome de segmentação atribuído ou Não definido quando ausente. Não inferir produto de CPF/CNPJ nem preencher valores históricos.
+
+- Produtos de clientes: catálogo por tenant em Configurações > Empresa, cadastro exclusivo Master Local, nomes únicos e log atômico. Seleção na ficha do lead usa apenas produtos ativos e atualiza indicação e cliente vinculado em mesma transação com auditoria. Sem preencher históricos ou alterar status, vendas, permissões ou Rules.

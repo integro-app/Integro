@@ -3480,10 +3480,10 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/clientes-service.js?v=20260812-clientes-v24-3&cadastro=20261228-foto1"></script>
   <script src="js/services/clientes-importacao-service.js?v=20260729-1"></script>
   <script src="js/clientes-importacao-ui.js?v=20260729-1"></script>
-  <script src="js/services/indicacoes-service.js?v=20260813-leads-v25-1&build=20261101-ui-october-safe2&payload=20261224"></script>
+  <script src="js/services/indicacoes-service.js?v=20260813-leads-v25-1&build=20261101-ui-october-safe2&payload=20261224&produtos=20261228"></script>
   <script src="js/services/chat-service.js?v=20261105-chat-history-v2"></script>
-  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261221&aprovacoes=operacional2"></script>
-  <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216&aprovacoes=operacional2"></script>
+  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261221&aprovacoes=operacional2&produtos=20261228"></script>
+  <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216&aprovacoes=operacional2&produtos=20261228"></script>
   <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1&query=20261213-paginacao-v1&reconciliacao=20261214-historico2&caixa=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&caixa-equipe=20261222&correcao-ingresso=20261223&trilha-correcao=20261223&aprovacoes=20261224-v2&ledger-identidade=20261226"></script>
   <script src="js/services/movement-view-service.js?v=20260805-dashboard-caixa-v8"></script>
   <script src="js/utils/validators.js"></script>
@@ -22307,6 +22307,14 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     const statusAtual = codigoStatusIndicacaoConfigurado(i.statusIndicacao || i.status || "RECEBIDA");
     const encerrada = window.IntegroIndicacoes?.STATUS_ENCERRADOS?.includes(statusAtual) === true;
     const status = await opcoesStatusEdicaoIndicacao(i);
+    let produtosCliente=[];const podeProduto=window.IntegroAcesso?.acessoUsuario?.(usuarioAtualIndicacoes())?.perfil==="master_local";
+    const escopoProduto=tenantIndicacoes(),uidProduto=window.firebase?.auth?.()?.currentUser?.uid;
+    if(podeProduto){
+      try{const cfg=await window.IntegroConfiguracoesEmpresa?.carregar(escopoProduto);produtosCliente=(cfg?.clientes?.produtos||[]).filter(p=>p.ativo!==false);}
+      catch(erro){console.warn("Catálogo de produtos indisponível.",erro);}
+    }
+    if(escopoProduto!==tenantIndicacoes()||uidProduto!==window.firebase?.auth?.()?.currentUser?.uid)return;
+    const opcoesProduto=produtosCliente.map(p=>`<option value="${escInd(p.id)}" ${i.produtoId===p.id?"selected":""}>${escInd(p.nome)}</option>`).join("");
     const vendedores = vendedoresIndicacoes();
     const opcoesVendedores = `<option value="">Sem direcionamento</option>${vendedores.map(v=>`<option value="${escInd(v.id)}" ${String(v.id)===String(i.vendedorDestinoId || i.vendedorId || "")?"selected":""}>${escInd(v.nome || v.nomeCompleto || v.email || "Vendedor")}</option>`).join("")}`;
     const opcoesStatus = status.map(item=>`<option value="${escInd(item.codigo)}" ${item.codigo===statusAtual?"selected":""}>${escInd(item.nome)}</option>`).join("");
@@ -22329,6 +22337,10 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
           <div class="indicacao-edit-field"><label for="mlIndDetalheTipo">Tipo de cliente</label><select id="mlIndDetalheTipo" onchange="formatarDocumentoDetalheIndicacaoML(document.getElementById('mlIndDetalheDocumento'))"><option value="PF" ${tipoAtual==="PF"?"selected":""}>Pessoa física</option><option value="PJ" ${tipoAtual==="PJ"?"selected":""}>Pessoa jurídica</option></select></div>
           <div class="indicacao-edit-field"><label for="mlIndDetalheDocumento">${tipoAtual==="PJ"?"CNPJ":"CPF"}</label><input id="mlIndDetalheDocumento" inputmode="numeric" value="${escInd(documentoAtual)}" oninput="formatarDocumentoDetalheIndicacaoML(this)"></div>
           <div class="indicacao-edit-field full"><label for="mlIndDetalheNome">Nome do cliente</label><input id="mlIndDetalheNome" maxlength="120" value="${escInd(i.nomeClienteSnapshot||i.nome||"")}" required></div>
+        </div></section>
+        <section class="indicacao-edit-section"><strong>Produto</strong><div class="indicacao-edit-grid">
+          <div class="indicacao-edit-field full"><label>Segmentação comercial</label>${podeProduto?`<select id="mlIndDetalheProduto"><option value="">Selecione o produto</option>${opcoesProduto}</select>`:`<input value="${escInd(i.produtoNome||"Não definido")}" readonly>`}</div>
+          ${podeProduto?`<button class="ghost-btn" type="button" id="mlIndSalvarProduto" onclick="salvarProdutoIndicacaoMasterLocal('${escInd(id)}')" ${produtosCliente.length?"":"disabled"}>Aplicar produto</button>${produtosCliente.length?"":"<small>Cadastre produtos em Configurações › Empresa.</small>"}`:""}
         </div></section>
         <section class="indicacao-edit-section"><strong>Contato</strong><div class="indicacao-edit-grid">
           <div class="indicacao-edit-field"><label for="mlIndDetalhePais">País</label><select id="mlIndDetalhePais" onchange="atualizarWhatsappDetalheIndicacaoML()">${opcoesPaises}</select></div>
@@ -22355,6 +22367,20 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     window.formatarDocumentoDetalheIndicacaoML(document.getElementById("mlIndDetalheDocumento"));
     window.atualizarWhatsappDetalheIndicacaoML();
 
+  };
+
+  window.salvarProdutoIndicacaoMasterLocal=async function(id){
+    const botao=document.getElementById("mlIndSalvarProduto"),produtoId=document.getElementById("mlIndDetalheProduto")?.value;
+    if(!produtoId||botao?.disabled)return;
+    const tenant=tenantIndicacoes(),uid=window.firebase?.auth?.()?.currentUser?.uid;
+    if(botao)botao.disabled=true;
+    try{
+      await window.IntegroIndicacoes.definirProdutoIndicacao(id,produtoId,usuarioAtualIndicacoes());
+      if(tenant!==tenantIndicacoes()||uid!==window.firebase?.auth?.()?.currentUser?.uid)return;
+      await carregarIndicacoesMasterLocal();
+      if(tenant===tenantIndicacoes()&&uid===window.firebase?.auth?.()?.currentUser?.uid)notificarIntegro("Produto atualizado.");
+    }catch(erro){if(tenant===tenantIndicacoes()&&uid===window.firebase?.auth?.()?.currentUser?.uid)notificarIntegro(erro.message||"Não foi possível atualizar produto.");}
+    finally{if(botao?.isConnected)botao.disabled=false;}
   };
 
   window.salvarDetalheIndicacaoMasterLocal = async function(id){
