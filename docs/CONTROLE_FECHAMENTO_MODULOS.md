@@ -1704,3 +1704,7 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Leads / venda: primeira venda confirmada converte lead atribuído ao vendedor no mesmo commit financeiro, validando tenant, cliente canônico e documento; cliente convertido impede outra ficha mesmo com autorização anterior. Notificação abre ficha canônica por ID sem baixar toda carteira. Relatórios distinguem criador de direcionador; último direcionamento identificado por lead, históricos sem autoria explícita não inventados.
 
 - Recuperação de Crédito: abas Gerenciar e Relatórios. Indicadores e saldo da recuperação transferidos para Relatórios; consulta em linha compacta, filtros e busca, fila com faixa lateral coerente com status. Encaminhamento permanece disponível após a lista e na origem da venda.
+
+### 28/12/2026 — M13 Lançamentos exclusivamente para cadastro (em homologação)
+- Submódulo Lançamentos apresenta somente Novo lançamento (conta a pagar/receber, único, parcelado ou recorrente). Consulta, detalhes, baixas, edição e demais ações de contas existentes permanecem na Visão geral, sujeitas às permissões já configuradas. Acesso ao cadastro requer permissão de edição. Sem alteração de regras, backend ou dados.
+- Teste de contrato atualizado para CI. Conforme orientação, não foram executados testes locais nem QA; publicação depende dos checks obrigatórios.

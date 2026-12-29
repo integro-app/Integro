@@ -1079,3 +1079,14 @@ test("lembrete individual com acesso financeiro e compromisso genérico comparti
   const payload=Object.fromEntries(records.map(([k,v])=>[v.destinatarioAuthUid,{...v,id:k.split("/").at(-1)}]));
   assert.match(payload.fin.mensagem,/Pagamento confidencial QA/);assert.equal(payload.fin.rota.entidadeId,a.id);assert.equal(payload.vendor.tipo,"COMPROMISSO_LEMBRETE");assert.doesNotMatch(JSON.stringify(payload.vendor),/Pagamento confidencial QA|12345|contaFinanceiraId|rota|entidadeId/);
 });
+
+
+test("Lançamentos contém somente criação; contas existentes permanecem na Visão geral",()=>{
+  const start=ui.indexOf("  function renderLaunches(){"),end=ui.indexOf("  function filteredAccounts(",start),launch=ui.slice(start,end);
+  assert.ok(start>=0&&end>start);
+  assert.match(launch,/id="cfeNovaConta"/);
+  assert.match(launch,/IntegroControleFinanceiroUI\.openAccount\(\)/);
+  assert.doesNotMatch(launch,/state\.accounts|accountCards|bindAccountCards|cfeLaunchSearch|cfeLaunchType|cfeLaunchStatus|Exibir mais/);
+  assert.match(ui,/const canManageLaunches=\(\)=>access\(\)\.canEdit/);
+  assert.match(ui,/if\(state\.tab==="lancamentos"\)openTab\("dashboard"\)/);
+});
