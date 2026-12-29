@@ -1711,3 +1711,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 ### 28/12/2026 — M13 Cadastros financeiros em Configurações (em homologação)
 - A rota única de Cadastros passa à categoria Configurações para perfis com acesso a ambas as áreas; perfis exclusivamente financeiros mantêm o acesso anterior sem ganhar acesso às demais configurações. Cabeçalho contextual, grade compacta e ações agrupadas; mantém fornecedores, empresas, categorias, centros de custo, bancos, recorrência e orçamento, seus formulários e permissões. Sem mudança de backend ou dados. CI obrigatório, sem testes locais conforme orientação.
+
+- Criação e edição de fornecedores, categorias, centros de custo, empresas e contas/bancos usam a mesma estrutura de seções, grade responsiva e ações Salvar/Cancelar da gaveta financeira; fechamento protegido durante a confirmação. Cabeçalho herda o padrão transversal DS01; nenhum campo ou fluxo de gravação alterado.
