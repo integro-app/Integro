@@ -7,12 +7,12 @@
 html body[data-integro-page]:not([data-integro-page="login"]) {
   --av-navy:#071428;--av-ink:#11233d;--av-orange:#ff8a00;
   --av-muted:#65758a;--av-line:#dce4ee;--av-canvas:#fff;
-  --ds01-drawer-bg:linear-gradient(112deg,#11233d,#071428);
-  --ds01-drawer-close:transparent;--ds01-drawer-border:transparent;
+  --ds01-drawer-bg:linear-gradient(#ff8a00,#ff8a00) bottom / 100% 1px no-repeat,linear-gradient(112deg,#11233d,#071428);
+  --ds01-drawer-close:#13263e;--ds01-drawer-border:transparent;
   --ds01-canvas:#fff;--integro-brand-canvas:#fff;--it-canvas:#fff;--cf-bg:#fff;
   --ds01-radius-field:8px;--ds01-radius-card:10px;--ds01-radius-panel:10px;
   --ds01-shadow:0 2px 6px rgba(17,35,61,.035);
-  --ds01-action-accent:#ff8a00;--ds01-control:44px;
+  --ds01-action-accent:linear-gradient(135deg,#ff8a00,#ff8a00);--ds01-control:44px;
   --ds01-tab-idle:#fff;--ds01-tab-idle-ink:#65758a;--ds01-tab-active:#ff8a00;--ds01-tab-active-ink:#071428;--ds01-tab-accent:#ff8a00;
   --exec-radius:10px;--exec-shadow:none;--exec-number:clamp(20px,2vw,28px);
   background-color:#fff!important;
@@ -227,3 +227,17 @@ html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-prima
 html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-trend .trend-arrow {background:#ffffff1a!important;color:#ffb25c!important}
 html body[data-integro-page][data-integro-page] #clientes .vendedor-cliente-pagina-head {background:var(--ds01-drawer-bg)!important;border-bottom:3px solid #ff8a00!important}
 html body[data-integro-page][data-integro-page] #clientes .vendedor-cliente-pagina-head::after {content:none!important}
+
+/* A carteira consolidada usa o mesmo contraste do Vetor em todos os
+   modos do dashboard master local. Valores carregados continuam os mesmos. */
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] {
+  --dsf-light:#11233d;--dsf-border:#11233d;--dsf-contrast:#fff;--dsf-ink:#ffb25c;
+  background:#11233d!important;border-color:#11233d!important;color:#fff!important;box-shadow:inset 4px 0 0 #b2873e!important;border-radius:10px!important;
+}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.kpi-trend strong) {color:#fff!important}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] .kpi-icon {color:#ffb25c!important;background:transparent!important;border:0!important}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] .kpi-icon :is(svg,.material-symbols-rounded){color:#ffb25c!important}
+@media(min-width:1100px) {
+ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card]>.kpi-content {grid-template-columns:minmax(0,1fr)!important}
+ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card] .kpi-value {grid-column:1!important;grid-row:2!important;text-align:left!important}
+}

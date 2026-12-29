@@ -51,7 +51,7 @@ with sync_playwright() as p:
    else:
     btn=page.locator('.integro-module-create,.clientes-submenu-acao');assert btn.is_visible()
     stats=btn.evaluate("""e=>({grad:getComputedStyle(e).backgroundImage,text:getComputedStyle(e).color,left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right})""")
-    assert 'rgb(255, 159, 26)' in stats['grad'] and stats['text']=='rgb(7, 20, 40)',stats
+    assert 'rgb(255, 138, 0)' in stats['grad'] and stats['text']=='rgb(7, 20, 40)',stats
     assert stats['left']>=0 and stats['right']<=w+1, (role,w,stats)
     btn.evaluate('e=>e.disabled=true');page.wait_for_timeout(250);assert btn.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(239, 242, 245)',btn.evaluate('e=>({bg:getComputedStyle(e).backgroundColor,img:getComputedStyle(e).backgroundImage,txt:getComputedStyle(e).color})')
     btn.evaluate('e=>e.disabled=false')

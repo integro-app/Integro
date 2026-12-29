@@ -68,19 +68,19 @@ with sync_playwright() as p:
    for a in stat['searches']:
     if a['border']!='0px' or a['wrapper']!='1px': bad.append(a)
    for a in stat['tabs']:
-    # DS-01.6: paleta de navegação aprovada, não a antiga DS-01.2.
-    if (a['active']!='rgb(255, 241, 224)' or a['inactive']!='rgb(241, 245, 249)'
-        or a['text']!='rgb(19, 38, 62)' or a['idleText']!='rgb(80, 100, 122)'
-        or a['accent']!='rgb(255, 138, 0) 0px -3px 0px 0px inset'
+    # DS-02 Atlas + Vetor: aba laranja sólida, inativa branca.
+    if (a['active']!='rgb(255, 138, 0)' or a['inactive']!='rgb(255, 255, 255)'
+        or a['text']!='rgb(7, 20, 40)' or a['idleText']!='rgb(101, 117, 138)'
+        or a['accent']!='none'
         or a['idleShadow']!='none'):
      bad.append(a)
    for a in stat['draws']:
-    if (('linear-gradient(125deg, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 42%, rgb(255, 178, 92) 42%, rgb(255, 138, 0) 100%)' not in a['image'] or 'linear-gradient(135deg, rgb(17, 35, 61), rgb(7, 20, 40))' not in a['image']) or a['text']!='rgb(255, 255, 255)' or a['close']!='rgb(255, 255, 255)' or a['closeBg']!='rgb(19, 38, 62)' or a['sub'] not in (None,'rgb(229, 237, 247)','rgb(255, 255, 255)') or a['accent']!='rgb(255, 138, 0)'):bad.append(a)
+    if (('rgb(255, 138, 0)' not in a['image'] or 'linear-gradient(112deg, rgb(17, 35, 61), rgb(7, 20, 40))' not in a['image']) or a['text']!='rgb(255, 255, 255)' or a['close']!='rgb(255, 255, 255)' or a['closeBg']!='rgb(19, 38, 62)' or a['sub'] not in (None,'rgb(229, 237, 247)','rgb(255, 255, 255)') or a['accent']!='rgb(255, 138, 0)'):bad.append(a)
    if 'gradient' not in stat['main']:bad.append({'main':stat['main']})
    for create in stat['create']:
-    if 'rgb(255, 159, 26)' not in create['bg'] or create['text']!='rgb(7, 20, 40)':bad.append(create)
+    if 'rgb(255, 138, 0)' not in create['bg'] or create['text']!='rgb(7, 20, 40)':bad.append(create)
    act=stat['action']
-   if ('rgb(255, 159, 26)' not in act['primary'] or 'rgb(255, 159, 26)' not in act['export'] or act['danger']!='rgb(177, 42, 64)' or act['success']!='rgb(19, 122, 72)' or act['disabled']!='rgb(239, 242, 245)' or act['readOnly']!='rgb(241, 244, 247)'):bad.append(act)
+   if ('rgb(255, 138, 0)' not in act['primary'] or 'rgb(255, 138, 0)' not in act['export'] or act['danger']!='rgb(177, 42, 64)' or act['success']!='rgb(19, 122, 72)' or act['disabled']!='rgb(239, 242, 245)' or act['readOnly']!='rgb(241, 244, 247)'):bad.append(act)
    if role in ['supervisor','financeiro','auditor','captador'] and width<761 and ('rgb(7, 26, 51)' not in stat['dedicated']['gradient'] or stat['dedicated']['diagonal']!='rgb(255, 138, 0)'):bad.append(stat['dedicated'])
    if stat['standalone']!='1px':bad.append({'standalone':stat['standalone']})
    for i in range(len(wrappers)):
