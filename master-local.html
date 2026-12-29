@@ -2708,19 +2708,27 @@ body.integro-data-refreshing .section-card{
 .ig-sale-detail header small{color:#bcd4ee}
 .ig-sale-detail header button{width:44px;min-height:44px;font-size:24px}
 .ig-sale-detail-body{padding:12px 18px;overflow-y:auto;max-height:calc(90dvh - 92px)}
-.ig-sale-facts{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.ig-sale-facts>div,.ig-sale-records article{background:#f5f8fc;border:1px solid #dce7f3;border-radius:9px;padding:8px;overflow-wrap:anywhere}
-.ig-sale-facts dt,.ig-sale-records small{font-size:11px;color:#526b87}
-.ig-sale-facts dd{font-size:14px;font-weight:800;margin:3px 0 0;color:#142b49}
-.ig-sale-records{display:grid;gap:6px}
-.ig-sale-records article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:13px}
+.ig-sale-facts{margin:0;display:grid;gap:0}
+.ig-sale-facts>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e5eaf1;overflow-wrap:anywhere}
+.ig-sale-facts dt,.ig-sale-records small{font-size:12px;color:#526b87}
+.ig-sale-facts dd{font-size:14px;font-weight:700;margin:0;text-align:right;color:#142b49;min-width:0}
+.ig-sale-records{display:grid;gap:0}
+.ig-sale-records article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;border-bottom:1px solid #e5eaf1;padding:8px 0;font-size:13px;overflow-wrap:anywhere}
+.ig-sale-records article small{grid-column:1/-1}
+.ig-sale-day,.ig-sale-schedule{border-bottom:1px solid #e5eaf1}
+.ig-sale-day>summary,.ig-sale-schedule>summary{padding:10px 0;cursor:pointer;overflow-wrap:anywhere}
+.ig-sale-day>summary>span{display:inline-flex;align-items:baseline;justify-content:space-between;gap:12px;width:calc(100% - 24px)}
+.ig-sale-day>summary strong{white-space:nowrap;color:#10673e}
+.ig-sale-day .ig-sale-records{padding-left:12px}
+.ig-sale-warning{color:#a34a12}
+#vendas .vendas-table tr[data-venda-id]{cursor:pointer}
 .ig-sale-detail h3{margin:16px 0 8px;font-size:15px}
 @media(max-width:700px){
  html body #vendas #listaVendas .vendas-table tbody tr[data-venda-tone]{border-left:4px solid var(--sale-tone)!important;padding:10px;gap:4px 8px}
  html body #vendas #listaVendas .vendas-table tbody tr[data-venda-tone]>td:first-child{border-left:0!important}
  .ig-sale-detail{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
  .ig-sale-detail-body{padding:10px;max-height:calc(100dvh - 80px)}
- .ig-sale-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ig-sale-facts>div{gap:8px;padding:7px 0}
 }
 </style>
 <link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2&mobile=20261224&vendas=5&busca-unica=20261228-1">
@@ -15950,7 +15958,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const status=emRecuperacao(v)?'Inadimplente · recuperação':situacao==='INATIVA'&&STATUS_ATIVOS.has(normalStatus(v._status))?'Inativa':v._status;
     const cls=norm(status).replace(/\s+/g,'-');
     const transferir=gerencial&&situacao==='ATIVA'&&Number.isSafeInteger(v.saldoDevedorCentavos)&&v.saldoDevedorCentavos>0&&(v.clienteOperacionalId||v.clienteId);
-    return `<tr role="row" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><strong>${esc(v._clienteNome)}</strong></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver</button>${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
+    return `<tr role="row" data-venda-id="${esc(v._id)}" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><strong>${esc(v._clienteNome)}</strong></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver venda</button>${(gerencial&&valorVenda(v,["totalPago","valorPago"])>0)||(situacao==="ATIVA"&&valorVenda(v,["totalPago","valorPago"])===0)?` <button class="ghost-btn" type="button" data-vendas-acoes="${esc(v._id)}">Ações</button>`:""}${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
   }
   function renderConsulta(current,box){
     const list=[...current.items.values()];
@@ -16031,9 +16039,12 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     consulta=null;box.className='vendas-empty-state';box.innerHTML='<strong>Entre com um perfil autorizado para consultar as vendas.</strong>';
   };
   document.addEventListener('click',event=>{
-    const btn=event.target.closest?.('#vendas [data-vendas-ver],#vendas [data-vendas-mais],#vendas [data-vendas-inadimplente]');
-    if(!btn||!consulta)return;
+    const btn=event.target.closest?.('#vendas [data-vendas-ver],#vendas [data-vendas-mais],#vendas [data-vendas-inadimplente],#vendas [data-vendas-acoes]');
+    const row=!btn&&!event.target.closest?.('button,a,input,select,textarea')?event.target.closest?.('#vendas tr[data-venda-id]'):null;
+    if((!btn&&!row)||!consulta)return;
     if(consulta.scope&&scopeVendas()?.key!==consulta.scope.key)return;
+    if(row){window.abrirDetalheVendaMasterLocal(row.dataset.vendaId);return;}
+    if(btn.dataset.vendasAcoes){window.abrirDetalheVendaMasterLocal(btn.dataset.vendasAcoes,true);return;}
     if(btn.hasAttribute('data-vendas-mais')){if(consulta.scope)void carregarPagina(consulta);return;}
     if(btn.dataset.vendasVer){window.abrirDetalheVendaMasterLocal(btn.dataset.vendasVer);return;}
     const v=consulta.items.get(btn.dataset.vendasInadimplente);
@@ -16143,19 +16154,74 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       finally{if(vigente())button.disabled=false;}
     });
   }
+  // A data efetiva informada na baixa é distinta do vencimento da parcela.
+  // Não inferir pagamento a partir de parcelas pagas ou do valor contratado.
+  function centavosRegistro(v,keys,legacy){
+    for(const k of keys)if(v[k]!==undefined&&v[k]!==null&&v[k]!=="")return Number.isSafeInteger(v[k])&&v[k]>=0?v[k]:null;
+    for(const k of legacy)if(v[k]!==undefined&&v[k]!==null&&v[k]!==""){
+      const n=Number(v[k]),c=Math.round(n*100);
+      return Number.isFinite(n)&&n>=0&&Number.isSafeInteger(c)&&Math.abs(c/100-n)<0.005?c:null;
+    }
+    return null;
+  }
+  const valorPagamentoVenda=p=>centavosRegistro(p,["valorCentavos","valorPagoCentavos","valorRecebidoCentavos"],["valorRecebido","valorPago","valor"]);
+  const estadosExcluidosVenda=new Set(["cancelado","cancelada","estornado","estornada","excluido","excluida"]);
+  function statusPagamentoVenda(p){
+    if(p.excluido===true||p.cancelado===true||p.estornado===true||p.ativo===false||estadosExcluidosVenda.has(normalStatus(p.status))||estadosExcluidosVenda.has(normalStatus(p.statusPagamento)))return "Estornado/cancelado";
+    if(!["confirmado","confirmada"].includes(normalStatus(p.status||p.statusPagamento))||(p.syncStatus&&normalStatus(p.syncStatus)!=="sincronizado"))return "Não confirmado";
+    return "Confirmado";
+  }
+  function diaPagamentoVenda(p){
+    // Campo real prioritário. Data operacional é a fonte oficial legada, nunca o vencimento ou data de criação.
+    const raw=p.dataPagamento||p.dataOperacional;
+    if(!raw)return "";
+    const d=dataVenda({dataVenda:raw});
+    return /^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T00:00:00Z"))&&new Date(d+"T00:00:00Z").toISOString().slice(0,10)===d?d:"";
+  }
+  function agruparPagamentosVenda(pagamentos){
+    const groups=new Map(),other=[],seen=new Set();
+    let total=0;
+    for(const p of pagamentos){
+      if(!p.id||seen.has(p.id))continue;seen.add(p.id);
+      const status=statusPagamentoVenda(p),centavos=valorPagamentoVenda(p),day=diaPagamentoVenda(p);
+      const item={...p,centavos,day,status:status==="Confirmado"&&(centavos===null||!day)?"Data ou valor não confirmado":status};
+      if(status!=="Confirmado"||centavos===null||!day||!Number.isSafeInteger(total+centavos)){other.push(item);continue;}
+      let group=groups.get(day);if(!group){group={day,total:0,items:[]};groups.set(day,group);}
+      group.total+=centavos;group.items.push(item);total+=centavos;
+    }
+    return {groups:[...groups.values()].sort((a,b)=>b.day.localeCompare(a.day)),other,total};
+  }
+  const dinheiroCentavosVenda=value=>value===null?"Não registrado":dinheiro(value/100);
+  function registroPagamentoHtml(p){
+    return `<article><strong>${esc(p.parcelaId?"Parcela vinculada":"Baixa")} · ${esc(p.status)}</strong><strong>${dinheiroCentavosVenda(p.centavos)}</strong><small>${esc(p.day?dataBR({_data:p.day}):"Data não registrada")}${!p.dataPagamento&&p.dataOperacional?" · data operacional":""} · ${esc(p.formaPagamento||p.metodoPagamento||"Forma não registrada")}</small><small>Pagamento: ${esc(p.id)}${p.parcelaId?" · Parcela: "+esc(p.parcelaId):""}</small></article>`;
+  }
+  function registroParcelaHtml(p){
+    const amount=centavosRegistro(p,["valorParcelaCentavos","valorCentavos"],["valorParcela","valor"]),paid=centavosRegistro(p,["valorPagoCentavos","totalPagoCentavos"],["valorPago","totalPago"]);
+    return `<article><strong>Parcela ${esc(p.numeroParcela??p.numero??"—")} · ${esc(p.statusParcela||p.status||"Não registrado")}</strong><strong>${dinheiroCentavosVenda(amount)}</strong><small>Vencimento: ${esc(dataBR({_data:dataVenda({dataVenda:p.dataVencimento||p.vencimento})}))} · Pago: ${dinheiroCentavosVenda(paid)} · Saldo: ${dinheiroCentavosVenda(amount!==null&&paid!==null&&paid<=amount?amount-paid:null)}</small><small>Parcela: ${esc(p.id)}</small></article>`;
+  }
+  function htmlRegistrosVenda(venda,parcelas,pagamentos){
+    const history=agruparPagamentosVenda(pagamentos),recorded=centavosRegistro(venda,["totalPagoCentavos","valorPagoCentavos"],["totalPago","valorPago"]);
+    const status=recorded!==null&&history.total===recorded&&!history.other.some(p=>p.status!=="Estornado/cancelado")?"Baixas conferem com o total pago do contrato.":"Conferência pendente: verifique total pago, datas e registros não confirmados.";
+    const pending=parcelas.filter(p=>{
+      const st=normalStatus(p.statusParcela||p.status);
+      if(estadosExcluidosVenda.has(st)||p.excluido===true||p.cancelado===true||p.estornado===true)return false;
+      const amount=centavosRegistro(p,["valorParcelaCentavos","valorCentavos"],["valorParcela","valor"]),paid=centavosRegistro(p,["valorPagoCentavos","totalPagoCentavos"],["valorPago","totalPago"]);
+      return amount!==null&&paid!==null?paid<amount:!["paga","pago","quitada","quitado"].includes(st);
+    });
+    return `<section><h3>Histórico de pagamentos · por dia</h3><p>Subtotal das baixas confirmadas: <strong>${dinheiroCentavosVenda(history.total)}</strong></p><p class="${status.startsWith("Conferência pendente")?"ig-sale-warning":""}">${esc(status)} A conferência do extrato contábil é uma ação gerencial separada.</p>${history.groups.length?history.groups.map(g=>`<details class="ig-sale-day"><summary><span><span>${esc(dataBR({_data:g.day}))} · ${g.items.length} baixa(s)</span><strong>${dinheiroCentavosVenda(g.total)}</strong></span></summary><div class="ig-sale-records">${g.items.map(registroPagamentoHtml).join("")}</div></details>`).join(""):"<p>Nenhuma baixa com data e valor confirmados.</p>"}${history.other.length?`<details class="ig-sale-schedule"><summary>Estornos e registros não confirmados (${history.other.length}) · não somados</summary><div class="ig-sale-records">${history.other.map(registroPagamentoHtml).join("")}</div></details>`:""}</section><section><h3>Parcelas pendentes (${pending.length})</h3>${pending.length?`<div class="ig-sale-records">${pending.map(registroParcelaHtml).join("")}</div>`:"<p>Nenhuma parcela pendente identificada.</p>"}</section><details class="ig-sale-schedule"><summary>Cronograma contratual completo (${parcelas.length} parcelas)</summary><div class="ig-sale-records">${parcelas.map(registroParcelaHtml).join("")}</div></details>`;
+  }
   let detalheVendaToken=0;
-  window.abrirDetalheVendaMasterLocal = async function(id){
+  window.abrirDetalheVendaMasterLocal = async function(id,acoes=false){
     const venda=consulta?.items.get(String(id)),scope=scopeVendas();
     if(!venda||!scope||consulta.scope?.key!==scope.key||!pertence(venda,scope.tenant))return;
     const token=++detalheVendaToken;
     document.getElementById('igVendaDetalhe')?.remove();
     const dialog=document.createElement('dialog');dialog.id='igVendaDetalhe';dialog.className='ig-sale-detail';
     dialog.setAttribute('aria-labelledby','igVendaDetalheTitulo');
-    dialog.innerHTML=`<header><div><small>Detalhes da venda</small><h2 id="igVendaDetalheTitulo">${esc(venda._clienteNome)}</h2></div><form method="dialog"><button class="ghost-btn" aria-label="Fechar detalhes">×</button></form></header>
+    dialog.innerHTML=`<header><div><small>${acoes?"Conferência e ações gerenciais":"Ficha da venda · consulta"}</small><h2 id="igVendaDetalheTitulo">${esc(venda._clienteNome)}</h2></div><form method="dialog"><button class="ghost-btn" aria-label="Fechar detalhes">×</button></form></header>
       <div class="ig-sale-detail-body">${htmlDadosVenda(venda)}<section data-venda-estorno hidden></section><section data-recompor-ledger hidden></section><section data-sale-registros aria-live="polite">Consultando parcelas e pagamentos…</section></div>`;
     document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
-    montarEstornoGerencialVenda(dialog,venda,scope,token);
-    montarRecomposicaoLedger(dialog,venda,scope,token);
+    if(acoes){montarEstornoGerencialVenda(dialog,venda,scope,token);montarRecomposicaoLedger(dialog,venda,scope,token);}
     const target=dialog.querySelector('[data-sale-registros]');
     try{
       const db=window.firebase.firestore();
@@ -16164,13 +16230,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         if(scope.equipes.length)q=q.where('equipeId','==',venda._equipeId);
         const snap=await q.limit(1001).get({source:'server'});
         if(snap.docs.length>1000)throw Error('Limite excedido');
-        return snap.docs.map(d=>d.data()).filter(v=>pertence(v,scope.tenant)&&v.vendaId===venda._id);
+        return snap.docs.map(d=>({...d.data(),id:d.id})).filter(v=>pertence(v,scope.tenant)&&v.vendaId===venda._id&&(!scope.equipes.length||String(v.equipeId)===String(venda._equipeId)));
       };
       const [parcelas,pagamentos]=await Promise.all([query('parcelas'),query('pagamentos')]);
       if(token!==detalheVendaToken||scopeVendas()?.key!==scope.key||!dialog.isConnected)return;
-      const lista=(heading,rows,describe)=>`<h3>${heading} (${rows.length})</h3>${rows.length?`<div class="ig-sale-records">${rows.map(describe).join('')}</div>`:'<p>Nenhum registro confirmado.</p>'}`;
-      target.innerHTML=lista('Parcelas',parcelas,v=>`<article><strong>Parcela ${esc(v.numeroParcela??v.numero??'—')}</strong><span>${esc(v.dataVencimento||v.vencimento||'—')}</span><span>${esc(v.statusParcela||v.status||'—')}</span><strong>${dinheiro(valorVenda(v,['valorParcela','valor']))}</strong><small>Pago: ${dinheiro(valorVenda(v,['valorPago','totalPago']))}</small></article>`)+
-        lista('Pagamentos',pagamentos,v=>`<article><strong>${dinheiro(valorVenda(v,['valorPago','valorRecebido','valor']))}</strong><span>${esc(dataVenda({dataVenda:v.dataPagamento||v.dataOperacional||v.criadoEm})||'—')}</span><span>${esc(v.statusPagamento||v.status||'Registrado')}</span><small>${esc(v.formaPagamento||v.metodoPagamento||'')}</small></article>`);
+      target.innerHTML=htmlRegistrosVenda(venda,parcelas,pagamentos);
     }catch{if(token===detalheVendaToken&&scopeVendas()?.key===scope.key&&dialog.isConnected)target.textContent='Não foi possível confirmar os registros. Feche e abra a venda novamente.';}
   };
 
