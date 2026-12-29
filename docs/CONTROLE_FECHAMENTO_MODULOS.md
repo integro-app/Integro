@@ -1690,3 +1690,5 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Clientes / Consultar (28/12): nova orientação do proprietário, consulta automática na entrada do submenu com data civil de hoje, usando a mesma ação oficial de Consultar, sem leitura ampla. Datas juntas na gaveta e seleção em âmbar vivo, com especificidade sobre o tema global. Alteração de código sem testes locais a pedido do proprietário; publicação pelo fluxo oficial.
 
 - Leads e Captação / Master Local: navegação superior com três abas na ordem Criar cliente, Gerenciar leads e Relatórios. Reutilizados cadastro autorizado e abas de gestão/relatórios; rota e recursos de captação preservados no menu Mais ações de Gerenciar leads. Sem alteração de permissões, dados ou lógica de leads.
+
+- Complemento de Leads: os seis indicadores existentes foram transferidos de Gerenciar leads para Relatórios, acima dos gráficos, mantendo cálculo/IDs originais e a consulta operacional independente.

@@ -21319,7 +21319,6 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     bloco.className = "indicacoes-master-shell";
     bloco.innerHTML = `
       <div id="indicacoesGerenciarML" class="indicacoes-view">
-        <div id="indicacoesVisaoGeralML" class="indicacoes-visao-geral"><div id="indicacoesDashboardMasterLocal" class="indicacoes-kpis"></div></div>
         <div id="indicacoesConsultaML" class="indicacoes-panel" data-integro-ui-component="surface">
           <div class="indicacoes-leads-toolbar">
             <div class="indicacoes-filtros-busca"><div class="clientes-search-field"><span class="material-symbols-outlined">search</span><input id="indicacaoFiltroTextoML" type="search" placeholder="Nome, telefone ou CPF" aria-label="Buscar nome, telefone ou documento" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();buscarIndicacoesMasterLocal()}"></div></div>
@@ -21336,6 +21335,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
         </div>
       </div>
       <div id="indicacoesRelatoriosViewML" class="indicacoes-view" hidden>
+        <div id="indicacoesVisaoGeralML" class="indicacoes-visao-geral"><div id="indicacoesDashboardMasterLocal" class="indicacoes-kpis"></div></div>
         <div class="indicacoes-insights-panel" data-integro-ui-component="surface">
           <div class="indicacoes-insights-head"><div><h3 id="indicacoesTituloGraficoML">Distribuição por status</h3><p id="indicacoesSubtituloGraficoML">Visão consolidada do período selecionado.</p></div><div class="indicacoes-view-switch" aria-label="Visualização da análise">
             <button class="active" type="button" data-grafico-indicacoes="pizza" onclick="alterarGraficoIndicacoesML('pizza')"><span class="material-symbols-outlined">donut_large</span> Pizza</button>
