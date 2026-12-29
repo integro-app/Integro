@@ -13081,7 +13081,14 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     .clientes-master-toolbar input,.clientes-master-toolbar select{height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:#fff;color:var(--text);font-weight:800;outline:none;}
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important}
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{min-width:0!important;min-height:44px!important;white-space:normal!important;line-height:1.15!important;padding:8px 5px!important;font-size:clamp(12px,3.1vw,14px)!important}
-    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;border-color:#d97d00!important;color:#10243d!important}
+    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease!important}
+    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button[data-leads-selecionada="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;border-color:#d97d00!important;color:#10243d!important;box-shadow:inset 0 -3px 0 #d97900!important}
+    html body #indicacoes .indicacoes-master-shell{margin-top:0!important;padding-top:4px}
+    @media(max-width:760px){
+      html body #indicacoes #listaIndicacoesMasterLocal{max-height:none!important;overflow:visible!important}
+      html body #indicacoes #contadorIndicacoesMasterLocal{position:static!important;inset:auto!important;margin:8px 0 0!important;width:100%!important}
+    }
+    @media(prefers-reduced-motion:reduce){html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{transition:none!important}}
     html body #vendas #resumoFiltrosVendas{display:none!important}
     html body #vendas .vendas-filter-btn{position:relative!important;overflow:visible!important}
     html body #vendas .vendas-filter-btn[data-filter-count]::after{content:attr(data-filter-count);position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;box-sizing:border-box;border-radius:999px;padding:0 3px;background:#ff9500;color:#10243d;border:1px solid #fff;font:800 10px/15px system-ui;text-align:center;z-index:2;pointer-events:none}
@@ -21602,12 +21609,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   window.selecionarAbaIndicacoesMasterLocal = function(aba){
     abaIndicacoesMasterLocal = aba === "relatorios" ? "relatorios" : "gerenciar";
     window.__abaIndicacoesClientesAtiva = abaIndicacoesMasterLocal;
-    document.querySelectorAll("#indicacoes [data-leads-view]").forEach(botao=>{
-      const ativo = botao.dataset.leadsView === abaIndicacoesMasterLocal;
-      botao.classList.toggle("active",ativo);
-      botao.setAttribute("aria-selected",String(ativo));
-      if(botao.hasAttribute("aria-pressed"))botao.setAttribute("aria-pressed",String(ativo));
-    });
+    document.querySelectorAll("#indicacoes [data-integro-leads-tabs]").forEach(nav=>window.marcarAbaVisualLeadsMasterLocal?.(nav,abaIndicacoesMasterLocal));
     const gerenciar = document.getElementById("indicacoesGerenciarML");
     const relatorios = document.getElementById("indicacoesRelatoriosViewML");
     if(gerenciar) gerenciar.hidden = abaIndicacoesMasterLocal !== "gerenciar";
@@ -23037,6 +23039,27 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     window.navegarModuloClientesMasterLocal("indicacoes");
   };
 
+  window.marcarAbaVisualLeadsMasterLocal=function(nav,ativa){
+    if(!nav)return;
+    nav.dataset.leadsAtiva=ativa;
+    nav.querySelectorAll("[data-leads-view]").forEach(btn=>{
+      const selected=btn.dataset.leadsView===ativa;
+      btn.classList.toggle("active",selected);
+      btn.dataset.leadsSelecionada=String(selected);
+      btn.setAttribute("aria-pressed",String(selected));
+      // A camada geral de botões usa estilos importantes para uniformizar
+      // a tela. A seleção destas abas deve continuar inequívoca.
+      const props=["background","background-image","background-color","color","border-color","box-shadow"];
+      if(selected){
+        btn.style.setProperty("background","linear-gradient(135deg,#ffc344,#ff9500)","important");
+        btn.style.setProperty("background-image","linear-gradient(135deg,#ffc344,#ff9500)","important");
+        btn.style.setProperty("background-color","#ff9500","important");
+        btn.style.setProperty("color","#10243d","important");
+        btn.style.setProperty("border-color","#d97d00","important");
+        btn.style.setProperty("box-shadow","inset 0 -3px 0 #d97900","important");
+      }else props.forEach(prop=>btn.style.removeProperty(prop));
+    });
+  };
   function garantirAbasLeadsMasterLocal(){
     if(!leadsMenuMasterLocal())return;
     for(const screen of ["indicacoes","captacao","adicionarCliente"]){
@@ -23059,11 +23082,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
         if(reference)reference.insertAdjacentElement("afterend",nav);
         else card.prepend(nav);
       }
-      nav.querySelectorAll("[data-leads-view]").forEach(botao=>{
-        const selecionado=botao.dataset.leadsView===ativa;
-        botao.classList.toggle("active",selecionado);
-        botao.setAttribute("aria-pressed",String(selecionado));
-      });
+      window.marcarAbaVisualLeadsMasterLocal(nav,ativa);
       if(screen==="indicacoes"){
         const title=card.querySelector(":scope > .section-header h2");
         if(title)title.textContent="Leads e Captação";
