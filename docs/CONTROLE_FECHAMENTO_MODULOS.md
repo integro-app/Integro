@@ -1708,3 +1708,6 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 28/12/2026 — M13 Lançamentos exclusivamente para cadastro (em homologação)
 - Submódulo Lançamentos apresenta somente Novo lançamento (conta a pagar/receber, único, parcelado ou recorrente). Consulta, detalhes, baixas, edição e demais ações de contas existentes permanecem na Visão geral, sujeitas às permissões já configuradas. Acesso ao cadastro requer permissão de edição. Sem alteração de regras, backend ou dados.
 - Teste de contrato atualizado para CI. Conforme orientação, não foram executados testes locais nem QA; publicação depende dos checks obrigatórios.
+
+### 28/12/2026 — M13 Cadastros financeiros em Configurações (em homologação)
+- A rota única de Cadastros passa à categoria Configurações para perfis com acesso a ambas as áreas; perfis exclusivamente financeiros mantêm o acesso anterior sem ganhar acesso às demais configurações. Cabeçalho contextual, grade compacta e ações agrupadas; mantém fornecedores, empresas, categorias, centros de custo, bancos, recorrência e orçamento, seus formulários e permissões. Sem mudança de backend ou dados. CI obrigatório, sem testes locais conforme orientação.
