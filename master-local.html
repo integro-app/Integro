@@ -2506,6 +2506,26 @@ body.integro-data-refreshing .section-card{
   #rcPanel .rc-toolbar button,#rcPanel .rc-filter-actions button{min-width:0;min-height:44px;white-space:normal;}
   #rcPanel .rc-toolbar :is(button,input),#rcPanel .rc-filters :is(input,select){min-height:44px;}
   #rcPanel .rc-case{align-self:start;}
+  html body #recuperacaoCredito #rcPanel .rc-view-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:5px;background:#eef2f7;border-radius:14px;margin:0 0 10px;}
+  html body #recuperacaoCredito #rcPanel .rc-view-tabs button{min-height:44px;border-radius:10px;border:1px solid #dbe4ef;font-weight:800;color:#10243d;background:#fff;}
+  html body #recuperacaoCredito #rcPanel .rc-view-tabs button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;color:#10243d!important;border-color:#df8500!important;}
+  html body #recuperacaoCredito #rcPanel :is(#rcManagePanel,#rcReportsPanel)[hidden]{display:none!important}
+  html body #recuperacaoCredito #rcPanel .rc-list-title-compact{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);}
+  html body #recuperacaoCredito #rcPanel #rcClose[hidden]{display:none!important}
+  html body #recuperacaoCredito #rcPanel #rcSearchForm .rc-toolbar{grid-template-columns:minmax(0,1fr) auto auto!important;align-items:stretch;gap:6px!important;margin-top:0;}
+  html body #recuperacaoCredito #rcPanel #rcSearchForm .rc-toolbar label{grid-column:auto!important;min-width:0!important;}
+  html body #recuperacaoCredito #rcPanel #rcSearchForm .rc-toolbar button{display:inline-flex;justify-content:center;align-items:center;gap:5px;}
+  html body #recuperacaoCredito #rcPanel .rc-case[data-rc-status]{border-left:5px solid var(--rc-status-color,#f59e0b)!important;}
+  html body #recuperacaoCredito #rcPanel .rc-case[data-rc-status="A_NEGOCIAR"]{--rc-status-color:#dc3b46}
+  html body #recuperacaoCredito #rcPanel .rc-case[data-rc-status="PROPOSTA"]{--rc-status-color:#f59e0b}
+  html body #recuperacaoCredito #rcPanel .rc-case[data-rc-status="ACORDO"]{--rc-status-color:#2563eb}
+  html body #recuperacaoCredito #rcPanel .rc-case[data-rc-status="QUITADO"]{--rc-status-color:#16835d}
+  html body #recuperacaoCredito #rcPanel .rc-case .rc-case-head small{color:var(--rc-status-color,#f59e0b)!important}
+  @media(max-width:760px){
+    html body #recuperacaoCredito #rcPanel #rcSearchForm .rc-toolbar{grid-template-columns:minmax(0,1fr) 44px 44px!important;}
+    html body #recuperacaoCredito #rcPanel #rcSearchForm .rc-toolbar button{width:44px!important;min-width:0!important;padding:0!important;}
+    html body #recuperacaoCredito #rcPanel .rc-toolbar-label{display:none!important}
+  }
   #rcPanel .rc-case-face{display:grid;gap:7px;cursor:pointer;list-style:none;border-radius:6px;}
   #rcPanel .rc-case-face::-webkit-details-marker{display:none;}
   #rcPanel .rc-case-head,#rcPanel .rc-dialog header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;}
@@ -3034,10 +3054,14 @@ body.integro-data-refreshing .section-card{
           <section id="rcPanel" aria-labelledby="rcTitle" hidden>
             <div class="mlc-client-label">
               <h3 id="rcTitle" tabindex="-1">Recuperação de Crédito</h3>
-              <button id="rcClose" class="ghost-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg> Voltar para Clientes</button>
+              <button id="rcClose" class="ghost-btn" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg> Voltar para Clientes</button>
               <small>Encaminhe inadimplentes e acompanhe os casos em Acordos.</small>
             </div>
-            <div id="rcMobileSearch" hidden></div>
+            <nav id="rcViewTabs" class="rc-view-tabs" aria-label="Recuperação de crédito">
+              <button type="button" data-rc-view="gerenciar" aria-pressed="true">Gerenciar</button>
+              <button type="button" data-rc-view="relatorios" aria-pressed="false">Relatórios</button>
+            </nav>
+            <section id="rcReportsPanel" hidden>
             <div class="rc-kpis" aria-label="Indicadores da fila de Recuperação" aria-live="polite">
               <article class="clientes-kpi-card integro-tone-orange">
                 <div class="clientes-kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-3m-6 0a3 3 0 0 1 6 0v2H9V4zm3 5v4m0 3h.01"/></svg></div>
@@ -3052,7 +3076,33 @@ body.integro-data-refreshing .section-card{
                 <div class="clientes-kpi-content"><small>Acordos formalizados</small><strong id="rcAgreements">—</strong><span id="rcAgreementsHint">Registro ainda não disponível</span></div>
               </article>
             </div>
-            <p id="rcRecoveryBalances" class="rc-case-meta" aria-live="polite"></p>
+            <article class="clientes-kpi-card integro-tone-blue rc-cash-report"><div class="clientes-kpi-content"><small>Caixa da Recuperação</small><strong id="rcRecoveryBalances" aria-live="polite">—</strong></div></article>
+            </section>
+            <section id="rcManagePanel">
+            <div id="rcMobileSearch" hidden></div>
+
+            <section aria-labelledby="rcListTitle">
+              <h4 id="rcListTitle" tabindex="-1" class="rc-list-title-compact">Fila de acordos</h4>
+              <form id="rcSearchForm" novalidate>
+                <div class="rc-toolbar">
+                  <label for="rcSearch"><input id="rcSearch" type="search" maxlength="100" autocomplete="off" placeholder="Nome, CPF ou telefone" aria-label="Buscar cliente"></label>
+                  <button class="ghost-btn" id="rcFilterToggle" type="button" aria-label="Filtros" title="Filtros" aria-controls="rcFilters" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">tune</span><span class="rc-toolbar-label">Filtros</span></button>
+                  <button class="primary-btn" type="submit" aria-label="Buscar" title="Buscar"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="rc-toolbar-label">Buscar</span></button>
+                </div>
+                <div class="rc-filters" id="rcFilters" hidden>
+                  <label for="rcMin">Saldo em aberto a partir de (R$)<input id="rcMin" inputmode="decimal" type="text" maxlength="16" placeholder="0,00"></label>
+                  <label for="rcParcelFilter">Parcelas vencidas<select id="rcParcelFilter"><option value="0">Qualquer quantidade</option><option value="2">2 ou mais</option><option value="3">3 ou mais</option><option value="5">5 ou mais</option></select></label>
+                  <label for="rcStage">Etapa<select id="rcStage"><option value="">Todas as etapas</option><option value="A_NEGOCIAR">A negociar</option><option value="PROPOSTA">Proposta em aberto</option><option value="ACORDO">Acordo formalizado</option><option value="QUITADO">Acordo quitado</option></select></label>
+                  <div class="rc-filter-actions">
+                    <button class="ghost-btn" id="rcClearFilters" type="button">Limpar filtros</button>
+                    <button class="primary-btn" id="rcApplyFilters" type="submit">Aplicar filtros</button>
+                  </div>
+                </div>
+              </form>
+              <p id="rcListMessage" role="status"></p>
+              <div id="rcList" aria-live="polite"></div>
+              <button id="rcMore" class="ghost-btn" type="button" hidden>Carregar mais casos</button>
+            </section>
             <details id="rcForward">
               <summary>Encaminhar inadimplente</summary>
             <form id="rcForm" class="integro-shared-surface">
@@ -3068,27 +3118,6 @@ body.integro-data-refreshing .section-card{
             </form>
             </details>
             <p id="rcStatus" role="status" aria-live="polite"></p>
-            <section aria-labelledby="rcListTitle">
-              <h4 id="rcListTitle" tabindex="-1">Fila de acordos</h4>
-              <form id="rcSearchForm" novalidate>
-                <div class="rc-toolbar">
-                  <label for="rcSearch">Buscar cliente<input id="rcSearch" type="search" maxlength="100" autocomplete="off" placeholder="Nome do cliente"></label>
-                  <button class="ghost-btn" id="rcFilterToggle" type="button" aria-controls="rcFilters" aria-expanded="false">Filtros</button>
-                  <button class="primary-btn" type="submit">Buscar</button>
-                </div>
-                <div class="rc-filters" id="rcFilters" hidden>
-                  <label for="rcMin">Saldo em aberto a partir de (R$)<input id="rcMin" inputmode="decimal" type="text" maxlength="16" placeholder="0,00"></label>
-                  <label for="rcParcelFilter">Parcelas vencidas<select id="rcParcelFilter"><option value="0">Qualquer quantidade</option><option value="2">2 ou mais</option><option value="3">3 ou mais</option><option value="5">5 ou mais</option></select></label>
-                  <label for="rcStage">Etapa<select id="rcStage"><option value="">Todas as etapas</option><option value="A_NEGOCIAR">A negociar</option><option value="PROPOSTA">Proposta em aberto</option><option value="ACORDO">Acordo formalizado</option><option value="QUITADO">Acordo quitado</option></select></label>
-                  <div class="rc-filter-actions">
-                    <button class="ghost-btn" id="rcClearFilters" type="button">Limpar filtros</button>
-                    <button class="primary-btn" id="rcApplyFilters" type="submit">Aplicar filtros</button>
-                  </div>
-                </div>
-              </form>
-              <p id="rcListMessage" role="status"></p>
-              <div id="rcList" aria-live="polite"></div>
-              <button id="rcMore" class="ghost-btn" type="button" hidden>Carregar mais casos</button>
             </section>
           </section>
 </template>
@@ -3480,15 +3509,15 @@ body.integro-data-refreshing .section-card{
   <script src="js/services/clientes-service.js?v=20260812-clientes-v24-3&cadastro=20261228-foto1"></script>
   <script src="js/services/clientes-importacao-service.js?v=20260729-1"></script>
   <script src="js/clientes-importacao-ui.js?v=20260729-1"></script>
-  <script src="js/services/indicacoes-service.js?v=20260813-leads-v25-1&build=20261101-ui-october-safe2&payload=20261224"></script>
+  <script src="js/services/indicacoes-service.js?v=20260813-leads-v25-1&build=20261101-ui-october-safe2&payload=20261224&produtos=20261228&leads-rank=20261228"></script>
   <script src="js/services/chat-service.js?v=20261105-chat-history-v2"></script>
-  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261221&aprovacoes=operacional2"></script>
-  <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216&aprovacoes=operacional2"></script>
+  <script src="js/services/configuracoes-empresa-service.js?v=20261105-sessao-30min-v1&periodo=20261216-1&session30=20261216&destinos=20261221&aprovacoes=operacional2&produtos=20261228"></script>
+  <script src="js/modules/configuracoes-unificadas.js?v=20261105-config-v1&abas=20261124&notificacoes=20261126-topo&fluxos=20261216-1&session30=20261216&aprovacoes=operacional2&produtos=20261228"></script>
   <script src="js/services/financial-operations.js?v=20260812-v24-4&build=20261101-ui-october-safe2&separacao=20261213-caixa-v1&query=20261213-paginacao-v1&reconciliacao=20261214-historico2&caixa=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&caixa-equipe=20261222&correcao-ingresso=20261223&trilha-correcao=20261223&aprovacoes=20261224-v2&ledger-identidade=20261226"></script>
   <script src="js/services/movement-view-service.js?v=20260805-dashboard-caixa-v8"></script>
   <script src="js/utils/validators.js"></script>
   <script src="js/utils/ui-helpers.js"></script>
-  <script src="js/app.js?v=20260812-v24-6&gaveta=20261221&cabecalho=20261228-1"></script>
+  <script src="js/app.js?v=20260812-v24-6&gaveta=20261221&cabecalho=20261228-1&lead-conversao=20261228"></script>
   <script src="js/auth.js?v=20261105-sessao-30min-v1&revoke=20261213&acessos=20261216-1&session30=20261216&logout=20261225&revisao=20261226"></script>
   <script src="js/cargos.js?v=20261104-cargos-exclusao-v2"></script>
   <script src="js/equipes.js?v=20261104-equipes-exclusao-v2&ui=20261124-v1&fluxos=20261216-1"></script>
@@ -11822,8 +11851,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
             <button type="button" data-clientes-periodo="mes" aria-pressed="false" onclick="definirPeriodoClientesMaster('mes',this)">Este mês</button>
             <button type="button" data-clientes-periodo="todos" aria-pressed="false" onclick="definirPeriodoClientesMaster('todos',this)">Todos os períodos</button>
           </div>
-          <label class="clientes-periodo-campo"><span>Data inicial</span><input id="filtroClienteDataInicioMaster" type="date" aria-label="Data inicial"></label>
-          <label class="clientes-periodo-campo"><span>Data final</span><input id="filtroClienteDataFimMaster" type="date" aria-label="Data final"></label>
+          <div class="clientes-periodo-datas">
+            <label class="clientes-periodo-campo"><span>Data inicial</span><input id="filtroClienteDataInicioMaster" type="date" aria-label="Data inicial"></label>
+            <label class="clientes-periodo-campo"><span>Data final</span><input id="filtroClienteDataFimMaster" type="date" aria-label="Data final"></label>
+          </div>
         </div>
         <select id="filtroClienteStatusMaster">
           <option value="">Todos os status</option>
@@ -12201,6 +12232,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     filtros.hidden = false;
     filtros.classList.add("clientes-filtros-drawer");
     document.getElementById("clientesFiltrosDrawerBody")?.appendChild(filtros);
+    atualizarSelecaoPeriodoClientes();
   };
 
   window.aplicarFiltrosClientesMaster = async function(){
@@ -13014,10 +13046,17 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     .clientes-multi{position:relative;min-width:0}.clientes-multi-trigger{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;padding:8px 12px 8px 14px;background:#fff;color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}.clientes-multi-trigger>span:first-child{min-width:0}.clientes-multi-trigger small{display:block;margin-bottom:2px;color:var(--muted);font-size:10px;font-weight:900;text-transform:uppercase}.clientes-multi-trigger strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.clientes-multi-trigger.tem-selecao{border-color:#ff9d2e;background:#fffaf3}.clientes-multi-trigger.tem-selecao strong{color:#b45309}.clientes-multi-trigger .material-symbols-outlined{font-size:20px;color:#64748b}
     .clientes-multi-popover{position:absolute;z-index:20;top:calc(100% + 6px);left:0;right:0;border:1px solid #cbd5e1;border-radius:14px;background:#fff;box-shadow:0 18px 42px rgba(15,23,42,.18);overflow:hidden}.clientes-multi-popover[hidden]{display:none}.clientes-multi-head{display:flex;align-items:center;justify-content:space-between;padding:11px 12px;border-bottom:1px solid #e2e8f0}.clientes-multi-head strong{font-size:12px}.clientes-multi-head button{border:0;background:transparent;color:#c2410c;font-size:12px;font-weight:900}.clientes-multi-opcoes{display:grid;max-height:240px;overflow:auto;padding:6px}.clientes-multi-opcoes label{min-height:42px;display:flex;align-items:center;gap:10px;padding:8px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:750}.clientes-multi-opcoes label:hover{background:#f8fafc}.clientes-multi-opcoes input{width:18px!important;height:18px!important;min-height:0!important;accent-color:#ff8a00}.clientes-multi-opcoes span{min-width:0;overflow-wrap:anywhere}
     .clientes-master-toolbar input,.clientes-master-toolbar select{height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:#fff;color:var(--text);font-weight:800;outline:none;}
-    .clientes-filtros-side [data-clientes-periodo][aria-pressed="true"]{background:#11233d!important;color:#fff!important;border-color:#d97706!important;box-shadow:inset 0 -3px 0 #f59e0b}
-    .clientes-filtros-side :is(.clientes-multi-trigger.tem-selecao,.clientes-periodo-campo input.data-selecionada){background:#fff7e7!important;border-color:#d97706!important;color:#78350f!important}
-    .clientes-filtros-side .clientes-multi-trigger.tem-selecao :is(strong,.material-symbols-outlined){color:#92400e!important}
-    .clientes-filtros-side .clientes-multi-opcoes label:has(input:checked){background:#fff1d6;color:#78350f}
+    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important}
+    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{min-width:0!important;min-height:44px!important;white-space:normal!important;line-height:1.15!important;padding:8px 5px!important;font-size:clamp(12px,3.1vw,14px)!important}
+    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;border-color:#d97d00!important;color:#10243d!important}
+    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-atalhos button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;color:#10243d!important;border:1px solid #dc7900!important;box-shadow:inset 0 -3px 0 #d97900!important;opacity:1!important}
+    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-trigger.tem-selecao{background:#ffc344!important;border-color:#df8500!important;color:#10243d!important}
+    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-trigger.tem-selecao :is(small,strong,.material-symbols-outlined){color:#10243d!important}
+    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-opcoes label:has(input:checked){background:#ffe0a0!important;color:#10243d!important}
+    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-datas{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;grid-column:1/-1;min-width:0}
+    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-datas .clientes-periodo-campo{display:grid!important;gap:5px;min-width:0!important;width:100%!important;margin:0!important}
+    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-datas input[type="date"]{min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;padding:0 7px!important;font-size:14px!important}
+    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-datas input.data-selecionada{background:#fff7e7!important;border-color:#d97706!important;color:#78350f!important}
     .clientes-filtros-side :is([data-clientes-periodo],.clientes-multi-trigger,.clientes-periodo-campo input,.clientes-multi-opcoes input):focus-visible{outline:2px solid #d97706!important;outline-offset:2px}
     .clientes-master-resumo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0;}
     .clientes-consulta-inicial{min-height:220px;display:flex!important;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}.clientes-consulta-inicial .material-symbols-outlined{font-size:38px;color:#94a3b8}.clientes-consulta-inicial strong{font-size:17px;color:var(--text)}.clientes-consulta-inicial small{color:var(--muted);font-weight:700}
@@ -13073,12 +13112,25 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   `;
   document.head.appendChild(css);
 
+  function abrirConsultaClientesMasterNaEntrada(){
+    const section=document.getElementById("clientes");
+    if(!section || getComputedStyle(section).display==="none" || !escopoPerfilClientesMaster())return;
+    montarTelaClientes();
+    if(window.IntegroAcesso?.acessoUsuario?.(usuarioAtual())?.perfil!=="master_local")return;
+    // Entrou em Consultar: reinicia no dia civil atual, nunca no histórico
+    // selecionado em uma visita anterior. Reutiliza a ação oficial do botão.
+    window.limparFiltrosClientesMaster();
+    const lista=document.getElementById("clientesEmpresaMasterLista");
+    if(lista)lista.innerHTML='<div class="placeholder-dev clientes-consulta-inicial" role="status"><span class="material-symbols-outlined">person_search</span><strong>Carregando clientes</strong></div>';
+    return window.consultarClientesMasterAcao();
+  }
+
   const trocarTelaBaseClientes = window.trocarTela;
   window.trocarTela = function(tela, el){
     if(typeof trocarTelaBaseClientes === "function") trocarTelaBaseClientes(tela, el);
+    if(tela === "clientes") abrirConsultaClientesMasterNaEntrada();
     setTimeout(()=>{
       ajustarMenuOperacaoClientesEquipes();
-      if(tela === "clientes") montarTelaClientes();
       if(tela === "adicionarCliente") window.renderTelaAdicionarCliente?.();
       if(tela === "unidades" || tela === "equipes"){
         if(typeof window.renderTelaEquipesGestao === "function") window.renderTelaEquipesGestao();
@@ -13088,7 +13140,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
   setTimeout(()=>{
     ajustarMenuOperacaoClientesEquipes();
-    if(document.querySelector(".screen.active")?.id === "clientes") montarTelaClientes();
+    if(document.querySelector(".screen.active")?.id === "clientes"&&!window.clientesConsultaInicialV14) abrirConsultaClientesMasterNaEntrada();
   }, 1000);
 })();
 </script>
@@ -21118,15 +21170,16 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       #indicacoes .indicacoes-table::-webkit-scrollbar-thumb:hover{background:#64748b}
       #indicacoes .indicacoes-empty-state{min-height:150px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:22px;text-align:center;color:#64748b;background:#fff;border:1px dashed #cbd5e1;border-radius:14px;box-sizing:border-box}
       #indicacoes .indicacoes-empty-state>.material-symbols-outlined{font-size:34px;color:#94a3b8}#indicacoes .indicacoes-empty-state>strong{color:#071a33;font-size:16px}#indicacoes .indicacoes-empty-state>small{max-width:520px;font-weight:700;line-height:1.45}#indicacoes .indicacoes-empty-state.error{border-color:#fecaca;background:#fffafa}#indicacoes .indicacoes-empty-state.error>.material-symbols-outlined{color:#dc2626}#indicacoes .indicacoes-empty-state .ghost-btn{margin-top:7px;display:inline-flex;align-items:center;gap:7px}
-      #indicacoes .indicacoes-table table{width:100%;min-width:1320px;max-width:none;table-layout:fixed;border-collapse:separate;border-spacing:0 9px;}
-      #indicacoes .indicacoes-table th:nth-child(1),#indicacoes .indicacoes-table td:nth-child(1){width:22%}
+      #indicacoes .indicacoes-table table{width:100%;min-width:1500px;max-width:none;table-layout:fixed;border-collapse:separate;border-spacing:0 9px;}
+      #indicacoes .indicacoes-table th:nth-child(1),#indicacoes .indicacoes-table td:nth-child(1){width:18%}
       #indicacoes .indicacoes-table th:nth-child(2),#indicacoes .indicacoes-table td:nth-child(2){width:12%}
-      #indicacoes .indicacoes-table th:nth-child(3),#indicacoes .indicacoes-table td:nth-child(3){width:16%}
-      #indicacoes .indicacoes-table th:nth-child(4),#indicacoes .indicacoes-table td:nth-child(4){width:11%}
+      #indicacoes .indicacoes-table th:nth-child(3),#indicacoes .indicacoes-table td:nth-child(3){width:12%}
+      #indicacoes .indicacoes-table th:nth-child(4),#indicacoes .indicacoes-table td:nth-child(4){width:15%}
       #indicacoes .indicacoes-table th:nth-child(5),#indicacoes .indicacoes-table td:nth-child(5){width:10%}
-      #indicacoes .indicacoes-table th:nth-child(6),#indicacoes .indicacoes-table td:nth-child(6){width:12%}
-      #indicacoes .indicacoes-table th:nth-child(7),#indicacoes .indicacoes-table td:nth-child(7){width:10%}
-      #indicacoes .indicacoes-table th:nth-child(8),#indicacoes .indicacoes-table td:nth-child(8){width:7%}
+      #indicacoes .indicacoes-table th:nth-child(6),#indicacoes .indicacoes-table td:nth-child(6){width:10%}
+      #indicacoes .indicacoes-table th:nth-child(7),#indicacoes .indicacoes-table td:nth-child(7){width:9%}
+      #indicacoes .indicacoes-table th:nth-child(8),#indicacoes .indicacoes-table td:nth-child(8){width:8%}
+      #indicacoes .indicacoes-table th:nth-child(9),#indicacoes .indicacoes-table td:nth-child(9){width:6%}
       #indicacoes .indicacoes-table .indicacoes-list-head{
         position:sticky;
         top:0;
@@ -21178,7 +21231,20 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       #indicacoes .indicacoes-table.modo-cards tr{padding:16px;border:1px solid #e2e8f0;border-radius:16px;background:#fff}
       #indicacoes .indicacoes-table.modo-cards td{display:grid;grid-template-columns:110px 1fr;gap:9px;padding:8px 0;border:0;white-space:normal}
       #indicacoes .indicacoes-table.modo-cards td::before{content:attr(data-label);color:#64748b;font-size:10px;font-weight:900;text-transform:uppercase}
-      #indicacoes .indicacao-status-pill{display:inline-flex;border-radius:999px;padding:7px 10px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:900;white-space:nowrap}
+      html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status]{--lead-status-color:#3679c1}
+       html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status="CONVERTIDA"]{--lead-status-color:#16835d}
+       html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status="EM_ATENDIMENTO"]{--lead-status-color:#f28c16}
+       html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status="ATRIBUIDA"]{--lead-status-color:#0284c7}
+       html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status="DEVOLVIDA"]{--lead-status-color:#c79416}
+       html body #indicacoes #listaIndicacoesMasterLocal tr:is([data-lead-status="RECUSADA"],[data-lead-status="CANCELADA"]){--lead-status-color:#dc3b46}
+       html body #indicacoes #listaIndicacoesMasterLocal tr:is([data-lead-status="NAO_CONVERTIDA"],[data-lead-status="DUPLICADA"]){--lead-status-color:#64748b}
+       html body #indicacoes #listaIndicacoesMasterLocal:not(.modo-cards) tr[data-lead-status]>td:first-child{border-left:5px solid var(--lead-status-color)!important}
+       html body #indicacoes #listaIndicacoesMasterLocal.modo-cards tr[data-lead-status]{border-left:5px solid var(--lead-status-color)!important}
+       @media(max-width:760px){
+         html body #indicacoes #listaIndicacoesMasterLocal tr[data-lead-status]{border-left:5px solid var(--lead-status-color)!important}
+         html body #indicacoes #listaIndicacoesMasterLocal:not(.modo-cards) tr[data-lead-status]>td:first-child{border-left:0!important}
+       }
+       #indicacoes .indicacao-status-pill{display:inline-flex;border-radius:999px;padding:7px 10px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:900;white-space:nowrap}
       #indicacoes .indicacao-status-pill.status-convertida{background:#dcfce7;color:#15803d}
       #indicacoes .indicacao-status-pill.status-atendimento{background:#fff7ed;color:#c2410c}
       #indicacoes .indicacao-status-pill.status-encerrada{background:#f1f5f9;color:#475569}
@@ -21263,7 +21329,19 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       #indicacoes .indicacoes-subnav button:hover{background:#fffaf5;color:#c85f00}#indicacoes .indicacoes-subnav button.active{background:#fff7ed;color:#c85f00;box-shadow:inset 0 -3px #ff8a00}
       #indicacoes .indicacoes-view{display:grid;gap:16px;min-width:0}#indicacoes .indicacoes-view[hidden]{display:none!important}
       #indicacoes .indicacoes-leads-toolbar{display:grid;grid-template-columns:minmax(280px,1fr) auto auto auto auto;gap:10px;align-items:stretch}#indicacoes .indicacoes-leads-toolbar .clientes-search-field{height:50px}
-      #indicacoes .indicacoes-leads-toolbar>button,#indicacoes .indicacoes-actions-menu>summary{min-height:50px;height:50px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+      html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;gap:6px!important;align-items:stretch!important}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar .indicacoes-filtros-busca{grid-column:auto!important;margin:0!important;min-width:0!important}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar .clientes-search-field{min-width:0!important;width:100%!important}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar>button{min-width:0!important;width:auto!important;padding:0 12px!important}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-acoes-secundarias{display:flex;justify-content:flex-end;margin-top:8px}
+       html body #indicacoes #indicacoesConsultaML .indicacoes-acoes-secundarias .indicacoes-actions-popover{top:auto!important;bottom:calc(100% + 6px)!important}
+       @media(max-width:760px){
+         html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar{grid-template-columns:minmax(0,1fr) 44px 44px!important}
+         html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar>button{min-height:44px!important;width:44px!important;padding:0!important;font-size:0!important;gap:0!important}
+         html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar>button>.material-symbols-outlined{display:inline-block!important;font-size:22px!important}
+         html body #indicacoes #indicacoesConsultaML .indicacoes-leads-toolbar .indicacoes-filter-action>span:not(.material-symbols-outlined):not(.indicacoes-filter-badge){display:none!important}
+       }
+       #indicacoes .indicacoes-leads-toolbar>button,#indicacoes .indicacoes-actions-menu>summary{min-height:50px;height:50px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
       #indicacoes .indicacoes-actions-menu{position:relative}#indicacoes .indicacoes-actions-menu>summary{width:50px;padding:0;border:1px solid #dbe4ef;border-radius:14px;background:#fff;color:#071a33;cursor:pointer;list-style:none}#indicacoes .indicacoes-actions-menu>summary::-webkit-details-marker{display:none}
       #indicacoes .indicacoes-actions-popover{position:absolute;z-index:80;top:calc(100% + 8px);right:0;width:190px;padding:7px;border:1px solid #dbe4ef;border-radius:14px;background:#fff;box-shadow:0 18px 40px rgba(15,23,42,.16)}
       #indicacoes .indicacoes-actions-popover button{width:100%;min-height:44px;display:flex;align-items:center;gap:9px;padding:0 11px;border:0;border-radius:10px;background:transparent;color:#334155;font:inherit;font-size:13px;font-weight:800;cursor:pointer}#indicacoes .indicacoes-actions-popover button:hover{background:#fff7ed;color:#c85f00}
@@ -21296,22 +21374,25 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     bloco.className = "indicacoes-master-shell";
     bloco.innerHTML = `
       <div id="indicacoesGerenciarML" class="indicacoes-view">
-        <div id="indicacoesVisaoGeralML" class="indicacoes-visao-geral"><div id="indicacoesDashboardMasterLocal" class="indicacoes-kpis"></div></div>
         <div id="indicacoesConsultaML" class="indicacoes-panel" data-integro-ui-component="surface">
           <div class="indicacoes-leads-toolbar">
             <div class="indicacoes-filtros-busca"><div class="clientes-search-field"><span class="material-symbols-outlined">search</span><input id="indicacaoFiltroTextoML" type="search" placeholder="Nome, telefone ou CPF" aria-label="Buscar nome, telefone ou documento" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();buscarIndicacoesMasterLocal()}"></div></div>
-            <details class="indicacoes-actions-menu"><summary aria-label="Mais ações" title="Mais ações"><span class="material-symbols-outlined">more_horiz</span></summary><div class="indicacoes-actions-popover">
-              <button type="button" onclick="this.closest('details').removeAttribute('open');abrirImportacaoIndicacoesIntegro()"><span class="material-symbols-outlined">upload_file</span> Importar</button>
-              <button type="button" onclick="this.closest('details').removeAttribute('open');exportarIndicacoesMasterLocal()"><span class="material-symbols-outlined">download</span> Exportar</button>
-            </div></details>
-            <button class="indicacoes-filter-action" type="button" onclick="toggleFiltrosIndicacoesMasterLocal()"><span class="material-symbols-outlined">tune</span><span>Filtros<small id="indicacoesResumoFiltroML">Todos os registros</small></span><span id="indicacoesFiltroBadgeML" class="indicacoes-filter-badge"></span></button>
-            <button class="ghost-btn indicacoes-refresh-action indicacoes-search-action" type="button" onclick="buscarIndicacoesMasterLocal()"><span class="material-symbols-outlined">search</span> Buscar</button>
-            <button class="primary-btn indicacoes-new-lead-action" type="button" onclick="abrirNovaIndicacaoMasterLocal()"><span class="material-symbols-outlined">add</span> LEAD</button>
+
+            <button class="indicacoes-filter-action" type="button" aria-label="Filtros" title="Filtros" onclick="toggleFiltrosIndicacoesMasterLocal()"><span class="material-symbols-outlined">tune</span><span>Filtros<small id="indicacoesResumoFiltroML">Todos os registros</small></span><span id="indicacoesFiltroBadgeML" class="indicacoes-filter-badge"></span></button>
+            <button class="ghost-btn indicacoes-refresh-action indicacoes-search-action" type="button" aria-label="Buscar" title="Buscar" onclick="buscarIndicacoesMasterLocal()"><span class="material-symbols-outlined">search</span> Buscar</button>
+
           </div>
           <div class="integro-table-frame"><div id="listaIndicacoesMasterLocal" class="indicacoes-table table-wrap"></div><footer id="contadorIndicacoesMasterLocal" class="integro-table-footer" aria-live="polite">0 leads exibidos</footer></div>
+          <div class="indicacoes-acoes-secundarias"><details class="indicacoes-actions-menu"><summary aria-label="Mais ações" title="Mais ações"><span class="material-symbols-outlined">more_horiz</span></summary><div class="indicacoes-actions-popover">
+              <button type="button" onclick="this.closest('details').removeAttribute('open');abrirNovaIndicacaoMasterLocal()"><span class="material-symbols-outlined">person_add</span> Novo lead</button>
+              <button type="button" onclick="this.closest('details').removeAttribute('open');abrirImportacaoIndicacoesIntegro()"><span class="material-symbols-outlined">upload_file</span> Importar</button>
+              <button type="button" onclick="this.closest('details').removeAttribute('open');exportarIndicacoesMasterLocal()"><span class="material-symbols-outlined">download</span> Exportar</button>
+              ${window.IntegroAcesso?.acessoUsuario?.(window.State?.getUsuario?.()||{})?.perfil==="master_local"?'<button type="button" onclick="this.closest(\'details\').removeAttribute(\'open\');IntegroNavegacaoUnificada.abrirPorId(\'captacao\')"><span class="material-symbols-outlined">campaign</span> Captação</button>':""}
+            </div></details></div>
         </div>
       </div>
       <div id="indicacoesRelatoriosViewML" class="indicacoes-view" hidden>
+        <div id="indicacoesVisaoGeralML" class="indicacoes-visao-geral"><div id="indicacoesDashboardMasterLocal" class="indicacoes-kpis"></div></div>
         <div class="indicacoes-insights-panel" data-integro-ui-component="surface">
           <div class="indicacoes-insights-head"><div><h3 id="indicacoesTituloGraficoML">Distribuição por status</h3><p id="indicacoesSubtituloGraficoML">Visão consolidada do período selecionado.</p></div><div class="indicacoes-view-switch" aria-label="Visualização da análise">
             <button class="active" type="button" data-grafico-indicacoes="pizza" onclick="alterarGraficoIndicacoesML('pizza')"><span class="material-symbols-outlined">donut_large</span> Pizza</button>
@@ -22016,6 +22097,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       origem:indicacao.origemIndicacao || indicacao.origem,
       responsavel:indicacao.vendedorDestinoNome || indicacao.vendedorNome,
       captador:indicacao.indicadoPorNome,
+      produto:indicacao.produtoNome || indicacao.produtoSegmentoNome,
       criacao:dataIndicacaoML(indicacao)?.toISOString() || "",
       atualizacao:dataAtualizacaoIndicacaoML(indicacao)?.toISOString() || ""
     };
@@ -22063,8 +22145,8 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     }
     window.__erroIndicacoesMasterLocal = "";
     const listaOrdenada = ordenarListaIndicacoes(lista);
-    el.innerHTML = `<table><thead class="indicacoes-list-head"><tr>${cabecalhoOrdenavelIndicacoes("cliente","Nome")}${cabecalhoOrdenavelIndicacoes("documento","Documento")}${cabecalhoOrdenavelIndicacoes("contato","Contato")}${cabecalhoOrdenavelIndicacoes("status","Status")}${cabecalhoOrdenavelIndicacoes("origem","Origem")}${cabecalhoOrdenavelIndicacoes("responsavel","Responsável")}${cabecalhoOrdenavelIndicacoes("captador","Captador")}${cabecalhoOrdenavelIndicacoes("criacao","Data de criação")}${cabecalhoOrdenavelIndicacoes("atualizacao","Última atualização")}</tr></thead><tbody>${
-      listaOrdenada.map(i=>`<tr onclick="abrirDetalheIndicacaoMasterLocal('${escInd(i.id)}')">
+    el.innerHTML = `<table><thead class="indicacoes-list-head"><tr>${cabecalhoOrdenavelIndicacoes("cliente","Nome")}${cabecalhoOrdenavelIndicacoes("documento","Documento")}${cabecalhoOrdenavelIndicacoes("contato","Contato")}${cabecalhoOrdenavelIndicacoes("status","Status")}${cabecalhoOrdenavelIndicacoes("origem","Origem")}${cabecalhoOrdenavelIndicacoes("responsavel","Responsável")}${cabecalhoOrdenavelIndicacoes("captador","Captador")}${cabecalhoOrdenavelIndicacoes("criacao","Data de criação")}${cabecalhoOrdenavelIndicacoes("atualizacao","Última atualização")}${cabecalhoOrdenavelIndicacoes("produto","Produto")}</tr></thead><tbody>${
+      listaOrdenada.map(i=>`<tr data-lead-status="${escInd(codigoStatusIndicacaoConfigurado(i.statusIndicacao || i.status || "RECEBIDA"))}" onclick="abrirDetalheIndicacaoMasterLocal('${escInd(i.id)}')">
         <td data-label="Cliente"><div class="indicacao-cliente-cell"><span class="indicacao-cliente-avatar">${escInd(iniciaisIndicacao(i.nomeClienteSnapshot || i.nome))}</span><div class="indicacao-cliente-info"><strong title="${escInd(i.nomeClienteSnapshot || i.nome || "Cliente")}">${escInd(i.nomeClienteSnapshot || i.nome || "Cliente")}</strong></div></div></td>
         <td data-label="Documento">${escInd(documentoVisualIndicacao(i.documentoNormalizado || i.documento))}</td>
         <td data-label="Telefone">${escInd(i.telefonePrincipal || i.telefoneNormalizado || "-")}</td>
@@ -22074,12 +22156,13 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
         <td data-label="Captador">${escInd(i.indicadoPorNome || "-")}</td>
         <td data-label="Data de criação"><div class="indicacao-data-cell"><strong>${escInd(formatarDataIndicacaoML(dataIndicacaoML(i)))}</strong></div></td>
         <td data-label="Última atualização"><div class="indicacao-data-cell"><strong>${escInd(formatarDataIndicacaoML(dataAtualizacaoIndicacaoML(i),true))}</strong><small title="${escInd(i.atualizadoPorNome || i.atualizadoPor || "")}">${escInd(i.atualizadoPorNome || i.atualizadoPor || "")}</small></div></td>
+        <td data-label="Produto">${escInd(i.produtoNome || i.produtoSegmentoNome || "Não definido")}</td>
       </tr>`).join("")
     }</tbody></table>`;
-    const ordemColunas = [0,3,8,5,6,7,1,2];
+    const ordemColunas = [0,3,9,8,5,6,7,1,2];
     el.querySelectorAll("tr").forEach(tr=>{
       const celulas=[...tr.children];
-      if(celulas.length===9) tr.replaceChildren(...ordemColunas.map(indice=>celulas[indice]));
+      if(celulas.length===10) tr.replaceChildren(...ordemColunas.map(indice=>celulas[indice]));
     });
   }
 
@@ -22106,6 +22189,24 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     return `<section class="indicacoes-ranking-card"><div class="indicacoes-ranking-head"><div><h4>${escInd(titulo)}</h4><p>${escInd(subtitulo)}</p></div><span class="material-symbols-outlined" aria-hidden="true">${modo === "direcionamento" ? "send" : "leaderboard"}</span></div>${itens.length ? `<div class="indicacoes-ranking-list">${itens.map((item,indice)=>`<div class="indicacoes-ranking-row"><span class="indicacoes-ranking-pos">${indice+1}</span><div class="indicacoes-ranking-name"><strong>${escInd(item.nome)}</strong><small>${item.recebidas||0} lead(s) · ${item.convertidas||0} convertido(s)</small></div><span class="indicacoes-ranking-value">${modo === "direcionamento" ? item.recebidas||0 : `${item.taxaConversao||0}%`}</span></div>`).join("")}</div>` : `<div class="indicacoes-report-empty">Sem dados suficientes no período.</div>`}</section>`;
   }
 
+  function agruparAutoresLead(lista,direcionamento=false){
+    const grupos=new Map();let semAutor=0;
+    for(const item of lista){
+      const direcionado=Boolean(item.vendedorAuthUid||item.vendedorDestinoId||item.vendedorId||item.dataAtribuicao);
+      if(direcionamento&&!direcionado)continue;
+      // Criação simultaneamente atribuída: comprovada pelos mesmos instantes.
+      // Não atribuir direcionamento ao destinatário ou ao último editor.
+      const inicial=direcionamento&&item.dataAtribuicao&&item.dataAtribuicao===item.criadoEmTexto;
+      const id=direcionamento?(item.direcionadoPorAuthUid||(inicial?(item.indicadoPorAuthUid||item.indicadoPorId):"")):(item.indicadoPorAuthUid||item.indicadoPorId||item.criadoPorAuthUid||item.criadoPor);
+      const nome=direcionamento?(item.direcionadoPorNome||(inicial?item.indicadoPorNome:"")):(item.indicadoPorNome||item.criadoPorNome||item.captadorNome);
+      if(!id||!nome){semAutor++;continue;}
+      let grupo=grupos.get(String(id));if(!grupo){grupo={nome,recebidas:0,convertidas:0};grupos.set(String(id),grupo);}
+      grupo.recebidas++;
+      if(codigoStatusIndicacaoConfigurado(item.statusIndicacao||item.status)==="CONVERTIDA"&&item.vendaId)grupo.convertidas++;
+    }
+    return {linhas:[...grupos.values()],semAutor};
+  }
+
   function renderRelatorioIndicacoes(lista){
     const el = document.getElementById("relatorioIndicacoesMasterLocal");
     if(!el) return;
@@ -22124,6 +22225,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     const menorConversao = rankingConversao.slice().sort((a,b)=>(a.taxaConversao||0)-(b.taxaConversao||0)||(b.recebidas||0)-(a.recebidas||0))[0];
     const direcionadas = lista.filter(item=>item.vendedorDestinoId || item.vendedorId || item.vendedorDestinoNome || item.vendedorNome).length;
     const percentualDirecionamento = lista.length ? Math.round((direcionadas/lista.length)*100) : 0;
+    const autoresCriacao=agruparAutoresLead(lista),autoresDirecionamento=agruparAutoresLead(lista,true);
 
     el.innerHTML = `<div class="indicacoes-report-shell"><div class="indicacoes-report-overview">
       ${indicadorRelatorioIndicacoes("hub","Direcionamento",`${percentualDirecionamento}%`,`${direcionadas} de ${lista.length} leads direcionados`)}
@@ -22137,6 +22239,8 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       ${rankingRelatorioIndicacoes("Conversão por equipe","Compare o desempenho das equipes",equipes,"conversao")}
       ${rankingRelatorioIndicacoes("Direcionamento por vendedor","Quem mais recebeu leads no período",vendedores,"direcionamento")}
       ${rankingRelatorioIndicacoes("Distribuição por origem","Canais que mais geraram indicações",origens,"direcionamento")}
+      ${rankingRelatorioIndicacoes("Quem mais cria leads",`Criadores identificados · ${autoresCriacao.semAutor} sem identificação`,autoresCriacao.linhas,"direcionamento")}
+      ${rankingRelatorioIndicacoes("Quem mais direciona leads",`Último direcionamento registrado · ${autoresDirecionamento.semAutor} sem identificação`,autoresDirecionamento.linhas,"direcionamento")}
     </div></div>`;
   }
 
@@ -22253,6 +22357,14 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     const statusAtual = codigoStatusIndicacaoConfigurado(i.statusIndicacao || i.status || "RECEBIDA");
     const encerrada = window.IntegroIndicacoes?.STATUS_ENCERRADOS?.includes(statusAtual) === true;
     const status = await opcoesStatusEdicaoIndicacao(i);
+    let produtosCliente=[];const podeProduto=window.IntegroAcesso?.acessoUsuario?.(usuarioAtualIndicacoes())?.perfil==="master_local";
+    const escopoProduto=tenantIndicacoes(),uidProduto=window.firebase?.auth?.()?.currentUser?.uid;
+    if(podeProduto){
+      try{const cfg=await window.IntegroConfiguracoesEmpresa?.carregar(escopoProduto);produtosCliente=(cfg?.clientes?.produtos||[]).filter(p=>p.ativo!==false);}
+      catch(erro){console.warn("Catálogo de produtos indisponível.",erro);}
+    }
+    if(escopoProduto!==tenantIndicacoes()||uidProduto!==window.firebase?.auth?.()?.currentUser?.uid)return;
+    const opcoesProduto=produtosCliente.map(p=>`<option value="${escInd(p.id)}" ${i.produtoId===p.id?"selected":""}>${escInd(p.nome)}</option>`).join("");
     const vendedores = vendedoresIndicacoes();
     const opcoesVendedores = `<option value="">Sem direcionamento</option>${vendedores.map(v=>`<option value="${escInd(v.id)}" ${String(v.id)===String(i.vendedorDestinoId || i.vendedorId || "")?"selected":""}>${escInd(v.nome || v.nomeCompleto || v.email || "Vendedor")}</option>`).join("")}`;
     const opcoesStatus = status.map(item=>`<option value="${escInd(item.codigo)}" ${item.codigo===statusAtual?"selected":""}>${escInd(item.nome)}</option>`).join("");
@@ -22275,6 +22387,10 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
           <div class="indicacao-edit-field"><label for="mlIndDetalheTipo">Tipo de cliente</label><select id="mlIndDetalheTipo" onchange="formatarDocumentoDetalheIndicacaoML(document.getElementById('mlIndDetalheDocumento'))"><option value="PF" ${tipoAtual==="PF"?"selected":""}>Pessoa física</option><option value="PJ" ${tipoAtual==="PJ"?"selected":""}>Pessoa jurídica</option></select></div>
           <div class="indicacao-edit-field"><label for="mlIndDetalheDocumento">${tipoAtual==="PJ"?"CNPJ":"CPF"}</label><input id="mlIndDetalheDocumento" inputmode="numeric" value="${escInd(documentoAtual)}" oninput="formatarDocumentoDetalheIndicacaoML(this)"></div>
           <div class="indicacao-edit-field full"><label for="mlIndDetalheNome">Nome do cliente</label><input id="mlIndDetalheNome" maxlength="120" value="${escInd(i.nomeClienteSnapshot||i.nome||"")}" required></div>
+        </div></section>
+        <section class="indicacao-edit-section"><strong>Produto</strong><div class="indicacao-edit-grid">
+          <div class="indicacao-edit-field full"><label>Segmentação comercial</label>${podeProduto?`<select id="mlIndDetalheProduto"><option value="">Selecione o produto</option>${opcoesProduto}</select>`:`<input value="${escInd(i.produtoNome||"Não definido")}" readonly>`}</div>
+          ${podeProduto?`<button class="ghost-btn" type="button" id="mlIndSalvarProduto" onclick="salvarProdutoIndicacaoMasterLocal('${escInd(id)}')" ${produtosCliente.length?"":"disabled"}>Aplicar produto</button>${produtosCliente.length?"":"<small>Cadastre produtos em Configurações › Empresa.</small>"}`:""}
         </div></section>
         <section class="indicacao-edit-section"><strong>Contato</strong><div class="indicacao-edit-grid">
           <div class="indicacao-edit-field"><label for="mlIndDetalhePais">País</label><select id="mlIndDetalhePais" onchange="atualizarWhatsappDetalheIndicacaoML()">${opcoesPaises}</select></div>
@@ -22301,6 +22417,20 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     window.formatarDocumentoDetalheIndicacaoML(document.getElementById("mlIndDetalheDocumento"));
     window.atualizarWhatsappDetalheIndicacaoML();
 
+  };
+
+  window.salvarProdutoIndicacaoMasterLocal=async function(id){
+    const botao=document.getElementById("mlIndSalvarProduto"),produtoId=document.getElementById("mlIndDetalheProduto")?.value;
+    if(!produtoId||botao?.disabled)return;
+    const tenant=tenantIndicacoes(),uid=window.firebase?.auth?.()?.currentUser?.uid;
+    if(botao)botao.disabled=true;
+    try{
+      await window.IntegroIndicacoes.definirProdutoIndicacao(id,produtoId,usuarioAtualIndicacoes());
+      if(tenant!==tenantIndicacoes()||uid!==window.firebase?.auth?.()?.currentUser?.uid)return;
+      await carregarIndicacoesMasterLocal();
+      if(tenant===tenantIndicacoes()&&uid===window.firebase?.auth?.()?.currentUser?.uid)notificarIntegro("Produto atualizado.");
+    }catch(erro){if(tenant===tenantIndicacoes()&&uid===window.firebase?.auth?.()?.currentUser?.uid)notificarIntegro(erro.message||"Não foi possível atualizar produto.");}
+    finally{if(botao?.isConnected)botao.disabled=false;}
   };
 
   window.salvarDetalheIndicacaoMasterLocal = async function(id){
@@ -22799,23 +22929,32 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
 
   function garantirAbasLeadsMasterLocal(){
     if(!leadsMenuMasterLocal())return;
-    for(const screen of ["indicacoes","captacao"]){
+    for(const screen of ["indicacoes","captacao","adicionarCliente"]){
       const card=document.querySelector(`#${screen} > .section-card`);
-      if(!card||card.querySelector(":scope > [data-integro-leads-tabs]"))continue;
-      const captacao=screen==="captacao";
-      const nav=document.createElement("nav");
-      nav.dataset.integroLeadsTabs="";
-      nav.setAttribute("aria-label","Leads e Captação");
-      nav.innerHTML=`
-        <button type="button" data-leads-view="gerenciar" aria-pressed="${!captacao}" onclick="abrirSubareaIndicacoesClientes('gerenciar')">Gerenciar leads</button>
-        <button type="button" data-leads-view="relatorios" aria-pressed="false" onclick="abrirSubareaIndicacoesClientes('relatorios')">Relatórios</button>
-        <button type="button" aria-pressed="${captacao}" onclick="IntegroNavegacaoUnificada.abrirPorId('captacao')">Captação</button>
-        <button type="button" class="primary-btn clientes-leads-criar" onclick="abrirCriacaoClienteLeadsMasterLocal()"><span class="material-symbols-outlined" aria-hidden="true">person_add</span> Criar cliente</button>
-      `;
-      const reference=card.querySelector(":scope > .clientes-module-nav, :scope > .section-header");
-      if(reference)reference.insertAdjacentElement("afterend",nav);
-      else card.prepend(nav);
-      if(!captacao){
+      if(!card)continue;
+      const cadastro=screen==="adicionarCliente";
+      if(cadastro&&!document.getElementById("adicionarCliente")?.dataset.origemCriacaoCliente)continue;
+      const ativa=cadastro?"criar":screen==="captacao"?"gerenciar":(window.__abaIndicacoesClientesAtiva==="relatorios"?"relatorios":"gerenciar");
+      let nav=card.querySelector(":scope > [data-integro-leads-tabs]");
+      if(!nav){
+        nav=document.createElement("nav");
+        nav.dataset.integroLeadsTabs="";
+        nav.setAttribute("aria-label","Leads e Captação");
+        nav.innerHTML=`
+          <button type="button" data-leads-view="criar" onclick="${cadastro?"void(0)":"abrirCriacaoClienteLeadsMasterLocal()"}">Criar cliente</button>
+          <button type="button" data-leads-view="gerenciar" onclick="abrirSubareaIndicacoesClientes('gerenciar')">Gerenciar leads</button>
+          <button type="button" data-leads-view="relatorios" onclick="abrirSubareaIndicacoesClientes('relatorios')">Relatórios</button>
+        `;
+        const reference=card.querySelector(":scope > .section-header, :scope > .clientes-module-nav");
+        if(reference)reference.insertAdjacentElement("afterend",nav);
+        else card.prepend(nav);
+      }
+      nav.querySelectorAll("[data-leads-view]").forEach(botao=>{
+        const selecionado=botao.dataset.leadsView===ativa;
+        botao.classList.toggle("active",selecionado);
+        botao.setAttribute("aria-pressed",String(selecionado));
+      });
+      if(screen==="indicacoes"){
         const title=card.querySelector(":scope > .section-header h2");
         if(title)title.textContent="Leads e Captação";
       }
@@ -26888,7 +27027,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126&notificacoes=20261228-v1&lixeira=20261228"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2&abertura=20261228"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse&recolhido=20261226"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse&recolhido=20261226&abas=20261228"></script>
   <script src="js/modules/cliente-gaveta-recebimento.js?v=20261221-1&aprovacoes=20261224"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&card-expandido=20261226&carregamento-equipes=20261226&detalhe-performance=20261226&detalhe-individual=20261226&opcao-revisao=20261226&nome-livre=2&revisao=20261226&fechamento=20261217&equipes=20261221&conta-ativa=20261222&compacto=2&barra=3&jornada=4&status=20261225b&recolhido=20261226&reabertura=20261226&abertura=20261228"></script>
   <script id="integro-caixas-premium-bridge">

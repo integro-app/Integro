@@ -289,6 +289,7 @@
       dataRecebimento: dados.dataRecebimento || agoraTexto,
       dataEntrada: String(dados.dataRecebimento || dados.dataEntrada || agoraTexto).slice(0, 10),
       dataAtribuicao: statusIndicacao === "ATRIBUIDA" ? agoraTexto : "",
+      ...(statusIndicacao==="ATRIBUIDA"?{direcionadoPorAuthUid:authUidUsuario(usuario),direcionadoPorNome:nomeUsuario(usuario)}:{}),
       dataInicioAtendimento: "",
       dataNaoConversao: "",
       dataConversao: "",
@@ -730,6 +731,7 @@
       status: "ATRIBUIDA",
       statusLead: "NOVO_LEAD",
       dataAtribuicao: agora,
+      direcionadoPorAuthUid:authUidUsuario(usuario),direcionadoPorNome:nomeUsuario(usuario),
       __permissaoIndicacao: "podeAtribuirIndicacao"
     }, usuario, "INDICACAO_ATRIBUIDA");
     const snap = await db.collection("indicacoes").doc(indicacaoId).get();
@@ -812,6 +814,32 @@
     return true;
   }
 
+  async function definirProdutoIndicacao(indicacaoId,produtoId,usuario={}) {
+    const tenant=tenantUsuario(usuario),uid=window.firebase?.auth?.()?.currentUser?.uid;
+    if(!indicacaoId||!tenant||!uid||window.IntegroAcesso?.acessoUsuario?.(usuario)?.perfil!=="master_local")throw Error("Somente o Master Local pode segmentar este cliente.");
+    const db=getDb(),ref=db.collection("indicacoes").doc(String(indicacaoId)),cfg=db.collection("configuracoes_empresas").doc(tenant),log=db.collection("logs").doc();
+    produtoId=texto(produtoId);
+    if(!produtoId)throw Error("Selecione um produto cadastrado.");
+    return db.runTransaction(async tx=>{
+      const [leadSnap,cfgSnap]=await Promise.all([tx.get(ref),tx.get(cfg)]);
+      if(window.firebase?.auth?.()?.currentUser?.uid!==uid||String(window.State?.getTenantId?.()||tenant)!==tenant)throw Error("Sessão alterada.");
+      if(!leadSnap.exists||!cfgSnap.exists)throw Error("Lead ou catálogo não encontrado.");
+      const lead=leadSnap.data(),config=cfgSnap.data();
+      if(lead.clientePlataformaId!==tenant||config.clientePlataformaId!==tenant||!lead.clienteOperacionalId)throw Error("Lead fora do escopo da empresa.");
+      const produto=(Array.isArray(config.clientes?.produtos)?config.clientes.produtos:[]).find(p=>p?.id===produtoId&&p.ativo!==false);
+      if(!produto||!texto(produto.nome))throw Error("Produto não está disponível no catálogo desta empresa.");
+      const clienteRef=db.collection("clientes_operacionais").doc(String(lead.clienteOperacionalId)),clienteSnap=await tx.get(clienteRef);
+      if(!clienteSnap.exists||clienteSnap.data().clientePlataformaId!==tenant)throw Error("Cliente vinculado não encontrado.");
+      const cliente=clienteSnap.data();
+      if(lead.produtoId===produtoId&&cliente.produtoId===produtoId&&lead.produtoNome===produto.nome&&cliente.produtoNome===produto.nome)return true;
+      const campos={produtoId,produtoNome:produto.nome,atualizadoEm:serverTimestamp(),atualizadoPorNome:nomeUsuario(usuario),atualizadoEmTexto:new Date().toISOString(),ultimaAlteracaoTipo:"PRODUTO_CLIENTE_ATRIBUIDO"};
+      tx.update(ref,{...campos,atualizadoPor:idUsuario(usuario)});
+      tx.update(clienteRef,{...campos,atualizadoPor:idUsuario(usuario)});
+      tx.set(log,{...logPayload("PRODUTO_CLIENTE_ATRIBUIDO",usuario,{indicacaoId,clienteOperacionalId:lead.clienteOperacionalId,anterior:cliente.produtoId||"",atual:produtoId,produtoNome:produto.nome}),usuarioAuthUid:uid});
+      return true;
+    });
+  }
+
   async function salvarEdicaoIndicacao(indicacaoId, dados = {}, usuario = {}) {
     if (!indicacaoId) throw new Error("Indicação obrigatória.");
     const db = dados.db || usuario.db || getDb();
@@ -892,6 +920,7 @@
       status:statusNovo,
       statusLead:vendedorAlterado ? "NOVO_LEAD" : (statusNovo === "ATRIBUIDA" ? (atual.statusLead || "NOVO_LEAD") : statusNovo),
       dataAtribuicao:vendedorAlterado ? (window.IntegroOperacional?.dataHoraSP?.() || new Date().toISOString()) : (atual.dataAtribuicao || ""),
+      ...(vendedorAlterado?{direcionadoPorAuthUid:authUidUsuario(usuario),direcionadoPorNome:nomeUsuario(usuario)}:{}),
       db,
       __permissaoIndicacao:vendedorAlterado ? "podeAtribuirIndicacao" : "podeEditarIndicacao"
     }, usuario, vendedorAlterado ? "INDICACAO_REDISTRIBUIDA" : "INDICACAO_EDITADA");
@@ -1185,6 +1214,7 @@
     criarOuAtualizarClienteLead,
     criarIndicacao,
     salvarEdicaoIndicacao,
+    definirProdutoIndicacao,
     atribuirIndicacao,
     redistribuirIndicacao,
     iniciarAtendimentoIndicacao,

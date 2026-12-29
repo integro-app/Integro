@@ -133,11 +133,11 @@ test("indicacoes do vendedor ficam dentro do modulo clientes", () => {
 test("clientes do master local preservam consulta, gestao de leads e relatorios no padrao Integro", () => {
   assert.match(masterLocal, /class="clientes-module-nav"[\s\S]*data-clientes-tela="clientes"[\s\S]*data-clientes-tela="indicacoes"/);
   assert.match(masterLocal, /if \(leadsMenuMasterLocal\(\)\) return window\.abrirSubareaIndicacoesClientes\("gerenciar"\)/);
-  assert.match(masterLocal, /nav\.dataset\.integroLeadsTabs[\s\S]*Gerenciar leads[\s\S]*Relatórios[\s\S]*Captação/);
+  assert.match(masterLocal, /nav\.dataset\.integroLeadsTabs[\s\S]*data-leads-view="criar"[\s\S]*Criar cliente[\s\S]*data-leads-view="gerenciar"[\s\S]*Gerenciar leads[\s\S]*data-leads-view="relatorios"[\s\S]*Relatórios/);
   assert.doesNotMatch(masterLocal, /<nav class="indicacoes-subnav"/);
   assert.match(vendedor, /toggleSubmenuLeadsVendedor[\s\S]*Gerenciar leads[\s\S]*abrirRelatoriosLeadsVendedor/);
   assert.match(supervisor, /toggleSubmenuLeadsSupervisor[\s\S]*abrirAreaClientesSupervisor\(&quot;gerenciar-leads&quot;\)[\s\S]*abrirAreaClientesSupervisor\(&quot;relatorios-leads&quot;\)/);
-  assert.match(masterLocal, /id="indicacoesGerenciarML"[\s\S]*id="indicacoesDashboardMasterLocal"[\s\S]*id="indicacoesConsultaML"[\s\S]*id="listaIndicacoesMasterLocal"/);
+  assert.match(masterLocal, /id="indicacoesGerenciarML"[\s\S]*id="indicacoesConsultaML"[\s\S]*id="listaIndicacoesMasterLocal"[\s\S]*id="indicacoesRelatoriosViewML"[\s\S]*id="indicacoesDashboardMasterLocal"/);
   assert.match(masterLocal, /id="indicacoesRelatoriosViewML"[\s\S]*id="indicacoesGraficoMasterLocal"[\s\S]*id="indicacoesRelatoriosML"/);
   assert.match(masterLocal, /indicacoes-actions-menu[\s\S]*abrirImportacaoIndicacoesIntegro[\s\S]*exportarIndicacoesMasterLocal/);
   assert.match(masterLocal, /if \(destino === "indicacoes"\)[\s\S]*carregarIndicacoesMasterLocal/);

@@ -113,6 +113,7 @@
     },
     clientes: {
       status: STATUS_CLIENTES_PADRAO,
+      produtos: [],
       score: { ativo: true, pontosVendaQuitada: 20, pontosPagamentoEmDia: 3, pontosAtraso: -2, minimo: 0, maximo: 100 },
       atraso: { amareloDias: 5, laranjaDias: 10, vermelhoDias: 15, inadimplenteDias: 5 },
       duplicidade: { cadastro: "BLOQUEAR", venda: "BLOQUEAR" },
@@ -271,6 +272,7 @@
       },
       clientes: {
         ...base.clientes, ...clientes,
+        produtos: normalizarProdutosCliente(clientes.produtos),
         status: normalizarStatus(clientes.status, STATUS_CLIENTES_PADRAO),
         score: {
           ativo: score.ativo !== false,
@@ -308,6 +310,17 @@
       },
       auditoria: { ...base.auditoria, ...(config.auditoria || {}), centralEnxuta: true }
     };
+  }
+
+  function normalizarProdutosCliente(lista) {
+    if(!Array.isArray(lista))return [];
+    const itens=new Map();
+    for(const item of lista){
+      const nome=String(item?.nome||"").trim(),id=String(item?.id||"").trim();
+      if(!nome||nome.length>80||!/^[a-z0-9-]{1,80}$/.test(id)||itens.has(id))continue;
+      itens.set(id,{id,nome,ativo:item.ativo!==false});
+    }
+    return [...itens.values()];
   }
 
   function validar(config) {
@@ -362,6 +375,37 @@
     return payload;
   }
 
+  async function adicionarProdutoCliente(clientePlataformaId,nome,usuario={}) {
+    const tenant=String(clientePlataformaId||"");
+    validarEmpresaDaSessao(tenant);
+    const authUid=global.firebase?.auth?.()?.currentUser?.uid;
+    if(!tenant||!authUid||global.IntegroAcesso?.acessoUsuario?.(usuario)?.perfil!=="master_local")throw Error("Somente o Master Local pode cadastrar produtos.");
+    nome=String(nome||"").trim().replace(/\s+/g," ");
+    const id=nome.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+    if(!nome||nome.length>80||!id||id.length>80)throw Error("Informe o nome do produto (até 80 caracteres).");
+    const db=firestore(),ref=db.collection(COLECAO).doc(tenant);
+    const logRef=db.collection("logs").doc();
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      validarEmpresaDaSessao(tenant);
+      if(global.firebase?.auth?.()?.currentUser?.uid!==authUid)throw Error("Sessão alterada.");
+      const atual=snap.exists?snap.data():null;
+      if(atual&&atual.clientePlataformaId!==tenant)throw Error("Configuração pertence a outra empresa.");
+      const produtos=normalizarProdutosCliente(atual?.clientes?.produtos);
+      if(produtos.some(p=>p.id===id))throw Error("Este produto já está cadastrado.");
+      if(produtos.length>=100)throw Error("Limite de 100 produtos por empresa.");
+      produtos.push({id,nome,ativo:true});
+      const timestamp=global.firebase.firestore.FieldValue.serverTimestamp();
+      const auditoria={atualizadoPorUid:authUid,atualizadoPorNome:usuario.nome||usuario.nomeCompleto||"",atualizadoEm:timestamp,atualizadoEmTexto:new Date().toISOString()};
+      if(snap.exists)tx.update(ref,{"clientes.produtos":produtos,...auditoria});
+      else tx.set(ref,{...normalizar({clientes:{produtos}}),clientePlataformaId:tenant,...auditoria});
+      tx.set(logRef,{tipoAcao:"PRODUTO_CLIENTE_CRIADO",tipo:"PRODUTO_CLIENTE_CRIADO",clientePlataformaId:tenant,usuarioAuthUid:authUid,usuarioId:authUid,usuarioNome:auditoria.atualizadoPorNome,dados:{produtoId:id,produtoNome:nome},criadoEm:timestamp});
+    });
+    validarEmpresaDaSessao(tenant);
+    if(global.firebase?.auth?.()?.currentUser?.uid!==authUid)throw Error("Sessão alterada. Reabra Configurações.");
+    return carregar(tenant);
+  }
+
   async function salvarDestinosRecebimento(clientePlataformaId, destinos) {
     validarEmpresaDaSessao(clientePlataformaId);
     const app = global.firebase?.app?.();
@@ -406,7 +450,7 @@
     return response.data;
   }
 
-  const api = { COLECAO, PADRAO, STATUS_CLIENTES_PADRAO, STATUS_LEADS_PADRAO, FORMAS_PAGAMENTO_PADRAO, normalizar, validar, normalizarStatus, normalizarFormasPagamento, carregar, salvar, salvarDestinosRecebimento, rascunhoAprovacoes, alterarSituacaoAprovacoes };
+  const api = { COLECAO, PADRAO, STATUS_CLIENTES_PADRAO, STATUS_LEADS_PADRAO, FORMAS_PAGAMENTO_PADRAO, normalizar, validar, normalizarStatus, normalizarFormasPagamento, normalizarProdutosCliente, carregar, salvar, adicionarProdutoCliente, salvarDestinosRecebimento, rascunhoAprovacoes, alterarSituacaoAprovacoes };
   global.IntegroConfiguracoesEmpresa = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -2139,7 +2139,7 @@
         if (!resposta.existe) estadoDocumentoCadastro("liberado","Documento disponível. Cadastro liberado.");
         else if (resposta.autorizado) estadoDocumentoCadastro("liberado","Duplicidade autorizada pelo responsável. Cadastro liberado.");
         else {
-          estadoDocumentoCadastro("duplicado","Documento já cadastrado nesta empresa. Solicite autorização ao supervisor ou gerente.");
+          estadoDocumentoCadastro("duplicado",resposta.bloqueadoPosConversao?"Cliente já convertido nesta empresa. Utilize a ficha existente.":"Documento já cadastrado nesta empresa. Solicite autorização ao supervisor ou gerente.");
           const acoes = document.createElement("div");
           acoes.className = "integro-doc-acoes";
           if (resposta.proprio && resposta.clienteId) {
@@ -2149,11 +2149,13 @@
             usar.addEventListener("click", () => abrirFormularioCliente(resposta.clienteId));
             acoes.appendChild(usar);
           }
-          const solicitar = document.createElement("button");
-          solicitar.type = "button"; solicitar.className = "ghost-btn";
-          solicitar.textContent = "Solicitar autorização";
-          solicitar.addEventListener("click", () => solicitarDuplicidadeClienteVendedor(documento, status));
-          acoes.appendChild(solicitar);
+          if(!resposta.bloqueadoPosConversao){
+            const solicitar = document.createElement("button");
+            solicitar.type = "button"; solicitar.className = "ghost-btn";
+            solicitar.textContent = "Solicitar autorização";
+            solicitar.addEventListener("click", () => solicitarDuplicidadeClienteVendedor(documento, status));
+            acoes.appendChild(solicitar);
+          }
           status.appendChild(acoes);
         }
       }
@@ -3551,6 +3553,7 @@
         selecionarClienteNovaVenda(resposta.clienteId);
       } else {
         status.textContent = !resposta.existe ? "Documento livre nesta empresa. Prossiga com o cadastro."
+          : resposta.bloqueadoPosConversao ? "Cliente já convertido nesta empresa. Utilize a ficha existente."
           : resposta.autorizado ? "Duplicidade autorizada. Você pode continuar com um novo cadastro."
           : "Documento já cadastrado nesta empresa. Nova ficha bloqueada até autorização.";
         const acoes = document.createElement("div"); acoes.className = "integro-doc-acoes";
@@ -3560,7 +3563,7 @@
           continuar.textContent = "Cadastrar cliente e continuar";
           continuar.addEventListener("click", abrirCadastroNovoClienteDaVenda);
           acoes.appendChild(continuar);
-        } else {
+        } else if(!resposta.bloqueadoPosConversao) {
           const solicitar = document.createElement("button");
           solicitar.type = "button"; solicitar.className = "ghost-btn";
           solicitar.textContent = "Solicitar autorização";
@@ -3779,15 +3782,25 @@
       if (atualizado.exists) indicacao = { id: atualizado.id || idIndicacao, ...atualizado.data() };
     }
 
-    await recarregarClientesVendedorDados();
+    const clienteId = texto(indicacao.clienteOperacionalId || indicacao.clienteId);
+    const tenantAbertura=texto(State.getTenantId?.()),uidAbertura=texto(usuario.authUid||usuario.uid);
+    let fichaAutorizada=false;
+    if(clienteId){
+      const ficha=await dbAtual.collection("clientes_operacionais").doc(clienteId).get({source:"server"});
+      const dados=ficha.exists?ficha.data():null;
+      if(tenantAbertura!==texto(State.getTenantId?.())||uidAbertura!==texto(State.getUsuario?.()?.authUid||State.getUsuario?.()?.uid))return false;
+      if(dados&&texto(dados.clientePlataformaId)===tenantAbertura&&texto(dados.vendedorAuthUid||dados.vendedorUid)===uidAbertura&&dados.excluido!==true){
+        const lista=[...(State.getClientes?.()||[]).filter(c=>texto(idCliente(c))!==clienteId),{...dados,id:clienteId,clienteOperacionalId:clienteId}];
+        State.setClientes?.(lista);window.clientesCache=lista;fichaAutorizada=true;
+      }else if(ficha.exists)throw Error("A ficha vinculada não está autorizada para este vendedor.");
+    }
     const itemMenu = document.querySelector('#sidebar [data-modulo="clientes"]');
     window.trocarTela?.("clientes", itemMenu || null);
     trocarAbaClientesVendedor("leads");
     executarPesquisaClientesVendedor();
 
-    const clienteId = texto(indicacao.clienteOperacionalId || indicacao.clienteId);
-    if (clienteId && clientePorId(clienteId)) {
-      setTimeout(() => abrirDrawerCliente(clienteId), 40);
+    if (fichaAutorizada && clienteId && clientePorId(clienteId)) {
+      await abrirDrawerCliente(clienteId);
     } else {
       // Não inventar um cadastro operacional: o lead mantém identidade própria
       // e as decisões usam o serviço oficial com permissão revalidada.

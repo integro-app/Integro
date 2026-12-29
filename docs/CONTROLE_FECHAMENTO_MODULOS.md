@@ -1686,3 +1686,21 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Ajuste visual dos filtros Clientes: atalhos nativos selecionados com aria-pressed e contraste navy/âmbar; datas preenchidas e critérios marcados com destaque âmbar suave, estado de foco visível. Sem alteração de valores, escopo ou consultas.
 
 - Complemento autorizado: removido o card informativo Filtros combinados e sua explicação redundante da gaveta Clientes. Período, datas, critérios e ações continuam presentes.
+
+- Clientes / Consultar (28/12): nova orientação do proprietário, consulta automática na entrada do submenu com data civil de hoje, usando a mesma ação oficial de Consultar, sem leitura ampla. Datas juntas na gaveta e seleção em âmbar vivo, com especificidade sobre o tema global. Alteração de código sem testes locais a pedido do proprietário; publicação pelo fluxo oficial.
+
+- Leads e Captação / Master Local: navegação superior com três abas na ordem Criar cliente, Gerenciar leads e Relatórios. Reutilizados cadastro autorizado e abas de gestão/relatórios; rota e recursos de captação preservados no menu Mais ações de Gerenciar leads. Sem alteração de permissões, dados ou lógica de leads.
+
+- Complemento de Leads: os seis indicadores existentes foram transferidos de Gerenciar leads para Relatórios, acima dos gráficos, mantendo cálculo/IDs originais e a consulta operacional independente.
+
+- Gerenciar leads: somente barra de busca, Filtros e Buscar na linha superior; resultados logo abaixo; ações anteriores preservadas no menu secundário após os resultados. Mobile compactado com ícones e rótulos acessíveis.
+
+- Cards/linhas Gerenciar leads: faixa lateral semântica por status normalizado (recebida/atribuída azul, atendimento laranja, convertida verde, devolvida amarelo, recusada/cancelada vermelho, não convertida/duplicada cinza), preservando badges e ações.
+
+- Gerenciar leads: campo Produto no card/lista ordenável, exibe nome de segmentação atribuído ou Não definido quando ausente. Não inferir produto de CPF/CNPJ nem preencher valores históricos.
+
+- Produtos de clientes: catálogo por tenant em Configurações > Empresa, cadastro exclusivo Master Local, nomes únicos e log atômico. Seleção na ficha do lead usa apenas produtos ativos e atualiza indicação e cliente vinculado em mesma transação com auditoria. Sem preencher históricos ou alterar status, vendas, permissões ou Rules.
+
+- Leads / venda: primeira venda confirmada converte lead atribuído ao vendedor no mesmo commit financeiro, validando tenant, cliente canônico e documento; cliente convertido impede outra ficha mesmo com autorização anterior. Notificação abre ficha canônica por ID sem baixar toda carteira. Relatórios distinguem criador de direcionador; último direcionamento identificado por lead, históricos sem autoria explícita não inventados.
+
+- Recuperação de Crédito: abas Gerenciar e Relatórios. Indicadores e saldo da recuperação transferidos para Relatórios; consulta em linha compacta, filtros e busca, fila com faixa lateral coerente com status. Encaminhamento permanece disponível após a lista e na origem da venda.

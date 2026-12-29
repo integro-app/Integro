@@ -86,6 +86,11 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     return ids.includes(texto(cliente.vendedorAuthUid || cliente.vendedorUid || cliente.vendedorId));
   }
 
+  function bloqueioClienteConvertido(cliente={}){
+    return cliente.bloqueioDuplicidadePosConversao===true||
+      (normalizar(cliente.statusAtendimento)==="CONVERTIDO"&&Boolean(texto(cliente.vendaId||cliente.ultimaVendaId)));
+  }
+
   async function consultarDocumento(dadosRecebidos, ctx) {
     const { uid, usuario, tenantId } = await sessao(ctx);
     const documento = documentoFiscal(dadosRecebidos?.documento || dadosRecebidos?.documentoNormalizado);
@@ -102,7 +107,8 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     const legados=legadosSnap.docs.map(s=>({id:s.id,...s.data()})).filter(item=>item.excluido!==true);
     const proprio=validos.find(cliente=>proprioCliente(cliente,uid,usuario))
       ||legados.find(cliente=>proprioCliente(cliente,uid,usuario)&&cliente.clienteOperacionalId);
-    const autorizado = autorizadoSnap.exists &&
+    const bloqueadoPosConversao=[...validos,...legados].some(bloqueioClienteConvertido);
+    const autorizado = !bloqueadoPosConversao && autorizadoSnap.exists &&
       texto(autorizadoSnap.data()?.clientePlataformaId) === tenantId &&
       texto(autorizadoSnap.data()?.usuarioAuthUid) === uid &&
       normalizar(autorizadoSnap.data()?.status) === "ATIVA" &&
@@ -111,7 +117,7 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
       ok: true, documentoNormalizado: documento, existe: validos.length > 0 || legados.length > 0,
       proprio: Boolean(proprio), clienteId: proprio ? texto(proprio.clienteOperacionalId || proprio.id) : "",
       clienteNome: proprio ? texto(proprio.nome || proprio.nomeCompleto) : "",
-      autorizado: Boolean(autorizado), necessitaAutorizacao: (validos.length > 0 || legados.length > 0) && !autorizado
+      bloqueadoPosConversao, autorizado: Boolean(autorizado), necessitaAutorizacao: (validos.length > 0 || legados.length > 0) && !autorizado && !bloqueadoPosConversao
     };
   }
 
@@ -207,6 +213,8 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
       ]);
       const conflitantes = existentes.docs.filter(doc => doc.data()?.excluido !== true);
       const legadoExistente = legados.docs.some(doc => doc.data()?.excluido !== true);
+      if([...conflitantes,...legados.docs.filter(doc=>doc.data()?.excluido!==true)].some(doc=>bloqueioClienteConvertido(doc.data())))
+        erro("failed-precondition","CPF/CNPJ de lead convertido. Utilize o cadastro existente desta empresa.");
       const documentoEmUso = conflitantes.length > 0 || legadoExistente ||
         (trava.exists && (trava.data()?.clienteIds || []).length > 0);
       const telefoneEmUso = telefones.docs.some(doc => doc.data()?.excluido !== true);
@@ -283,6 +291,8 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
         (Array.isArray(doc.data()?.telefonesNormalizados) &&
         doc.data().telefonesNormalizados.some(numero => telefones.includes(texto(numero)))))))
         erro("permission-denied", "Cadastro conflitante sem vínculo válido.");
+      if(documento&&duplicados.some(doc=>texto(doc.data()?.documentoNormalizado)===documento&&bloqueioClienteConvertido(doc.data())))
+        erro("failed-precondition","CPF/CNPJ de lead convertido. Não é permitido criar outra ficha.");
       // Documentos internos não são enviados ao navegador: só o ID da solicitação volta.
 
       // Supervisor/Gerente/Master Local já são autoridades locais para esta política.
