@@ -65,7 +65,7 @@ with sync_playwright() as pw:
         h=page.locator(head);h.wait_for()
         geometry=h.evaluate("""h=>{const r=h.getBoundingClientRect(),t=h.firstElementChild.getBoundingClientRect(),c=h.lastElementChild.getBoundingClientRect(),button=h.querySelector('button:last-child');return{width:r.width,delta:Math.abs(r.x+r.width/2-t.x-t.width/2),titleRight:t.right,actionLeft:c.left,actionW:c.width,actionH:c.height,menu:getComputedStyle(document.querySelector('#menuFixture')).visibility,ink:getComputedStyle(h.querySelector('h1,h2,h3,h4')).color,bg:getComputedStyle(h).backgroundImage,align:getComputedStyle(h.firstElementChild).textAlign,overflow:h.scrollWidth-h.clientWidth,buttonCount:h.querySelectorAll('button').length}}""")
         print(name,width,geometry["delta"],geometry["menu"],flush=True)
-        assert geometry["delta"]<=2 and geometry["titleRight"]<=geometry["actionLeft"]+1 and geometry["actionW"]>=44 and geometry["actionH"]>=44 and geometry["menu"]=="hidden" and geometry["ink"]=="rgb(19, 38, 62)" and "rgb(7, 20, 40)" in geometry["bg"] and geometry["align"]=="center" and geometry["overflow"]<=1, (name,width,geometry)
+        assert geometry["delta"]<=2 and geometry["titleRight"]<=geometry["actionLeft"]+1 and geometry["actionW"]>=44 and geometry["actionH"]>=44 and geometry["menu"]=="hidden" and geometry["ink"]=="rgb(255, 255, 255)" and "rgb(7, 20, 40)" in geometry["bg"] and "rgb(255, 138, 0)" in geometry["bg"] and geometry["align"]=="center" and geometry["overflow"]<=1, (name,width,geometry)
         if name.startswith("notificacoes"):
             assert geometry["buttonCount"]==2
             h.get_by_role("button",name="Atualizar notificações").click()
