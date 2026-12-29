@@ -206,3 +206,24 @@ html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobranca
   html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas:has(>.cobranca-card-operacional>.av-cobranca-status) {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
   html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas>.cobranca-card-operacional .cobranca-mini-clean strong {font-size:clamp(12px,1.2vw,17px)!important;white-space:normal!important;overflow-wrap:anywhere!important}
 }
+
+/* Contraste explícito do card escuro também no perfil vendedor unificado.
+   A cor de comparação continua semântica, incluindo a seta e o texto. */
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"] {
+  background:var(--dsf-light,#f3f6fa)!important;border-radius:10px!important;box-shadow:inset 4px 0 var(--dsf-main,#94a3b8)!important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] {
+  --dsf-contrast:#fff;--dsf-light:#11233d;--dsf-border:#11233d;--dsf-ink:#ffb25c;
+  background:#11233d!important;color:#fff!important;border-color:#11233d!important;box-shadow:inset 4px 0 #b2873e!important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.kpi-workday-compare) {color:#fff!important}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-icon {background:transparent!important;border:0!important;color:#ffb25c!important}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-icon :is(svg,.material-symbols-rounded,.material-symbols-outlined) {color:#ffb25c!important}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-workday-compare.up,
+html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-workday-compare.up {color:#a6e2bd!important}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-workday-compare.down,
+html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-workday-compare.down {color:#ffb9bd!important}
+html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] :is(.kpi-workday-compare,.kpi-trend .trend-arrow) {color:#cbd5e1!important}
+html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-trend .trend-arrow {background:#ffffff1a!important;color:#ffb25c!important}
+html body[data-integro-page][data-integro-page] #clientes .vendedor-cliente-pagina-head {background:var(--ds01-drawer-bg)!important;border-bottom:3px solid #ff8a00!important}
+html body[data-integro-page][data-integro-page] #clientes .vendedor-cliente-pagina-head::after {content:none!important}
