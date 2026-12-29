@@ -13077,7 +13077,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important}
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{min-width:0!important;min-height:44px!important;white-space:normal!important;line-height:1.15!important;padding:8px 5px!important;font-size:clamp(12px,3.1vw,14px)!important}
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;border-color:#d97d00!important;color:#10243d!important}
-    html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-atalhos button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;color:#10243d!important;border:1px solid #dc7900!important;box-shadow:inset 0 -3px 0 #d97900!important;opacity:1!important}
+    html body #vendas #resumoFiltrosVendas{display:none!important}
+    html body #vendas .vendas-filter-btn{position:relative!important;overflow:visible!important}
+    html body #vendas .vendas-filter-btn[data-filter-count]::after{content:attr(data-filter-count);position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;box-sizing:border-box;border-radius:999px;padding:0 3px;background:#ff9500;color:#10243d;border:1px solid #fff;font:800 10px/15px system-ui;text-align:center;z-index:2;pointer-events:none}
+        html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-periodo-atalhos button[aria-pressed="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;color:#10243d!important;border:1px solid #dc7900!important;box-shadow:inset 0 -3px 0 #d97900!important;opacity:1!important}
     html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-trigger.tem-selecao{background:#ffc344!important;border-color:#df8500!important;color:#10243d!important}
     html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-trigger.tem-selecao :is(small,strong,.material-symbols-outlined){color:#10243d!important}
     html body #drawer .clientes-filtros-side #filtrosClientesMaster .clientes-multi-opcoes label:has(input:checked){background:#ffe0a0!important;color:#10243d!important}
@@ -15752,7 +15755,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         <button class="ghost-btn vendas-filter-btn" type="button" onclick="toggleFiltrosVendasMasterLocal()"><span class="material-symbols-rounded btn-icon">tune</span>Filtros</button>
         <button class="primary-btn vendas-search-btn" type="button" onclick="buscarVendasMasterLocal()">Buscar</button>
       </div>
-      <div id="resumoFiltrosVendas" class="vendas-filter-summary"></div>
+      <div id="resumoFiltrosVendas" class="vendas-filter-summary" hidden></div>
       <div id="painelFiltrosVendas" class="vendas-filtros-panel" style="display:none;" data-integro-ui-component="surface">
         <div class="vendas-filter-grid">
           <div class="filter-block filter-equipes full">
@@ -15875,15 +15878,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const btn = qs('.vendas-filter-btn');
     if(!resumo || !btn) return;
 
-    if(partes.length){
-      resumo.classList.add('show');
-      resumo.innerHTML = `<strong>Filtros selecionados:</strong> ${partes.map(p => `<span>${esc(p)}</span>`).join('')}`;
-      btn.classList.add('filtros-ativos');
-    }else{
-      resumo.classList.remove('show');
-      resumo.innerHTML = '';
-      btn.classList.remove('filtros-ativos');
-    }
+
+    resumo.hidden=true;resumo.classList.remove('show');resumo.textContent='';
+    btn.classList.toggle('filtros-ativos',partes.length>0);
+    if(partes.length){btn.dataset.filterCount=String(partes.length);btn.setAttribute('aria-description',partes.length+' filtros ativos');}
+    else{delete btn.dataset.filterCount;btn.removeAttribute('aria-description');}
   }
 
   window.salvarFiltrosVendasMasterLocal = function(){
