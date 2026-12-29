@@ -85,9 +85,10 @@ test("filtros de Cobranças: baixa combina por OU, situação financeira combina
     { clienteNome: "Davi", clienteApelido: "Davi", telefone: "", documento: "", comCobrancaHoje: true, pendenteHoje: true, situacao: "ATRASADO" },
     { clienteNome: "Eli", clienteApelido: "Eli", telefone: "", documento: "", comCobrancaHoje: false, pendenteHoje: true, situacao: "ATRASADO" }
   ];
-  const source = trecho(cobrancas, "  function filtrosAtivos() {", "\n  // Quantidades independentes");
+  const source = trecho(cobrancas, "  function baixaVisual(", "  function situacaoVisual(")+trecho(cobrancas, "  function filtrosAtivos() {", "\n  // Quantidades independentes");
+  const operacoes=new Map();
   const ctx = {
-    global: { document: { getElementById: id => input[id] || null } },
+    global: { document: { getElementById: id => input[id] || null },IntegroVendedorAsync:{statusDaCobranca:item=>operacoes.get(item.clienteNome)} },
     texto: value => String(value ?? "").trim()
   };
   const filtrar = vm.runInNewContext(source + "\n;aplicarFiltros", ctx);
@@ -112,6 +113,18 @@ test("filtros de Cobranças: baixa combina por OU, situação financeira combina
   input.filtroCobrancaAdiantado.checked = false;
   input.buscaCobrancaInput.value = "ana";
   espera(["Ana"]);
+  input.buscaCobrancaInput.value="";input.filtroCobrancaPendente.checked=true;
+  espera(["Ana","Davi"]);
+  operacoes.set("Ana",{status:"QUEUED",tipo:"PAGAMENTO"});
+  operacoes.set("Davi",{status:"PROCESSING",tipo:"NAO_PAGAMENTO"});
+  espera([]);
+  input.filtroCobrancaPendente.checked=false;input.filtroCobrancaPago.checked=true;
+  espera(["Ana","Beto"]);
+  input.filtroCobrancaPago.checked=false;input.filtroCobrancaNaoPago.checked=true;
+  espera(["Cleo","Davi"]);
+  operacoes.set("Ana",{status:"FAILED",tipo:"PAGAMENTO"});operacoes.delete("Davi");
+  input.filtroCobrancaNaoPago.checked=false;input.filtroCobrancaPendente.checked=true;
+  espera(["Ana","Davi"]);
 });
 
 test("gaveta aplica rascunho apenas após confirmação, e caixas têm layout mobile isolado", () => {

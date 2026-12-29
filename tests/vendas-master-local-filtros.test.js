@@ -6,7 +6,7 @@ const vm=require("node:vm");
 const html=fs.readFileSync("master-local.html","utf8");
 const start=html.indexOf("/* ===== ÍNTEGRO PATCH FINAL - MASTER LOCAL:");
 const script=html.slice(start,html.indexOf("</script>",start));
-const el=(extra={})=>({value:"",innerHTML:"",className:"",style:{},classList:{add(){},remove(){}},
+const el=(extra={})=>({value:"",innerHTML:"",className:"",style:{},dataset:{},classList:{add(){},remove(){},toggle(){}},
  setAttribute(){},removeAttribute(){},...extra});
 const sale=(id,more={})=>({id,clienteNome:id,clientePlataformaId:"empresa-a",equipeId:"norte",clienteId:"cliente-"+id,
  statusVenda:"ATIVA",ativo:true,saldoDevedorCentavos:12000,dataVenda:"2026-12-28",...more});

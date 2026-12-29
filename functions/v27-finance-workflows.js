@@ -223,7 +223,7 @@ function criarFluxosFinanceirosV27({ admin, functions, db, pagamentosFinanceiros
     let reminder={};
     if(raw.lembreteAtivo===true){
       const days=raw.lembreteDiasAntes,hour=text(raw.lembreteHora),recipients=raw.lembreteDestinatariosAuthUid;
-      if(!Array.isArray(recipients)||!recipients.length||recipients.length>366||recipients.some(r=>typeof r!=="string"||!r||r.includes("/")||r.length>128)||!Number.isInteger(days)||days<0||days>365||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(hour))
+      if(!Array.isArray(recipients)||!recipients.length||recipients.length>366||recipients.some(r=>typeof r!=="string"||!r||r.includes("/")||r.length>128)||!Number.isInteger(days)||days<0||days>365||!/^([01]\d|2[0-3]):[0-5]\d$/.test(hour))
         error("invalid-argument","Confira antecedência, horário e destinatários.");
       const uids=[...new Set(recipients)].sort();
       if(count*(2+uids.length)+5>490)error("resource-exhausted","Reduza as parcelas ou os destinatários para aprovar tudo atomicamente.");
