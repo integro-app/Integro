@@ -1180,7 +1180,7 @@ test('rules: criação de lead respeita matriz indicacoes.criar e mantém invari
   assert.match(rules, /data\.get\("statusCliente", ""\) == "LEAD"/);
   assert.match(rules, /data\.get\("possuiVendaAtiva", false\) == false/);
   assert.match(rules, /data\.get\("saldoDevedorCentavos", 0\) == 0/);
-  assert.match(rules, /allow create: if revisaoPermiteEscrita\(\) && \(approvalSafeNewClient\(request\.resource\.data\) && \(canCreateClienteLead\(request\.resource\.data\)/);
+  assert.match(rules, /allow create: if revisaoPermiteEscrita\(\) && \(approvalSafeNewClient\(request\.resource\.data\) && !possuiCamposPrivadosRecuperacao\(request\.resource\.data\) && \(canCreateClienteLead\(request\.resource\.data\)/);
 });
 
 test('rules: criação de indicação aceita operador autorizado e continua bloqueando vendedor', () => {
