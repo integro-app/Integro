@@ -48,7 +48,7 @@ with sync_playwright() as p:
   assert not metrics['overflow']
   assert len(metrics['children'])==3 and all(abs(x['y']-metrics['children'][0]['y'])<2 and abs(x['h']-44)<2 for x in metrics['children']), metrics
   assert metrics['listBg']=='rgb(255, 255, 255)' and '188, 62, 81' in metrics['listShadow'],metrics
-  assert metrics['kpiBg']=='rgb(255, 255, 255)' and metrics['kpiIcon']!='none'
+  assert metrics['kpiBg']=='rgb(239, 247, 242)' and metrics['kpiIcon']!='none'
   tones=page.locator(".cfe-overview-kpi").evaluate_all("els=>els.map(e=>getComputedStyle(e).borderLeftColor)")
   assert len(set(tones))==4,tones
   assert all(x not in ['transparent','rgba(0, 0, 0, 0)'] for x in tones),tones

@@ -61,7 +61,7 @@ test("card de cobrança contém whatsapp, situação, parcelas e somente ações
   assert.match(operacao, /Saldo devedor/);
   assert.match(operacao, /Progresso de parcelas/);
   assert.match(operacao, />Pago</);
-  assert.match(operacao, />N(?:�o|ão) pagamento</);
+  assert.match(operacao, />Não pago</);
   assert.doesNotMatch(operacao, /<span>Detalhes<\/span>/);
   assert.doesNotMatch(operacao, /<span>Histórico<\/span>/);
 });

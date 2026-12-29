@@ -44,13 +44,15 @@ with sync_playwright() as pw:
     # No phantom zero while the value is awaiting confirmation.
     assert all(t=="—" for t in cards.locator(".kpi-value").all_text_contents())
     page.evaluate("""v=>{document.querySelectorAll('#dashboard .dashboard-kpis-primary .kpi-value').forEach((e,i)=>e.textContent=v[i]);document.querySelector('#dashboardRecuperacaoCard').setAttribute('data-rc-autorizado','true');document.querySelector('#dashboardRecuperacaoCard').hidden=false}""",values)
-    stats=cards.evaluate_all("""els=>els.map(e=>{const r=e.getBoundingClientRect(),val=e.querySelector('.kpi-value'),v=val.getBoundingClientRect(),l=e.querySelector('.kpi-label').getBoundingClientRect(),s=getComputedStyle(e),vs=getComputedStyle(val);return {tone:e.dataset.ds01Finance,key:e.dataset.dashboardCard,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,valRight:v.right,valLeft:v.left,valBottom:v.bottom,labelRight:l.right,labelBottom:l.bottom,shadow:s.boxShadow,ink:vs.color,weight:vs.fontWeight,radius:s.borderTopLeftRadius,overflow:e.scrollWidth-e.clientWidth,text:val.textContent}})""")
+    stats=cards.evaluate_all("""els=>els.map(e=>{const r=e.getBoundingClientRect(),val=e.querySelector('.kpi-value'),v=val.getBoundingClientRect(),l=e.querySelector('.kpi-label').getBoundingClientRect(),s=getComputedStyle(e),vs=getComputedStyle(val);return {tone:e.dataset.ds01Finance,key:e.dataset.dashboardCard,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,valRight:v.right,valLeft:v.left,valBottom:v.bottom,valTop:v.top,labelRight:l.right,labelBottom:l.bottom,bg:s.backgroundColor,shadow:s.boxShadow,ink:vs.color,weight:vs.fontWeight,radius:s.borderTopLeftRadius,overflow:e.scrollWidth-e.clientWidth,text:val.textContent}})""")
     print(width,stats,flush=True)
     for i,s in enumerate(stats):
       assert palette[s["tone"]] in s["shadow"],s
-      assert s["ink"] in {"rgb(17, 35, 61)","rgb(7, 20, 40)"} and int(s["weight"])>=650 and s["radius"] in {"12px","14px"},s
+      assert s["ink"] in ({"rgb(255, 255, 255)"} if s["tone"]=="carteira" else {"rgb(17, 35, 61)","rgb(7, 20, 40)"}) and int(s["weight"])>=650 and s["radius"]=="10px",s
+      if s["tone"]=="carteira":assert s["bg"]=="rgb(17, 35, 61)",s
       assert s["text"]==values[i] and s["right"]<=width+1 and s["x"]>=-1 and s["valRight"]<=s["right"]+1 and s["overflow"]<=1,s
-      assert s["valLeft"]>=s["labelRight"]-1 ,s
+      if width>=1100:assert s["valTop"]>=s["labelBottom"]-1,s
+      else:assert s["valLeft"]>=s["labelRight"]-1,s
       if width<760 and i:assert abs(s["x"]-stats[0]["x"])<=1 and abs(s["w"]-stats[0]["w"])<=1 and s["y"]>=stats[i-1]["bottom"]-1,(width,s)
     empty_node=page.locator(".unified-empty")
     assert empty_node.get_attribute("role")=="status"

@@ -1,0 +1,260 @@
+/* DS-02 | Atlas + Vetor, aprovado em 29/12/2026.
+ * Camada visual final dos oito painéis e login. Mantém todos os elementos,
+ * eventos, estados, permissões, máscaras e regras financeiras do DS-01.
+ * Vetor: cards semânticos, destaque marinho, abas laranja e ações imediatas.
+ * Atlas: gavetas, tabelas, formulários e relatórios, com hierarquia precisa.
+ */
+html body[data-integro-page]:not([data-integro-page="login"]) {
+  --av-navy:#071428;--av-ink:#11233d;--av-orange:#ff8a00;
+  --av-muted:#65758a;--av-line:#dce4ee;--av-canvas:#fff;
+  --ds01-drawer-bg:linear-gradient(#ff8a00,#ff8a00) bottom / 100% 1px no-repeat,linear-gradient(112deg,#11233d,#071428);
+  --ds01-drawer-close:#13263e;--ds01-drawer-border:transparent;
+  --ds01-canvas:#fff;--integro-brand-canvas:#fff;--it-canvas:#fff;--cf-bg:#fff;
+  --ds01-radius-field:8px;--ds01-radius-card:10px;--ds01-radius-panel:10px;
+  --ds01-shadow:0 2px 6px rgba(17,35,61,.035);
+  --ds01-action-accent:linear-gradient(135deg,#ff8a00,#ff8a00);--ds01-control:44px;
+  --ds01-tab-idle:#fff;--ds01-tab-idle-ink:#65758a;--ds01-tab-active:#ff8a00;--ds01-tab-active-ink:#071428;--ds01-tab-accent:#ff8a00;
+  --exec-radius:10px;--exec-shadow:none;--exec-number:clamp(20px,2vw,28px);
+  background-color:#fff!important;
+  font-family:var(--it-font,Inter,Arial,sans-serif);
+}
+html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) :is(main.main,.main,.screen) {background-color:#fff!important}
+html body[data-integro-page][data-integro-page] .sidebar {background:linear-gradient(145deg,#11233d,#071428)!important}
+/* Cabeçalhos de aplicativo e gaveta: faixa azul + linha laranja, não diagonal. */
+html body[data-integro-page][data-integro-page] :is(.integro-global-header,#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header,.ig-filter-head,.vendedor-filtros-head,.vendedor-operacao-modal-head,#igVendaDetalhe>header,#rcPanel .rc-dialog>header,.integro-chat-unified .integro-chat-thread-head,.cliente-modal-head) {
+  background:var(--ds01-drawer-bg)!important;border-bottom:3px solid #ff8a00!important;
+  color:#fff!important;
+}
+html body[data-integro-page][data-integro-page] :is(.integro-global-header,#drawer .drawer-header,#drawer .drawer-side-header,#drawer .drawer-head,.drawer-side .drawer-side-header,.drawer .drawer-head,.drawer .drawer-header,.ig-filter-head,.vendedor-filtros-head,.vendedor-operacao-modal-head,#igVendaDetalhe>header,#rcPanel .rc-dialog>header,.cliente-modal-head) :is(h1,h2,h3,h4) {color:#fff!important;text-align:center}
+@media(max-width:760px) {
+  html body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor) .screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno)) :is(.unified-profile-head,.integro-page-header-standard)>div:first-child:has(>h2),
+  html body[data-integro-page="master-global"] main.main>.topbar>.top-left,
+  html body[data-integro-page="usuario-integro"] .shell>main>header>div:first-child {
+    background:var(--ds01-drawer-bg)!important;border-bottom:3px solid #ff8a00!important;
+  }
+  html body[data-integro-page="master-local"].integro-mobile-app-mode:not(.perfil-vendedor) .screen.active:not(:is(#dashboard,#clientes,#indicacoes,#captacao,#recuperacaoCredito,#vendas,#caixas,#cobrancas,#chatInterno)) :is(.unified-profile-head,.integro-page-header-standard)>div:first-child:has(>h2)::after,
+  html body[data-integro-page="master-global"] main.main>.topbar>.top-left::after,
+  html body[data-integro-page="usuario-integro"] .shell>main>header>div:first-child::after {content:none!important}
+}
+/* Abas: apenas navegação identificada, nunca botões Pago/Não pago ou filtros de ação. */
+html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) :is(#cobrancas.screen .vendedor-operacao-topbar .vendedor-operacao-tabs,#clientes.screen .vendedor-cliente-pagina .cliente-form-tabs,#caixas [data-caixas-supervisao].cx-individual-detail .cx-individual-tabs,#caixas .cx-team-detail .cx-journey-client-tabs,#dashboard .integro-module-nav,#tabsContas,.integro-module-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.config-tabs,.vendedor-operacao-tabs,.operacao-tabs-clean,.vendedor-clientes-tabs,.cliente-form-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"]) {
+  border:1px solid #dce4ee!important;border-radius:8px!important;background:#fff!important;
+  padding:3px!important;gap:4px!important;box-shadow:none!important;min-width:0;
+}
+html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) :is(#cobrancas.screen .vendedor-operacao-topbar .vendedor-operacao-tabs,#clientes.screen .vendedor-cliente-pagina .cliente-form-tabs,#caixas [data-caixas-supervisao].cx-individual-detail .cx-individual-tabs,#caixas .cx-team-detail .cx-journey-client-tabs,#dashboard .integro-module-nav,#tabsContas,.integro-module-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.config-module-dropdown:has(>button.config-module-tab),.config-tabs,.vendedor-operacao-tabs,.operacao-tabs-clean,.vendedor-clientes-tabs,.cliente-form-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"],#integroNotificationCenter .integro-nc-tabs) > :is(button,a[role="tab"],[role="tab"]):not(.integro-module-create):not(.clientes-submenu-acao):not(:disabled):not([aria-disabled="true"]):not([hidden]),
+html body[data-integro-page][data-integro-page] .integro-shared-nav > :is(button.unified-profile-tab,button.integro-module-tab,button.clientes-module-tab,button.config-module-tab,button[data-cfe-tab],button[role="tab"],button[aria-selected]):not(:disabled):not([aria-disabled="true"]):not([hidden]) {
+  background:#fff!important;color:#65758a!important;border-color:transparent!important;border-radius:6px!important;box-shadow:none!important;text-shadow:none!important;
+}
+html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) :is(#cobrancas.screen .vendedor-operacao-topbar .vendedor-operacao-tabs,#clientes.screen .vendedor-cliente-pagina .cliente-form-tabs,#caixas [data-caixas-supervisao].cx-individual-detail .cx-individual-tabs,#caixas .cx-team-detail .cx-journey-client-tabs,#dashboard .integro-module-nav,#tabsContas,.integro-module-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.config-module-dropdown:has(>button.config-module-tab),.config-tabs,.vendedor-operacao-tabs,.operacao-tabs-clean,.vendedor-clientes-tabs,.cliente-form-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"],#integroNotificationCenter .integro-nc-tabs) > :is(button,a[role="tab"],[role="tab"]):not(.integro-module-create):not(.clientes-submenu-acao):not(:disabled):not([aria-disabled="true"]):not([hidden]):is(.active,.is-active,.selected,[aria-selected="true"],[aria-current="page"],[aria-current="true"],[aria-current="step"],[aria-pressed="true"]),
+html body[data-integro-page][data-integro-page] .integro-shared-nav > :is(button.unified-profile-tab,button.integro-module-tab,button.clientes-module-tab,button.config-module-tab,button[data-cfe-tab],button[role="tab"],button[aria-selected]):not(:disabled):not([aria-disabled="true"]):not([hidden]):is(.active,.is-active,.selected,[aria-selected="true"],[aria-current="page"],[aria-current="true"],[aria-current="step"],[aria-pressed="true"]) {
+  background:#ff8a00!important;color:#071428!important;border-color:#ff8a00!important;border-radius:6px!important;box-shadow:none!important;font-weight:700!important;
+}
+/* Formulários Atlas, respeitando componentes de busca, teclado e validação do DS-01. */
+html body[data-integro-page][data-integro-page] :is(.unified-form,.form-grid,.field-grid,.config-form-grid,.vendedor-cliente-form-completo,.vendedor-nova-venda-form,.cliente-op-form,.cfe-overview-drawer-fields,.form-group) label {font-weight:650!important;color:#11233d;letter-spacing:0}
+html body[data-integro-page][data-integro-page] :is(.unified-form,.config-form-grid,.vendedor-cliente-form-completo,.vendedor-nova-venda-form,.cliente-op-form,.cfe-overview-drawer-fields,.form-group) :is(h3,h4,legend) {
+  border-inline-start:3px solid #ff8a00;padding-inline-start:8px;color:#11233d;
+}
+html body[data-integro-page][data-integro-page] :is(.unified-form,.config-form-grid,.vendedor-cliente-form-completo,.vendedor-nova-venda-form,.cliente-op-form,.cfe-overview-drawer-fields,.form-group) :is(input:not([type]),input:is([type="text"],[type="email"],[type="number"],[type="password"],[type="tel"],[type="date"],[type="time"],[type="datetime-local"],[type="url"]),select,textarea):not([readonly]):not(:disabled):not([aria-invalid="true"]):not(:user-invalid) {
+  background:#fff!important;border-color:#dce4ee;border-radius:8px!important;min-width:0;max-width:100%;
+}
+html body[data-integro-page][data-integro-page] :is(.unified-panel,.config-block,.unified-record-card,.detail-card,.cliente360-records article,.vendedor-venda-card,.vendedor-cliente-mobile-card,.cx-approved-team,.cfe-detail-section,[data-integro-ui-component="surface"]) {
+  border-radius:10px!important;box-shadow:none!important;border-block-color:#dce4ee;border-inline-end-color:#dce4ee;
+}
+/* Vetor: métricas com superfície semântica sólida suave e faixa lateral,
+   usando as cores semânticas já atribuídas (sem deduzir categorias por texto). */
+html body[data-integro-page][data-integro-page] :is([data-ds01-finance][data-ds01-finance-mode="full"]) {
+  background:var(--dsf-light,#f3f6fa)!important;border-radius:10px!important;
+  border-color:var(--dsf-border,#dce4ee)!important;box-shadow:inset 4px 0 0 var(--dsf-main,#94a3b8)!important;
+}
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > :is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])[data-ds01-finance] {
+  background:var(--dsf-light,#f3f6fa)!important;border-radius:10px!important;border-color:var(--dsf-border,#dce4ee)!important;
+  box-shadow:inset 4px 0 0 var(--dsf-main,#94a3b8)!important;
+}
+html body[data-integro-page][data-integro-page] #dashboard :is(.kpi-card,.mgd-stat,.unified-kpi,.vendedor-kpi,[data-integro-kpi])[data-ds01-finance="carteira"][data-ds01-finance-mode="full"],
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance="carteira"] {
+  background:#11233d!important;color:#fff!important;border-color:#11233d!important;box-shadow:inset 4px 0 0 #b2873e!important;
+}
+html body[data-integro-page][data-integro-page] #dashboard :is(.kpi-card,.mgd-stat,.unified-kpi,.vendedor-kpi,[data-integro-kpi])[data-ds01-finance="carteira"][data-ds01-finance-mode="full"] :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,small,strong,.mgd-stat-value,.mgd-stat-label,.mgd-stat-meta),
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance="carteira"] :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.kpi-trend strong) {color:#fff!important}
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-icon,
+html body[data-integro-page][data-integro-page] #dashboard [data-ds01-finance="carteira"] .kpi-icon :is(svg,.material-symbols-rounded) {background:transparent!important;border-color:transparent!important;color:#ffb25c!important}
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card] .kpi-icon {background:transparent!important;border:0!important;box-shadow:none!important}
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-icon :is(svg,.material-symbols-rounded,.material-symbols-outlined) {color:#ffb25c!important}
+@media(min-width:1100px) {
+  html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+  html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > :is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card]) > .kpi-content {grid-template-columns:minmax(0,1fr)!important;row-gap:6px!important}
+  html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > :is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card]) .kpi-label {grid-column:1!important;grid-row:1!important}
+  html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > :is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card]) .kpi-value {grid-column:1!important;grid-row:2!important;text-align:left!important;font-size:clamp(22px,2.2vw,30px)!important}
+}
+@media(max-width:760px) {
+  html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean {grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary > :is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card]) .kpi-value {font-size:clamp(19px,5.6vw,25px)!important;text-align:right!important}
+}
+/* Cobranças: Vetor com status original, três valores e dois botões autênticos. */
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .cobranca-card-operacional {
+  border-radius:10px!important;box-shadow:none!important;border-color:#dce4ee!important;gap:9px!important;
+}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .cobranca-lateral-clean {width:4px!important}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .cobranca-card-operacional .cobranca-mini-clean {background:transparent!important;border:0!important;box-shadow:none!important}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .cobranca-chip-status {border-radius:6px!important;font-weight:700!important}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .cobranca-actions-clean .btn {border-radius:8px!important;min-height:44px!important;box-shadow:none!important;text-transform:none!important}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .btn-pago-clean:not(.is-active):not(:disabled) {background:#e8f5ee!important;border:1px solid #9dd5b3!important;color:#17633d!important}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .btn-nao-pago-clean:not(.is-active):not(:disabled) {background:#fcebed!important;border:1px solid #e9b3b8!important;color:#9c2932!important}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .btn-pago-clean.is-active:not(:disabled) {background:#118047!important;color:#fff!important}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .btn-nao-pago-clean.is-active:not(:disabled) {background:#c32635!important;color:#fff!important}
+html body[data-integro-page][data-integro-page] #cobrancas #listaCobrancas .cobranca-actions-clean .btn:disabled {opacity:.56!important;cursor:not-allowed!important}
+@media(max-width:760px) {
+  html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-card-operacional {grid-template-columns:minmax(0,1fr)!important;padding:10px 11px 10px 15px!important}
+  html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-actions-clean {position:static!important;inset:auto!important;width:100%!important;height:auto!important;grid-column:1/-1!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:8px!important}
+  html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-actions-clean .btn {grid-column:auto!important;flex-direction:row!important;white-space:normal!important;width:100%!important;margin:0!important;padding:8px 5px!important;min-width:0!important;font-size:12px!important}
+  html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .btn-pago-clean {order:0!important} 
+  html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .btn-nao-pago-clean {order:1!important}
+}
+/* Vendas: manter a faixa por situação e os detalhes de renovação/cancelamento. */
+html body[data-integro-page][data-integro-page] :is(#abaVendasDia,.clientes-vendas-lista,#vendas) :is(.vendedor-venda-card,.unified-record-card,.clientes-venda-card) {
+  border-radius:10px!important;box-shadow:none!important;background:#fff!important;border-block-color:#dce4ee!important;border-inline-end-color:#dce4ee!important;
+}
+html body[data-integro-page][data-integro-page] .vendedor-venda-metrica > span {text-transform:none!important;letter-spacing:0!important;color:#65758a!important}
+html body[data-integro-page][data-integro-page] .vendedor-venda-metrica > strong {font-weight:700!important;font-variant-numeric:tabular-nums}
+/* Fechamento: a equação e a autorização de fechamento continuam pertencendo
+   exclusivamente ao serviço operacional. Estilo do resultado, não cálculo. */
+html body[data-integro-page][data-integro-page] .integro-fechamento-lancamentos {border-radius:10px!important;border-color:#dce4ee!important}
+html body[data-integro-page][data-integro-page] .integro-fechamento-resultado {background:#11233d!important;color:#fff!important;border-radius:8px!important;margin:8px 0 0!important}
+html body[data-integro-page][data-integro-page] .integro-fechamento-resultado :is(dt,dd) {color:#fff!important}
+html body[data-integro-page][data-integro-page] .integro-fechamento-resultado small {color:#cbd5e1!important}
+html body[data-integro-page][data-integro-page] .integro-fechamento-resultado dd {font-weight:700!important}
+html body[data-integro-page][data-integro-page] .integro-fechamento-progresso {background:#fff!important;border-color:#dce4ee!important;border-radius:10px!important}
+html body[data-integro-page][data-integro-page] .integro-fechamento-progresso progress {accent-color:#4d9472}
+html body[data-integro-page][data-integro-page] .integro-fechamento-linha dd {color:#11233d!important}
+/* Ficha Atlas: primeiro KPI é saldo devedor na ficha Cliente 360.
+   Todos os outros KPIs, abas, histórico, anexos e ações permanecem. */
+html body[data-integro-page][data-integro-page] .cliente360-kpis {gap:8px!important}
+html body[data-integro-page][data-integro-page] .cliente360-kpis>div {border-color:#dce4ee!important;border-radius:9px!important;box-shadow:none!important;background:white!important;min-width:0}
+html body[data-integro-page][data-integro-page] .cliente360-kpis>div:first-child {grid-column:1/-1!important;background:#11233d!important;color:#fff!important;border:0!important;box-shadow:inset 4px 0 #b2873e!important}
+html body[data-integro-page][data-integro-page] .cliente360-kpis>div:first-child :is(small,strong) {color:#fff!important}
+html body[data-integro-page][data-integro-page] .cliente360-kpis>div:first-child strong {font-size:clamp(23px,5vw,30px)!important;letter-spacing:-.6px}
+html body[data-integro-page][data-integro-page] .cliente360-records article {border:0!important;border-top:1px solid #dce4ee!important;border-radius:0!important;background:#fff!important;padding:12px 0!important}
+html body[data-integro-page][data-integro-page] .cliente360 header h3 {font-size:18px!important;letter-spacing:-.3px}
+/* Financeiro: prioridades do mockup com cores de estado, relatórios Atlas. */
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-overview-today {--cfe-kpi-accent:#e87900;--cfe-kpi-soft:#fcf3e9}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-overview-soon {--cfe-kpi-accent:#8195ad;--cfe-kpi-soft:#f1f3f6}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-overview-late {--cfe-kpi-accent:#b96872;--cfe-kpi-soft:#fbf2f3}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] button.cfe-overview-kpi {background:var(--cfe-kpi-soft,#f2f5f8)!important;box-shadow:none!important;border:1px solid #dce4ee!important;border-left:4px solid var(--cfe-kpi-accent,#8195ad)!important;border-radius:10px!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-overview-kpi-text strong {font-variant-numeric:tabular-nums;color:#11233d!important;font-weight:700!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-overview-kpis {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-premium-card {background:#fff!important;border-radius:9px!important;box-shadow:none!important;border-color:#dce4ee!important;border-left-width:1px!important;border-top:3px solid var(--dsf-main,#8195ad)!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-premium-card.is-ok {border-top-color:#4d9472!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-premium-card.is-danger {border-top-color:#b96872!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-premium-card.is-warn {border-top-color:#e87900!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-premium-card.is-info {border-top-color:#5275a5!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-premium-card small {text-transform:none!important;letter-spacing:0!important;font-size:12px!important}
+html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-premium-card strong {font-variant-numeric:tabular-nums;font-weight:700!important;color:#11233d!important}
+@media(max-width:760px) {
+  html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] .cfe-overview-kpis {grid-template-columns:minmax(0,1fr)!important}
+  html body[data-integro-page][data-integro-page] [data-controle-financeiro-empresarial] button.cfe-overview-kpi {min-height:58px!important;padding:10px!important;grid-template-columns:minmax(0,1fr) auto!important}
+}
+/* Planilhas, campos e gavetas mantêm a geometria, navegação e funções existentes. */
+html body[data-integro-page][data-integro-page] :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap,.cfe-overview-table) {border-radius:10px!important;box-shadow:none!important}
+html body[data-integro-page][data-integro-page] :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap) th {background:#f4f6fa;color:#65758a;text-transform:none;letter-spacing:0}
+html body[data-integro-page][data-integro-page] :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap) td {border-bottom-color:#edf0f4}
+html body[data-integro-page="login"] {--ds01-radius-field:8px;--ds01-radius-card:10px}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-integro-page] :is(.integro-module-nav,.vendedor-operacao-tabs,.cliente360-tabs,.unified-profile-tabs,[role="tablist"]) button {transition:none!important}
+}
+
+/* Integração com os seletores específicos do painel unificado. */
+html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar>.vendedor-operacao-tabs {background:#fff!important;border:1px solid #dce4ee!important;border-radius:8px!important;padding:3px!important;gap:4px!important}
+html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar .tab-operacao-clean:not(:disabled):not([hidden]) {background:#fff!important;color:#65758a!important;border-radius:6px!important;box-shadow:none!important}
+html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen .vendedor-operacao-topbar .tab-operacao-clean[aria-selected="true"]:not(:disabled):not([hidden]) {background:#ff8a00!important;color:#071428!important;border-color:#ff8a00!important;box-shadow:none!important}
+html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .cobranca-actions-clean .btn {border-radius:8px!important;min-height:44px!important}
+html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .cobranca-actions-clean .btn-pago-clean:not(.is-active):not(:disabled) {background:#e8f5ee!important;color:#17633d!important;border:1px solid #9dd5b3!important}
+html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .cobranca-actions-clean .btn-nao-pago-clean:not(.is-active):not(:disabled) {background:#fcebed!important;color:#9c2932!important;border:1px solid #e9b3b8!important}
+html body[data-integro-page][data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpis {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+html body[data-integro-page][data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard button.cfe-overview-kpi {background:var(--cfe-kpi-soft,#f2f5f8)!important;border:1px solid #dce4ee!important;border-left:4px solid var(--cfe-kpi-accent,#8195ad)!important;border-radius:10px!important;box-shadow:none!important}
+html body[data-integro-page][data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi-value {font-weight:700!important;color:#11233d!important;font-variant-numeric:tabular-nums}
+@media(max-width:760px) {
+  html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .cobranca-card-operacional {border-radius:10px!important;padding:10px 11px 10px 15px!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .cobranca-actions-clean {position:static!important;inset:auto!important;width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:8px!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .cobranca-actions-clean .btn {grid-column:auto!important;flex-direction:row!important;padding:8px 5px!important;min-width:0!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .btn-pago-clean {order:0!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .btn-nao-pago-clean {order:1!important}
+  html body[data-integro-page][data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpis {grid-template-columns:minmax(0,1fr)!important}
+  html body[data-integro-page][data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard button.cfe-overview-kpi {grid-template-columns:30px minmax(0,1fr) minmax(0,auto) 16px!important;min-height:64px!important;padding:10px 9px!important;gap:7px!important}
+  html body[data-integro-page][data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi .cfe-overview-icon {position:static!important;width:28px!important;height:28px!important;border-radius:7px!important}
+  html body[data-integro-page][data-integro-page] #controleFinanceiroEmpresarialRoot #cfeDashboard .cfe-overview-kpi-text>span {padding:0!important;min-height:0!important}
+}
+
+/* A faixa superior Vetor e os dois comandos da cobrança ficam no mesmo
+   card; progresso e os três valores existentes permanecem intactos. */
+html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status),
+html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status) {
+  grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;padding:0 12px 11px 16px!important;gap:8px!important;min-height:0!important;overflow:hidden!important;
+}
+html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .av-cobranca-status {
+  grid-column:1/-1!important;display:flex!important;align-items:center!important;flex-wrap:wrap!important;justify-content:space-between!important;gap:6px!important;padding:7px 12px 7px 16px!important;margin:0 -12px 1px -16px!important;
+  background:color-mix(in srgb,var(--av-cobranca-status,#8195ad) 10%,white)!important;border-bottom:1px solid #edf0f4!important;
+}
+html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .av-cobranca-status .cobranca-chip-status {background:transparent!important;border:0!important;padding:0!important;font-weight:700!important}
+html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status) .cobranca-cliente-clean {grid-column:1/-1!important;min-width:0!important}
+html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status) .cobranca-metricas-clean {grid-column:1/-1!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;width:100%!important}
+html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status) .cobranca-mini-clean {padding:5px 0!important;min-width:0!important}
+html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status) .cobranca-actions-clean,
+html[data-perfil-integro] body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status) .cobranca-actions-clean {position:static!important;inset:auto!important;width:100%!important;height:auto!important;grid-column:1/-1!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:8px!important}
+html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status) .cobranca-actions-clean .btn {grid-column:auto!important;flex-direction:row!important;padding:8px 5px!important;width:100%!important;min-width:0!important;height:auto!important;border-radius:8px!important}
+@media(min-width:1200px) {
+  html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas:has(>.av-cobranca-status), 
+  html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas:has(>.cobranca-card-operacional>.av-cobranca-status) {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  html body[data-integro-page][data-integro-page] #cobrancas.screen #listaCobrancas>.cobranca-card-operacional .cobranca-mini-clean strong {font-size:clamp(12px,1.2vw,17px)!important;white-space:normal!important;overflow-wrap:anywhere!important}
+}
+
+/* Contraste explícito do card escuro também no perfil vendedor unificado.
+   A cor de comparação continua semântica, incluindo a seta e o texto. */
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"] {
+  background:var(--dsf-light,#f3f6fa)!important;border-radius:10px!important;box-shadow:inset 4px 0 var(--dsf-main,#94a3b8)!important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] {
+  --dsf-contrast:#fff;--dsf-light:#11233d;--dsf-border:#11233d;--dsf-ink:#ffb25c;
+  background:#11233d!important;color:#fff!important;border-color:#11233d!important;box-shadow:inset 4px 0 #b2873e!important;
+}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.kpi-workday-compare) {color:#fff!important}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-icon {background:transparent!important;border:0!important;color:#ffb25c!important}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-icon :is(svg,.material-symbols-rounded,.material-symbols-outlined) {color:#ffb25c!important}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-workday-compare.up,
+html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-workday-compare.up {color:#a6e2bd!important}
+html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-workday-compare.down,
+html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-workday-compare.down {color:#ffb9bd!important}
+html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] :is(.kpi-workday-compare,.kpi-trend .trend-arrow) {color:#cbd5e1!important}
+html body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"] .kpi-trend .trend-arrow {background:#ffffff1a!important;color:#ffb25c!important}
+html body[data-integro-page][data-integro-page] #clientes .vendedor-cliente-pagina-head {background:var(--ds01-drawer-bg)!important;border-bottom:3px solid #ff8a00!important}
+html body[data-integro-page][data-integro-page] #clientes .vendedor-cliente-pagina-head::after {content:none!important}
+
+/* A carteira consolidada usa o mesmo contraste do Vetor em todos os
+   modos do dashboard master local. Valores carregados continuam os mesmos. */
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] {
+  --dsf-light:#11233d;--dsf-border:#11233d;--dsf-contrast:#fff;--dsf-ink:#ffb25c;
+  background:#11233d!important;border-color:#11233d!important;color:#fff!important;box-shadow:inset 4px 0 0 #b2873e!important;border-radius:10px!important;
+}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.kpi-trend strong) {color:#fff!important}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] .kpi-icon {color:#ffb25c!important;background:transparent!important;border:0!important}
+html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card][data-ds01-finance="carteira"][data-ds01-finance-mode="full"] .kpi-icon :is(svg,.material-symbols-rounded){color:#ffb25c!important}
+@media(min-width:1100px) {
+ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card]>.kpi-content {grid-template-columns:minmax(0,1fr)!important}
+ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card] .kpi-value {grid-column:1!important;grid-row:2!important;text-align:left!important}
+}
+
+/* A regra legada usa :is(#dashboardRecuperacaoCard, .kpi-card) e portanto
+   tem especificidade de dois IDs mesmo nos cards comuns. Espelhar esse
+   seletor mantém o fundo e a tinta da carteira como um par inseparável. */
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])[data-ds01-finance][data-ds01-finance-mode="full"] {
+  background-image:none!important;background-color:var(--dsf-light,#f3f6fa)!important;
+  border-color:var(--dsf-border,#dce4ee)!important;border-radius:10px!important;
+  box-shadow:inset 4px 0 var(--dsf-main,#94a3b8)!important;
+}
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])[data-ds01-finance="carteira"][data-ds01-finance-mode="full"] {
+  background-image:none!important;background-color:#11233d!important;border-color:#11233d!important;color:#fff!important;box-shadow:inset 4px 0 #b2873e!important;
+}
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])[data-ds01-finance="carteira"][data-ds01-finance-mode="full"] :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.kpi-trend strong) {color:#fff!important}
+@media(min-width:1100px){
+ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])>.kpi-content{grid-template-columns:minmax(0,1fr)!important}
+ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card]) .kpi-value{grid-column:1!important;grid-row:2!important;text-align:left!important}
+}
