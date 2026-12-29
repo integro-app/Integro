@@ -18588,12 +18588,21 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   const cacheConferenciasDashboard={acesso:"",itens:new Map()};
   let carteiraGaveta={acesso:"",datas:[],revisao:0};
   const revisaoConferenciaDashboard=c=>JSON.stringify([idOf(c),c.clientePlataformaId,c.vendedorAuthUid||c.vendedorUid||c.vendedorId,c.equipeId,c.dataOperacional||c.dataCaixa,c.status||c.statusCaixa,c.fechamentoId||"",c.atualizadoEm||"",c.fechadoEm||c.fechadoEmTexto||"",c.saldoAtualCentavos??c.saldoAtual,c.valorRealFechamentoCentavos??c.valorRealFechamento,c.carteiraFinalCentavos??c.carteiraFinal,c.carteiraAtualCentavos??c.carteiraAtual]);
+  // Dias operacionais reais: uma jornada registrada vale mesmo em feriado
+  // ou dia fora da escala. Não usar domingo/segunda de calendário como proxy.
+  function datasComparacaoOperacionalDashboard(periodo,fonte=fonteCaixasAbertosDashboard()){
+    const M=window.IntegroMasterLocalMetrics;
+    const datas=[...new Set(fonte.filter(c=>c.clientePlataformaId===tenantPrincipal()&&M.sessaoCaixaRegistrada(c)).map(M.diaCaixa).filter(Boolean))].sort();
+    const atuais=datas.filter(d=>d>=periodo.inicio&&d<=periodo.fim);
+    const anteriores=datas.filter(d=>d<periodo.inicio).slice(-Math.max(1,atuais.length));
+    return {atuais,anteriores};
+  }
   function planoConferenciasDashboard(periodo=periodoAtual()){
     const dias=[], porDia=new Map(), M=window.IntegroMasterLocalMetrics;
     const fonte=fonteCaixasAbertosDashboard();
     for(const c of fonte){
       const dia=M.diaCaixa(c);
-      if(!dia||dia<periodo.inicio||dia>periodo.fim)continue;
+      if(!dia||dia>periodo.fim)continue;
       if(!porDia.has(dia))porDia.set(dia,[]);
       porDia.get(dia).push(c);
     }
@@ -18602,11 +18611,16 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       dias.push({iso,caixas:selecao.sessoes,ambiguos:selecao.ambiguos});
     }
     const caixas=dias.flatMap(d=>d.ambiguos?[]:d.caixas);
+    const datasComparacao=datasComparacaoOperacionalDashboard(periodo,fonte);
+    const diasComparacao=datasComparacao.anteriores.map(iso=>{
+      const selecao=M.selecionarSessoesCaixa({tenantId:tenantPrincipal(),caixas:porDia.get(iso)||[],usuarios:cache("usuarios"),inicio:iso,fim:iso,ultimas:false});
+      return {iso,caixas:selecao.sessoes,ambiguos:selecao.ambiguos};
+    });
     // Reutilizar as conferências de movimentos já previstas e consultar só
     // os últimos caixas adicionais necessários à carteira e comparação.
-    const datasCarteira=new Set([periodo.fim,periodoAnterior(periodo).fim,...dias.map(d=>d.iso),
+    const datasCarteira=new Set([periodo.fim,periodoAnterior(periodo).fim,...datasComparacao.anteriores.slice(-1),...dias.map(d=>d.iso),
       ...(carteiraGaveta.acesso===chaveCaixasLiveDashboard()?carteiraGaveta.datas:[])]);
-    const porId=new Map(caixas.map(c=>[idOf(c),c]));
+    const porId=new Map([...caixas,...diasComparacao.flatMap(d=>d.ambiguos?[]:d.caixas)].map(c=>[idOf(c),c]));
     const selecoesCarteira=new Map();
     for(const iso of datasCarteira){
       const selecao=selecaoCarteiraDashboard(iso);
@@ -18615,7 +18629,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     }
     const todas=[...porId.values()];
     const assinatura=JSON.stringify(todas.map(revisaoConferenciaDashboard));
-    return {dias,caixas,todas,fonte,usuarios:window[CACHES.usuarios],periodo:{...periodo},revisaoGaveta:carteiraGaveta.revisao,chave:JSON.stringify([chaveCaixasLiveDashboard(),periodo.inicio,periodo.fim,assinatura])};
+    return {dias,caixas,diasComparacao,datasComparacao,todas,fonte,usuarios:window[CACHES.usuarios],periodo:{...periodo},revisaoGaveta:carteiraGaveta.revisao,chave:JSON.stringify([chaveCaixasLiveDashboard(),periodo.inicio,periodo.fim,assinatura])};
   }
   function indicadoresConferidosNoDia(iso,periodo=periodoAtual(),planoPronto=null){
     if(isVendedor()||!window.IntegroRuntime?.contextoValidado?.()||!window.IntegroRuntime?.permiteConsultaAmpla?.())return null;
@@ -18745,6 +18759,26 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     }
     const total=M.somarCarteirasConferidas(selecao,confirmados,tenantPrincipal());
     return total===null?null:total/100;
+  }
+  function comparativoOperacionalDashboard(){
+    const dados=window.__integroDashboardRealData,M=window.IntegroMasterLocalMetrics;
+    if(isVendedor()||!M||!window.IntegroRuntime?.contextoValidado?.()||!window.IntegroRuntime?.permiteConsultaAmpla?.()||
+      dados?.tenantId!==tenantPrincipal()||dados.authUid!==authUid()||dados.caixasAbertosConferencia!=="CONFIRMADA")return null;
+    const periodo=periodoAtual(),plano=planoConferenciasDashboard(periodo);
+    const ref=plano.datasComparacao.anteriores,atuais=plano.datasComparacao.atuais;
+    const vazio={wallet:null,cash:null,sales:null,received:null,exits:null};
+    if(!ref.length||!atuais.length||conferenciasDashboard.chave!==plano.chave)return {atual:vazio,anterior:vazio,referencia:ref,periodo,semReferencia:!ref.length};
+    const totalizar=(dias,intervalo,atual)=>{
+      if(!dias.length||dias.some(d=>d.ambiguos)||(!atual&&dias.some(d=>d.caixas.some(c=>!M.caixaFechadoConfirmado(c)))))return vazio;
+      const conferido=M.somarConferenciasDashboard(dias.flatMap(d=>d.caixas),conferenciasDashboard.porCaixa,tenantPrincipal());
+      const selecao=selecaoCaixasDashboard(intervalo,atual?caixaDashboardEmUltimasSessoes(intervalo):false);
+      const carteira=snapshotCarteiraAte(intervalo.fim);
+      return {wallet:carteira,cash:conferido&&selecao.sessoes.length&&selecao.totalCentavos!==null?selecao.totalCentavos/100:null,
+        sales:conferido?conferido.totalVendasCentavos/100:null,received:conferido?conferido.totalPagamentosCentavos/100:null,
+        exits:conferido?(conferido.totalGastosCentavos+conferido.totalRetiradasCentavos+conferido.totalRecolhimentosCentavos)/100:null};
+    };
+    const anterior={inicio:ref[0],fim:ref[ref.length-1]};
+    return {atual:totalizar(plano.dias,periodo,true),anterior:totalizar(plano.diasComparacao,anterior,false),referencia:ref,periodo,semReferencia:false};
   }
   function carteiraAtualMasterLocal(iso=window.IntegroMasterLocalMetrics.hojeSP()){
     return snapshotCarteiraAte(iso);
@@ -19027,7 +19061,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
 
     const anterior = periodoAnterior(periodo);
     const carteira = snapshotCarteiraAte(periodo.fim);
-    const carteiraAnterior = snapshotCarteiraAte(anterior.fim);
+    const datasComparacao=datasComparacaoOperacionalDashboard(periodo);
+    const dataAnteriorCarteira=datasComparacao.anteriores.at(-1);
+    const carteiraAnterior = dataAnteriorCarteira?snapshotCarteiraAte(dataAnteriorCarteira):null;
     const confirmado = !isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.()?indicadoresConferidosNoPeriodo(periodo):null;
     const recebido = confirmado?confirmado.totalPagamentosCentavos/100:somaPeriodo(recebidoNoDia, periodo);
     const previsto = !isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.()
@@ -19329,6 +19365,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   window.atualizarDashboardGerencialReal = refreshRealDashboard;
   window.obterCarteiraAtualDashboardMasterLocal = carteiraAtualMasterLocal;
   window.obterCarteiraDashboardAte = snapshotCarteiraAte;
+  window.obterComparativoOperacionalDashboard = comparativoOperacionalDashboard;
   window.renderizarDashboardGerencialComCache = refreshDashboardFromCache;
   document.addEventListener("integro-tela-alterada",event=>{
     if(event.detail?.tela==="dashboard"){
@@ -26995,9 +27032,10 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
 
   function compareMarkup(current,previous,label,invert=false){
     if(current===null||previous===null)return '<span class="material-symbols-rounded">remove</span><span>Aguardando conferência</span>';
-    if(!(previous>0)){
-      return `<span class="material-symbols-rounded">remove</span><span>Sem dados no ${label}</span>`;
+    if(previous===0){
+      return `<span class="material-symbols-rounded">remove</span><span>${current===0?"Manteve R$ 0,00":"Referência R$ 0,00"} · ${label}</span>`;
     }
+    if(previous<0)return `<span class="material-symbols-rounded">remove</span><span>Referência ${money(previous)} · ${label}</span>`;
     const diff=current-previous;
     const percent=Math.abs(diff/previous*100);
     const positive=invert ? diff<=0 : diff>=0;
@@ -27033,13 +27071,16 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
     const currentDates=workDatesInRange(period.start,period.end);
     const effectiveCurrent=currentDates.length ? currentDates : [period.end];
     const previousDates=comparisonDates(period.start,period.end);
-    const current=metricsForDates(effectiveCurrent);
-    const previous=metricsForDates(previousDates);
     const single=period.start===period.end;
-    const label=single ? "último dia de trabalho" : "período útil anterior";
-
-    const walletCurrent=snapshotWallet(period.end);
-    const walletPrevious=snapshotWallet(previousDates[previousDates.length-1]);
+    const gerencial=!document.body.classList.contains("perfil-vendedor");
+    const real=gerencial?window.obterComparativoOperacionalDashboard?.():null;
+    const vazio={wallet:null,cash:null,sales:null,received:null,exits:null};
+    const current=gerencial?(real?.atual||vazio):metricsForDates(effectiveCurrent);
+    const previous=gerencial?(real?.anterior||vazio):metricsForDates(previousDates);
+    const referencia=gerencial?(real?.referencia||[]):previousDates;
+    const label=single?"último operacional":"período operacional anterior";
+    const walletCurrent=gerencial?current.wallet:snapshotWallet(period.end);
+    const walletPrevious=gerencial?previous.wallet:snapshotWallet(previousDates[previousDates.length-1]);
 
     const definitions=[
       ['[data-dashboard-card="carteira-final"]',"kpiCarteiraWorkdayCompare",walletCurrent,walletPrevious,false],
@@ -27055,8 +27096,8 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
       const diff=now-before;
       const positive=invert ? diff<=0 : diff>=0;
       row.className=`kpi-workday-compare ${before>0 ? (positive?"up":"down") : "neutral"}`;
-      row.innerHTML=compareMarkup(now,before,label,invert);
-      row.title=`Comparação baseada nos dias de trabalho configurados. Referência: ${previousDates.join(", ")}`;
+      row.innerHTML=gerencial&&real?.semReferencia?'<span class="material-symbols-rounded">remove</span><span>Sem caixa operacional anterior</span>':compareMarkup(now,before,label,invert);
+      row.title=referencia.length?`Caixas operacionais de referência: ${referencia.map(d=>d.split("-").reverse().join("/")).join(", ")}`:"Aguardando conferência de jornadas";
     });
 
     // Evita mensagem duplicada antiga no card Carteira.
@@ -27084,7 +27125,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
       <div class="workdays-config-head">
         <div>
           <h3>Dias de trabalho</h3>
-          <p>Define quais dias entram nos comparativos do Dashboard. Dias não selecionados são ignorados ao localizar o último dia útil.</p>
+          <p>Define os dias autorizados para abrir novos caixas. O Dashboard sempre compara jornadas efetivamente trabalhadas, incluindo o histórico anterior.</p>
         </div>
       </div>
       <div class="workdays-grid">

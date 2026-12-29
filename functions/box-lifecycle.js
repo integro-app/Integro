@@ -237,6 +237,17 @@ function criarCicloCaixa({ db, functions }) {
       }
       if (open.length) fail("failed-precondition","Feche o caixa aberto antes de abrir outro dia.");
       if (history.some(box => String(box.dataOperacional || box.dataCaixa) === day)) fail("failed-precondition","Já existe caixa nessa data. Apenas o mais recente pode ser reaberto.");
+      // A escala da empresa foi configurada em Configurações > Dias de trabalho.
+      // Não inventar bloqueio para empresas sem escala explícita; proteger a
+      // abertura nova dentro da transação, sem invalidar caixas existentes.
+      const companySnap=await transaction.get(db.collection("clientes_integro").doc(who.tenant));
+      const company=companySnap.exists?companySnap.data():{};
+      const escala=company?.configuracoesOperacionais?.diasTrabalho ?? company?.diasTrabalho;
+      if(Array.isArray(escala)&&escala.length&&escala.every(d=>d!==null&&d!==""&&Number.isInteger(Number(d))&&Number(d)>=0&&Number(d)<=6)){
+        const diaSemana=new Date(day+"T12:00:00Z").getUTCDay();
+        if(!escala.map(Number).includes(diaSemana))
+          fail("failed-precondition","A data selecionada não é um dia operacional configurado pela empresa. Revise os dias de trabalho antes de abrir um novo caixa.");
+      }
       const last = history[0];
       if (last && String(last.dataOperacional || last.dataCaixa) > day) fail("failed-precondition","Abra os caixas em ordem cronológica. Já existe caixa de data posterior.");
       if (last && !["FECHADO","FECHADA"].includes(core.normalizarStatus(last.status))) {
