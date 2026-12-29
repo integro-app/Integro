@@ -4,41 +4,74 @@
       "collectionGroup": "notificacoes",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
-        { "fieldPath": "destinatarioAuthUid", "order": "ASCENDING" }
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "destinatarioAuthUid",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "notificacoes",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
-        { "fieldPath": "destinatarioAuthUid", "order": "ASCENDING" },
-        { "fieldPath": "criadoEm", "order": "DESCENDING" }
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "destinatarioAuthUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "recuperacao_credito",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
-        { "fieldPath": "saldoDevedorCentavos", "order": "ASCENDING" }
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "saldoDevedorCentavos",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "recuperacao_credito",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" }
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "recuperacao_credito",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
-        { "fieldPath": "propostaPendente", "order": "ASCENDING" }
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "propostaPendente",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
@@ -161,9 +194,18 @@
       "collectionGroup": "caixas",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
-        { "fieldPath": "vendedorAuthUid", "order": "ASCENDING" },
-        { "fieldPath": "dataOperacional", "order": "ASCENDING" }
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "vendedorAuthUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dataOperacional",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
@@ -574,8 +616,14 @@
       "collectionGroup": "financeiro_lembretes",
       "queryScope": "COLLECTION",
       "fields": [
-        {"fieldPath": "status", "order": "ASCENDING"},
-        {"fieldPath": "dataLembrete", "order": "ASCENDING"}
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dataLembrete",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
@@ -736,8 +784,14 @@
       "collectionGroup": "vendas",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "clientePlataformaId", "order": "ASCENDING" },
-        { "fieldPath": "dataVenda", "order": "ASCENDING" }
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dataVenda",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
@@ -842,6 +896,34 @@
         },
         {
           "fieldPath": "criadoEm",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "recebimentos",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dia",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "recuperacao_credito",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "diaEncaminhamento",
           "order": "ASCENDING"
         }
       ]

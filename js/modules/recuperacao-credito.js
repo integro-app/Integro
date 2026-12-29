@@ -40,7 +40,7 @@
     function selectView(view,refresh=true){
       const reports=view==="relatorios";managePanel.hidden=reports;reportsPanel.hidden=!reports;
       tabs.querySelectorAll("[data-rc-view]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.rcView===view)));
-      if(reports&&refresh&&key===scope())void loadSummary();
+      if(reports&&refresh&&key===scope()){void loadSummary();void loadReport();}
     }
     tabs.addEventListener("click",e=>{const btn=e.target.closest("[data-rc-view]");if(btn)selectView(btn.dataset.rcView);});
     const integer=n=>n.toLocaleString("pt-BR");
@@ -50,6 +50,11 @@
     dialog.setAttribute("aria-labelledby","rcCaseDialogTitle");
     dialog.innerHTML=`<div class="rc-dialog-body">
       <header><h4 id="rcCaseDialogTitle"></h4><button type="button" data-close aria-label="Fechar detalhes">×</button></header>
+      <nav class="rc-detail-tabs" aria-label="Detalhes do caso">
+        <button type="button" data-detail-view="cliente" aria-pressed="true">Dados</button>
+        <button type="button" data-detail-view="score" aria-pressed="false">Histórico e score</button>
+        <button type="button" data-detail-view="acordo" aria-pressed="false">Acordo</button>
+      </nav>
       <div data-detail></div><p data-message role="status" aria-live="polite"></p>
       <form data-editor hidden>
         <label data-day>Data combinada<input name="dia" type="date" required></label>
@@ -65,10 +70,11 @@
     </div>`;
     panel.append(dialog);
     const dq=selector=>dialog.querySelector(selector), editor=dq("[data-editor]"), output=dq("[data-detail]"), feedback=dq("[data-message]");
-    let detailRequest=0, opener=null;
+    let detailRequest=0, opener=null, detailCaseId="",detailData=null;
+    dq(".rc-detail-tabs").addEventListener("click",event=>{const btn=event.target.closest("[data-detail-view]");if(btn&&detailCaseId)void openDetails(detailCaseId,btn.dataset.detailView,opener,detailData);});
     dq("[data-close]").addEventListener("click",()=>dialog.close());
     dialog.addEventListener("close",()=>{
-      if(!dialog.open){detailRequest++;opener?.focus();opener=null;output.replaceChildren();editor.reset();feedback.textContent="";}
+      if(!dialog.open){detailRequest++;opener?.focus();opener=null;detailCaseId="";detailData=null;output.replaceChildren();editor.reset();feedback.textContent="";}
     });
     function setFilters(open){
       filters.hidden=!open;
@@ -113,8 +119,54 @@
         }
       }
     }
+    let reportRequest=0;
+    function dateToday(){
+      const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+      return ["year","month","day"].map(k=>parts.find(p=>p.type===k).value).join("-");
+    }
+    function setupReport(){
+      const hoje=dateToday();find("rcReportInicio").value=hoje;find("rcReportFim").value=hoje;
+      find("rcReportStats").replaceChildren();find("rcProfileStats").replaceChildren();find("rcReportMessage").textContent="";
+    }
+    async function loadReport(){
+      const view=generation,request=++reportRequest,session=key;
+      const inicio=find("rcReportInicio").value,fim=find("rcReportFim").value;
+      const host=find("rcReportStats"),profiles=find("rcProfileStats"),message=find("rcReportMessage");
+      if(!inicio||!fim||inicio>fim){message.textContent="Confira as datas do período.";return;}
+      message.textContent="Consultando relatório…";
+      try{
+        const data=await call("RELATORIOS",{inicio,fim});
+        if(view!==generation||request!==reportRequest||session!==scope())return;
+        const percent=v=>typeof v==="number"?v.toLocaleString("pt-BR")+"%":"Sem base";
+        const metrics=[
+          ["Recuperado no período",money(data.recuperadoCentavos),"Recebimentos confirmados, líquidos de estornos."],
+          ["Taxa de recuperação",percent(data.taxaRecuperacao),"Recebido dos casos encaminhados no período / dívida encaminhada."],
+          ["Média diária recuperada",money(data.mediaRecuperadoCentavos),"Recebido líquido dividido pelos dias selecionados."],
+          ["A recuperar",money(data.previstoCentavos),"Saldo das parcelas de acordos com vencimento no período."],
+          ["Média diária a recuperar",money(data.mediaPrevistoCentavos),"Saldo programado dividido pelos dias selecionados."],
+          ["Inadimplência da coorte",percent(data.taxaInadimplencia),data.vendasInadimplentes+" de "+data.vendas+" vendas do período encaminhadas à Recuperação."]
+        ];
+        host.replaceChildren(...metrics.map(([title,value,help])=>{const card=create("article","","rc-report-metric");card.append(create("small",title),create("strong",value),create("small",help));return card;}));
+        profiles.replaceChildren(create("h4","Perfis da carteira"),create("small","Comparativo descritivo por contrato, somente situações comprovadas. Grupos com menos de 5 contratos não são exibidos."));
+        if(data.perfis?.indisponivel)profiles.append(create("p","Reduza o período para consultar perfis de até 250 clientes."));
+        else{
+          const labels={idade:"Faixa etária",sexo:"Sexo declarado",regiao:"Região",valor:"Valor contratado",produto:"Produto"};
+          for(const dimension of data.perfis?.dimensoes||[]){
+            const box=create("section","","rc-profile-group");box.append(create("strong",labels[dimension.chave]||dimension.chave));
+            if(!dimension.grupos.length)box.append(create("small","Sem amostra suficiente."));
+            dimension.grupos.forEach(g=>{
+              const row=create("div","","rc-profile-row");row.append(create("span",g.grupo),create("strong",percent(g.taxaInadimplencia)),create("small",g.inadimplentes+" inadimplentes · "+g.adimplentes+" adimplentes"));box.append(row);
+            });profiles.append(box);
+          }
+          if(data.perfis?.semClassificacao)profiles.append(create("small",data.perfis.semClassificacao+" contratos sem classificação comprovada excluídos do comparativo."));
+        }
+        message.textContent="";
+      }catch(error){if(view===generation&&request===reportRequest&&session===scope()){host.replaceChildren();profiles.replaceChildren();message.textContent=text(error.message)||"Não foi possível confirmar o relatório.";}}
+    }
+    find("rcReportForm").addEventListener("submit",event=>{event.preventDefault();void loadReport();});
     function close(){
       if(panel.hidden)return;
+      reportRequest++;
       detailRequest++;if(dialog.open)dialog.close();
       panel.hidden=true;panel.remove();
       delete screen.dataset.rcActive;
@@ -175,15 +227,19 @@
       const face=create("summary","","rc-case-face");
       const header=create("span","","rc-case-head");
       header.append(create("strong",item.clienteNome||"Cliente"),create("small",item.status==="ACORDO_QUITADO"?"Acordo quitado":item.acordo?"Acordo formalizado":item.proposta?"Proposta em aberto":"A negociar","rc-case-meta"));
-      const origin=create("span","Equipe: "+(item.equipeNome||"Não registrada")+" · Vendedor: "+(item.vendedorNome||"Não registrado"),"rc-case-meta");
+      const vendedores=Array.isArray(item.vendedores)&&item.vendedores.length?item.vendedores.join(" · "):(item.vendedorNome||"Não registrado");
+      const origin=create("span","Último(s) vendedor(es): "+vendedores,"rc-case-meta");
+      const identidade=create("span","Documento: "+(item.documento||"Não informado")+" · Telefone: "+(item.telefone||"Não informado"),"rc-case-meta");
       const date=brDate(item.diaEncaminhamento);
-      const detail=create("span",integer(item.parcelasVencidas)+(item.parcelasVencidas===1?" parcela vencida":" parcelas vencidas")+(date?" · Encaminhado em "+date:""),"rc-case-meta");
-      face.append(header,create("span",money(item.saldoDevedorCentavos)+" em aberto","rc-case-value"),origin,detail);
+      const atraso=Number.isSafeInteger(item.diasAtraso)?integer(item.diasAtraso)+(item.diasAtraso===1?" dia em atraso":" dias em atraso"):"Atraso não apurado";
+      const detail=create("span",atraso+" · "+integer(item.parcelasVencidas)+(item.parcelasVencidas===1?" parcela vencida":" parcelas vencidas")+(date?" · Encaminhado em "+date:""),"rc-case-meta");
+      face.append(header,create("span",money(item.saldoDevedorCentavos)+" em aberto","rc-case-value"),identidade,origin,detail);
       if(item.proposta)face.append(create("span","Proposta: "+money(item.proposta.valorCentavos)+" · "+brDate(item.proposta.dia),"rc-case-meta"));
       if(item.promessa)face.append(create("span","Promessa: "+brDate(item.promessa.dia),"rc-case-meta"));
       if(item.acordo)face.append(create("span","Acordo: "+money(item.acordo.valorCentavos)+
         (item.saldoAcordoCentavos===null?"":" · Saldo do acordo: "+money(item.saldoAcordoCentavos)),"rc-case-meta"));
-      face.append(create("span","Opções do caso","rc-case-options-label"));
+      face.append(create("span","Ver detalhes e acordo","rc-case-options-label"));
+      face.addEventListener("click",event=>{event.preventDefault();void openDetails(item.id,"cliente",face);});
       node.append(face);
       const body=create("div","","rc-case-actions");
       if(item.motivo)body.append(create("p","Observação: "+item.motivo,"rc-case-meta"));
@@ -321,8 +377,11 @@
       if(key!==scope()||!key||panel.hidden)return false;
       const view=generation, request=++detailRequest;
       const current=()=>view===generation && request===detailRequest && key===scope() && dialog.open;
-      opener=button||null;
-      dq("#rcCaseDialogTitle").textContent={cliente:"Dados do cliente",score:"Score do cliente",acordo:"Acordo de recuperação",promessa:"Promessa de pagamento",proposta:"Proposta de acordo",retirar:"Retirar proposta"}[mode];
+      if(detailCaseId!==caseId){detailCaseId=caseId;detailData=null;}
+      opener=button||opener||null;
+      dq("#rcCaseDialogTitle").textContent=initial?.cliente?.nome||"Detalhes do cliente";
+      const tab=mode==="cliente"?"cliente":mode==="score"?"score":"acordo";
+      dq(".rc-detail-tabs").querySelectorAll("[data-detail-view]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.detailView===tab)));
       output.replaceChildren();editor.hidden=true;editor.onsubmit=null;feedback.textContent="Carregando…";
       if(!dialog.open)dialog.showModal();
       const submit=editor.querySelector('[type="submit"]');
@@ -331,16 +390,41 @@
       try{
         const res=initial||await call("DETALHE",{casoId:caseId});
         if(!current())return false;
-        const c=res.cliente, item=res.caso;
-        feedback.textContent="";line("Cliente",c.nome||"Não informado");
+        const c=res.cliente, item=res.caso;detailData=res;dq("#rcCaseDialogTitle").textContent=c.nome||"Cliente";
+        feedback.textContent="";
+        if(tab==="acordo"){
+          const controls=create("div","","rc-agreement-tabs");
+          const actions=[["acordo",item.acordo?"Acordo e recebimentos":"Formalizar / refinanciar"],...(!item.acordo?[["proposta","Proposta"]]:[]),...(item.status!=="ACORDO_QUITADO"?[["promessa","Lembrete"]]:[]),...(item.proposta&&!item.acordo?[["retirar","Retirar proposta"]]:[])];
+          actions.forEach(([next,label])=>{const btn=create("button",label,"clientes-btn");btn.type="button";btn.setAttribute("aria-pressed",String(mode===next));btn.onclick=()=>void openDetails(caseId,next,opener,res);controls.append(btn);});
+          output.append(controls);
+        }
+        line("Cliente",c.nome||"Não informado");
         if(mode==="cliente"){
-          line("Telefone",c.telefone||"Não informado");line("E-mail",c.email||"Não informado");
+          line("Documento",c.documento||"Não informado");line("Telefone",c.telefone||"Não informado");line("E-mail",c.email||"Não informado");
+          line("Vendedor de origem",item.vendedorNome||"Não informado");
+          line("Dias em atraso",Number.isSafeInteger(item.diasAtraso)?String(item.diasAtraso):"Não apurado");
           line("Saldo em aberto",money(item.saldoDevedorCentavos));
+          if(Array.isArray(res.casosRelacionados)&&res.casosRelacionados.length>1){
+            output.append(create("h5","Outros casos do mesmo documento"));
+            for(const caso of res.casosRelacionados.filter(x=>x.id!==caseId)){
+              const btn=create("button",(caso.vendedorNome||"Vendedor não informado")+" · "+money(caso.saldoDevedorCentavos),"clientes-btn");
+              btn.type="button";btn.onclick=()=>void openDetails(caso.id,"cliente",opener);output.append(btn);
+            }
+            if(res.vinculosLimitados)output.append(create("small","A consulta de vínculos atingiu o limite; valores não agregados."));
+          }
           if(item.motivo)line("Motivo do encaminhamento",item.motivo);
           return true;
         }
         if(mode==="score"){
           line("Score registrado",c.score===null?"Sem score disponível":c.score+"/100");
+          output.append(create("h5","Histórico na empresa"));
+          const vendas=res.historico?.vendas||[];
+          if(!vendas.length)output.append(create("p","Nenhuma venda vinculada disponível."));
+          vendas.forEach(v=>{const row=create("div","","rc-history-card");
+            row.append(create("strong",(brDate(v.data)||"Data não informada")+" · "+(v.status||"Status não informado")),
+              create("span","Vendedor: "+(v.vendedorNome||"Não informado")),
+              create("span","Valor: "+(Number.isSafeInteger(v.valorCentavos)?money(v.valorCentavos):"Não apurado")+" · Saldo: "+(Number.isSafeInteger(v.saldoCentavos)?money(v.saldoCentavos):"Não apurado")));output.append(row);});
+          if(res.historico?.limitado)output.append(create("small","Exibindo registros disponíveis dentro do limite da consulta."));
           return true;
         }
         if(mode==="acordo" && item.acordo){
@@ -353,7 +437,7 @@
             let nextOpener=opener;
             if(old){
               const fresh=card({...item,...result.caso,equipeNome:item.equipeNome||old.dataset.rcTeam||"",vendedorNome:item.vendedorNome||old.dataset.rcSeller||""});
-              fresh.open=true;old.replaceWith(fresh);nextOpener=fresh.querySelector("summary");
+              fresh.open=false;old.replaceWith(fresh);nextOpener=fresh.querySelector("summary");
             }
             void loadSummary();
             if(current()&&await openDetails(caseId,"acordo",nextOpener))feedback.textContent=message;
@@ -409,7 +493,7 @@
             const old=Array.from(list.children).find(n=>n.dataset.rcCase===caseId);
             if(old){
               const updated=card({...item,...saved,equipeNome:item.equipeNome||old.dataset.rcTeam||"",vendedorNome:item.vendedorNome||old.dataset.rcSeller||""});
-              updated.open=true;old.replaceWith(updated);
+              updated.open=false;old.replaceWith(updated);
               if(current())opener=updated.querySelector("summary");
             }
             if(terms||withdrawing){void loadSummary();if(activeFilters.etapa)void load(true);}
@@ -471,7 +555,7 @@
       if(!key||!surface)return;
       surface.append(panel);
       tell("");more.hidden=true;candidateMore.hidden=true;
-      panel.hidden=false;screen.dataset.rcActive="true";selectView("gerenciar",false);
+      panel.hidden=false;screen.dataset.rcActive="true";setupReport();selectView("gerenciar",false);
       if(selected){
         focusReferral(selected);
       }else{
