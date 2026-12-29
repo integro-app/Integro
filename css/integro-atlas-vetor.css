@@ -241,3 +241,20 @@ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] 
  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card]>.kpi-content {grid-template-columns:minmax(0,1fr)!important}
  html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>.kpi-card[data-dashboard-card] .kpi-value {grid-column:1!important;grid-row:2!important;text-align:left!important}
 }
+
+/* A regra legada usa :is(#dashboardRecuperacaoCard, .kpi-card) e portanto
+   tem especificidade de dois IDs mesmo nos cards comuns. Espelhar esse
+   seletor mantém o fundo e a tinta da carteira como um par inseparável. */
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])[data-ds01-finance][data-ds01-finance-mode="full"] {
+  background-image:none!important;background-color:var(--dsf-light,#f3f6fa)!important;
+  border-color:var(--dsf-border,#dce4ee)!important;border-radius:10px!important;
+  box-shadow:inset 4px 0 var(--dsf-main,#94a3b8)!important;
+}
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])[data-ds01-finance="carteira"][data-ds01-finance-mode="full"] {
+  background-image:none!important;background-color:#11233d!important;border-color:#11233d!important;color:#fff!important;box-shadow:inset 4px 0 #b2873e!important;
+}
+html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])[data-ds01-finance="carteira"][data-ds01-finance-mode="full"] :is(.kpi-label,.kpi-value,.kpi-sub,.kpi-trend,.kpi-trend span,.kpi-trend strong) {color:#fff!important}
+@media(min-width:1100px){
+ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])>.kpi-content{grid-template-columns:minmax(0,1fr)!important}
+ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card]) .kpi-value{grid-column:1!important;grid-row:2!important;text-align:left!important}
+}
