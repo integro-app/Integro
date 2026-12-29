@@ -168,6 +168,9 @@
   function adicionarAtalhosDatas() {
     const candidatos = document.querySelectorAll('.drawer-side-body form,.drawer-side-body [class*="filtro"],.filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros');
     candidatos.forEach(container => {
+      // O módulo Clientes já apresenta um período nativo com atalhos e datas.
+      // A gaveta move esse formulário para fora da tela de origem: preserve a marcação local.
+      if (container.closest("[data-ig-native-period]")) return;
       if (container.dataset.periodoAtalhosUnified || !parDatasNoContainer(container)) return;
       container.dataset.periodoAtalhosUnified = "true";
       const atalhos = document.createElement("div");

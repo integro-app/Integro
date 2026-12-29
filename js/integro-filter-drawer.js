@@ -50,6 +50,7 @@
     const openingId=++opening;
     const masterSales=config.sources[0]?.id==='painelFiltrosVendas';
     if(masterSales){
+      global.prepararDatasFiltroVendasMasterLocal?.();
       await global.carregarEquipesFiltroVendasMasterLocal?.();
       if(openingId!==opening||!config.sources.every(source=>source.isConnected)||!config.root.classList.contains('active'))return;
     }
@@ -136,7 +137,7 @@
       clear.onclick=()=>{
         const hoje=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
         const profile=global.IntegroAcesso?.acessoUsuario?.(global.State?.getUsuario?.()||{})?.perfil;
-        for(const {draft,original,mainSearch} of pairs){if(mainSearch||original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value=profile==='master_local'&&['vendaFiltroDataInicio','vendaFiltroDataFim'].includes(original.id)?hoje:'';}
+        for(const {draft,original,mainSearch} of pairs){if(mainSearch||original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value=['master_local','gerente','supervisor'].includes(profile)&&['vendaFiltroDataInicio','vendaFiltroDataFim'].includes(original.id)?hoje:'';}
         refreshTeams();if(grid?.parentElement?.tagName==='DETAILS')grid.parentElement.open=false;
       };
       footer.querySelector('[data-ig-filter-cancel]').replaceWith(clear);
