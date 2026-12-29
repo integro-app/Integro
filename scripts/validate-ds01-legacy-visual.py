@@ -41,7 +41,7 @@ with sync_playwright() as p:
      page.evaluate(call);modal=page.locator('#'+id);header=modal.locator('.cliente-modal-head')
      assert header.is_visible()
      stat=header.evaluate("""e=>({gradient:getComputedStyle(e).backgroundImage,text:getComputedStyle(e.querySelector('h2')).color,close:getComputedStyle(e.querySelector('button')).backgroundColor})""")
-     assert 'rgb(7, 20, 40)' in stat['gradient'] and stat['text']=='rgb(19, 38, 62)' and stat['close']=='rgb(19, 38, 62)',stat
+     assert 'rgb(7, 20, 40)' in stat['gradient'] and 'rgb(255, 138, 0)' in stat['gradient'] and stat['text']=='rgb(255, 255, 255)' and stat['close']=='rgb(19, 38, 62)',stat
      geometry=header.evaluate("""h=>{const a=h.getBoundingClientRect(),t=h.firstElementChild.getBoundingClientRect(),c=h.querySelector('button').getBoundingClientRect();return{delta:Math.abs(a.x+a.width/2-t.x-t.width/2),right:t.right,close:c.left,width:c.width,height:c.height,menu:getComputedStyle(document.querySelector('.hamburger')).visibility}}""")
      assert geometry['delta']<=2 and geometry['right']<=geometry['close']+1 and geometry['width']>=44 and geometry['height']>=44 and geometry['menu']=='hidden',geometry
      field=modal.locator('select').first;field.focus();assert field.evaluate('e=>getComputedStyle(e).outlineColor')=='rgb(255, 138, 0)'
@@ -82,7 +82,7 @@ with sync_playwright() as p:
   page.locator('.rc-case-face').click(timeout=5000);page.get_by_role('button',name='Ver cliente').click()
   h=page.locator('.rc-dialog header');assert h.is_visible();assert page.get_by_text('Cliente: Cliente fictício').is_visible()
   stat=h.evaluate("""e=>({image:getComputedStyle(e).backgroundImage,bg:getComputedStyle(e).backgroundColor,title:getComputedStyle(e.querySelector('h4')).color})""")
-  assert "rgb(7, 20, 40)" in stat["image"] and stat["title"]=="rgb(19, 38, 62)",stat
+  assert "rgb(7, 20, 40)" in stat["image"] and "rgb(255, 138, 0)" in stat["image"] and stat["title"]=="rgb(255, 255, 255)",stat
   geometry=h.evaluate("""h=>{const a=h.getBoundingClientRect(),t=h.querySelector('h4').getBoundingClientRect(),c=h.querySelector('button').getBoundingClientRect();return{delta:Math.abs(a.x+a.width/2-t.x-t.width/2),right:t.right,close:c.left,width:c.width,height:c.height,menu:getComputedStyle(document.querySelector('.hamburger')).visibility}}""")
   assert geometry['delta']<=2 and geometry['right']<=geometry['close']+1 and geometry['width']>=44 and geometry['height']>=44 and geometry['menu']=='hidden',geometry
   print("recuperacaoCredito",w,"PASS",flush=True)

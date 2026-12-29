@@ -47,13 +47,13 @@
     if (!solicitacao) return;
     const tipo = normalizar(solicitacao.tipo || solicitacao.tipoSolicitacao);
     const rejeitar = normalizar(decisao) === "REJEITAR";
-    const motivo = rejeitar
-      ? texto(document.getElementById("motivoRejeicaoVendaV27")?.value) : "";
-    if (rejeitar && motivo.length < 3)
-      return global.UIHelpers?.alerta?.("Informe um motivo para a rejeição (mínimo de 3 caracteres).");
+    const posRecuperacao=solicitacao.motivoAnalise==="POS_RECUPERACAO";
+    const motivo = rejeitar||posRecuperacao?texto(document.getElementById("motivoRejeicaoVendaV27")?.value):"";
+    if ((rejeitar||posRecuperacao) && motivo.length < 3)
+      return global.UIHelpers?.alerta?.("Informe uma justificativa para a decisão (mínimo de 3 caracteres).");
     const mensagemConfirmacao = tipo === "CADASTRO_DUPLICADO"
       ? "Autorizar este cadastro com documento/telefone já existente por 24 horas?"
-      : "Aprovar esta nova venda com saldo ativo? A autorização ficará vinculada ao vendedor e ao valor solicitado por 24 horas.";
+      : posRecuperacao?"Autorizar esta venda após recuperação? A exceção vale por 24 horas e permite apenas uma venda nas condições aprovadas.":"Aprovar esta nova venda com saldo ativo? A autorização ficará vinculada ao vendedor e ao valor solicitado por 24 horas.";
     if (!rejeitar && !global.confirm(mensagemConfirmacao)) return;
     const botoes = document.querySelectorAll("#integroV272SalesApprovalOverlay button");
     botoes.forEach(botao => { botao.disabled = true; });
@@ -85,6 +85,7 @@
     fechar();
     const pendente = normalizar(solicitacao.status || solicitacao.statusSolicitacao) === "PENDENTE";
     const duplicado = tipo === "CADASTRO_DUPLICADO";
+    const posRecuperacao=solicitacao.motivoAnalise==="POS_RECUPERACAO";
     const overlay = document.createElement("div");
     overlay.className = "integro-v272-approval-overlay";
     overlay.id = "integroV272SalesApprovalOverlay";
@@ -96,7 +97,7 @@
         <div class="integro-v272-approval-card"><small>Telefone(s)</small><strong>${esc((solicitacao.telefonesNormalizados || []).join(" · ") || "Não informado")}</strong></div>
         <div class="integro-v272-approval-card"><small>Cadastros encontrados</small><strong>${esc((solicitacao.clientesDuplicadosIds || []).join(" · ") || "-")}</strong></div>
         <div class="integro-v272-approval-card"><small>Status</small><strong>${esc(solicitacao.status || solicitacao.statusSolicitacao || "-")}</strong></div>` : `
-        <div class="integro-v272-approval-alert">A aprovação não cria a venda automaticamente. Ela libera o vendedor, por 24 horas, para concluir exatamente o valor analisado.</div>
+        <div class="integro-v272-approval-alert">${posRecuperacao?`Venda após recuperação: bloqueio até ${esc(solicitacao.bloqueioVendaRecuperacaoAte)}. A exceção é de uso único, por 24 horas, para o mesmo cliente, vendedor e condições aprovadas.`:"A aprovação não cria a venda automaticamente. Ela libera o vendedor, por 24 horas, para concluir exatamente o valor analisado."}</div>
         <div class="integro-v272-approval-card"><small>Cliente</small><strong>${esc(solicitacao.clienteNome || "Cliente")}</strong></div>
         <div class="integro-v272-approval-card"><small>Vendedor</small><strong>${esc(solicitacao.vendedorNome || solicitacao.solicitanteNome || "-")}</strong></div>
         <div class="integro-v272-approval-card"><small>Saldo atual</small><strong>${moeda(solicitacao.saldoAtualCentavos)}</strong></div>
@@ -104,11 +105,11 @@
         <div class="integro-v272-approval-card"><small>Condições</small><strong>${Number(solicitacao.quantidadeParcelas || 0)} parcela(s) · ${esc(solicitacao.frequencia || "-")}</strong><small>Juros: ${Number(solicitacao.taxaJuros || 0).toLocaleString("pt-BR")}% · Primeira cobrança: ${esc(solicitacao.primeiraCobranca || "-")}</small></div>
         <div class="integro-v272-approval-card"><small>Status</small><strong>${esc(solicitacao.status || solicitacao.statusSolicitacao || "-")}</strong></div>`;
     overlay.innerHTML = `<aside class="integro-v272-approval-drawer" role="dialog" aria-modal="true" aria-label="${duplicado ? "Autorização de cadastro duplicado" : "Análise de nova venda"}">
-      <div class="integro-v272-approval-head"><div><h3>${duplicado ? "Cadastro duplicado" : "Análise de nova venda"}</h3><p>${duplicado ? "Documento ou telefone já existente" : "Cliente com saldo devedor ativo"}</p></div><button class="integro-v272-approval-close" type="button" aria-label="Fechar" onclick="IntegroV27SalesApproval.close()">✕</button></div>
+      <div class="integro-v272-approval-head"><div><h3>${duplicado ? "Cadastro duplicado" : "Análise de nova venda"}</h3><p>${duplicado ? "Documento ou telefone já existente" : posRecuperacao?"Cliente após recuperação de crédito":"Cliente com saldo devedor ativo"}</p></div><button class="integro-v272-approval-close" type="button" aria-label="Fechar" onclick="IntegroV27SalesApproval.close()">✕</button></div>
       <div class="integro-v272-approval-body">${conteudo}</div>
       <div class="integro-v272-approval-actions">${pendente ? `
-        <label style="width:100%;font-size:13px;color:#071a33" for="motivoRejeicaoVendaV27">Motivo obrigatório para rejeição
-          <textarea id="motivoRejeicaoVendaV27" rows="2" maxlength="1200" placeholder="Explique por que a solicitação não foi aprovada" style="display:block;width:100%;min-height:62px;padding:10px;border:1px solid #d8e0e8;border-radius:10px"></textarea>
+        <label style="width:100%;font-size:13px;color:#071a33" for="motivoRejeicaoVendaV27">${posRecuperacao?"Justificativa obrigatória para aprovar ou rejeitar":"Motivo obrigatório para rejeição"}
+          <textarea id="motivoRejeicaoVendaV27" rows="2" maxlength="1200" placeholder="${posRecuperacao?"Explique a decisão de exceção":"Explique por que a solicitação não foi aprovada"}" style="display:block;width:100%;min-height:62px;padding:10px;border:1px solid #d8e0e8;border-radius:10px"></textarea>
         </label>
         <button class="reject" type="button" data-v27-decisao="REJEITAR">Rejeitar</button>
         <button class="approve" type="button" data-v27-decisao="APROVAR">${duplicado ? "Autorizar cadastro" : "Aprovar venda"}</button>`
