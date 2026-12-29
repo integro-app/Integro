@@ -12477,7 +12477,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   window.formatarTelefoneClienteCadastro = function(input){
     const d = digitosTelefoneCliente(input?.value);
     let valor = d;
-    if(d.length > 2) valor = `(${d.slice(0,2)}) ${d.slice(2,7)}${d.length>7?`-${d.slice(7,11)}`:""}`;
+    if(d.length > 2){const corte=d.length===10?6:7;valor=`(${d.slice(0,2)}) ${d.slice(2,corte)}${d.length>corte?`-${d.slice(corte,11)}`:""}`;}
     else if(d.length) valor = `(${d}`;
     if(input) input.value = valor;
   };
@@ -12512,7 +12512,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const card = document.createElement("div");
     card.className = "cliente-telefone-adicional";
     card.dataset.telefoneId = String(id);
-    card.innerHTML = `<div class="cliente-form-title-row"><strong>Telefone adicional</strong><button class="icon-btn" type="button" title="Remover telefone" onclick="this.closest('.cliente-telefone-adicional').remove()"><span class="material-symbols-outlined">delete</span></button></div><div><label>Nome da referência</label><input class="telefone-ref-nome" placeholder="EX.: MARIA, MÃE"></div><div class="cliente-telefone-principal cliente-telefone-adicional-grid"><div><label>País</label><select class="telefone-ref-pais" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))">${opcoesPaisesTelefoneCliente()}</select></div><div><label>Telefone</label><input class="telefone-ref-numero" inputmode="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"></div><label class="cliente-whatsapp-check"><input class="telefone-ref-whatsapp" type="checkbox" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"><span>Possui WhatsApp</span></label><a class="cliente-whatsapp-link telefone-ref-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div>`;
+    card.innerHTML = `<div class="cliente-form-title-row"><strong>Referência</strong><button class="icon-btn" type="button" title="Remover telefone" onclick="this.closest('.cliente-telefone-adicional').remove()"><span class="material-symbols-outlined">delete</span></button></div><div><label>Nome da referência</label><input class="telefone-ref-nome" placeholder="EX.: MARIA, MÃE"></div><div class="cliente-telefone-principal cliente-telefone-adicional-grid"><div><label>País</label><select class="telefone-ref-pais" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))">${opcoesPaisesTelefoneCliente()}</select></div><div><label>Telefone</label><input class="telefone-ref-numero" inputmode="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"></div><label class="cliente-whatsapp-check"><input class="telefone-ref-whatsapp" type="checkbox" role="switch" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"><span>Possui WhatsApp</span></label><a class="cliente-whatsapp-link telefone-ref-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div>`;
     box.appendChild(card);
   };
 
@@ -12530,13 +12530,16 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   window.buscarCepClienteCadastro = async function(){
     const cep = String(document.getElementById("opClienteCep")?.value || "").replace(/\D/g,"");
     if(cep.length !== 8) return notificarIntegro("Informe um CEP válido com oito números.");
-    const botao = document.getElementById("btnBuscarCepCliente");
+    const botao = document.getElementById("btnBuscarCepCliente"), campo=document.getElementById("opClienteCep"), form=campo?.closest("form");
+    if(botao?.disabled)return;
+    const atual=()=>campo?.isConnected&&form?.isConnected&&String(campo.value||"").replace(/\D/g,"")===cep;
     try{
       if(botao){botao.disabled=true;botao.innerHTML='<span class="material-symbols-outlined">progress_activity</span> Buscando...';}
       const resposta = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
       if(!resposta.ok) throw new Error("Serviço de CEP indisponível.");
       const dados = await resposta.json();
-      if(dados.erro) throw new Error("CEP não encontrado.");
+      if(!atual())return;
+      if(dados.erro) throw new Error("CEP não encontrado. Preencha o endereço manualmente.");
       document.getElementById("opClienteLogradouro").value=dados.logradouro || "";
       document.getElementById("opClienteBairro").value=dados.bairro || "";
       document.getElementById("opClienteCidade").value=dados.localidade || "";
@@ -12557,6 +12560,55 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     }else{
       input.value=d.replace(/^(\d{3})(\d)/,"$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/,"$1.$2.$3").replace(/\.(\d{3})(\d)/,".$1-$2");
     }
+  };
+
+  function contextoDocumentoCadastroMaster(form){
+    const usuario=usuarioAtual() || {};
+    return JSON.stringify([tenantId(),usuario.authUid||usuario.uid||usuario.id||"",firebase.auth?.()?.currentUser?.uid||"",form.querySelector("#opClienteTipo")?.value||"PF",String(form.querySelector("#opClienteDocumento")?.value||"").replace(/\D/g,"")]);
+  }
+  function estadoDocumentoCadastroMaster(form,estado,mensagem){
+    if(!form || form.dataset.novoCliente!=="true")return;
+    form.dataset.documentoEstado=estado;
+    const status=form.querySelector("#opClienteConsultaStatus"), campos=form.querySelector("[data-cliente-dados-liberados]"), botao=form.querySelector("#btnConsultarDocumentoCadastroMaster"), salvar=form.querySelector("#btnSalvarClienteOp");
+    if(status){status.textContent=mensagem;status.dataset.estado=estado;}
+    if(campos){campos.hidden=estado!=="liberado";campos.disabled=estado!=="liberado";}
+    if(botao)botao.disabled=estado==="consultando";
+    if(salvar)salvar.disabled=estado!=="liberado";
+  }
+  window.invalidarDocumentoCadastroMaster = function(input){
+    const form=input?.closest("form");if(!form||form.dataset.novoCliente!=="true")return;
+    form.dataset.documentoContexto="";
+    form.dataset.documentoVersao=String(Number(form.dataset.documentoVersao||0)+1);
+    estadoDocumentoCadastroMaster(form,"pendente","Consulte o documento para continuar.");
+  };
+  window.consultarDocumentoCadastroMaster = async function(input){
+    const form=input?.closest("form");if(!form||form.dataset.novoCliente!=="true")return false;
+    if(form.dataset.documentoEstado==="consultando")return false;
+    if(form.dataset.documentoEstado==="liberado"&&form.dataset.documentoContexto===contextoDocumentoCadastroMaster(form))return true;
+    const tipo=form.querySelector("#opClienteTipo")?.value, documento=String(form.querySelector("#opClienteDocumento")?.value||"").replace(/\D/g,"");
+    window.invalidarDocumentoCadastroMaster(input);
+    if(documento.length!==(tipo==="PJ"?14:11)||/^(\d)\1+$/.test(documento)){estadoDocumentoCadastroMaster(form,"erro","Informe um CPF ou CNPJ completo.");return false;}
+    const contexto=contextoDocumentoCadastroMaster(form),versao=form.dataset.documentoVersao;
+    const atual=()=>form.isConnected&&form.dataset.documentoVersao===versao&&contextoDocumentoCadastroMaster(form)===contexto;
+    estadoDocumentoCadastroMaster(form,"consultando","Consultando documento na empresa…");
+    try{
+      const chamada=firebase.app().functions("southamerica-east1").httpsCallable("solicitarCadastroDuplicadoV27");
+      const resposta=(await chamada({__integroRota:"CONSULTAR_DOCUMENTO_CLIENTE_V27",documento})).data||{};
+      if(!atual())return false;
+      if(resposta.ok!==true||resposta.documentoNormalizado!==documento)throw new Error("Consulta não confirmada.");
+      if(resposta.existe&&(!resposta.autorizado||resposta.bloqueadoPosConversao)){
+        estadoDocumentoCadastroMaster(form,"duplicado",resposta.bloqueadoPosConversao?"Cliente já convertido nesta empresa. Utilize o cadastro existente.":"Documento já cadastrado nesta empresa. Solicite autorização ao responsável e consulte novamente.");
+        if(!resposta.bloqueadoPosConversao){
+          const status=form.querySelector("#opClienteConsultaStatus"), btn=document.createElement("button");
+          btn.type="button";btn.className="ghost-btn";btn.textContent="Solicitar autorização";
+          btn.onclick=async()=>{btn.disabled=true;try{const r=(await chamada({chaveDuplicidade:"doc_"+documento+"_tel_sem",documentoNormalizado:documento,telefonesNormalizados:[]})).data||{};if(atual()){status.textContent=r.autorizado?"Autorização concedida. Consulte novamente.":"Solicitação enviada. Aguarde a aprovação e consulte novamente.";}}catch(e){if(atual()){status.textContent=e.message||"Não foi possível solicitar autorização.";}}finally{btn.disabled=false;}};
+          status.appendChild(btn);
+        }
+        return false;
+      }
+      form.dataset.documentoContexto=contexto;estadoDocumentoCadastroMaster(form,"liberado",resposta.existe?"Documento autorizado. Cadastro liberado.":"Documento disponível. Cadastro liberado.");
+      return true;
+    }catch(e){if(atual())estadoDocumentoCadastroMaster(form,"erro",e.message||"Não foi possível consultar. Tente novamente.");return false;}
   };
 
   window.ajustarTipoClienteCadastro = function(){
@@ -12584,7 +12636,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const valor=document.getElementById("opClienteNascimento")?.value;
     const output=document.getElementById("opClienteIdade");
     if(!output) return;
-    if(!valor){output.textContent="IDADE NÃO INFORMADA";return;}
+    if(!valor){output.textContent="";output.hidden=true;return;}
+    output.hidden=false;
     const nascimento=new Date(`${valor}T12:00:00`);
     const hoje=new Date();
     let idade=hoje.getFullYear()-nascimento.getFullYear();
@@ -12607,7 +12660,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
   async function carregarTiposClienteEmpresa(){
     const select = document.getElementById("opClienteTipo");
-    if(!select || !tenantId()) return;
+    if(!select || !tenantId() || select.closest("form")?.dataset.novoCliente==="true") return;
     try{
       const snap = await db().collection("clientes_integro").doc(tenantId()).get();
       const empresa = snap.exists ? snap.data() : {};
@@ -12626,7 +12679,16 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   window.listarArquivosClienteCadastro = function(){
     const arquivos = Array.from(document.getElementById("opClienteArquivos")?.files || []);
     const box = document.getElementById("opClienteArquivosLista");
-    if(box) box.innerHTML = arquivos.map(a=>`<div><span class="material-symbols-outlined">description</span><span>${esc(a.name)}</span><small>${(a.size/1024/1024).toFixed(2).replace(".",",")} MB</small></div>`).join("");
+    if(box) box.innerHTML = arquivos.map((a,i)=>`<div class="cliente-anexo-item"><span class="material-symbols-outlined">description</span><span>${esc(a.name)}</span><small>${(a.size/1024/1024).toFixed(2).replace(".",",")} MB</small><label class="cliente-anexo-categoria">Tipo de anexo<select required data-anexo-categoria="${i}"><option value="">Selecione</option><option value="DOCUMENTO">Documento de identificação</option><option value="RESIDENCIA">Comprovante de residência</option><option value="SELFIE">Selfie</option><option value="OUTROS">Outros documentos</option></select></label></div>`).join("");
+  };
+
+  function categoriasAnexosClienteCadastro(form,arquivos){
+    return arquivos.map((arquivo,i)=>{
+      const categoria=form?.querySelector?.('[data-anexo-categoria="'+i+'"]')?.value || "";
+      if(!["DOCUMENTO","RESIDENCIA","SELFIE","OUTROS"].includes(categoria))throw new Error("Selecione o tipo de cada anexo.");
+      if(categoria==="SELFIE"&&!arquivo.type.startsWith("image/"))throw new Error("A selfie deve ser uma imagem.");
+      return categoria;
+    });
   };
 
   function coletarTelefonesClienteCadastro(){
@@ -12641,18 +12703,18 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     return telefones.slice(0,5);
   }
 
-  async function enviarAnexosClienteCadastro(clienteId, arquivos = Array.from(document.getElementById("opClienteArquivos")?.files || []), tenant = tenantId()){
+  async function enviarAnexosClienteCadastro(clienteId, arquivos = Array.from(document.getElementById("opClienteArquivos")?.files || []), tenant = tenantId(), categorias = []){
     if(!arquivos.length) return [];
     if(!firebase.storage) throw new Error("Firebase Storage indisponível.");
     const acimaLimite = arquivos.find(a=>a.size > 10*1024*1024);
     if(acimaLimite) throw new Error(`O arquivo ${acimaLimite.name} ultrapassa 10 MB.`);
     const anexos=[];
-    for(const arquivo of arquivos){
+    for(const [indice,arquivo] of arquivos.entries()){
       const nomeSeguro=arquivo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
       const caminho=`tenants/${tenant}/clientes/${clienteId}/${Date.now()}_${nomeSeguro}`;
       const ref=firebase.storage().ref().child(caminho);
       await ref.put(arquivo,{contentType:arquivo.type || "application/octet-stream"});
-      anexos.push({nome:arquivo.name,caminho,url:await ref.getDownloadURL(),tipo:arquivo.type || "",tamanho:arquivo.size,enviadoEmTexto:new Date().toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})});
+      anexos.push({nome:arquivo.name,caminho,url:await ref.getDownloadURL(),categoria:categorias[indice]||"OUTROS",tipo:arquivo.type || "",tamanho:arquivo.size,enviadoEmTexto:new Date().toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})});
     }
     return anexos;
   }
@@ -12670,13 +12732,15 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
   function formularioCadastroClienteOperacional(emPagina=false,cliente=null){
     const submit = cliente ? `salvarCadastroCompletoClienteOperacional(event,'${esc(cliente.id)}')` : "salvarCadastroClienteOperacional(event)";
-    return `<form class="cliente-op-form integro-form-caixa-alta ${emPagina?"cliente-op-form-pagina":""}" onsubmit="${submit}">
-      <div class="cliente-form-section"><h3>Identificação</h3><div class="cliente-identificacao-layout"><label class="cliente-foto-upload"><input id="opClienteFoto" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewFotoClienteCadastro(this)"><span id="opClienteFotoPreview" class="cliente-foto-preview"><span class="material-symbols-outlined">person</span></span><strong>Adicionar foto</strong><small>JPG, PNG ou WEBP</small></label><div class="cliente-identificacao-campos"><div class="cliente-op-grid"><div><label>Tipo de cliente *</label><select id="opClienteTipo" required onchange="ajustarTipoClienteCadastro()"><option value="PF">Pessoa física</option><option value="PJ">Pessoa jurídica</option></select></div><div><label id="opClienteDocumentoLabel">CPF *</label><input id="opClienteDocumento" required inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" oninput="formatarDocumentoClienteCadastro(this)"></div></div><div><label id="opClienteNomeLabel">Nome completo *</label><input id="opClienteNome" required autocomplete="name"></div><div><label>Apelido</label><input id="opClienteApelido" autocomplete="nickname" placeholder="COMO O CLIENTE É CONHECIDO"></div><div id="opClienteNascimentoWrap" class="cliente-nascimento-row"><div><label>Data de nascimento</label><input id="opClienteNascimento" type="date" onchange="calcularIdadeClienteCadastro()"></div><output id="opClienteIdade" class="cliente-idade-output">IDADE NÃO INFORMADA</output></div></div></div></div>
-      <div class="cliente-form-section"><div class="cliente-form-title-row"><h3>Telefones</h3><button class="ghost-btn" type="button" onclick="adicionarTelefoneClienteCadastro()"><span class="material-symbols-outlined">add_call</span> Acrescentar telefone</button></div><div class="cliente-telefone-principal"><div class="cliente-pais-telefone"><label>País</label><select id="opClientePais" onchange="atualizarWhatsAppClienteCadastro()">${opcoesPaisesTelefoneCliente()}</select></div><div><label>Telefone principal *</label><input id="opClienteTelefone" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsAppClienteCadastro()"></div><label class="cliente-whatsapp-check"><input id="opClienteWhatsapp" type="checkbox" onchange="atualizarWhatsAppClienteCadastro()"><span>Possui WhatsApp</span></label><a id="opClienteWhatsappLink" class="cliente-whatsapp-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div><div id="opClienteTelefonesAdicionais" class="cliente-telefones-adicionais"></div><small class="cliente-form-help">Até cinco telefones por cliente, incluindo o principal.</small></div>
-      <div class="cliente-form-section"><h3>Endereço</h3><div class="cliente-cep-row"><div><label>CEP</label><input id="opClienteCep" inputmode="numeric" maxlength="9" placeholder="00000-000" oninput="formatarCepClienteCadastro(this)"></div><button id="btnBuscarCepCliente" class="ghost-btn" type="button" onclick="buscarCepClienteCadastro()"><span class="material-symbols-outlined">location_searching</span> Buscar CEP</button></div><div class="cliente-op-grid"><div><label>Logradouro</label><input id="opClienteLogradouro"></div><div><label>Número</label><input id="opClienteNumero"></div></div><div class="cliente-op-grid"><div><label>Complemento</label><input id="opClienteComplemento"></div><div><label>Bairro</label><input id="opClienteBairro"></div></div><div class="cliente-op-grid"><div><label>Cidade</label><input id="opClienteCidade"></div><div><label>Estado</label><input id="opClienteEstado" maxlength="2" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"></div></div></div>
-      <div class="cliente-form-section"><h3>Origem e informações adicionais</h3><label>Origem *</label><select id="opClienteOrigem" required onchange="document.getElementById('opClienteOrigemOutro').hidden=this.value!=='OUTRO'"><option value="CADASTRO_DIRETO">Cadastro direto</option><option value="INDICACAO_CLIENTE">Indicação de cliente</option><option value="CAPTACAO_VENDEDOR">Captação de vendedor</option><option value="CAMPANHA">Campanha</option><option value="PARCEIRO">Parceiro</option><option value="LIGACAO">Ligação</option><option value="REDES_SOCIAIS">Redes sociais</option><option value="OUTRO">Outro</option></select><input id="opClienteOrigemOutro" hidden placeholder="Descreva a origem"><label>Observações</label><textarea id="opClienteObservacoes" rows="4"></textarea></div>
-      <div class="cliente-form-section"><h3>Documentos anexos</h3><label class="cliente-arquivos-drop"><span class="material-symbols-outlined">upload_file</span><strong>Selecionar documentos</strong><small>PDF, imagens, Word, Excel ou texto. Máximo de 10 MB por arquivo.</small><input id="opClienteArquivos" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" onchange="listarArquivosClienteCadastro()"></label><div id="opClienteArquivosLista" class="cliente-arquivos-lista"></div></div>
-      <div class="cliente-op-form-actions">${cliente ? `<button class="ghost-btn" type="button" onclick="abrirHistoricoClienteOperacional('${esc(cliente.id)}')"><span class="material-symbols-outlined">history</span> Histórico</button><button class="ghost-btn" type="button" onclick="abrirWhatsAppClienteOperacional('${esc(cliente.id)}')"><span class="material-symbols-outlined">chat</span> WhatsApp</button>` : ""}<button class="ghost-btn" type="button" onclick="${emPagina?"limparFormularioNovoCliente()":"fecharDrawerClienteMaster()"}">${emPagina?"Limpar":"Cancelar"}</button><button id="btnSalvarClienteOp" class="primary-btn" type="submit">${cliente?"Salvar alterações":"Salvar cliente"}</button></div>
+    return `<form class="cliente-op-form integro-form-caixa-alta ${emPagina?"cliente-op-form-pagina":""}" data-novo-cliente="${!cliente}" data-documento-estado="${cliente?"edicao":"pendente"}" onsubmit="${submit}">
+      <div class="cliente-form-section cliente-documento-primeiro"><h3>Identificação</h3><div class="cliente-op-grid cliente-doc-row"><div><label for="opClienteTipo">Tipo de documento *</label><select id="opClienteTipo" required onchange="ajustarTipoClienteCadastro();invalidarDocumentoCadastroMaster(this)"><option value="PF">CPF</option><option value="PJ">CNPJ</option></select></div><div><label id="opClienteDocumentoLabel" for="opClienteDocumento">CPF *</label><div class="cliente-doc-input"><input id="opClienteDocumento" required inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" oninput="formatarDocumentoClienteCadastro(this);invalidarDocumentoCadastroMaster(this)" onblur="if(this.value.replace(/[^0-9]/g,'').length===(document.getElementById('opClienteTipo').value==='PJ'?14:11))consultarDocumentoCadastroMaster(this)" onkeydown="if(event.key==='Enter'&&this.closest('form')?.dataset.novoCliente==='true'){event.preventDefault();consultarDocumentoCadastroMaster(this)}">${cliente?"":'<button type="button" class="primary-btn" id="btnConsultarDocumentoCadastroMaster" onclick="consultarDocumentoCadastroMaster(this)" aria-label="Consultar documento"><span class="material-symbols-outlined">search</span></button>'}</div></div></div>${cliente?"":'<p id="opClienteConsultaStatus" class="cliente-doc-status" role="status" aria-live="polite">Consulte o documento para continuar.</p>'}</div>
+      <fieldset data-cliente-dados-liberados class="cliente-dados-liberados" ${cliente?"":"hidden disabled"}><div class="cliente-form-section"><div class="cliente-identificacao-sem-foto"><div class="cliente-identificacao-campos"><div><label id="opClienteNomeLabel">Nome completo *</label><input id="opClienteNome" required autocomplete="name"></div><div><label>Apelido</label><input id="opClienteApelido" autocomplete="nickname" placeholder="COMO O CLIENTE É CONHECIDO"></div><div id="opClienteNascimentoWrap" class="cliente-nascimento-row"><div><label>Data de nascimento</label><input id="opClienteNascimento" type="date" onchange="calcularIdadeClienteCadastro()"></div><output id="opClienteIdade" class="cliente-idade-output">IDADE NÃO INFORMADA</output></div></div></div></div>
+      <div class="cliente-form-section"><h3>Endereço</h3><div class="cliente-cep-row"><div><label>CEP</label><input id="opClienteCep" inputmode="numeric" maxlength="9" placeholder="00000-000" oninput="formatarCepClienteCadastro(this)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();buscarCepClienteCadastro()}"></div><button id="btnBuscarCepCliente" class="ghost-btn" type="button" onclick="buscarCepClienteCadastro()"><span class="material-symbols-outlined">location_searching</span> Buscar CEP</button></div><div class="cliente-op-grid"><div><label>Logradouro</label><input id="opClienteLogradouro"></div><div><label>Número</label><input id="opClienteNumero"></div></div><div class="cliente-op-grid"><div><label>Complemento</label><input id="opClienteComplemento"></div><div><label>Bairro</label><input id="opClienteBairro"></div></div><div class="cliente-op-grid"><div><label>Cidade</label><input id="opClienteCidade"></div><div><label>Estado</label><input id="opClienteEstado" maxlength="2" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"></div></div></div>
+      <div class="cliente-form-section"><div class="cliente-form-title-row"><h3>Contatos</h3></div><div class="cliente-telefone-principal"><div class="cliente-pais-telefone"><label for="opClientePais">País</label><div class="cliente-pais-select"><span class="material-symbols-outlined" aria-hidden="true">public</span><select id="opClientePais" onchange="formatarTelefoneClienteCadastro(document.getElementById(\'opClienteTelefone\'));atualizarWhatsAppClienteCadastro()">${opcoesPaisesTelefoneCliente()}</select></div></div><div><label>Telefone principal *</label><input id="opClienteTelefone" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsAppClienteCadastro()"></div><label class="cliente-whatsapp-check cliente-wa-switch"><input id="opClienteWhatsapp" type="checkbox" role="switch" onchange="atualizarWhatsAppClienteCadastro()"><span>Possui WhatsApp</span></label><a id="opClienteWhatsappLink" class="cliente-whatsapp-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div><div id="opClienteTelefonesAdicionais" class="cliente-telefones-adicionais"></div><button class="ghost-btn cliente-ref-add" type="button" onclick="adicionarTelefoneClienteCadastro()"><span class="material-symbols-outlined">add_call</span> Adicionar referência</button></div>
+      <div class="cliente-form-section"><h3>Captação</h3><label>Origem do cliente *</label><select id="opClienteOrigem" required onchange="document.getElementById('opClienteOrigemOutro').hidden=this.value!=='OUTRO'"><option value="CADASTRO_DIRETO">Cadastro direto</option><option value="INDICACAO_CLIENTE">Indicação de cliente</option><option value="CAPTACAO_VENDEDOR">Captação de vendedor</option><option value="CAMPANHA">Campanha</option><option value="PARCEIRO">Parceiro</option><option value="LIGACAO">Ligação</option><option value="REDES_SOCIAIS">Redes sociais</option><option value="OUTRO">Outro</option></select><input id="opClienteOrigemOutro" hidden placeholder="Descreva a origem"><label>Observações</label><textarea id="opClienteObservacoes" rows="4"></textarea></div>
+      <div class="cliente-form-section"><h3>Anexos</h3><label class="cliente-arquivos-drop"><span class="material-symbols-outlined">upload_file</span><strong>Selecionar documentos</strong><small>PDF, imagens, Word, Excel ou texto. Máximo de 10 MB por arquivo.</small><input id="opClienteArquivos" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" onchange="listarArquivosClienteCadastro()"></label><div id="opClienteArquivosLista" class="cliente-arquivos-lista"></div><label class="cliente-foto-upload"><input id="opClienteFoto" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewFotoClienteCadastro(this)"><span id="opClienteFotoPreview" class="cliente-foto-preview"><span class="material-symbols-outlined">person</span></span><strong>Foto de perfil</strong><small>JPG, PNG ou WEBP</small></label></div>
+      </fieldset>
+      <div class="cliente-op-form-actions">${cliente ? `<button class="ghost-btn" type="button" onclick="abrirHistoricoClienteOperacional('${esc(cliente.id)}')"><span class="material-symbols-outlined">history</span> Histórico</button><button class="ghost-btn" type="button" onclick="abrirWhatsAppClienteOperacional('${esc(cliente.id)}')"><span class="material-symbols-outlined">chat</span> WhatsApp</button>` : ""}<button class="ghost-btn" type="button" onclick="${emPagina?"limparFormularioNovoCliente()":"fecharDrawerClienteMaster()"}">${emPagina?"Limpar":"Cancelar"}</button><button id="btnSalvarClienteOp" class="primary-btn" type="submit" ${cliente?"":"disabled"}>${cliente?"Salvar alterações":"Salvar cliente"}</button></div>
     </form>`;
   }
 
@@ -12782,6 +12846,11 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     aplicarCaixaAltaFormularioCliente(event?.currentTarget);
     const botao = document.getElementById("btnSalvarClienteOp");
     if(botao?.disabled) return;
+    const formCadastro=event?.currentTarget;
+    if(formCadastro?.dataset?.novoCliente==="true"&&(formCadastro.dataset.documentoEstado!=="liberado"||formCadastro.dataset.documentoContexto!==contextoDocumentoCadastroMaster(formCadastro))){
+      window.invalidarDocumentoCadastroMaster(formCadastro.querySelector("#opClienteDocumento"));
+      return notificarIntegro("Consulte o documento antes de salvar.");
+    }
     let chaveCadastro="", cadastroAssumido=false, cadastroConfirmado=false, avisoEspera=0, faseCadastro="consulta";
     try{
       const tipoDocumento=String(document.getElementById("opClienteTipo")?.value || "PF").toUpperCase();
@@ -12792,6 +12861,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       const tenantCadastro=tenantId(), usuarioCadastro=usuarioAtual();
       const fotoCadastro=document.getElementById("opClienteFoto")?.files?.[0] || null;
       const documentosCadastro=Array.from(document.getElementById("opClienteArquivos")?.files || []);
+      const categoriasCadastro=categoriasAnexosClienteCadastro(formCadastro,documentosCadastro);
       chaveCadastro=JSON.stringify([tenantCadastro,documentoDigitos]);
       if(cadastrosClienteEmAndamento.has(chaveCadastro)){
         notificarIntegro("Este cadastro ainda aguarda confirmação. Não envie novamente.");
@@ -12850,7 +12920,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       try{
         if(tenantCadastro!==tenantId()) throw new Error("Empresa alterada durante o cadastro.");
         const fotoPerfil=await enviarFotoClienteCadastro(resultado.clienteOperacionalId,fotoCadastro,tenantCadastro);
-        const anexos=await enviarAnexosClienteCadastro(resultado.clienteOperacionalId,documentosCadastro,tenantCadastro);
+        const anexos=await enviarAnexosClienteCadastro(resultado.clienteOperacionalId,documentosCadastro,tenantCadastro,categoriasCadastro);
         const arquivosAtualizados={};
         if(fotoPerfil){arquivosAtualizados.fotoPerfil=fotoPerfil;arquivosAtualizados.fotoPerfilUrl=fotoPerfil.url;}
         if(anexos.length) arquivosAtualizados.anexos=anexos;
@@ -12949,7 +13019,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       if(foto||anexos.length){
         if(botao?.isConnected)botao.textContent="Enviando arquivos...";
         if(!vigente())return;
-        const [fotoPerfil,anexosNovos]=await Promise.all([enviarFotoClienteCadastro(id,foto,tenant),enviarAnexosClienteCadastro(id,anexos,tenant)]);
+        const categoriasAnexos=categoriasAnexosClienteCadastro(contexto.form,anexos);
+        const [fotoPerfil,anexosNovos]=await Promise.all([enviarFotoClienteCadastro(id,foto,tenant),enviarAnexosClienteCadastro(id,anexos,tenant,categoriasAnexos)]);
         if(!vigente())return;
         if(fotoPerfil){alteracoes.fotoPerfil=fotoPerfil;alteracoes.fotoPerfilUrl=fotoPerfil.url;}
         if(anexosNovos.length)alteracoes.anexos=[...(Array.isArray(clienteAtual.anexos)?clienteAtual.anexos:[]),...anexosNovos];
@@ -13139,6 +13210,39 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     .cliente-op-form div:focus-within>label,.cliente-op-form .cliente-form-section>label:has(+ input:focus),.cliente-op-form .cliente-form-section>label:has(+ select:focus),.cliente-op-form .cliente-form-section>label:has(+ textarea:focus){color:#c75f00}
     .integro-form-caixa-alta input:not([type="email"]):not([type="password"]):not([type="tel"]):not([type="url"]):not([type="file"]):not([type="date"]),.integro-form-caixa-alta textarea,.integro-form-caixa-alta select{text-transform:uppercase}
     .cliente-op-form textarea{resize:vertical;}
+    /* Cadastro: página plana, sem cartões envolvendo os grupos de campos. */
+    #adicionarCliente>.cliente-cadastro-pagina{border:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;padding:0!important}
+    #adicionarCliente .cliente-op-form-pagina{margin:10px auto 0;gap:14px}
+    #adicionarCliente[data-origem-criacao-cliente] .cliente-cadastro-pagina > .section-header{display:none!important}
+    #adicionarCliente:not([data-origem-criacao-cliente]) .cliente-cadastro-pagina > .section-header p{display:none}
+    .cliente-op-form .cliente-nascimento-row[hidden]{display:none!important}
+    @media(max-width:700px){.cliente-op-form .cliente-telefone-principal{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)!important}.cliente-op-form .cliente-whatsapp-check,.cliente-op-form .cliente-whatsapp-link{min-width:0;width:100%;white-space:normal}}
+    .cliente-op-form .cliente-form-section{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;padding:8px 0 15px!important;border-bottom:1px solid #e2e8f0!important;gap:12px}
+    .cliente-op-form .cliente-dados-liberados{display:grid;gap:12px;min-width:0;border:0;padding:0;margin:0}
+    .cliente-op-form .cliente-dados-liberados[hidden],.cliente-op-form .cliente-idade-output[hidden]{display:none!important}
+    .cliente-op-form .cliente-doc-row{grid-template-columns:1fr!important}
+    .cliente-op-form .cliente-pais-select{position:relative;display:flex;align-items:center;min-width:0}
+    .cliente-op-form .cliente-pais-select .material-symbols-outlined{position:absolute;left:10px;color:#334155;pointer-events:none;font-size:20px}
+    .cliente-op-form .cliente-pais-select select{padding-left:36px}
+    .cliente-op-form .cliente-wa-switch{border:0;background:transparent;padding:0;justify-content:flex-start;min-height:32px}
+    .cliente-op-form .cliente-wa-switch input,.cliente-op-form .cliente-telefone-adicional .cliente-whatsapp-check input{appearance:none;width:42px!important;height:24px!important;min-height:24px!important;flex:0 0 42px;border:0;border-radius:99px;background:#cbd5e1;padding:3px!important;cursor:pointer;position:relative}
+    .cliente-op-form .cliente-wa-switch input::before,.cliente-op-form .cliente-telefone-adicional .cliente-whatsapp-check input::before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:white;transition:transform .18s}
+    .cliente-op-form .cliente-wa-switch input:checked,.cliente-op-form .cliente-telefone-adicional .cliente-whatsapp-check input:checked{background:#173b5c}
+    .cliente-op-form .cliente-wa-switch input:checked::before,.cliente-op-form .cliente-telefone-adicional .cliente-whatsapp-check input:checked::before{transform:translateX(18px)}
+    .cliente-op-form .cliente-anexo-categoria{grid-column:2/-1;margin:0}
+    .cliente-op-form .cliente-anexo-item{min-width:0;overflow-wrap:anywhere}
+    .cliente-op-form .cliente-ref-add{justify-self:start}
+    .cliente-op-form .cliente-doc-input{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+    .cliente-op-form .cliente-doc-input button{min-width:48px;min-height:48px;padding:8px 12px}
+    .cliente-op-form .cliente-doc-status{font-size:13px;color:var(--muted);margin:0;font-weight:600}
+    .cliente-op-form .cliente-doc-status[data-estado="liberado"]{color:#15803d}
+    .cliente-op-form .cliente-doc-status[data-estado="erro"],.cliente-op-form .cliente-doc-status[data-estado="duplicado"]{color:#b91c1c}
+    .cliente-op-form .cliente-doc-status button{display:block;margin-top:8px}
+    .cliente-op-form .cliente-foto-preview{width:84px;height:84px;border-radius:50%}
+    .cliente-op-form .cliente-foto-preview .material-symbols-outlined{font-size:34px}
+    .cliente-op-form .cliente-idade-output{border:0;background:transparent;padding:0 5px;min-height:36px;justify-content:flex-start}
+    .cliente-op-form .cliente-telefone-adicional{background:transparent;border:0;border-top:1px solid #e2e8f0;border-radius:0;padding:10px 0}
+    @media(max-width:700px){.cliente-op-form .cliente-doc-row{grid-template-columns:1fr!important;gap:8px}.cliente-op-form .cliente-doc-input{gap:5px}.cliente-op-form .cliente-doc-input button{min-width:40px;padding:6px}.cliente-op-form .cliente-doc-input input{padding-inline:8px}.cliente-op-form .cliente-identificacao-layout{gap:10px}.cliente-op-form .cliente-cep-row{grid-template-columns:minmax(0,1fr) auto!important}.cliente-op-form .cliente-cep-row .ghost-btn{width:auto;white-space:nowrap}.cliente-op-form .cliente-nascimento-row{grid-template-columns:minmax(0,1fr) auto!important}}
     .cliente-op-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
     .cliente-op-form-actions{position:sticky;bottom:0;background:#fff;padding:12px 0 calc(12px + env(safe-area-inset-bottom));justify-content:flex-end;border-top:1px solid var(--line);}
     /* O cadastro mobile usa apenas a rolagem da área principal, que já acompanha o visualViewport. */
