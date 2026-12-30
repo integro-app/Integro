@@ -80,7 +80,7 @@
     { id:"chat_interno", nome:"Chat interno", acoes:["ver"] },
     { id:"operacao", nome:"Operação", acoes:["ver","cobrancas","vendas","registrar_pagamento","registrar_nao_pagamento","criar_venda"] },
     { id:"indicacoes", nome:"Captação e indicações", acoes:["ver","ver_proprio","criar","atribuir","atender","relatorios"] },
-    { id:"equipe", nome:"Supervisão da equipe", acoes:["ver","clientes","leads","caixas","solicitacoes"] },
+    { id:"equipe", nome:"Supervisão da equipe", acoes:["ver","clientes","leads","caixas","solicitacoes","configurar_metas"] },
     { id:"clientes", nome:"Clientes", acoes:["ver","criar","editar","excluir","direcionar","atender"] },
     { id:"caixas", nome:"Caixas", acoes:["ver","abrir","fechar","reabrir"] },
     { id:"solicitacoes", nome:"Solicitações", acoes:["ver","criar","aprovar","recusar"] },
