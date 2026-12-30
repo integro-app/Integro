@@ -65,7 +65,7 @@
     const heading=document.createElement("div");heading.className="ig-date-heading";heading.textContent="Período";
     const grid=document.createElement("div");grid.className="ig-date-shortcuts";
     const keys=[["hoje","Hoje"],["ontem","Ontem"],["7dias","Últimos 7 dias"],["mes","Mês atual"],["mes-anterior","Mês anterior"],["personalizado","Personalizado"]];
-    let chosen=null;
+    let chosen=null,writing=false;
     const getRange=key=>periodRange({dataset:{range:key}});
     const usable=(date,value)=>!value||(!date.min||value>=date.min)&&(!date.max||value<=date.max);
     function refresh(){
@@ -94,7 +94,7 @@
         refresh();
         // Gavetas compartilhadas são rascunhos: nenhuma consulta antes de Aplicar.
         // Em filtros nativos, os listeners originais recebem os dois valores já definidos.
-        if(!rascunho&&range){de.dispatchEvent(new Event("change",{bubbles:true}));ate.dispatchEvent(new Event("change",{bubbles:true}));}
+        if(!rascunho&&range){writing=true;try{de.dispatchEvent(new Event("change",{bubbles:true}));ate.dispatchEvent(new Event("change",{bubbles:true}));}finally{writing=false;}}
         if(!range)de.focus({preventScroll:true});
       });grid.append(b);
     }
@@ -109,14 +109,14 @@
     }
     // Desativa somente atalhos de período substituídos; filtros de status,
     // categoria, busca e demais ações permanecem intactos.
-    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified").forEach(group=>{if(!group.closest(".ig-date-period")){group.hidden=true;group.dataset.igPeriodLegacy="true";}});
+    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified,.ig-dashboard-period-heading").forEach(group=>{if(!group.closest(".ig-date-period")){group.hidden=true;group.dataset.igPeriodLegacy="true";}});
     root.querySelectorAll("button[data-period-shortcut],button[data-periodo-atalho],button[data-range]").forEach(b=>{if(!b.closest(".ig-date-period")&&periodRange(b)){b.hidden=true;b.dataset.igPeriodLegacy="true";}});
     const wrappers=dates.map(d=>d.closest("label,.dashboard-period-field,.filter-block,.form-group")||d);
-    if(wrappers.every(w=>root.contains(w)&&w.querySelectorAll(controls).length<=1)&&wrappers[0]!==wrappers[1]&&wrappers[0].parentElement===wrappers[1].parentElement){
+    if(wrappers.every(w=>root.contains(w)&&w.querySelectorAll(controls).length<=1)&&wrappers[0]!==wrappers[1]&&wrappers[0].parentElement===wrappers[1].parentElement&&!wrappers[0].parentElement.classList.contains("ig-date-range")){
       const row=document.createElement("div");row.className="ig-date-range";wrappers[0].before(row);row.append(...wrappers);
     }
     // Campo manual é sempre o modo personalizado, sem apagar a outra data.
-    for(const d of dates){const manual=()=>{chosen="personalizado";showDates();refresh();};d.addEventListener("input",manual);d.addEventListener("change",()=>{if(chosen!=="personalizado"&&keys.some(([key])=>key===chosen))refresh();else manual();});}
+    for(const d of dates){const manual=()=>{if(writing){refresh();return;}chosen="personalizado";showDates();refresh();};d.addEventListener("input",manual);d.addEventListener("change",manual);}
     if(mode)for(const date of dates){const wrapper=date.closest("label,.dashboard-period-field,.filter-block,.form-group");if(wrapper&&root.contains(wrapper)&&wrapper.querySelectorAll(controls).length===1)wrapper.hidden=false;}
     refresh();return true;
   }
@@ -177,6 +177,7 @@
           if(original){current.actions.set(source,original);clone.querySelectorAll("button,[role=button]").forEach(b=>b.classList.toggle("active",b===button));}
         };
       });
+      clone.querySelectorAll(".ig-date-period").forEach(el=>el.remove());
       if(masterSales){
         clone.querySelector('.vendas-filter-actions')?.remove();
         if(source.id!=='painelFiltrosVendas')clone.hidden=true;
