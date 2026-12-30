@@ -35,6 +35,7 @@
     operacao: {
       diasTrabalho: [1, 2, 3, 4, 5, 6],
       horarioInicio: "08:00",
+      restringirHorarioAbertura: false,
       horarioFim: "20:00",
       sessaoMinutos: 30
     },
@@ -212,6 +213,7 @@
       operacao: {
         ...base.operacao, ...operacao,
         diasTrabalho: [...new Set((Array.isArray(operacao.diasTrabalho) ? operacao.diasTrabalho : base.operacao.diasTrabalho).map(Number).filter(dia => dia >= 0 && dia <= 6))].sort(),
+        restringirHorarioAbertura: operacao.restringirHorarioAbertura === true,
         horarioInicio: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(operacao.horarioInicio || "")) ? operacao.horarioInicio : base.operacao.horarioInicio,
         horarioFim: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(operacao.horarioFim || "")) ? operacao.horarioFim : base.operacao.horarioFim,
         sessaoMinutos: 30
@@ -364,7 +366,7 @@
   async function salvar(clientePlataformaId, entrada, usuario = {}) {
     if (!clientePlataformaId) throw new Error("Empresa obrigatória para salvar configurações.");
     validarEmpresaDaSessao(clientePlataformaId);
-    const { destinosRecebimento, destinoRecebimentoAtualizadoPorUid, destinoRecebimentoAtualizadoEm, ...config } = validar(entrada);
+    const { empresa: _empresaIgnorada, destinosRecebimento, destinoRecebimentoAtualizadoPorUid, destinoRecebimentoAtualizadoEm, ...config } = validar(entrada);
     const payload = {
       ...config,
       clientePlataformaId: String(clientePlataformaId),
@@ -373,13 +375,21 @@
       atualizadoEm: global.firebase.firestore.FieldValue.serverTimestamp(),
       atualizadoEmTexto: new Date().toISOString()
     };
-    await firestore().collection(COLECAO).doc(String(clientePlataformaId)).set(payload, { merge: true });
+    const db=firestore(),ref=db.collection(COLECAO).doc(String(clientePlataformaId));
+    const saved=await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);validarEmpresaDaSessao(clientePlataformaId);
+      const persisted=snap.exists?snap.data():{};
+      if(snap.exists&&persisted.clientePlataformaId!==String(clientePlataformaId))throw Error("Configuração de outra empresa.");
+      const write=snap.exists?payload:{...payload,empresa:{...PADRAO.empresa}};
+      tx.set(ref,write,{merge:true});
+      return {...payload,empresa:normalizar({empresa:snap.exists?persisted.empresa:PADRAO.empresa}).empresa};
+    });
     // O Firestore já salvou. Se a empresa mudou durante a escrita, não
     // substituir o estado global da nova empresa pelo payload antigo.
     validarEmpresaDaSessao(clientePlataformaId);
-    global.configuracoesEmpresa = payload;
-    global.configEmpresa = payload;
-    return payload;
+    global.configuracoesEmpresa = saved;
+    global.configEmpresa = saved;
+    return saved;
   }
 
   async function adicionarProdutoCliente(clientePlataformaId,nome,usuario={}) {

@@ -266,10 +266,31 @@ test("configurações de usuário exibem e persistem permissão exclusiva do Con
   let html="",write,checked=true;
   const employee={id:"uid-v",clientePlataformaId:"tenant-a",nome:"QA",usarPermissoesPersonalizadas:true};
   const document={addEventListener(){},dispatchEvent(){},getElementById(id){return id==="upPersonalizarUsuario"?{checked:true}:null;},querySelectorAll(){return [{dataset:{upUserModule:"controleFinanceiro",upUserAction:"ver"},checked}];}};
-  const window={State:{getTenantId:()=>"tenant-a",encontrarUsuarioPorId:id=>id===employee.id?employee:null},db:{collection:()=>({doc:id=>({update:async d=>{assert.equal(id,employee.id);write=d;}})})},firebase:{firestore:{FieldValue:{serverTimestamp:()=>0}}},abrirDrawer:(title,body)=>html=body,UIHelpers:{alerta(){}},fecharDrawer(){}};
+  const window={State:{getTenantId:()=>"tenant-a",getUsuario:()=>({tipoUsuario:"master_local",clientePlataformaId:"tenant-a"}),encontrarUsuarioPorId:id=>id===employee.id?employee:null},db:{collection:()=>({doc:id=>({update:async d=>{assert.equal(id,employee.id);write=d;}})})},firebase:{firestore:{FieldValue:{serverTimestamp:()=>0}}},abrirDrawer:(title,subtitle,body)=>html=body,UIHelpers:{alerta(){}},fecharDrawer(){}};
   vm.runInNewContext(source("js/usuarios-permissoes-config.js"),{window,document,console,CustomEvent:class{}});
   await window.IntegroUsuariosPermissoes.abrirPermissoesUsuario(employee.id);
   assert.match(html,/data-up-user-module="controleFinanceiro" data-up-user-action="ver"/);
   await window.IntegroUsuariosPermissoes.salvarPermissoesUsuario(employee.id);assert.equal(write.permissoesUsuario.controleFinanceiro.ver,true);
   checked=false;await window.IntegroUsuariosPermissoes.salvarPermissoesUsuario(employee.id);assert.equal(write.permissoesUsuario.controleFinanceiro.ver,false);
+});
+
+test("permissões de usuário não concedem administração nem editam campos fora do catálogo verificável",async()=>{
+  let writes=0,html="";
+  const employee={id:"u",tipoUsuario:"vendedor",clientePlataformaId:"t",permissoesUsuario:{clientes:{ver:true},controleFinanceiro:{ver:true}},usarPermissoesPersonalizadas:true};
+  const admin={tipoUsuario:"supervisor",clientePlataformaId:"t"};
+  const document={addEventListener(){},dispatchEvent(){},getElementById:()=>({checked:true}),querySelectorAll:()=>[
+    {dataset:{upUserModule:"usuarios",upUserAction:"criar"},checked:true},
+    {dataset:{upUserModule:"controleFinanceiro",upUserAction:"ver"},checked:false}
+  ]};
+  let payload;
+  const window={State:{getTenantId:()=>"t",getUsuario:()=>admin,encontrarUsuarioPorId:()=>employee},db:{collection:()=>({doc:()=>({update:async p=>{writes++;payload=p;}})})},firebase:{firestore:{FieldValue:{serverTimestamp:()=>0}}},UIHelpers:{alerta(){}},abrirDrawer:(a,b,c)=>html=c};
+  vm.runInNewContext(source("js/usuarios-permissoes-config.js"),{window,document,console,CustomEvent:class{}});
+  await window.IntegroUsuariosPermissoes.salvarPermissoesUsuario("u");assert.equal(writes,0);
+  admin.tipoUsuario="master_local";
+  await window.IntegroUsuariosPermissoes.abrirPermissoesUsuario("u");
+  assert.match(html,/data-up-user-module="clientes" data-up-user-action="criar" disabled/);
+  await window.IntegroUsuariosPermissoes.salvarPermissoesUsuario("u");
+  assert.equal(writes,1);assert.equal(payload.permissoesUsuario.usuarios,undefined);
+  assert.equal(payload.permissoesUsuario.clientes.ver,true);
+  assert.equal(payload.permissoesUsuario.controleFinanceiro.ver,false);
 });

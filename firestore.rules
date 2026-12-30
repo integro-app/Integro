@@ -1754,12 +1754,13 @@ service cloud.firestore {
         resource.data.get("clientePlataformaId", "") == userTenantId();
       allow create: if revisaoPermiteEscrita() && (isActiveUser() && isMasterLocal() && tenantId == userTenantId() &&
         request.resource.data.keys().hasAll(["clientePlataformaId", "versao", "empresa", "operacao", "financeiro", "relatorios", "regrasOperacionais", "clientes", "leads"]) &&
-        request.resource.data.get("clientePlataformaId", "") == userTenantId());
+        request.resource.data.get("clientePlataformaId", "") == userTenantId() &&
+        request.resource.data.empresa == {"nomeExibicao":"", "fusoHorario":"America/Sao_Paulo", "moeda":"BRL", "idioma":"pt-BR", "dadosSensiveisSomenteSuporte":true});
       allow update: if revisaoPermiteEscrita() && (isActiveUser() && isMasterLocal() && tenantId == userTenantId() &&
         resource.data.get("clientePlataformaId", "") == userTenantId() &&
         request.resource.data.get("clientePlataformaId", "") == userTenantId() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "versao", "empresa", "operacao", "dashboard", "seguranca", "notificacoes", "chat", "financeiro", "relatorios", "regrasOperacionais", "clientes", "leads", "transferencias", "auditoria", "integracoes",
+          "versao", "operacao", "dashboard", "seguranca", "notificacoes", "chat", "financeiro", "relatorios", "regrasOperacionais", "clientes", "leads", "transferencias", "auditoria", "integracoes",
           "atualizadoPorUid", "atualizadoPorNome", "atualizadoEm", "atualizadoEmTexto"
         ]));
       allow delete: if false;

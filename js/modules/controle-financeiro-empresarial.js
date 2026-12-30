@@ -16,7 +16,7 @@
   const canManageLaunches=()=>access().canEdit||access().canRequestCreation;
   const requestOnlyCreation=()=>!access().canEdit&&access().canRequestCreation;
   const root=()=>document.getElementById("controleFinanceiroEmpresarialRoot");
-  const settingsCatalog=()=>{const n=global.IntegroNavegacaoUnificada;return access().canView&&n?.permitido?.(currentUser(),n.itemPorId?.("configuracoes"))===true;};
+  const settingsCatalog=()=>false; // Cadastros pertencem ao Controle Financeiro.
   const isCatalogTab=tab=>["cadastros","fornecedores"].includes(tab);
   const financeGroup=tab=>["contas","calendario"].includes(tab)?"dashboard":tab==="fornecedores"?"cadastros":tab;
   const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -1393,7 +1393,9 @@
       preview=`<div class="unified-details cfe-export-preview"><div><strong>Período</strong><span>${esc(state.filters.start||"Sem data inicial")} a ${esc(state.filters.end||"Sem data final")}</span></div><div><strong>Conteúdo</strong><span>Contas por vencimento, fluxo realizado pela data da baixa, comparativos e rankings.</span></div></div>`;
     }
     document.querySelector?.("#cfeDashboard .cfe-display-menu[open]")?.removeAttribute?.("open");
-    U().openDrawer("Exportar relatório",subtitle,`${preview}<div class="drawer-actions"><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportPdf('${mode}')">PDF</button><button class="primary-btn" onclick="IntegroControleFinanceiroUI.exportExcel('${mode}')">Excel</button></div>`);
+    const preference=config().clientePlataformaId===currentUser().clientePlataformaId&&config().relatorios?.formatoPadrao==="EXCEL"?"EXCEL":"PDF";
+    const formats=preference==="EXCEL"?["EXCEL","PDF"]:["PDF","EXCEL"];
+    U().openDrawer("Exportar relatório",subtitle,`${preview}<div class="drawer-actions">${formats.map((format,i)=>`<button class="${i===0?"primary-btn":"ghost-btn"}" onclick="IntegroControleFinanceiroUI.${format==="EXCEL"?"exportExcel":"exportPdf"}('${mode}')">${format==="EXCEL"?"Excel":"PDF"}${i===0?" (preferido)":""}</button>`).join("")}</div>`);
   }
   function overviewExportFilters(){
     const f=state.overview,{start,end}=overviewPeriod();

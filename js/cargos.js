@@ -107,14 +107,14 @@ function renderCargos() {
   });
   const ativos = todos.filter(c => c.ativo !== false).length;
   const vinculados = usuarios.filter(u => u.cargoId).length;
-  const configurados = new Set(permissoes.map(p => p.cargoId).filter(Boolean)).size;
+  const configurados = todos.filter(c => permissoes.some(p=>p.id===c.id && p.permissoes) || (c.permissoes && Object.keys(c.permissoes).length)).length;
   const host = document.getElementById("cargosIndicadores");
   if (host) host.innerHTML = [["admin_panel_settings","Total",todos.length],
     ["verified","Ativos",ativos],["block","Inativos",todos.length-ativos],
     ["group","Usuários vinculados",vinculados],["shield","Com permissões",configurados]]
     .map(([i,r,v]) => '<div class="estrutura-kpi"><span class="material-symbols-rounded">'+i+
       '</span><div><small>'+r+'</small><strong>'+v+
-      '</strong><em>Atualização em tempo real</em></div></div>').join("");
+      '</strong></div></div>').join("");
   const resumo = document.getElementById("cargosFiltroResumo");
   if (resumo) resumo.textContent = filtroStatusCargosEstrutura || "Todos os cargos";
   const contador = document.getElementById("cargosContador");
@@ -127,7 +127,8 @@ function renderCargos() {
   const linhas = cargos.map(c => {
     const ativo = c.ativo !== false;
     const uv = usuarios.filter(u => u.cargoId === c.id).length;
-    const qp = permissoes.filter(p => p.cargoId === c.id).length;
+    const matriz = permissoes.find(p=>p.id===c.id)?.permissoes || c.permissoes || {};
+    const qp = Object.values(matriz).filter(m=>m && typeof m==="object" && Object.values(m).some(v=>v===true)).length;
     const id = escaparCargo(c.id);
     return `<tr><td data-label="Cargo"><div class="estrutura-identidade">
       <span class="usuario-avatar">${escaparCargo(String(c.nome || "C").slice(0,2).toUpperCase())}</span>
@@ -303,20 +304,8 @@ async function alterarStatusCargo(id, ativo) {
 // ===============================
 
 function abrirPermissoesCargo(id) {
-  const cargo = cargosDoTenant().find(c => String(c.id) === String(id));
-
-  if (!cargo) {
-    notificarIntegro("Cargo não encontrado.");
-    return;
-  }
-
-  abrirDrawer(
-    "Permissões do cargo",
-    cargo.nome || "Cargo",
-    formularioPermissoesCargo(cargo)
-  );
-  document.getElementById("salvarPermissoesCargoBtn")?.addEventListener("click",
-    () => salvarPermissoesCargo(id));
+  if (typeof window.abrirDrawerPermissoesCargo === "function") return window.abrirDrawerPermissoesCargo(id);
+  return notificarIntegro("Editor de permissões indisponível. Recarregue a tela.");
 }
 
 function formularioPermissoesCargo(cargo) {
@@ -354,66 +343,7 @@ function formularioPermissoesCargo(cargo) {
 }
 
 async function salvarPermissoesCargo(cargoId) {
-  try {
-    const usuario = State.getUsuario ? State.getUsuario() : {};
-    const tenantId = String(State.getTenantId?.() || "");
-    if (!tenantId || !cargosDoTenant().some(c => String(c.id) === String(cargoId)))
-      throw new Error("Cargo fora do escopo da empresa selecionada.");
-
-    const snap = await db.collection("permissoes_cargo")
-      .where("clientePlataformaId", "==", tenantId)
-      .where("cargoId", "==", cargoId)
-      .get();
-
-    const existentes = {};
-    snap.docs.forEach(doc => {
-      existentes[String(doc.data().modulo || "").toLowerCase()] = doc.id;
-    });
-
-    const batch = db.batch();
-
-    MODULOS_PERMISSAO.forEach(modulo => {
-      const dados = {
-        cargoId,
-        modulo,
-        empresaId: tenantId,
-        clientePlataformaId: tenantId,
-        podeVisualizar: checked(`perm_${modulo}_visualizar`),
-        visualizar: checked(`perm_${modulo}_visualizar`),
-        podeCriar: checked(`perm_${modulo}_criar`),
-        podeEditar: checked(`perm_${modulo}_editar`),
-        podeExcluir: checked(`perm_${modulo}_excluir`),
-        podeAprovar: checked(`perm_${modulo}_aprovar`),
-        aprovar: checked(`perm_${modulo}_aprovar`),
-        podeExportar: checked(`perm_${modulo}_exportar`),
-        atualizadoEm: firebase.firestore.FieldValue.serverTimestamp(),
-        atualizadoPorUid: usuario?.authUid || ""
-      };
-
-      const docId = existentes[modulo];
-
-      if (docId) {
-        batch.update(db.collection("permissoes_cargo").doc(docId), dados);
-      } else {
-        batch.set(db.collection("permissoes_cargo").doc(), {
-          ...dados,
-          criadoEm: firebase.firestore.FieldValue.serverTimestamp(),
-          criadoPorUid: usuario?.authUid || ""
-        });
-      }
-    });
-
-    await batch.commit();
-
-    notificarIntegro("Permissões salvas com sucesso.");
-
-    fecharDrawer();
-    await carregarCargos();
-
-  } catch (erro) {
-    console.error("Erro ao salvar permissões:", erro);
-    notificarIntegro("Erro ao salvar permissões: " + erro.message);
-  }
+  return notificarIntegro("Editor de permissões indisponível. Recarregue a tela.");
 }
 
 function checked(id) {

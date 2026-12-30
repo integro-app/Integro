@@ -3,6 +3,21 @@ const { exigirEmpresaOperacional } = require("./company-access");
 const core = require("./financial-core");
 const { FieldValue } = require("firebase-admin/firestore");
 
+// Regra opt-in: usa o relógio do servidor em São Paulo, nunca a hora enviada
+// pelo navegador. Não altera fechamento, reabertura ou devolução idempotente.
+function janelaAberturaPermitida(config={},day,now=new Date()){
+  const op=config.operacao||{};
+  if(op.restringirHorarioAbertura!==true)return true;
+  const fmt=new Intl.DateTimeFormat("fr-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
+  const real=fmt.format(now);
+  if(day!==real)return true; // abertura retroativa autorizada segue regras próprias
+  const hour=new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);
+  const valid=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||"");
+  if(!valid(op.horarioInicio)||!valid(op.horarioFim)||op.horarioInicio>=op.horarioFim||!Array.isArray(op.diasTrabalho)||!op.diasTrabalho.length||op.diasTrabalho.some(x=>!Number.isInteger(x)||x<0||x>6))return false;
+  const weekday=new Date(real+"T12:00:00Z").getUTCDay();
+  return op.diasTrabalho.includes(weekday)&&hour>=op.horarioInicio&&hour<op.horarioFim;
+}
+
 function criarCicloCaixa({ db, functions }) {
   const fail = (code, message) => { throw new functions.https.HttpsError(code, message); };
   const id = value => { const result = core.texto(value); if (!result || result.includes("/")) fail("invalid-argument", "Identificador inválido."); return result; };
@@ -273,6 +288,8 @@ function criarCicloCaixa({ db, functions }) {
         if(!escala.map(Number).includes(diaSemana))
           fail("failed-precondition","A data selecionada não é um dia operacional configurado pela empresa. Revise os dias de trabalho antes de abrir um novo caixa.");
       }
+      const configSnap=await transaction.get(db.collection("configuracoes_empresas").doc(who.tenant));
+      if(configSnap.exists&&!janelaAberturaPermitida(configSnap.data(),day))fail("failed-precondition","A abertura de caixa está fora dos dias ou horários autorizados em Configurações > Operacional/Vendas.");
       const last = history[0];
       if (last && String(last.dataOperacional || last.dataCaixa) > day) fail("failed-precondition","Abra os caixas em ordem cronológica. Já existe caixa de data posterior.");
       if (last && !["FECHADO","FECHADA"].includes(core.normalizarStatus(last.status))) {
@@ -669,4 +686,4 @@ function criarCicloCaixa({ db, functions }) {
   }
   return {abrir,reabrir,datasEquipe,conferir,fechar,tratar};
 }
-module.exports = {criarCicloCaixa};
+module.exports = {criarCicloCaixa,janelaAberturaPermitida};

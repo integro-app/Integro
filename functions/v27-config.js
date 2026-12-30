@@ -76,15 +76,10 @@ function criarConfiguracoesV27({ admin, functions, db }) {
         if (dash.insightsAtivos !== undefined) patch.dashboard.insightsAtivos = dash.insightsAtivos;
       }
 
-      // Dados cadastrais sensíveis continuam sob gestão do suporte ÍNTEGRO.
-      const incomingCompany = input.empresa || {};
-      patch.empresa = {
-        ...(current.empresa || {}),
-        fusoHorario: text(incomingCompany.fusoHorario || current?.empresa?.fusoHorario || "America/Sao_Paulo"),
-        moeda: "BRL",
-        idioma: "pt-BR",
-        dadosSensiveisSomenteSuporte: true
-      };
+      // A configuração operacional não é uma edição cadastral. Dados de
+      // identidade e fuso permanecem os já gravados pelo suporte/gestão global.
+      // Documento novo recebe apenas valores iniciais neutros, jamais input do cliente.
+      if(!currentSnap.exists)patch.empresa={nomeExibicao:"",fusoHorario:"America/Sao_Paulo",moeda:"BRL",idioma:"pt-BR",dadosSensiveisSomenteSuporte:true};
       patch.clientePlataformaId = tenantId;
       patch.atualizadoPorUid = uid;
       patch.atualizadoPorNome = text(actor.nome || actor.nomeCompleto || actor.email);

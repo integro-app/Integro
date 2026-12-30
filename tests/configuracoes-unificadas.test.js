@@ -52,7 +52,8 @@ test("Configurações não grava o formulário da empresa anterior na empresa re
   app.element("cfgEmpresaNome").value = "Nome de B";
   assert.equal(await app.api.saveEmpresa(), true);
   assert.equal(app.writes[0].tenant, "tenant-b");
-  assert.equal(app.writes[0].value.empresa.nomeExibicao, "Nome de B");
+  assert.equal(app.writes[0].value.empresa.nomeExibicao, "Empresa tenant-b");
+  assert.match(app.element("configEmpresaBox").innerHTML,/cfgEmpresaNome[^>]*readonly/);
 });
 
 test("cargas de Configurações de empresas distintas não compartilham a mesma promessa", async () => {
@@ -259,4 +260,21 @@ test("piloto não oferece Integrações sem conector homologado e redireciona at
   assert.equal(integracoes.hidden,true);
   assert.doesNotMatch(host.innerHTML,/tabConfigIntegracoes|>Integrações</);
   assert.match(host.innerHTML,/tabConfigEmpresa/);
+});
+
+test("Clientes e Leads são subabas de Operacional sem perder deep links ou formulários",()=>{
+ const source=fs.readFileSync(path.join(__dirname,"../js/configuracoes-master-local.js"),"utf8");
+ assert.match(source,/ABAS\.filter\(\(\[id\]\)=>!\["clientes","leads","movimentacoes"\]\.includes\(id\)\)/);
+ assert.match(source,/configOperacionalNav\("clientes"\)/);assert.match(source,/configOperacionalNav\("leads"\)/);
+ assert.match(source,/clientes:"configClientesBox"/);assert.match(source,/leads:"configLeadsBox"/);
+ assert.match(source,/operacionalSubabas\.includes\(aba\)\?"operacional":aba/);
+ assert.match(source,/salvarConfiguracoesClientes\(event\)/);assert.match(source,/salvarConfiguracoesLeads\(event\)/);
+});
+
+test("Cadastros financeiros estão no Controle Financeiro, inclusive usuário com Configurações",()=>{
+ const dir=path.join(__dirname,".."),menu=fs.readFileSync(path.join(dir,"js/integro-menu-categorias.js"),"utf8"),nav=fs.readFileSync(path.join(dir,"js/unified-navigation.js"),"utf8"),ui=fs.readFileSync(path.join(dir,"js/modules/controle-financeiro-empresarial.js"),"utf8");
+ assert.match(menu,/\['cadastros','Cadastros','tune',\['cadastros','fornecedores'\]\]/);
+ assert.doesNotMatch(menu,/configuracoes:cadastros-financeiros/);
+ assert.doesNotMatch(nav,/id==="financeiro"&&\["cadastros","fornecedores"\]/);
+ assert.match(ui,/settingsCatalog=\(\)=>false/);
 });
