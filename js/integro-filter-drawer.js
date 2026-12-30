@@ -22,21 +22,26 @@
   function title(config){const scope=config.sources[0].closest('.screen,[data-cfe-view],.panel,.section-card');return text(scope?.querySelector("h2,h3"))||"Consulta";}
   function periodRange(button){
     const kind=normal(button.dataset.periodShortcut||button.dataset.periodoAtalho||button.dataset.range||text(button));
-    const iso=date=>date.toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});const now=new Date();let start=iso(now),end=start;
-    if(/ontem|yesterday/.test(kind)){now.setDate(now.getDate()-1);start=end=iso(now);}
-    else if(/amanha|tomorrow/.test(kind)){now.setDate(now.getDate()+1);start=end=iso(now);}
-    else if(/7|sete/.test(kind)){now.setDate(now.getDate()-6);start=iso(now);}
-    else if(/nextmonth|proximo mes/.test(kind)){const next=new Date(now.getFullYear(),now.getMonth()+1,1,12);start=iso(next);end=iso(new Date(now.getFullYear(),now.getMonth()+2,0,12));}
-    else if(/mes|month/.test(kind)){const parts=start.split("-");start=parts[0]+"-"+parts[1]+"-01";}
+    // Data civil da empresa, independente do idioma/fuso do dispositivo.
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+    const now=new Date(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),12));
+    const iso=date=>date.toISOString().slice(0,10);let start=iso(now),end=start;
+    if(/ontem|yesterday/.test(kind)){now.setUTCDate(now.getUTCDate()-1);start=end=iso(now);}
+    else if(/amanha|tomorrow/.test(kind)){now.setUTCDate(now.getUTCDate()+1);start=end=iso(now);}
+    else if(/7|sete/.test(kind)){now.setUTCDate(now.getUTCDate()-6);start=iso(now);}
+    else if(/nextmonth|proximo mes/.test(kind)){start=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1,12)));end=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+2,0,12)));}
+    else if(/mes anterior|lastmonth|previousmonth/.test(kind)){start=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1,12)));end=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),0,12)));}
+    else if(/mes|month/.test(kind)){start=start.slice(0,7)+"-01";}
     else if(!/hoje|today/.test(kind))return false;
     return {start,end};
   }
   function refreshPeriodSelection(layer){
     const dates=[...layer.querySelectorAll('input[type=date]')];let found=false;
+    dates.forEach(date=>{date.dataset.igDateSelected=String(!!date.value);});
     if(dates.length<2)return;
-    layer.querySelectorAll('.dashboard-period-shortcut').forEach(button=>{
-      const range=periodRange(button);
-      const selected=!found&&!!range&&range.start===dates[0].value&&range.end===dates[1].value;
+    layer.querySelectorAll('.dashboard-period-shortcut,[data-period-shortcut],[data-periodo-atalho],[data-range]').forEach(button=>{
+      const range=periodRange(button);if(!range)return;
+      const selected=!found&&range.start===dates[0].value&&range.end===dates[1].value;
       button.setAttribute('aria-pressed',String(selected));if(selected)found=true;
     });
   }
@@ -92,8 +97,8 @@
         const label=normal(text(button)),original=originalButtons[index];
         if(/aplicar|buscar|cancelar|fechar|^close$/.test(label)){button.remove();return;}
         button.onclick=event=>{event.preventDefault();event.stopPropagation();
-          if(/todos os periodos/.test(label)){layer.querySelectorAll('input[type=date]').forEach(el=>el.value="");return;}
-          if(/limpar/.test(label)){pairs.forEach(({draft,original,initial,mainSearch})=>{if(mainSearch)return;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else if(draft.type==="date")draft.value=original.defaultValue||initial.value;else draft.value=draft.tagName==="SELECT"?draft.options[0]?.value||"":"";});if(/hoje/.test(label))preset({dataset:{range:"today"}},layer);return;}
+          if(/todos os periodos/.test(label)){layer.querySelectorAll('input[type=date]').forEach(el=>el.value="");refreshPeriodSelection(layer);return;}
+          if(/limpar/.test(label)){pairs.forEach(({draft,original,initial,mainSearch})=>{if(mainSearch)return;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else if(draft.type==="date")draft.value=original.defaultValue||initial.value;else draft.value=draft.tagName==="SELECT"?draft.options[0]?.value||"":"";});if(/hoje/.test(label))preset({dataset:{range:"today"}},layer);refreshPeriodSelection(layer);return;}
           if(preset(button,layer))return;
           if(original){current.actions.set(source,original);clone.querySelectorAll("button,[role=button]").forEach(b=>b.classList.toggle("active",b===button));}
         };
@@ -138,16 +143,16 @@
         const hoje=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
         const profile=global.IntegroAcesso?.acessoUsuario?.(global.State?.getUsuario?.()||{})?.perfil;
         for(const {draft,original,mainSearch} of pairs){if(mainSearch||original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value=['master_local','gerente','supervisor'].includes(profile)&&['vendaFiltroDataInicio','vendaFiltroDataFim'].includes(original.id)?hoje:'';}
-        refreshTeams();if(grid?.parentElement?.tagName==='DETAILS')grid.parentElement.open=false;
+        refreshTeams();refreshPeriodSelection(layer);if(grid?.parentElement?.tagName==='DETAILS')grid.parentElement.open=false;
       };
       footer.querySelector('[data-ig-filter-cancel]').replaceWith(clear);
       footer.querySelector('[data-ig-filter-apply]').textContent='Buscar';
     }
     trigger?.setAttribute("aria-expanded","true");layer.querySelectorAll("[data-ig-filter-cancel]").forEach(button=>button.onclick=()=>close());layer.querySelector("[data-ig-filter-apply]").onclick=apply;
     layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button,summary")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,summary,[tabindex]')].filter(el=>!el.disabled&&visible(el)&&(!el.closest('details:not([open])')||el.matches('summary')));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+    refreshPeriodSelection(layer);
+    ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
     if(dashboard){
-      refreshPeriodSelection(layer);
-      ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
       layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
     }else if(masterSales)layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
     else (layer.querySelector(controls)||layer.querySelector("[data-ig-filter-cancel]"))?.focus();
