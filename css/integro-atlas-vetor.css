@@ -827,6 +827,21 @@ html body[data-integro-page="master-local"] #dashboard [data-dashboard-card="ven
   @media(prefers-reduced-motion:reduce) {html body[data-integro-page] #dashboardInsightBody .av-carteira-views > button {transition:none!important;}}
 }
 
+
+@layer atlas-vetor-layout {
+  html body[data-integro-page] #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-head {
+    display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px!important;align-items:center!important;
+    min-height:62px!important;padding:6px 10px!important;gap:4px!important;
+    background:var(--insight-color,#11233d)!important;border:0!important;border-bottom:3px solid var(--insight-accent,#ff8a00)!important;
+  }
+  html body[data-integro-page] #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-head>div {grid-column:2!important;min-width:0!important;text-align:center!important;}
+  html body[data-integro-page] #dashboardInsightDrawer[data-av-insight-tone] #dashboardInsightTitle {color:white!important;text-align:center!important;margin:0!important;font-size:17px!important;line-height:1.2!important;}
+  html body[data-integro-page] #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-close {
+    grid-column:3!important;display:grid!important;place-items:center!important;width:40px!important;height:40px!important;min-height:40px!important;min-width:40px!important;padding:0!important;
+    border:1px solid #ffffff30!important;background:#ffffff14!important;background-image:none!important;color:#fff!important;box-shadow:none!important;font-size:24px!important;
+  }
+}
+
 /* Carteira inadimplente e gavetas analíticas do Master Local. */
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-rc-autorizado] {background:#fff4e7!important;background-image:none!important;border:0!important;box-shadow:inset 4px 0 #d97706!important;border-radius:10px!important;color:#11233d!important;}
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .kpi-icon {color:#a65308!important;}
