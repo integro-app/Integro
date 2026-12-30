@@ -1733,3 +1733,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 
 ### 28/12/2026 — Controle Financeiro: histórico individual da conta
 - Ficha da conta mostra histórico cronológico inverso dos eventos imutáveis vinculados à conta, pagamentos/estornos, solicitações e decisões, inclusive vínculos aprovados de edição em lote e saldo reprogramado. Exibe autor, data/hora real em São Paulo, ação e mudanças registradas de campos pertinentes, sem inventar dados nem expor snapshots completos. Consultas específicas ao tenant e vínculo, confirmação no servidor, permissões de solicitações preservadas, descarte de resposta atrasada e nova tentativa em caso de falha. Não exibe a ausência de eventos como prova de ausência de alterações: registros legados sem trilha permanecem sem registro. Histórico isolado retirado da navegação do módulo; rota legada e Auditoria central/exportações e trilha de dados preservados. Sem alteração de regras, permissão ou saldo; CI obrigatório pendente, sem testes locais adicionais.
+
+### 30/12/2026 — Atlas + Vetor, migração por rotas
+- Em homologação: ajuste das entradas reais dos oito painéis, consulta de clientes, vendas, leads, recuperação, prioridades financeiras e componentes de gestão/relatórios/formulários. Mantidas regras, permissões, cálculos e ações Pago/Não pago.
+- Matriz offline de 73 rotas em mobile e desktop; fixtures de módulos dinâmicos separadas. A matriz não representa homologação física nem aceite definitivo de todas as operações e telas.
+- Próximo passo: testar a publicação no dispositivo do proprietário. Pranchas de login/carregamento/logout aguardam aceite visual separado.

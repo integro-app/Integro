@@ -489,7 +489,7 @@ test("M01: reativacao preserva bloqueios individuais de Master Local e vendedor"
 
 test("M01 layout clientes ÍNTEGRO: só empresas na raiz, notificações no menu e ações responsivas", () => {
   const html=fs.readFileSync(path.join(__dirname,"..","master-global.html"),"utf8");
-  const inicio=html.indexOf('<section id="clientes" class="screen">');
+  const inicio=html.indexOf('<section id="clientes" class="screen" data-av-page="clientes">');
   const fim=html.indexOf('</section>',inicio);
   assert.ok(inicio>=0&&fim>inicio);
   const section=html.slice(inicio,fim);

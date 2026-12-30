@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="css/integro-tabs-ds01.css?v=20261228-abas-executivo&atlas-consolidado=20261229-3">
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1"></script>
   <link rel="stylesheet" href="css/logout-flow.css?v=20261225-logout-v2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261229-ds02-3">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4">
 <script src="js/logout-flow.js?v=20261225-logout-v2"></script>
 </head>
 <body data-integro-page="usuario-integro" data-integro-layout="padrao-perfis-v1">
@@ -80,16 +80,16 @@
   <main>
     <header><div><h1 id="titulo">Equipe interna ÍNTEGRO</h1><div class="muted" id="subtitulo">Acesso exclusivo da plataforma.</div></div><button id="btnAtualizar" class="btn" type="button">Atualizar</button></header>
     <div id="avisoSistema" class="status" role="status">Validando autenticação e sessão...</div>
-    <section class="aba active" id="inicio">
+    <section class="aba active" id="inicio" data-av-page="inicio">
       <div class="kpis"><div class="kpi"><span class="muted">Avisos não lidos</span><strong id="kpiAvisos">—</strong></div><div class="kpi"><span class="muted">Mensagens recentes</span><strong id="kpiMensagens">—</strong></div></div>
       <div class="panel" style="margin-top:18px"><h2>Área interna</h2><p class="muted">Esta conta pertence à equipe ÍNTEGRO. O Master Global pode autorizar o atendimento de novos clientes do piloto, sem conceder acesso às operações dos contratantes.</p></div>
     </section>
-    <section class="aba" id="avisos"><div class="panel"><div class="linha"><h2>Avisos da plataforma</h2><button class="btn" id="btnAtualizarAvisos" type="button">Atualizar avisos</button></div><div id="listaAvisos" class="muted">Carregando avisos...</div></div></section>
-    <section class="aba" id="chat" aria-label="Chat interno da equipe ÍNTEGRO">
+    <section class="aba" id="avisos" data-av-page="avisos"><div class="panel"><div class="linha"><h2>Avisos da plataforma</h2><button class="btn" id="btnAtualizarAvisos" type="button">Atualizar avisos</button></div><div id="listaAvisos" class="muted">Carregando avisos...</div></div></section>
+    <section class="aba" id="chat" aria-label="Chat interno da equipe ÍNTEGRO" data-av-page="chat">
       <div id="integroChatRoot"><div class="panel" role="status">Preparando canal interno seguro...</div></div>
     </section>
-    <section class="aba" id="clientes"><div class="panel"><div class="linha"><h2>Empresas autorizadas</h2><button class="btn" id="btnAtualizarClientes" type="button">Atualizar</button></div><p class="muted">Consulta administrativa autorizada pelo Master Global. Nenhum acesso operacional é concedido nesta tela.</p><div id="listaClientesAutorizados" class="muted" style="margin-top:12px">Selecione a aba para consultar.</div><div id="detalheClienteAutorizado" class="registro" hidden aria-live="polite" style="margin-top:14px"></div></div></section>
-    <section class="aba" id="piloto" aria-label="Atendimento do piloto">
+    <section class="aba" id="clientes" data-av-page="clientes"><div class="panel"><div class="linha"><h2>Empresas autorizadas</h2><button class="btn" id="btnAtualizarClientes" type="button">Atualizar</button></div><p class="muted">Consulta administrativa autorizada pelo Master Global. Nenhum acesso operacional é concedido nesta tela.</p><div id="listaClientesAutorizados" class="muted" style="margin-top:12px">Selecione a aba para consultar.</div><div id="detalheClienteAutorizado" class="registro" hidden aria-live="polite" style="margin-top:14px"></div></div></section>
+    <section class="aba" id="piloto" aria-label="Atendimento do piloto" data-av-page="piloto">
       <div class="panel"><div class="linha"><h2>Atendimento do piloto</h2><button type="button" id="pilotoAtualizar" class="btn">Atualizar</button></div>
         <p class="muted">Cadastre um cliente, crie o primeiro Master Local e libere seu primeiro período de teste. Renovações e bloqueios são exclusivos do Master Global.</p>
         <div id="pilotoStatus" class="status" role="status">Validando autorização...</div>
@@ -117,7 +117,7 @@
         </div>
       </div>
     </section>
-    <section class="aba" id="perfil"><div class="panel"><h2>Meu perfil</h2><div id="dadosPerfil" class="muted">Carregando dados...</div></div></section>
+    <section class="aba" id="perfil" data-av-page="perfil"><div class="panel"><h2>Meu perfil</h2><div id="dadosPerfil" class="muted">Carregando dados...</div></div></section>
   </main>
 </div>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -364,6 +364,6 @@
     onError: e => console.warn("[ÍNTEGRO INTERNO] Chat:",e)
   });
 </script>
-<script src="js/integro-atlas-vetor-layout.js?v=20261229-ds02-2"></script>
+<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4"></script>
 </body>
 </html>

@@ -225,8 +225,11 @@
     function card(item){
       const node=create("details","","rc-case integro-shared-surface");node.dataset.rcStatus=item.status==="ACORDO_QUITADO"?"QUITADO":item.acordo?"ACORDO":item.proposta?"PROPOSTA":"A_NEGOCIAR";node.dataset.rcCase=item.id;node.dataset.rcTeam=item.equipeNome||"";node.dataset.rcSeller=item.vendedorNome||"";
       const face=create("summary","","rc-case-face");
-      const header=create("span","","rc-case-head");
-      header.append(create("strong",item.clienteNome||"Cliente"),create("small",item.status==="ACORDO_QUITADO"?"Acordo quitado":item.acordo?"Acordo formalizado":item.proposta?"Proposta em aberto":"A negociar","rc-case-meta"));
+      const header=create("span","","rc-case-head av-recovery-identity");
+      const avatar=create("span",String(item.clienteNome||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase(),"av-entity-avatar");avatar.setAttribute("aria-hidden","true");
+      const identity=create("span","","av-recovery-name");
+      identity.append(create("strong",item.clienteNome||"Cliente"),create("small",item.status==="ACORDO_QUITADO"?"Acordo quitado":item.acordo?"Acordo formalizado":item.proposta?"Proposta em aberto":"A negociar","rc-case-meta"));
+      header.append(avatar,identity);
       const vendedores=Array.isArray(item.vendedores)&&item.vendedores.length?item.vendedores.join(" · "):(item.vendedorNome||"Não registrado");
       const origin=create("span","Último(s) vendedor(es): "+vendedores,"rc-case-meta");
       const identidade=create("span","Documento: "+(item.documento||"Não informado")+" · Telefone: "+(item.telefone||"Não informado"),"rc-case-meta");
