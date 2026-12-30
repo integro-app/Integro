@@ -17292,7 +17292,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const sub = byId("recebidoProgressSub");
 
     if(recebido > 0 && byId("kpiRecebidoHoje")){
-      text(byId("kpiRecebidoHoje"), money(recebido));
+      text(byId("kpiRecebidoHoje"), recebido===null?"—":money(recebido));
     }
 
     if(!fill || !pctEl || !label || !sub) return;
@@ -18632,7 +18632,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       for(const c of selecao.sessoes)porId.set(idOf(c),c);
     }
     const todas=[...porId.values()];
-    const assinatura=JSON.stringify(todas.map(revisaoConferenciaDashboard));
+    const assinatura=JSON.stringify(todas.map(revisaoConferenciaDashboard).sort());
     return {dias,caixas,diasComparacao,datasComparacao,todas,fonte,usuarios:window[CACHES.usuarios],periodo:{...periodo},revisaoGaveta:carteiraGaveta.revisao,chave:JSON.stringify([chaveCaixasLiveDashboard(),periodo.inicio,periodo.fim,assinatura])};
   }
   function indicadoresConferidosNoDia(iso,periodo=periodoAtual(),planoPronto=null){
@@ -18642,7 +18642,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     if(conferenciasDashboard.chave!==plano.chave)return null;
     return window.IntegroMasterLocalMetrics.somarConferenciasDashboard(dia.caixas,conferenciasDashboard.porCaixa,tenantPrincipal());
   }
-  async function atualizarConferenciasDashboard(){
+  async function atualizarConferenciasDashboard(tentativa=0){
     if(isVendedor()||!window.IntegroRuntime?.contextoValidado?.()||!window.IntegroRuntime?.permiteConsultaAmpla?.())return;
     const database=db(),tenant=tenantPrincipal(),uid=authUid();
     const dados=window.__integroDashboardRealData;
@@ -18653,8 +18653,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const consulta={chave:plano.chave,porCaixa:Object.create(null),promessa:null};
     conferenciasDashboard=consulta;
     const acessoConsulta=chaveCaixasLiveDashboard();
-    const assinaturaFonte=JSON.stringify(plano.fonte.map(revisaoConferenciaDashboard));
-    const assinaturaUsuarios=JSON.stringify(plano.usuarios||[]);
+    const assinaturaFonte=JSON.stringify(plano.fonte.map(revisaoConferenciaDashboard).sort());
+    const assinaturaUsuariosFn=lista=>JSON.stringify((lista||[]).map(u=>JSON.stringify([idOf(u),u.authUid,u.clientePlataformaId,u.equipeId,u.cargoChave,u.tipoUsuario,u.perfil,u.ativo,u.excluido,u.acessoLiberado,u.status])).sort());
+    const assinaturaUsuarios=assinaturaUsuariosFn(plano.usuarios);
     const vigente=()=>{
       const periodo=periodoAtual();
       if(conferenciasDashboard!==consulta||tenant!==tenantPrincipal()||uid!==authUid()||
@@ -18662,11 +18663,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
         carteiraGaveta.revisao!==plano.revisaoGaveta)return false;
       const fonte=fonteCaixasAbertosDashboard(),usuarios=window[CACHES.usuarios];
       if(plano.fonte!==fonte){
-        if(JSON.stringify(fonte.map(revisaoConferenciaDashboard))!==assinaturaFonte)return false;
+        if(JSON.stringify(fonte.map(revisaoConferenciaDashboard).sort())!==assinaturaFonte)return false;
         plano.fonte=fonte;
       }
       if(plano.usuarios!==usuarios){
-        if(JSON.stringify(usuarios||[])!==assinaturaUsuarios)return false;
+        if(assinaturaUsuariosFn(usuarios)!==assinaturaUsuarios)return false;
         plano.usuarios=usuarios;
       }
       return true;
@@ -18708,6 +18709,14 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       if(vigente()&&byId("dashboard")?.classList.contains("active"))updateCards();
     })();
     try{await consulta.promessa;}finally{consulta.promessa=null;}
+    // Mudança de filtros/cache durante a leitura não pode deixar a tela presa.
+    // Retentas limitadas; jamais substitui confirmação ausente por zero.
+    if(tentativa<2&&conferenciasDashboard===consulta&&tenant===tenantPrincipal()&&uid===authUid()&&acessoConsulta===chaveCaixasLiveDashboard()&&(!vigente()||plano.todas.some(c=>!Object.hasOwn(consulta.porCaixa,idOf(c))))){
+      await new Promise(resolve=>setTimeout(resolve,250*(tentativa+1)));
+      if(conferenciasDashboard===consulta&&tenant===tenantPrincipal()&&uid===authUid())return atualizarConferenciasDashboard(tentativa+1);
+    }
+    if(conferenciasDashboard===consulta&&plano.todas.some(c=>!Object.hasOwn(consulta.porCaixa,idOf(c))))consulta.indisponivel=true;
+    if(byId("dashboard")?.classList.contains("active")&&conferenciasDashboard===consulta)updateCards();
   }
   function indicadoresConferidosNoPeriodo(periodo){
     const plano=planoConferenciasDashboard(periodo);
@@ -18956,6 +18965,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       const vendasDia=dadosVendas.vendas;
       const oficial=indicadoresConferidosNoDia(iso,periodo,plano);
       if(oficial)return {iso,novas:oficial.totalVendasNovasCentavos/100,renovadas:oficial.totalVendasRenovadasCentavos/100,recebido:oficial.totalPagamentosCentavos/100,gastos:oficial.totalGastosCentavos/100,retiros:(oficial.totalRetiradasCentavos+oficial.totalRecolhimentosCentavos)/100};
+      if(plano)return {iso,novas:null,renovadas:null,recebido:null,gastos:null,retiros:null};
       let novas=0, renovadas=0, semClassificacao=false;
       vendasDia.forEach(v=>{
         const val=vendasLedger.length ? valorLancamentoDashboard(v) : (window.IntegroMasterLocalMetrics?.valorVenda?.(v)??Math.round(valorVenda(v)*100))/100;
@@ -18970,7 +18980,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function svgSparklineDashboard(valores){
-    const vals=(valores||[]).map(Number).filter(Number.isFinite);
+    const vals=(valores||[]);if(vals.some(v=>v===null||!Number.isFinite(v)))return "";
     if(!vals.length) return "";
     const W=260,H=34,P=2,max=Math.max(...vals,1),min=Math.min(...vals,0),span=Math.max(1,max-min);
     const x=i=>P+i*((W-P*2)/Math.max(1,vals.length-1));
@@ -18981,7 +18991,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function renderSparkCardsDashboard(serie){
-    const mapa={sparkCarteira:serie.map(x=>snapshotCarteiraAte(x.iso)),sparkCaixas:serie.map(x=>caixasAbertosNoPeriodo({inicio:x.iso,fim:x.iso}).reduce((s,c)=>s+valorCaixaAtual(c),0)),sparkVendas:serie.some(x=>x.novas===null||x.renovadas===null)?[]:serie.map(x=>x.novas+x.renovadas),sparkRecebido:serie.map(x=>x.recebido),sparkGastos:serie.map(x=>x.gastos+x.retiros)};
+    const mapa={sparkCarteira:serie.map(x=>snapshotCarteiraAte(x.iso)),sparkCaixas:serie.map(x=>caixasAbertosNoPeriodo({inicio:x.iso,fim:x.iso}).reduce((s,c)=>s+valorCaixaAtual(c),0)),sparkVendas:serie.some(x=>x.novas===null||x.renovadas===null)?[]:serie.map(x=>x.novas+x.renovadas),sparkRecebido:serie.map(x=>x.recebido),sparkGastos:serie.map(x=>x.gastos===null||x.retiros===null?null:x.gastos+x.retiros)};
     Object.entries(mapa).forEach(([id,vals])=>{ const el=byId(id); if(el) el.innerHTML=id==="sparkCarteira"&&vals.some(v=>v===null)?"":svgSparklineDashboard(vals); });
   }
 
@@ -19198,9 +19208,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   function renderDashboardAnalitico(periodo, vendas, gastos){
     const serie=serieDashboardPeriodo(periodo);
     const novas=serie.some(x=>x.novas===null)?null:serie.reduce((s,x)=>s+x.novas,0), renovadas=serie.some(x=>x.renovadas===null)?null:serie.reduce((s,x)=>s+x.renovadas,0);
-    const desp=serie.reduce((s,x)=>s+x.gastos,0), retiros=serie.reduce((s,x)=>s+x.retiros,0);
+    const desp=serie.some(x=>x.gastos===null)?null:serie.reduce((s,x)=>s+x.gastos,0), retiros=serie.some(x=>x.retiros===null)?null:serie.reduce((s,x)=>s+x.retiros,0);
     text(byId("kpiVendasNovas"),novas===null?"—":money(novas)); text(byId("kpiVendasRenovadas"),renovadas===null?"—":money(renovadas));
-    text(byId("kpiDespesasValor"),money(desp)); text(byId("kpiRetiradasValor"),money(retiros));
+    text(byId("kpiDespesasValor"),desp===null?"—":money(desp)); text(byId("kpiRetiradasValor"),retiros===null?"—":money(retiros));
     renderSparkCardsDashboard(serie);
     const visaoEquipe=byId("dashboard")?.dataset.dashboardView==="equipe";
     const dadosEquipes=visaoEquipe?dadosEquipesDashboard(periodo):undefined;
@@ -19230,7 +19240,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const dataAnteriorCarteira=datasComparacao.anteriores.at(-1);
     const carteiraAnterior = dataAnteriorCarteira?snapshotCarteiraAte(dataAnteriorCarteira):null;
     const confirmado = !isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.()?indicadoresConferidosNoPeriodo(periodo):null;
-    const recebido = confirmado?confirmado.totalPagamentosCentavos/100:somaPeriodo(recebidoNoDia, periodo);
+    const gerencialConfirmado=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
+    const recebido = confirmado?confirmado.totalPagamentosCentavos/100:gerencialConfirmado?null:somaPeriodo(recebidoNoDia, periodo);
     const previsto = !isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.()
       ? (confirmado?confirmado.totalPrevistoCentavos/100:null) : somaPeriodo(previstoNoDia, periodo);
     const inad = clientesInadimplentes();
@@ -19242,8 +19253,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const caixas = selecao.sessoes;
     const caixaAtual = selecao.totalCentavos===null?null:selecao.totalCentavos/100;
     const gastos = gastosNoPeriodo(periodo);
-    const totalVendasOperacionais=confirmado?confirmado.totalVendasCentavos/100:vendas.total;
-    const totalSaidasOperacionais=confirmado?(confirmado.totalGastosCentavos+confirmado.totalRetiradasCentavos+confirmado.totalRecolhimentosCentavos)/100:gastos.total;
+    const totalVendasOperacionais=confirmado?confirmado.totalVendasCentavos/100:gerencialConfirmado?null:vendas.total;
+    const totalSaidasOperacionais=confirmado?(confirmado.totalGastosCentavos+confirmado.totalRetiradasCentavos+confirmado.totalRecolhimentosCentavos)/100:gerencialConfirmado?null:gastos.total;
     const sufixo = periodo.inicio === periodo.fim ? "no dia" : "no período";
 
     text(byId("kpiCarteira"), carteira===null?"—":money(carteira));
@@ -19251,7 +19262,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     if(fonteCarteira){
       const qtdAnteriores=carteira===null?0:selecaoCarteiraDashboard(periodo.fim).sessoes.filter(c=>window.IntegroMasterLocalMetrics.diaCaixa(c)<periodo.fim).length;
       fonteCarteira.hidden=carteira!==null&&!qtdAnteriores;
-      text(fonteCarteira,carteira===null?"Aguardando conferência da carteira":qtdAnteriores?`Inclui ${qtdAnteriores} ${qtdAnteriores===1?"sessão anterior":"sessões anteriores"}`:"");
+      text(fonteCarteira,carteira===null?(conferenciasDashboard.indisponivel?"Carteira não confirmada · atualize a consulta":"Aguardando conferência da carteira"):qtdAnteriores?`Inclui ${qtdAnteriores} ${qtdAnteriores===1?"sessão anterior":"sessões anteriores"}`:"");
     }
     const dadosCaixa=window.__integroDashboardRealData;
     const precisaConfirmar=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
@@ -19264,8 +19275,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     text(byId("kpiCaixaAtualSub"), caixaPendente||caixaAtual===null?"Caixas aguardando confirmação":
       `${caixas.length} ${caixas.length===1?"caixa":"caixas"} · ${abertos} ab. · ${fechados} fec.${selecao.anteriores?" · "+selecao.anteriores+" anteriores":""}`);
     exibirAvisoCaixasAnteriores();
-    text(byId("kpiGastosHoje"), money(totalSaidasOperacionais));
-    text(byId("kpiGastosHojeSub"), `${gastos.lista.length} lançamento(s) ${sufixo}`);
+    text(byId("kpiGastosHoje"), totalSaidasOperacionais===null?"—":money(totalSaidasOperacionais));
+    text(byId("kpiGastosHojeSub"), totalSaidasOperacionais===null?"Aguardando conferência":`${gastos.lista.length} lançamento(s) ${sufixo}`);
 
     const trend = byId("kpiCarteiraTrend");
     if(trend){
@@ -19293,11 +19304,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const inadSub = byId("kpiInadimplenciaSub") || document.querySelector('[data-dashboard-card="inadimplencia"] .kpi-sub');
     if(inadSub) inadSub.innerHTML = `<strong>${carteira===null?"—":pct(inadPct)}</strong> da carteira • ${inad.length} cliente(s) +10 dias`;
 
-    text(byId("kpiVendasHoje"), money(totalVendasOperacionais));
+    text(byId("kpiVendasHoje"), totalVendasOperacionais===null?"—":money(totalVendasOperacionais));
     const vendasSub = byId("kpiVendasHojeSub") || document.querySelector('[data-dashboard-card="vendas-hoje"] .kpi-sub');
     if(vendasSub){
-      const comp = vendasAnt.total ? `${totalVendasOperacionais >= vendasAnt.total ? "↑" : "↓"} ${pct(Math.abs((totalVendasOperacionais-vendasAnt.total)/vendasAnt.total*100))} vs. período anterior` : "sem vendas no período anterior";
-      vendasSub.innerHTML = `<span>${vendas.qtdClientes} ${vendas.qtdClientes===1?"cliente":"clientes"}</span><span class="kpi-vendas-legacy-compare"> • ${comp}</span>`;
+      const comp = totalVendasOperacionais===null ? "Aguardando conferência" : vendasAnt.total ? `${totalVendasOperacionais >= vendasAnt.total ? "↑" : "↓"} ${pct(Math.abs((totalVendasOperacionais-vendasAnt.total)/vendasAnt.total*100))} vs. período anterior` : "sem vendas no período anterior";
+      vendasSub.innerHTML = totalVendasOperacionais===null?"Aguardando conferência":`<span>${vendas.qtdClientes} ${vendas.qtdClientes===1?"cliente":"clientes"}</span><span class="kpi-vendas-legacy-compare"> • ${comp}</span>`;
     }
 
     renderDashboardAnalitico(periodo, vendas, gastos);
