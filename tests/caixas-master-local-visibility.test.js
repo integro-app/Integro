@@ -1096,11 +1096,9 @@ test("Caixa aberto de data anterior usa o mesmo rótulo no desktop e no mobile",
   assert.match(htmlCard,/aria-label="Aberto"/);
   assert.doesNotMatch(htmlCard,/PENDENTE DE FECHAMENTO|cx-status-mobile/);
   assert.match(htmlCard,/data-cx-summary-expanded="false"/);
-  assert.match(htmlCard,/data-cx-summary-toggle="equipe-norte" aria-expanded="false"/);
-  context.ui.summaryExpandedTeams.add("equipe-norte");
-  const expanded=render([{row:{id:"equipe-norte",nome:"Norte",ativa:true,vendedores:[]},latest:box,history:[box],models:[{box,current:100,loans:0,expenses:0}],avisos:[],status:"ABERTO"}],()=>true);
-  assert.match(expanded,/data-cx-summary-expanded="true"/);
-  assert.match(expanded,/Recolher indicadores/);
+  assert.doesNotMatch(htmlCard,/data-cx-summary-toggle|Ver indicadores|Recolher indicadores/);
+  assert.match(htmlCard,/data-cx-open="equipe-norte"/);
+  assert.match(source,/card\.addEventListener\('click',[\s\S]*?open\(card\.dataset\.cxCardTeam\)/);
 });
 
 
