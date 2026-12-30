@@ -1,11 +1,11 @@
-/* DS-01.6 — abas harmonizadas com o modelo Executivo 01.
+/* Abas Atlas + Vetor — compatibilidade de seletores históricos.
    Somente controles de navegação explicitamente identificados. Não altera
    visibilidade, tamanho, eventos, estados, filtros, botões de ação ou chips. */
 html body[data-integro-page]:not([data-integro-page="login"]){
-  --ds01-tab-idle:#F1F5F9;
-  --ds01-tab-idle-ink:#50647A;
-  --ds01-tab-active:#FFF1E0;
-  --ds01-tab-active-ink:#13263E;
+  --ds01-tab-idle:#FFFFFF;
+  --ds01-tab-idle-ink:#65758A;
+  --ds01-tab-active:#FF8A00;
+  --ds01-tab-active-ink:#071428;
   --ds01-tab-accent:#FF8A00;
 }
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#cobrancas.screen .vendedor-operacao-topbar .vendedor-operacao-tabs,#clientes.screen .vendedor-cliente-pagina .cliente-form-tabs,#caixas [data-caixas-supervisao].cx-individual-detail .cx-individual-tabs,#caixas .cx-team-detail .cx-journey-client-tabs,#dashboard .integro-module-nav,#tabsContas,.integro-module-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.config-module-dropdown:has(>button.config-module-tab),.config-tabs,.vendedor-operacao-tabs,.operacao-tabs-clean,.vendedor-clientes-tabs,.cliente-form-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"])>:is(button,a[role="tab"],[role="tab"]):not(.integro-module-create):not(.clientes-submenu-acao):not(:disabled):not([aria-disabled="true"]):not([hidden]),
@@ -18,7 +18,7 @@ html body[data-integro-page]:not([data-integro-page="login"]) :is(.integro-share
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#cobrancas.screen .vendedor-operacao-topbar .vendedor-operacao-tabs,#clientes.screen .vendedor-cliente-pagina .cliente-form-tabs,#caixas [data-caixas-supervisao].cx-individual-detail .cx-individual-tabs,#caixas .cx-team-detail .cx-journey-client-tabs,#dashboard .integro-module-nav,#tabsContas,.integro-module-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.config-module-dropdown:has(>button.config-module-tab),.config-tabs,.vendedor-operacao-tabs,.operacao-tabs-clean,.vendedor-clientes-tabs,.cliente-form-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"])>:is(button,a[role="tab"],[role="tab"]):not(.integro-module-create):not(.clientes-submenu-acao):not(:disabled):not([aria-disabled="true"]):not([hidden]):is(.active,.is-active,.selected,[aria-selected="true"],[aria-current="page"],[aria-current="true"],[aria-current="step"],[aria-pressed="true"]),
 html body[data-integro-page]:not([data-integro-page="login"]) :is(.integro-shared-nav)>:is(button.unified-profile-tab,button.integro-module-tab,button.clientes-module-tab,button.config-module-tab,button[data-cfe-tab],button[role="tab"],button[aria-selected]):not(:disabled):not([aria-disabled="true"]):not([hidden]):is(.active,.is-active,.selected,[aria-selected="true"],[aria-current="page"],[aria-current="true"],[aria-current="step"],[aria-pressed="true"]){
   background:var(--ds01-tab-active)!important;color:var(--ds01-tab-active-ink)!important;
-  border-color:#F2CFA7!important;box-shadow:inset 0 -3px 0 var(--ds01-tab-accent)!important;
+  border-color:#FF8A00!important;box-shadow:none!important;
   font-weight:700!important;text-shadow:none!important;
 }
 html body[data-integro-page]:not([data-integro-page="login"]) :is(#cobrancas.screen .vendedor-operacao-topbar .vendedor-operacao-tabs,#clientes.screen .vendedor-cliente-pagina .cliente-form-tabs,#caixas [data-caixas-supervisao].cx-individual-detail .cx-individual-tabs,#caixas .cx-team-detail .cx-journey-client-tabs,#dashboard .integro-module-nav,#tabsContas,.integro-module-nav,.integro-horizontal-module-nav,.unified-profile-tabs,.clientes-module-nav,.config-module-nav,.config-module-dropdown:has(>button.config-module-tab),.config-tabs,.vendedor-operacao-tabs,.operacao-tabs-clean,.vendedor-clientes-tabs,.cliente-form-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"])>:is(button,a[role="tab"],[role="tab"]):not(.integro-module-create):not(.clientes-submenu-acao):not(:disabled):not([aria-disabled="true"]):not([hidden]) :is(.material-symbols-rounded,.material-symbols-outlined,svg),

@@ -17,8 +17,8 @@ test("DS-01 é uma única camada final nos oito painéis, não altera o login ap
  assert.doesNotMatch(fs.readFileSync(path.join(root,"index.html"),"utf8"),/integro-ds01\.css/);
 });
 test("tokens da folha DS-01 e estados semânticos têm uma referência única",()=>{
- for(const hex of ["#071428","#11233d","#ff8a00","#ffb25c","#f4f6fa","#dce4ee","#137a48","#2463a5","#8a6300","#a95300","#b12a40"]){assert.ok(css.includes(hex),hex);}
- for(const token of ["--ds01-control: 44px","--ds01-radius-field: 10px","--ds01-radius-card: 14px","--ds01-radius-panel: 18px","--ds01-focus"])assert.ok(css.includes(token),token);
+ for(const hex of ["#071428","#11233d","#ff8a00","#ffb25c","#fff","#dce4ee","#137a48","#2463a5","#8a6300","#a95300","#b12a40"]){assert.ok(css.includes(hex),hex);}
+ for(const token of ["--ds01-control: 44px","--ds01-radius-field: 8px","--ds01-radius-card: 10px","--ds01-radius-panel: 10px","--ds01-focus"])assert.ok(css.includes(token),token);
  assert.match(css,/aria-invalid="true"/);
  assert.match(css,/:user-invalid/);
  assert.match(css,/:focus-visible/);
@@ -62,7 +62,7 @@ test("DS-01.3: cabeçalhos comuns, ações de segurança e indicadores do Global
  const shared=css.slice(css.indexOf("/* DS-01.3"));
  assert.match(shared,/\.account-security-grid \.config-inline-actions\{\s*display:grid!important;grid-template-columns:minmax\(0,1fr\)/);
  assert.match(shared,/\.indicacoes-actions-popover\{\s*left:0!important;right:auto!important/);
- assert.match(shared,/\.mgd-stats>button\.mgd-stat\[data-kpi\][^}]*background:linear-gradient/s);
+ assert.match(shared,/\.mgd-stats>button\.mgd-stat\[data-kpi\][^}]*background:var\(--ds01-stat-light\)/s);
  assert.match(shared,/\.integro-chat-search\):has\(>input\)/);
  assert.doesNotMatch(shared,/display\s*:\s*none|z-index\s*:/);
 });
