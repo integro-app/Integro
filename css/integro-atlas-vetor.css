@@ -811,3 +811,19 @@ html body #dashboardInsightDrawer [data-insight-series] svg{width:100%;height:au
 html body #dashboardInsightDrawer .av-insight-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;font-weight:600;color:#65758a;}
 html body #dashboardInsightDrawer .av-insight-legend span{display:inline-flex;align-items:center;gap:4px;}
 html body #dashboardInsightDrawer .av-insight-legend i{width:12px;height:5px;border-radius:3px;}
+
+/* KPI de inadimplência: não herdar fundo branco do botão legado.
+   Mesmo grid, tipografia e barra lateral dos indicadores Atlas + Vetor. */
+@layer atlas-vetor-layout {
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card="inadimplentes-recuperacao"][data-ds01-finance="inadimplencia"] {
+    --dsf-main:#d97706!important;--dsf-light:#fff4e7!important;--dsf-border:#f2d5b4!important;
+    background:#fff4e7!important;background-image:none!important;border:0!important;
+    box-shadow:inset 4px 0 #d97706!important;border-radius:10px!important;color:#11233d!important;
+    text-align:left!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] :is(.kpi-label,.kpi-value,.kpi-sub) {color:#11233d!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] :is(.kpi-icon,.dashboard-recuperacao-atalho) {color:#a65308!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] .av-recovery-total {grid-column:1/-1!important;display:flex!important;align-items:baseline!important;justify-content:space-between!important;gap:8px!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] .av-recovery-total small {color:#51627a!important;font-size:11px!important;font-weight:500!important;text-transform:none!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] .av-recovery-total strong {color:#17633d!important;font-size:17px!important;font-weight:750!important;}
+}
