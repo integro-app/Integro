@@ -771,8 +771,8 @@ html body[data-integro-page="master-local"] #dashboard [data-dashboard-card="ven
 }
 
 /* Carteira inadimplente e gavetas analíticas do Master Local. */
-html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-rc-autorizado] {background:#fbf1f2!important;background-image:none!important;border:0!important;box-shadow:inset 4px 0 #b96872!important;border-radius:10px!important;color:#11233d!important;}
-html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .kpi-icon {color:#b96872!important;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-rc-autorizado] {background:#fff4e7!important;background-image:none!important;border:0!important;box-shadow:inset 4px 0 #d97706!important;border-radius:10px!important;color:#11233d!important;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .kpi-icon {color:#a65308!important;}
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total {grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total small {font-size:11px;font-weight:500;color:#65758a;}
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total strong {font-size:17px;font-weight:750;color:#17633d;}
