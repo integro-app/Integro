@@ -678,7 +678,7 @@
         row.className="kpi-workday-compare "+(delta===0?"neutral":delta<0?"up":"down");
         change.textContent=delta===0?"— Manteve 0,0%":(delta<0?"↘ Desceu ":"↗ Subiu ")+(pct===null?money(Math.abs(delta)):pct.toLocaleString("pt-BR",{maximumFractionDigits:1,minimumFractionDigits:1})+"%");
         ref.textContent=dados.inicio.split("-").reverse().join("/").slice(0,5)+" · "+money(a.saldoCentavos);
-        const atual=global.document.createElement("small");atual.textContent=dados.fim.split("-").reverse().join("/").slice(0,5)+" · "+money(b.saldoCentavos);ref.appendChild(atual);
+        if(dados.intervalo){const atual=global.document.createElement("small");atual.textContent=dados.fim.split("-").reverse().join("/").slice(0,5)+" · "+money(b.saldoCentavos);ref.appendChild(atual);}
       }).catch(()=>{if(vigente())change.textContent="Comparação não confirmada";});
     }
     if(dashboard&&cardDashboard){

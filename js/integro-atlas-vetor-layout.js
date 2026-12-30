@@ -70,11 +70,18 @@
       mobileBell.addEventListener("click",()=>global.IntegroNotificationCenter?.toggle?.());
       doc.body.appendChild(mobileBell);
     }
-    if (mobileBell) mobileBell.hidden=!global.IntegroNotificationCenter?.toggle;
+    if (mobileBell) {
+      mobileBell.hidden=!global.IntegroNotificationCenter?.toggle;
+      const dashboardTitle=active?.id==="dashboard"&&doc.body.dataset.integroPage==="master-local"&&global.matchMedia?.("(max-width: 760px)")?.matches?active.querySelector(".dashboard-page-title"):null;
+      const parent=dashboardTitle||doc.body;
+      if(mobileBell.parentNode!==parent)parent.appendChild(mobileBell);
+      mobileBell.toggleAttribute("data-av-anchored",!!dashboardTitle);
+    }
     if(!bar.dataset.avInitialized){bar.dataset.avInitialized="true";global.atualizarBadgeNotificacoes?.();}
   }
   function schedule(){if(!raf)raf=global.requestAnimationFrame(refresh);}
   ["DOMContentLoaded","usuario-validado","integro-tela-alterada","integro-menu-unificado-renderizado","integro-painel-permissoes-aplicadas"].forEach(e=>doc.addEventListener(e,schedule));
   global.addEventListener("load",schedule,{once:true});
+  global.addEventListener("resize",schedule,{passive:true});
   schedule();
 })(window);

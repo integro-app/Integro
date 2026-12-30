@@ -214,7 +214,8 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  assert.notEqual(instrumentado,source);
  vm.runInNewContext(instrumentado,ctx);
  window.renderizarDashboardGerencialComCache();
- assert.match(elements.recebidoProgressLabel.textContent,/aguardando conferência/);
+ assert.equal(elements.recebidoProgressLabel.textContent,"—");
+ assert.match(elements.recebidoProgressSub.textContent,/Aguardando confirmação/);
  assert.equal(elements.kpiCarteira.textContent,"—");
  assert.equal(elements.kpiRecebidoHoje.textContent,"—");
  assert.equal(elements.kpiCarteiraFonte.textContent,"Aguardando conferência da carteira");
@@ -228,7 +229,7 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  assert.equal(elements.kpiVendasHoje.textContent,money(1200));
  assert.equal(elements.kpiVendasNovas.textContent,money(300));
  assert.equal(elements.kpiVendasRenovadas.textContent,money(900));
- assert.equal(elements.recebidoProgressLabel.textContent,"Recolhimento pretendido: "+money(270));
+ assert.equal(elements.recebidoProgressLabel.textContent,money(270));
  assert.equal(elements.recebidoProgressPct.textContent,"404%");
  assert.equal(elements.recebidoProgressFill.style.width,"100.0%");
  await window.__testConferir();
@@ -295,7 +296,7 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  assert.equal(elements.kpiCarteira.textContent,money(7098));
  assert.equal(elements.kpiRecebidoHoje.textContent,money(0));
  assert.equal(elements.kpiVendasHoje.textContent,money(0));
- assert.equal(elements.recebidoProgressLabel.textContent,"Recolhimento pretendido: "+money(415));
+ assert.equal(elements.recebidoProgressLabel.textContent,money(415));
  // Comparação usa exclusivamente os cortes escolhidos, não o dia
  // anterior ao intervalo nem totais acumulados dos fluxos.
  const diaAnterior=new Date(Date.parse(yesterday+"T12:00:00Z")-86400000).toISOString().slice(0,10);

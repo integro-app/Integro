@@ -56,6 +56,12 @@ with sync_playwright() as pw:
       assert abs(s["bandW"]-(s["w"]-2))<=2 and s["compareTop"]>=s["bandBottom"]-1,s
       assert s["compareInk"]==["rgb(20, 118, 71)","rgb(185, 46, 67)","rgb(20, 118, 71)","rgb(20, 118, 71)","rgb(105, 120, 140)","rgb(20, 118, 71)"][i],s
       if width<760 and i:assert abs(s["x"]-stats[0]["x"])<=1 and abs(s["w"]-stats[0]["w"])<=1 and s["y"]>=stats[i-1]["bottom"]-1,(width,s)
+    assert max(s["h"] for s in stats)-min(s["h"] for s in stats)<=1,(width,stats)
+    # Alertas podem aumentar a altura da grade inteira; nunca cortar o aviso.
+    page.evaluate("""()=>{const el=document.getElementById('kpiCaixasAntigosAviso');el.hidden=false;el.textContent='Atenção: caixas de jornadas anteriores precisam de conferência antes de nova abertura.';}""")
+    altos=cards.evaluate_all("""els=>els.map(e=>e.getBoundingClientRect().height)""")
+    assert max(altos)-min(altos)<=1,(width,altos)
+    assert page.locator("#kpiCaixasAntigosAviso").is_visible()
     empty_node=page.locator(".unified-empty")
     assert empty_node.get_attribute("role")=="status"
     styles=empty_node.evaluate("e=>({border:getComputedStyle(e).borderTopStyle,bg:getComputedStyle(e).backgroundColor,ink:getComputedStyle(e).color})")

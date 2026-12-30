@@ -998,3 +998,47 @@ html body #dashboard .av-ranking-filter select {height:44px;max-width:100%;borde
     html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band-top .kpi-icon svg{width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important}
   }
 }
+
+/* Cards de altura uniforme sem ocultar informação: a maior ficha visível
+   determina a altura das demais, inclusive na coluna mobile. */
+@layer atlas-vetor-layout {
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] {
+    grid-auto-rows:1fr!important;align-items:stretch!important;align-content:start!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card])[data-ds01-finance]:not([hidden]) {
+    align-self:stretch!important;height:100%!important;min-height:128px!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-content {
+    gap:5px!important;padding-bottom:9px!important;box-sizing:border-box!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band {flex:0 0 auto!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] .kpi-breakdown,
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] .av-kpi-detail-pair {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;align-items:start!important;margin:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] .kpi-content :is(.kpi-breakdown,.av-kpi-detail-pair)>span {
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important;min-width:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] .kpi-content :is(.kpi-breakdown,.av-kpi-detail-pair,.av-recovery-total) small{
+    font-size:11px!important;line-height:1.2!important;color:#68788e!important;font-weight:550!important;letter-spacing:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] .kpi-content :is(.kpi-breakdown,.av-kpi-detail-pair,.av-recovery-total) strong{
+    font-size:14px!important;line-height:1.25!important;color:#11233d!important;font-weight:750!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] .kpi-progress .progress-bar {margin-top:4px!important;height:4px!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > #dashboardRecuperacaoCard .av-recovery-total {
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-content > .kpi-workday-compare {
+    margin-top:auto!important;border-top:1px solid #edf0f4!important;padding-top:6px!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] .kpi-content [hidden] {display:none!important;}
+  @media(max-width:760px) {
+    html body[data-integro-page="master-local"] #dashboard.screen.active .dashboard-page-title {position:relative!important;}
+    html body[data-integro-page="master-local"] #dashboard.screen.active .dashboard-page-title>.av-mobile-bell[data-av-anchored]:not([hidden]){
+      position:absolute!important;top:9px!important;right:max(8px,env(safe-area-inset-right))!important;z-index:2!important;
+      width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;
+    }
+    html body[data-integro-page]:has(.av-mobile-bell:not([hidden])) :is(#sidebar,[data-integro-sidebar]) button[data-integro-sidebar-bell] {display:none!important;}
+  }
+}

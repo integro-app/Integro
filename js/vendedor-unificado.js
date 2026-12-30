@@ -1268,7 +1268,7 @@
       const pct = document.getElementById("recebidoProgressPct");
       if (pct) pct.textContent = Math.round(porcentagem) + "%";
       const label = document.getElementById("recebidoProgressLabel");
-      if (label) label.textContent = "Recolhimento pretendido: " + dinheiro(previsto);
+      if (label) label.textContent = dinheiro(previsto);
       const sub = document.getElementById("recebidoProgressSub");
       if (sub) sub.textContent = "Recolhido " + dinheiro(pago) + " de " + dinheiro(previsto);
     }
