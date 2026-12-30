@@ -140,7 +140,7 @@
     } catch (erro) { console.error(erro); global.UIHelpers?.alerta?.(erro.message || "Não foi possível salvar as permissões."); }
   }
 
-  function marcarModuloUsuario(modulo, valor) { document.querySelectorAll(`[data-up-user-module="${CSS.escape(modulo)}"]`).forEach(input => { input.checked = valor; }); }
+  function marcarModuloUsuario(modulo, valor) { document.querySelectorAll(`[data-up-user-module="${CSS.escape(modulo)}"]`).forEach(input => { if(input.dataset.upUserAction!=="configurar_metas") input.checked = valor; }); }
 
   function instalar() {
     if (!document.getElementById("configUsuariosPermissoesBox")) return false;
