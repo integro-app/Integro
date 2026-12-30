@@ -1213,7 +1213,7 @@
               ${[
                 ['received','Recolhido','payments','cx-approved-inflow'],
                 ['income','Ingressos','add_card','cx-approved-income'],
-                ['saidas','Gastos e retiros','receipt_long','cx-approved-expenses cx-approved-saidas']
+                ['saidas','Saídas','receipt_long','cx-approved-expenses cx-approved-saidas']
               ].map(([key,label,icon,classe])=>`<div class="cx-approved-metric ${classe}">
                 <span class="cx-approved-icon material-symbols-rounded" aria-hidden="true">${icon}</span>
                 <span class="cx-approved-value"><small>${label}</small>
