@@ -527,7 +527,7 @@ function renderDashboardMasterLocal(){
     for(const id of ["kpiGastosHoje","kpiDespesasValor","kpiRetiradasValor"])setIndicador(id,"—");
     setIndicador("kpiGastosHojeSub","Movimentações ainda não confirmadas");
   }
-  setIndicador("recebidoProgressLabel","Recebimento confirmado");
+  setIndicador("recebidoProgressLabel","—");
   setIndicador("recebidoProgressPct","—");
   setIndicador("recebidoProgressSub","Meta de recolhimento não configurada");
   const fill=document.getElementById("recebidoProgressFill");if(!painelPrincipal&&fill?.style&&fill.style.width!=="0%")fill.style.width="0%";
