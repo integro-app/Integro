@@ -54,7 +54,7 @@ test("destinos de recebimento: preferências independentes, permitidas só ao Ma
     ["usuarios/admin-a", { authUid:"admin-a", perfil:"master_local", clientePlataformaId:"tenant-a" }],
     ["usuarios/admin-b", { authUid:"admin-b", perfil:"master_local", clientePlataformaId:"tenant-b" }],
     ["usuarios/gestor-a", { authUid:"gestor-a", perfil:"gerente", clientePlataformaId:"tenant-a", permissoes:{configuracoes:true} }],
-    ["configuracoes_empresas/tenant-a", { dashboard:{periodoPadrao:"7_DIAS"}, financeiro:{formasPagamento:["PIX"]} }]
+    ["configuracoes_empresas/tenant-a", { empresa:{nomeExibicao:"Oficial",fusoHorario:"America/Manaus"},dashboard:{periodoPadrao:"7_DIAS"}, financeiro:{formasPagamento:["PIX"]} }]
   ]);
   const writes = [];
   const db = { collection: name => ({ doc: id => ({
@@ -85,9 +85,10 @@ test("destinos de recebimento: preferências independentes, permitidas só ao Ma
   assert.deepEqual(records.get("configuracoes_empresas/tenant-b").destinosRecebimento,legado);
   const outros={recebimentoNormal:"NAO_DEFINIDO",recuperacao:"REPASSE_VENDEDOR"};
   await salvarDestinosRecebimento({clientePlataformaId:"tenant-b",destinos:outros},b);
-  await salvar({config:{destinosRecebimento:{recebimentoNormal:"CAIXA_GERAL",recuperacao:"REPASSE_VENDEDOR"}}},a);
+  await salvar({config:{empresa:{nomeExibicao:"Forjado",fusoHorario:"America/Recife"},destinosRecebimento:{recebimentoNormal:"CAIXA_GERAL",recuperacao:"REPASSE_VENDEDOR"}}},a);
   const ca=records.get("configuracoes_empresas/tenant-a"), cb=records.get("configuracoes_empresas/tenant-b");
   assert.deepEqual(ca.destinosRecebimento,destinos);
+  assert.deepEqual(ca.empresa,{nomeExibicao:"Oficial",fusoHorario:"America/Manaus"});
   assert.deepEqual(cb.destinosRecebimento,outros);
   assert.deepEqual(ca.dashboard,{periodoPadrao:"7_DIAS"});
   assert.deepEqual(ca.financeiro,{formasPagamento:["PIX"]});
@@ -116,4 +117,25 @@ test("tela de destinos oferece somente opções operacionais da recuperação e 
   assert.match(options(old),/<option value="" disabled selected>/);
   assert.match(old,/Destino anterior indisponível/);
   assert.doesNotMatch(options(old),/value="CAIXA_GERAL"/);
+});
+
+test("janela de abertura opt-in usa horário de São Paulo, preserva retroativas e padrão",()=>{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../functions/box-lifecycle.js"),"utf8");
+ const a=source.indexOf("function janelaAberturaPermitida("),b=source.indexOf("function criarCicloCaixa(",a);
+ const permitted=vm.runInNewContext(source.slice(a,b)+";janelaAberturaPermitida",{Intl,Date});
+ const date="2026-12-30",config={operacao:{restringirHorarioAbertura:true,diasTrabalho:[3],horarioInicio:"08:00",horarioFim:"20:00"}};
+ assert.equal(permitted({},date,new Date("2026-12-30T03:00:00Z")),true);
+ assert.equal(permitted(config,date,new Date("2026-12-30T10:59:00Z")),false);
+ assert.equal(permitted(config,date,new Date("2026-12-30T11:00:00Z")),true);
+ assert.equal(permitted(config,date,new Date("2026-12-30T22:59:00Z")),true);
+ assert.equal(permitted(config,date,new Date("2026-12-30T23:00:00Z")),false);
+ assert.equal(permitted(config,"2026-12-31",new Date("2026-12-31T12:00:00Z")),false);
+ assert.equal(permitted(config,"2026-12-29",new Date("2026-12-30T03:00:00Z")),true);
+ assert.equal(permitted({...config,operacao:{...config.operacao,horarioInicio:"99:00"}},date,new Date("2026-12-30T12:00:00Z")),false);
+ assert.equal(Configuracoes.normalizar({operacao:{restringirHorarioAbertura:true}}).operacao.restringirHorarioAbertura,true);
+ assert.equal(Configuracoes.normalizar({}).operacao.restringirHorarioAbertura,false);
+ const open=source.slice(source.indexOf("  async function abrir("),source.indexOf("  async function reabrir("));
+ assert.ok(open.indexOf('modo:"IDEMPOTENTE"')<open.indexOf("janelaAberturaPermitida(configSnap"));
+ assert.match(open,/transaction.get\(db.collection\("configuracoes_empresas"\).doc\(who.tenant\)\)/);
 });

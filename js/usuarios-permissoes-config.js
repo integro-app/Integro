@@ -21,6 +21,15 @@
     if (permissoesBox && configuracoes && permissoesBox.parentElement !== configuracoes) configuracoes.appendChild(permissoesBox);
   }
 
+  function podeAdministrar() {
+    const usuario = global.State?.getUsuario?.() || {};
+    const tenant = String(global.State?.getTenantId?.() || "");
+    return !!tenant && usuario.tipoUsuario === "master_local" &&
+      String(usuario.clientePlataformaId || "") === tenant &&
+      usuario.acessoLiberado !== false && usuario.excluido !== true &&
+      !["INATIVO","BLOQUEADO","SUSPENSO"].includes(String(usuario.status || "").toUpperCase());
+  }
+
   function host() {
     return document.getElementById("configUsuariosPermissoesBox");
   }
@@ -46,6 +55,7 @@
   }
 
   function abrir(aba = "usuarios") {
+    if (!podeAdministrar()) return false;
     abaAtual = ["usuarios", "equipes", "cargos"].includes(aba) ? aba : "usuarios";
     global.abrirModuloNavegacaoIntegro?.("configuracoes", document.querySelector('#integroSidebarMenu [data-modulo="configuracoes"]'));
     global.abrirAbaConfiguracoes?.("usuariosPermissoes");
@@ -56,18 +66,15 @@
     if (!conteudo || !card) return false;
     devolverCards();
     conteudo.appendChild(card);
-    document.querySelectorAll("[data-up-tab]").forEach(botao => botao.classList.toggle("active", botao.dataset.upTab === abaAtual));
+    document.querySelectorAll("[data-up-tab]").forEach(botao => { const ativo = botao.dataset.upTab === abaAtual; botao.classList.toggle("active", ativo); botao.setAttribute("role", "tab"); botao.setAttribute("aria-selected", String(ativo)); });
 
     if (abaAtual === "usuarios") global.renderUsuarios?.();
     if (abaAtual === "equipes") global.renderEquipes?.();
     if (abaAtual === "cargos") {
       global.renderCargos?.();
-      global.renderPermissoesConfig?.();
+
       const permissoesBox = document.getElementById("configPermissoesBox");
-      if (permissoesBox) {
-        permissoesBox.style.display = "block";
-        conteudo.appendChild(permissoesBox);
-      }
+      if (permissoesBox) permissoesBox.style.display = "none";
     }
     document.querySelectorAll(".config-module-tab").forEach(botao => botao.classList.remove("active"));
     document.getElementById("tabConfigUsuariosPermissoes")?.classList.add("active");
@@ -94,10 +101,16 @@
   ];
 
   function escape(valor) { return String(valor ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]); }
-  function permissaoUsuarioAtual(usuario) { return usuario?.permissoesUsuario || usuario?.permissoes || usuario?.permissoesCargo || {}; }
+  function permissaoUsuarioAtual(usuario) { return usuario?.usarPermissoesPersonalizadas === true ? usuario.permissoesUsuario || {} : usuario?.permissoes || usuario?.permissoesCargo || {}; }
+  function acaoConfiguravel(modulo, acao, usuario) {
+    return modulo === "controleFinanceiro" || (modulo === "equipe" && acao === "configurar_metas" && usuario?.tipoUsuario === "gerente");
+  }
 
-  function renderMatrizUsuario(permissoes) {
-    return `<div class="up-user-permission-grid">${MATRIZ_USUARIO.map(modulo => `<section><div class="up-user-permission-head"><strong>${escape(modulo.nome)}</strong><button type="button" onclick="IntegroUsuariosPermissoes.marcarModuloUsuario('${modulo.id}',true)">Marcar tudo</button></div><div class="up-user-permission-actions">${modulo.acoes.map(acao => `<label><input type="checkbox" data-up-user-module="${modulo.id}" data-up-user-action="${acao}" ${permissoes?.[modulo.id]?.[acao] === true ? "checked" : ""}><span>${escape(modulo.id==="controleFinanceiro"&&acao==="editar"?"criar direto / editar":modulo.id==="controleFinanceiro"&&acao==="solicitar_criacao"?"solicitar criação":acao.replace(/_/g," "))}</span></label>`).join("")}</div></section>`).join("")}</div>`;
+  function renderMatrizUsuario(permissoes, usuario) {
+    return '<p class="up-permission-note">As caixas editáveis alteram permissões verificadas pelo sistema. As demais ações seguem o perfil e o escopo operacional; não são concessões independentes.</p><div class="up-user-permission-grid">'+MATRIZ_USUARIO.map(modulo => `<section><div class="up-user-permission-head"><strong>${escape(modulo.nome)}</strong></div><div class="up-user-permission-actions">${modulo.acoes.map(acao => {
+      const editavel = acaoConfiguravel(modulo.id, acao, usuario);
+      return `<label><input type="checkbox" data-up-user-module="${modulo.id}" data-up-user-action="${acao}" ${!editavel ? "disabled" : ""} ${permissoes?.[modulo.id]?.[acao] === true ? "checked" : ""}><span>${escape(modulo.id==="controleFinanceiro"&&acao==="editar"?"Criar direto / alterar":modulo.id==="controleFinanceiro"&&acao==="solicitar_criacao"?"Solicitar criação":acao==="ver"?"Consultar":acao.replace(/_/g," "))}${!editavel ? "<small>Conforme perfil</small>" : ""}</span></label>`;
+    }).join("")}</div></section>`).join("")+'</div>';
   }
 
   function usuarioNoTenant(id) {
@@ -110,15 +123,16 @@
 
   async function abrirPermissoesUsuario(id) {
     const usuario = usuarioNoTenant(id);
-    if (!usuario) return global.UIHelpers?.alerta?.("Usuário não encontrado nesta empresa.");
+    if (!podeAdministrar() || !usuario || usuario.tipoUsuario === "master_local") return global.UIHelpers?.alerta?.("Usuário não encontrado nesta empresa.");
     const herdando = usuario.usarPermissoesPersonalizadas !== true;
-    global.abrirDrawer?.("Permissões do usuário", `<div class="usuario-form-intro"><span class="material-symbols-rounded">shield_person</span><div><strong>${escape(usuario.nome || usuario.email || "Usuário")}</strong><p>Por padrão, o usuário herda as permissões do cargo. Ative a personalização somente para exceções.</p></div></div><label class="config-switch"><input id="upPersonalizarUsuario" type="checkbox" ${herdando ? "" : "checked"} onchange="document.getElementById('upMatrizUsuario').hidden=!this.checked"><span><strong>Usar permissões personalizadas</strong><small>Quando desligado, prevalece a matriz do cargo.</small></span></label><div id="upMatrizUsuario" ${herdando ? "hidden" : ""}>${renderMatrizUsuario(permissaoUsuarioAtual(usuario))}</div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="fecharDrawer()">Cancelar</button><button class="primary-btn" type="button" data-up-save-id="${escape(id)}" onclick="IntegroUsuariosPermissoes.salvarPermissoesUsuario(this.dataset.upSaveId)">Salvar permissões</button></div>`);
+    global.abrirDrawer?.("Permissões do usuário", usuario.nome || usuario.email || "", `<div class="usuario-form-intro"><span class="material-symbols-rounded">shield_person</span><div><strong>${escape(usuario.nome || usuario.email || "Usuário")}</strong><p>Por padrão, o usuário herda as permissões do cargo. Ative a personalização somente para exceções.</p></div></div><label class="config-switch"><input id="upPersonalizarUsuario" type="checkbox" ${herdando ? "" : "checked"} onchange="document.getElementById('upMatrizUsuario').hidden=!this.checked"><span><strong>Usar permissões personalizadas</strong><small>Quando desligado, prevalece a matriz do cargo.</small></span></label><div id="upMatrizUsuario" ${herdando ? "hidden" : ""}>${renderMatrizUsuario(permissaoUsuarioAtual(usuario), usuario)}</div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="fecharDrawer()">Cancelar</button><button class="primary-btn" type="button" data-up-save-id="${escape(id)}" onclick="IntegroUsuariosPermissoes.salvarPermissoesUsuario(this.dataset.upSaveId)">Salvar permissões</button></div>`);
   }
 
-  function coletarMatrizUsuario() {
-    const matriz = {};
+  function coletarMatrizUsuario(usuario) {
+    const matriz = JSON.parse(JSON.stringify(permissaoUsuarioAtual(usuario)));
     document.querySelectorAll("[data-up-user-module][data-up-user-action]").forEach(input => {
       const modulo = input.dataset.upUserModule, acao = input.dataset.upUserAction;
+      if (!acaoConfiguravel(modulo, acao, usuario) || input.disabled) return;
       if (!matriz[modulo]) matriz[modulo] = {};
       matriz[modulo][acao] = input.checked === true;
     });
@@ -127,11 +141,12 @@
 
   async function salvarPermissoesUsuario(id) {
     try {
-      if (!usuarioNoTenant(id))
+      const usuario = usuarioNoTenant(id);
+      if (!podeAdministrar() || !usuario || usuario.tipoUsuario === "master_local")
         throw new Error("Usuário fora do escopo da empresa selecionada.");
       const personalizar = document.getElementById("upPersonalizarUsuario")?.checked === true;
       const ref = (global.db || global.firebase?.firestore?.()).collection(global.CONFIG?.COLECOES?.USUARIOS || "usuarios").doc(id);
-      const dados = personalizar ? { usarPermissoesPersonalizadas:true, permissoesUsuario:coletarMatrizUsuario(), permissoesUsuarioAtualizadasEm:global.firebase.firestore.FieldValue.serverTimestamp() } : { usarPermissoesPersonalizadas:false, permissoesUsuario:global.firebase.firestore.FieldValue.delete(), permissoesUsuarioAtualizadasEm:global.firebase.firestore.FieldValue.serverTimestamp() };
+      const dados = personalizar ? { usarPermissoesPersonalizadas:true, permissoesUsuario:coletarMatrizUsuario(usuario), permissoesUsuarioAtualizadasEm:global.firebase.firestore.FieldValue.serverTimestamp() } : { usarPermissoesPersonalizadas:false, permissoesUsuario:global.firebase.firestore.FieldValue.delete(), permissoesUsuarioAtualizadasEm:global.firebase.firestore.FieldValue.serverTimestamp() };
       await ref.update(dados);
       global.fecharDrawer?.();
       await global.carregarTudoMasterLocal?.();
@@ -140,7 +155,7 @@
     } catch (erro) { console.error(erro); global.UIHelpers?.alerta?.(erro.message || "Não foi possível salvar as permissões."); }
   }
 
-  function marcarModuloUsuario(modulo, valor) { document.querySelectorAll(`[data-up-user-module="${CSS.escape(modulo)}"]`).forEach(input => { if(input.dataset.upUserAction!=="configurar_metas") input.checked = valor; }); }
+  function marcarModuloUsuario(modulo, valor) { document.querySelectorAll(`[data-up-user-module="${CSS.escape(modulo)}"]`).forEach(input => { if(!input.disabled && input.dataset.upUserAction!=="configurar_metas") input.checked = valor; }); }
 
   function instalar() {
     if (!document.getElementById("configUsuariosPermissoesBox")) return false;

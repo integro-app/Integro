@@ -1089,7 +1089,7 @@ test("clientes: vendedor cria somente cliente proprio e nao altera cliente de ou
 test("configuracoes: Master Local grava e perfis do tenant somente leem", async () => {
   const config = tenantFields({
     versao: 2,
-    empresa: { nomeExibicao: "Empresa A", fusoHorario: "America/Sao_Paulo", moeda: "BRL", idioma: "pt-BR" },
+    empresa: { nomeExibicao: "", fusoHorario: "America/Sao_Paulo", moeda: "BRL", idioma: "pt-BR", dadosSensiveisSomenteSuporte:true },
     operacao: { diasTrabalho: [1,2,3,4,5,6], horarioInicio: "08:00", horarioFim: "20:00", sessaoMinutos: 30 },
     financeiro: { ingressoExigeAprovacao: true, observacaoObrigatoria: false, comprovanteObrigatorio: false, permitirEdicaoCaixaAberto: true, permitirCancelamentoCaixaAberto: true },
     relatorios: { periodoPadrao: "MES_ATUAL", formatoPadrao: "CSV", incluirCancelados: false, tipos: { financeiro: true } },
@@ -1111,7 +1111,11 @@ test("configuracoes: Master Local grava e perfis do tenant somente leem", async 
     atualizadoEmTexto: "2026-07-30T12:00:00.000Z"
   });
 
+  await assertFails(setDoc(doc(appDb(profiles.masterA), "configuracoes_empresas", "tenant_a"), {...config,empresa:{...config.empresa,nomeExibicao:"Forjada"}}));
   await assertSucceeds(setDoc(doc(appDb(profiles.masterA), "configuracoes_empresas", "tenant_a"), config));
+  await assertFails(updateDoc(doc(appDb(profiles.masterA), "configuracoes_empresas", "tenant_a"), {"empresa.nomeExibicao":"Alterada"}));
+  await assertFails(updateDoc(doc(appDb(profiles.masterA), "configuracoes_empresas", "tenant_a"), {"empresa.fusoHorario":"America/Manaus"}));
+
   await assertSucceeds(getDoc(doc(appDb(profiles.vendedor1), "configuracoes_empresas", "tenant_a")));
   await assertSucceeds(getDoc(doc(appDb(profiles.supervisor1), "configuracoes_empresas", "tenant_a")));
   await assertSucceeds(getDoc(doc(appDb(profiles.financeiroA), "configuracoes_empresas", "tenant_a")));

@@ -59,7 +59,7 @@ function atualizarIndicadoresUsuariosEstrutura(todos) {
   const ativos = todos.filter(u => String(u.status || "ATIVO").toUpperCase() === "ATIVO" && u.acessoLiberado !== false && u.authUid).length;
   const bloqueados = todos.filter(u => u.acessoLiberado === false || ["BLOQUEADO", "INATIVO", "SUSPENSO"].includes(String(u.status || "").toUpperCase())).length;
   const equipes = new Set(todos.flatMap(u => (u.equipesIds || u.equipeIds || [u.equipeId]).filter(Boolean))).size;
-  host.innerHTML = [["group","Total",todos.length],["verified_user","Ativos",ativos],["lock_person","Bloqueados",bloqueados],["schedule","Pendentes",pendentes],["hub","Equipes",equipes]].map(([icone,rotulo,valor]) => '<div class="estrutura-kpi"><span class="material-symbols-rounded">'+icone+'</span><div><small>'+rotulo+'</small><strong>'+valor+'</strong><em>Atualização em tempo real</em></div></div>').join("");
+  host.innerHTML = [["group","Total",todos.length],["verified_user","Ativos",ativos],["lock_person","Bloqueados",bloqueados],["schedule","Pendentes",pendentes],["hub","Equipes",equipes]].map(([icone,rotulo,valor]) => '<div class="estrutura-kpi"><span class="material-symbols-rounded">'+icone+'</span><div><small>'+rotulo+'</small><strong>'+valor+'</strong></div></div>').join("");
 }
 
 function abrirFiltrosUsuariosEstrutura() {
@@ -88,7 +88,7 @@ function renderUsuarios() {
       : usuario.acessoLiberado===false
         ? `<button class="success-btn" type="button" data-user-id="${id}" onclick="alterarAcessoUsuario(this.dataset.userId,true)">Liberar</button>`
         : `<button class="danger-btn usuario-action-muted" type="button" data-user-id="${id}" onclick="alterarAcessoUsuario(this.dataset.userId,false)">Bloquear</button>`;
-    return `<tr><td data-label="Nome"><div class="usuario-identidade"><span class="usuario-avatar">${nome.slice(0,2).toUpperCase()}</span><div><strong>${nome}</strong><small>${email}</small></div></div></td><td data-label="Perfil"><strong class="usuario-celula-principal">${perfil}</strong><small>${cargo}</small></td><td data-label="Equipes"><span class="usuario-equipes-texto" title="${equipes}">${equipes}</span></td><td data-label="Status"><span class="usuario-status ${classe}">${escaparUsuarioTabela(status.replace(/_/g," "))}</span></td><td data-label="Acesso"><span class="usuario-status ${classe}">${acesso}</span></td><td data-label="Ações"><div class="usuario-table-actions"><button class="ghost-btn" type="button" data-user-id="${id}" onclick="abrirEditarUsuario(this.dataset.userId)"><span class="material-symbols-rounded">edit</span>Editar</button><button class="ghost-btn" type="button" data-user-id="${id}" onclick="IntegroUsuariosPermissoes.abrirPermissoesUsuario(this.dataset.userId)"><span class="material-symbols-rounded">shield_person</span>Permissões</button>${acaoAcesso}<button class="danger-btn usuario-action-muted" type="button" data-user-id="${id}" onclick="excluirUsuarioLogico(this.dataset.userId)"><span class="material-symbols-rounded">delete</span>Excluir</button></div></td></tr>`;
+    return `<tr><td data-label="Nome"><div class="usuario-identidade"><span class="usuario-avatar">${nome.slice(0,2).toUpperCase()}</span><div><strong>${nome}</strong><small>${email}</small></div></div></td><td data-label="Perfil"><strong class="usuario-celula-principal">${perfil}</strong><small>${cargo}</small></td><td data-label="Equipes"><span class="usuario-equipes-texto" title="${equipes}">${equipes}</span></td><td data-label="Status"><span class="usuario-status ${classe}">${escaparUsuarioTabela(status.replace(/_/g," "))}</span></td><td data-label="Acesso"><span class="usuario-status ${classe}">${acesso}</span></td><td data-label="Ações"><div class="usuario-table-actions"><button class="ghost-btn" type="button" data-user-id="${id}" onclick="abrirEditarUsuario(this.dataset.userId)"><span class="material-symbols-rounded">edit</span>Editar</button>${usuario.tipoUsuario==="master_local"?"":`<button class="ghost-btn" type="button" data-user-id="${id}" onclick="IntegroUsuariosPermissoes.abrirPermissoesUsuario(this.dataset.userId)"><span class="material-symbols-rounded">shield_person</span>Permissões</button>`}${acaoAcesso}<button class="danger-btn usuario-action-muted" type="button" data-user-id="${id}" onclick="excluirUsuarioLogico(this.dataset.userId)"><span class="material-symbols-rounded">delete</span>Excluir</button></div></td></tr>`;
   }).join("");
   el.innerHTML='<div class="estrutura-table-scroll"><table class="usuarios-table"><thead><tr><th>Nome</th><th>Perfil e cargo</th><th>Equipes</th><th>Status</th><th>Acesso</th><th>Ações</th></tr></thead><tbody>'+linhas+'</tbody></table></div>';
   if(contador)contador.textContent=usuarios.length+' usuário'+(usuarios.length===1?'':'s')+' exibido'+(usuarios.length===1?'':'s');
@@ -131,7 +131,7 @@ function abrirEditarUsuario(id) {
 }
 
 function formularioUsuario(usuario = null) {
-  const cargos = cargosUsuarioTenant();
+  const cargos = cargosUsuarioTenant().filter(c=>c.ativo!==false || String(c.id)===String(usuario?.cargoId||""));
   const equipes = equipesUsuarioTenant();
   const acessoUsuario = window.IntegroOperacional?.normalizarAcessoUsuario
     ? window.IntegroOperacional.normalizarAcessoUsuario(usuario || {})
@@ -349,7 +349,7 @@ async function salvarNovoUsuario() {
     if (!nome || !email) throw new Error("Informe nome completo e e-mail.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Informe um e-mail válido.");
     if (!cargoId) throw new Error("Selecione o cargo do usuário.");
-    if (!cargosUsuarioTenant().some(c => String(c.id) === String(cargoId)))
+    if (!cargosUsuarioTenant().some(c => String(c.id) === String(cargoId) && c.ativo!==false))
       throw new Error("Cargo fora da empresa selecionada.");
     if (equipesIds.some(id => !equipesUsuarioTenant().some(e => String(e.id) === String(id))))
       throw new Error("Equipe fora da empresa selecionada.");
@@ -415,7 +415,7 @@ async function salvarEdicaoUsuario(id) {
     if (usuarioEhSessaoAtual(usuarioEditado) && ["INATIVO","BLOQUEADO"].includes(String(status||"").toUpperCase()))
       throw new Error("Não é permitido bloquear a conta atualmente autenticada.");
     if (!nome.trim()) throw new Error("Informe o nome.");
-    if (!cargoId || !cargosUsuarioTenant().some(c => String(c.id) === String(cargoId)))
+    if (!cargoId || !cargosUsuarioTenant().some(c => String(c.id) === String(cargoId) && (c.ativo!==false || String(cargoId)===String(usuarioEditado.cargoId))))
       throw new Error("Selecione um cargo válido desta empresa.");
     if (equipesIds.some(idEquipe => !equipesUsuarioTenant().some(e => String(e.id) === String(idEquipe))))
       throw new Error("Equipe fora da empresa selecionada.");

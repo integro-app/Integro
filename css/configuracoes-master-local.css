@@ -130,3 +130,55 @@
  #configUsuariosPermissoesBox .usuarios-permissoes-tabs button{flex-direction:column;line-height:1.2;font-size:11px}
  #configUsuariosPermissoesBox .estrutura-table-scroll{height:auto!important;max-height:none!important;overflow:visible!important;scrollbar-gutter:auto}
 }
+
+/* Dashboard: checkbox compacto, sem herdar a largura dos inputs textuais. */
+#configuracoes .cfg-dashboard-preferences .config-switch-grid{grid-template-columns:1fr;gap:8px}
+#configuracoes .cfg-dashboard-preferences .config-switch{display:flex!important;align-items:center!important;flex-direction:row!important;gap:10px;min-height:52px;padding:10px;min-width:0;text-align:left}
+#configuracoes .cfg-dashboard-preferences .config-switch>input[type="checkbox"]{width:20px!important;height:20px!important;min-width:20px!important;max-width:20px!important;min-height:20px!important;max-height:20px!important;flex:0 0 20px!important;padding:0!important;margin:0!important;appearance:auto!important;accent-color:#d97706}
+#configuracoes .cfg-dashboard-preferences .config-switch>span{flex:1;min-width:0;display:block!important;white-space:normal;overflow-wrap:normal;word-break:normal}
+#configuracoes .cfg-dashboard-preferences .config-switch small{display:block;margin-top:3px}
+
+#configuracoes .cfg-operational-preferences .config-days-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(62px,1fr))!important;gap:6px;width:100%;margin-bottom:12px}
+#configuracoes .cfg-operational-preferences .config-day-check{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center;gap:5px;white-space:nowrap;padding:8px 4px;min-width:0;word-break:normal}
+#configuracoes .cfg-operational-preferences input[type="checkbox"]{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;max-height:18px!important;flex:0 0 18px!important;padding:0!important;margin:0!important;appearance:auto!important;accent-color:#d97706}
+#configuracoes .cfg-operational-preferences .config-switch-grid{grid-template-columns:1fr}
+#configuracoes .cfg-operational-preferences .config-switch{display:flex!important;flex-direction:row!important;align-items:center!important;gap:10px}
+#configuracoes .cfg-operational-preferences .config-switch>span{display:block!important;flex:1;min-width:0;white-space:normal;word-break:normal}
+#configuracoes .cfg-operational-preferences h3{color:#142b49!important;margin:0 0 6px}
+
+/* Subgrupos de operação: navegação interna, nunca duplicada no menu lateral. */
+#configuracoes .config-operacional-subnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px;min-width:0}
+#configuracoes .config-operacional-subnav button{font-size:12px;min-height:44px;white-space:normal;min-width:0;line-height:1.2;padding:6px}
+#configuracoes .config-operacional-subnav button.active{background:#11233d!important;color:#fff!important;border-color:#11233d!important;box-shadow:inset 0 -3px 0 #f59e0b}
+#configuracoes .config-page .config-switch{display:flex!important;flex-direction:row!important;align-items:center!important;gap:10px;min-width:0;text-align:left}
+#configuracoes .config-page :is(.config-switch,.config-check) input[type="checkbox"]{appearance:auto!important;accent-color:#d97706;width:19px!important;height:19px!important;min-width:19px!important;min-height:19px!important;max-width:19px!important;max-height:19px!important;flex:0 0 19px!important;padding:0!important;margin:0!important}
+#configuracoes .config-page .config-switch>span{flex:1;min-width:0;display:block!important;white-space:normal;word-break:normal;overflow-wrap:break-word}
+#configuracoes .config-page .config-switch small{display:block;margin-top:3px}
+#configuracoes .config-page .config-block>h3,#configuracoes .config-page .config-block-head h3{color:#fff!important;background:#11233d}
+#configuracoes .config-page .config-block-head{min-width:0}
+#configuracoes .config-page .config-block-head>div{min-width:0;flex:1}
+#configuracoes .config-page .config-status-row[data-status-grupo]{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 42px 76px 42px;align-items:center;gap:7px}
+#configuracoes .config-page .config-status-row[data-status-grupo] input[type="color"]{height:36px!important;width:42px!important;min-width:42px!important;max-width:42px!important;min-height:36px!important;padding:3px!important}
+#configuracoes .config-page .config-status-row .config-check{display:flex!important;align-items:center;gap:5px;white-space:nowrap;word-break:normal;min-width:0}
+#configuracoes .config-page .config-status-row[data-status-grupo] .icon-btn{width:42px!important;min-width:42px;min-height:42px}
+@media(max-width:560px){
+ #configuracoes .config-page .config-status-row[data-status-grupo]{grid-template-columns:minmax(0,1fr) 76px 42px}
+ #configuracoes .config-page .config-status-row[data-status-grupo] [data-status-chave]{grid-column:1/-1}
+ #configuracoes .config-page .config-status-row[data-status-grupo] [data-status-nome]{grid-column:1/-1}
+ #configuracoes .config-page .config-status-row[data-status-grupo] input[type="color"]{justify-self:start}
+}
+
+@media(max-width:560px){#configuracoes .config-operacional-subnav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Usuários e permissões: Atlas + Vetor, compactos no mobile. */
+#configUsuariosPermissoesBox .usuarios-permissoes-conteudo>.section-card{border:0!important;padding:0!important;box-shadow:none!important;background:transparent!important}
+#configUsuariosPermissoesBox .estrutura-kpi{min-height:68px;padding:10px;border-radius:12px}
+#configUsuariosPermissoesBox .estrutura-kpi em{display:none}
+#configUsuariosPermissoesBox .estrutura-kpi strong{font-size:24px;font-weight:800}
+#configUsuariosPermissoesBox .estrutura-lista,#configUsuariosPermissoesBox .usuarios-lista{border-radius:12px;background:transparent}
+.up-permission-note{padding:10px 12px;background:#f1f5f9;border-radius:10px;font-size:13px;line-height:1.5;color:#334155}
+.up-user-permission-actions label:has(input:disabled),.permissao-check:has(input:disabled){opacity:.78}
+.up-user-permission-actions label small,.permissao-check small{display:block;font-size:10px;color:#64748b}
+.up-user-permission-actions input[type=checkbox],.permissao-check input[type=checkbox]{width:18px!important;height:18px!important;min-height:18px!important;min-width:18px!important;flex:0 0 18px;accent-color:#ff8a00}
+.up-user-permission-actions label:has(input:checked:not(:disabled)),.permissao-check:has(input:checked:not(:disabled)){background:#fff4e5;border-color:#ff8a00}
+@media(min-width:901px){.up-user-permission-grid,.permissao-matriz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(max-width:760px){#configUsuariosPermissoesBox .estrutura-kpi{min-height:60px;padding:8px}#configUsuariosPermissoesBox .estrutura-kpi strong{font-size:22px}#configUsuariosPermissoesBox .estrutura-kpi>.material-symbols-rounded{width:30px;height:30px;flex-basis:30px;font-size:18px}.up-user-permission-actions,.permissao-check-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.up-user-permission-actions label,.permissao-check{padding:8px;min-width:0;font-size:12px;overflow-wrap:anywhere}}

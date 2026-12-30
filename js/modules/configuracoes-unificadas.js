@@ -96,9 +96,9 @@
     const edit = canEdit();
     const dias = new Set((config.operacao?.diasTrabalho || []).map(Number));
     return `<div class="config-block">
-      <div class="config-block-head"><div><h3>Empresa e operação</h3><p>Identidade, horário de trabalho e parâmetros gerais do tenant atual.</p></div></div>
+      <div class="config-block-head"><div><h3>Empresa e operação</h3><p>Dados cadastrais somente para leitura; solicite alterações ao suporte Íntegro. Horários e dias de trabalho são configuráveis.</p></div></div>
       <div class="config-form-grid">
-        <label>Nome de exibição<input id="cfgEmpresaNome" value="${esc(config.empresa?.nomeExibicao || global.State?.getEmpresaNome?.() || "")}" maxlength="120" ${edit ? "" : "disabled"}></label>
+        <label>Nome de exibição<input id="cfgEmpresaNome" value="${esc(config.empresa?.nomeExibicao || global.State?.getEmpresaNome?.() || "")}" maxlength="120" readonly></label>
         <label>Fuso horário<input value="${esc(config.empresa?.fusoHorario || "America/Sao_Paulo")}" disabled></label>
         <label>Horário inicial<input id="cfgHorarioInicio" type="time" value="${esc(config.operacao?.horarioInicio || "08:00")}" ${edit ? "" : "disabled"}></label>
         <label>Horário final<input id="cfgHorarioFim" type="time" value="${esc(config.operacao?.horarioFim || "20:00")}" ${edit ? "" : "disabled"}></label>
@@ -108,7 +108,7 @@
       <div class="config-block" style="margin-top:14px"><strong>Dias de trabalho</strong><div class="config-inline-actions" style="margin-top:10px;flex-wrap:wrap">
         ${DAYS.map(([value, label]) => `<label class="ghost-btn" style="display:inline-flex;gap:7px;align-items:center"><input data-cfg-workday type="checkbox" value="${value}" ${dias.has(value) ? "checked" : ""} ${edit ? "" : "disabled"}>${label}</label>`).join("")}
       </div></div>
-      ${edit ? '<div class="config-inline-actions"><button id="cfgSalvarEmpresa" class="primary-btn" type="button" onclick="IntegroConfiguracoesUnificadas.saveEmpresa()"><span class="material-symbols-rounded">save</span>Salvar empresa</button></div>' : '<div class="config-note"><span class="material-symbols-rounded">visibility</span><div><strong>Somente leitura</strong><p>A edição destas regras é exclusiva do Master Local.</p></div></div>'}
+      ${edit ? '<div class="config-inline-actions"><button id="cfgSalvarEmpresa" class="primary-btn" type="button" onclick="IntegroConfiguracoesUnificadas.saveEmpresa()"><span class="material-symbols-rounded">save</span>Salvar horários de operação</button></div>' : '<div class="config-note"><span class="material-symbols-rounded">visibility</span><div><strong>Somente leitura</strong><p>A edição destas regras é exclusiva do Master Local.</p></div></div>'}
     </div><section class="config-block" style="margin-top:14px"><div class="config-block-head"><div><h3>Produtos de clientes</h3><p>Segmentação comercial desta empresa.</p></div></div>
       <div class="list">${(config.clientes?.produtos||[]).map(p=>`<div class="detail-card"><strong>${esc(p.nome)}</strong></div>`).join("")||'<small>Nenhum produto cadastrado.</small>'}</div>
       ${edit?`<div class="config-form-grid" style="margin-top:12px"><label>Novo produto<input id="cfgProdutoClienteNome" maxlength="80" placeholder="Ex.: Comerciantes"></label></div><div class="config-inline-actions"><button id="cfgAdicionarProdutoCliente" class="primary-btn" type="button" onclick="IntegroConfiguracoesUnificadas.addProdutoCliente()">Adicionar produto</button></div>`:""}
@@ -155,7 +155,7 @@
     const box=host.querySelector?.("[data-approval-draft]");
     if(!box||!canEdit()||!service()?.rascunhoAprovacoes)return;
     let data, rows=[],saving=false,dirty=false;
-    const live=()=>box.isConnected&&scope===context()&&state.active==="regras";
+    const live=()=>box.isConnected&&scope===context()&&(state.active==="regras"||host.id==="configOperacionalBox");
     const options=(items,selected)=>items.map(item=>`<option value="${esc(item.id)}" ${item.id===selected?"selected":""}>${esc(item.nome)}${item.ativo?"":" (inativo)"}</option>`).join("");
     const typeOptions=[{id:"VENDA",nome:"Venda"},{id:"GASTO",nome:"Gasto"},{id:"QUITACAO",nome:"Quitação"}].map(x=>({...x,ativo:true}));
     const scopeOptions=[{id:"EMPRESA",nome:"Empresa inteira"},{id:"EQUIPE",nome:"Equipe"},{id:"USUARIO",nome:"Membro específico"}].map(x=>({...x,ativo:true}));
@@ -318,7 +318,6 @@
     const config = await load();
     if (!config || scope !== context() || state.formScope !== scope) return false;
     const next = clone(config);
-    next.empresa = { ...(next.empresa || {}), nomeExibicao: String(document.getElementById("cfgEmpresaNome")?.value || "").trim() };
     next.operacao = {
       ...(next.operacao || {}),
       horarioInicio: document.getElementById("cfgHorarioInicio")?.value || next.operacao?.horarioInicio || "08:00",
@@ -355,6 +354,7 @@
   global.renderConfiguracoesMasterLocal = renderConfiguracoesMasterLocal;
   global.IntegroConfiguracoesUnificadas = Object.freeze({
     open, load, reload, saveEmpresa, saveRegras, addProdutoCliente, renderConfiguracoesMasterLocal,
+    mountOperationalApprovals(host){return approvalDraft(host,context());},
     get active() { return state.active; }
   });
 

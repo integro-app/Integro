@@ -1761,3 +1761,31 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 30/12/2026 — Conferência auditável
 - Em homologação: revisão por período e caixas, responsável confirmado no servidor, campos de acertos/erros/ajustes/pontos/observações, trilha imutável de registro sem movimentar saldo. Master Local e gerente/supervisor com permissões de caixa, escopo de empresa/equipe revalidado pelo backend; notas coletivas restritas ao gestor com acesso a todas as equipes. Reenvio idempotente por operação.
 - Histórico somente via callable, leitura direta e escritas SDK negadas. Limite de 100 caixas por registro e 1.000 registros consultados (erro explícito se excedido). 31 regressões focadas passaram (mock, incluindo negação de tenant/equipe e saldo intacto). CI e validação física pendentes.
+
+### 30/12/2026 — Configurações da empresa e preferências do Dashboard
+- Em homologação: identidade/fuso cadastral somente leitura para o tenant; serviço e callable preservam dados oficiais, Rules bloqueiam edição direta e criação de identidade arbitrária. Produtos, horários e regras continuam configuráveis.
+- Preferências de Dashboard: período inicial existente preservado; insights controlam as variações nos cards gerenciais, comparativo controla detalhes dos indicadores. Checkbox compacto responsivo. Formato preferido de exportação é aplicado à opção destacada na gaveta PDF/Excel (patch separado).
+- 27 regressões focadas passaram, inclusive tentativa de alteração de identidade por callable; cobertura de Rules adicionada, ainda pendente CI. Nenhum dado real alterado ou deploy.
+
+### 30/12/2026 — Configurações Operacional/Vendas
+- Em homologação: dias e horários em layout compacto; nova opção desativada por padrão, para restringir novas aberturas do dia real conforme jornada configurada e relógio oficial de São Paulo. Validação na transação após retorno idempotente, sem alcançar login, fechamento, reabertura ou retroativa autorizada. Escala legada preservada.
+- Regras obrigatórias e limitações explicadas sem novos toggles cosméticos; editor oficial de limites de aprovação, categorias e Gestão de equipes acessíveis. Nenhum limite ou regra ativados.
+- 28 regressões de configurações e 83 de caixas (111/111) aprovadas. CI e homologação em dispositivo físico pendentes.
+
+### 30/12/2026 — Subabas Clientes e Leads em Operacional
+- Em homologação: Operacional/Vendas agrega Clientes e Leads na navegação interna; menu principal sem duplicidade. Destinos antigos e formulários/IDs permanecem válidos, nenhuma política alterada.
+- Switches, títulos e status (chave, nome, cor, ativo) compactados de forma escopada às Configurações, com reorganização mobile.
+- 29/29 regressões focadas passaram. Validação física e CI pendentes; nenhuma publicação.
+
+### 30/12/2026 — Movimentações e Financeiro em Configurações
+- Em homologação: Movimentações passa a subaba de Operacional (categorias e destinos de recebimento preservados); regras e limites existentes acessíveis, sem criar novas políticas.
+- Financeiro empresarial permanece separado: regras de lançamento, baixas/aprovações, orçamento, formas e acesso ao cadastro/permissões próprios, sem duplicar cadastros ou misturar destinos operacionais.
+- 29/29 regressões focadas passaram. Nenhum valor ou política real alterado.
+
+### 30/12/2026 — Preferências de Chat, Notificações e Segurança
+- Em homologação: organização em grupos com controles efetivamente usados (modo de exclusão no backend, som, fechar ao clicar fora, limite de tentativas). Retenção da lixeira (30 dias), lembretes por conta e proteção de sessão aparecem como informação, não switches sem consumidor. Valores anteriormente armazenados permanecem no payload e não são redefinidos por esses formulários.
+- 29 regressões focadas aprovadas; nenhum valor de tenant alterado ou publicação efetuada.
+
+### 30/12/2026 — Cadastros de volta ao Controle Financeiro
+- Em homologação: Cadastros volta ao próprio módulo empresarial, sem submenu/link duplicado em Configurações. Fornecedores, categorias, centros, contas e bancos usam os mesmos formulários, acessos e destinos legados.
+- 66 regressões focadas passaram. Nenhuma alteração de dado ou publicação.
