@@ -1742,3 +1742,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 30/12/2026 — Atlas + Vetor, acesso e encerramento (em homologação)
 - Pranchas de login, carregamento, diálogo de saída e encerramento aprovadas pelo proprietário. Login responsivo com marca e formulário; fonte única de carregamento branco com fundo marinho, indicador real e handoff existentes; confirmação de saída em marinho/branco com Não, Sim e X (mesmo cancelamento); encerramento indeterminado e recuperação de falhas. URLs de cache atualizadas nos perfis; nenhuma alteração de autenticação, permissões ou dados.
 - Validação local focada: 51 testes de contrato/comportamento, 30 combinações visuais offline (login em quatro dimensões, boot nos cinco painéis que possuem loader e saída em oito perfis), sem Firebase. CI/publicação e avaliação física ainda pendentes.
+
+
+### 2026-12-30 — refino de acesso Atlas + Vetor
+- Login mobile: cabeçalho compacto e formulário centralizado; rolagem preservada com teclado/telas baixas.
+- Acesso e bootstrap: composição minimalista sobre fundo azul, logo institucional, status e barra fina de progresso real; sem alteração em autenticação, dados ou permissões.
+- Estado: em homologação pelo proprietário.
