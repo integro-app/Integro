@@ -145,7 +145,7 @@ test("Master Local consolida Norte e Sul fechados no dia: R$ 730; carteira parci
   assert.equal(d.kpiCarteira.textContent,"—");
   assert.equal(d.kpiRecebidoHoje.textContent,money(730));
   assert.equal(d.kpiVendasHoje.textContent,money(1300));
-  assert.match(d.kpiCaixaAtualSub.textContent,/2 fechado\(s\)/);
+  assert.match(d.kpiCaixaAtualSub.textContent,/2 fec\./);
 });
 
 test("Últimas sessões: uma por vendedor, mantém distintos na mesma equipe, zero real e saldo anterior encerrado",()=>{
