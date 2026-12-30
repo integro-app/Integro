@@ -1,4 +1,4 @@
-/* Atlas + Vetor — cartão único de acesso e bootstrap (mockup aprovado).
+/* Atlas + Vetor — acesso e bootstrap minimalistas, sem cartão branco.
  * Não altera estado, etapas, percentual, handoff ou acesso às telas.
  */
 :root{
@@ -29,9 +29,9 @@ html body .integro-boot-loader {
   margin: 0 !important;
   padding: 18px !important;
   border:0 !important;
-  border-top:3px solid #ff8a00 !important;
+  border-top:0 !important;
   background:linear-gradient(112deg,#11233d,#071428) !important;
-  color:#11233d !important;
+  color:#fff !important;
   overflow:auto !important;
   -webkit-backdrop-filter:none !important;
   backdrop-filter:none !important;
@@ -40,7 +40,7 @@ html body .integro-boot-loader {
 html body .login-flow-loader::after,
 html body .integro-boot-loader::after{
   position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:0;right:0;
-  content:"Íntegro · Gestão inteligente";text-align:center;color:#bbcadc;font:400 11px/1.5 Inter,system-ui,Arial,sans-serif;
+  content:"";text-align:center;color:#bbcadc;font:400 11px/1.5 Inter,system-ui,Arial,sans-serif;
   letter-spacing:.3px;pointer-events:none;
 }
 html body .login-flow-loader[hidden]{display:none!important}
@@ -55,13 +55,13 @@ html body .integro-boot-loader:not(.hide){
 html body .login-flow-loader > .login-flow-card,
 html body .integro-boot-loader > .integro-loader-card{
   box-sizing:border-box!important;
-  width:min(364px,100%)!important;min-width:0!important;max-width:364px!important;
-  height:auto!important;min-height:290px!important;max-height:none!important;
-  margin:auto!important;padding:25px!important;
+  width:min(320px,100%)!important;min-width:0!important;max-width:320px!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  margin:auto!important;padding:18px!important;
   display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
   gap:0!important;overflow:visible!important;
-  border:1px solid #dce4ee!important;border-radius:10px!important;background:#fff!important;
-  box-shadow:0 12px 40px #07142824!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   text-align:center!important;font-family:Inter,system-ui,Arial,sans-serif!important;
 }
@@ -69,9 +69,9 @@ html body .login-flow-loader .login-flow-brand,
 html body .integro-boot-loader .integro-loader-logo{
   display:block!important;box-sizing:border-box!important;order:1!important;
   flex:0 0 auto!important;width:100%!important;height:auto!important;min-height:0!important;
-  margin:0 0 24px!important;padding:0!important;
-  color:#11233d!important;-webkit-text-fill-color:#11233d!important;
-  font:800 25px/27px Inter,system-ui,Arial,sans-serif!important;letter-spacing:-1.5px!important;text-shadow:none!important;
+  margin:0 0 26px!important;padding:0!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  font:800 36px/40px Inter,system-ui,Arial,sans-serif!important;letter-spacing:-1.5px!important;text-shadow:none!important;
   white-space:nowrap!important;
 }
 html body .login-flow-loader .login-flow-brand span,
@@ -80,7 +80,7 @@ html body .integro-boot-loader .integro-loader-logo span{
 }
 html body .login-flow-loader .login-flow-spinner,
 html body .integro-boot-loader .integro-loader-logo::after{
-  box-sizing:border-box!important;display:block!important;
+  box-sizing:border-box!important;display:none!important;
   width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;
   flex:0 0 42px!important;order:2!important;margin:0 auto 20px!important;padding:0!important;
   border:3px solid #e6ebf0!important;border-top-color:#ff8a00!important;border-right-color:#ff8a00!important;
@@ -88,13 +88,13 @@ html body .integro-boot-loader .integro-loader-logo::after{
   animation:integroLoadingSpin .9s linear infinite!important;box-shadow:none!important;
 }
 /* Mesmo ponto do anel do login, sem novo markup nos bootstrap legados. */
-html body .integro-boot-loader .integro-loader-logo{margin-bottom:0!important}
+html body .integro-boot-loader .integro-loader-logo{margin-bottom:26px!important}
 html body .integro-boot-loader .integro-loader-logo::after{margin-top:24px!important}
 html body .login-flow-loader .login-flow-card > h2,
 html body .integro-boot-loader .integro-loader-title{
   box-sizing:border-box!important;order:3!important;display:block!important;
   flex:0 0 auto!important;width:100%!important;margin:0 0 8px!important;padding:0!important;
-  color:#11233d!important;font:700 21px/26px Inter,system-ui,Arial,sans-serif!important;
+  color:#fff!important;font:600 19px/25px Inter,system-ui,Arial,sans-serif!important;
   letter-spacing:-.55px!important;text-align:center!important;
 }
 html body .login-flow-loader .login-flow-step,
@@ -103,26 +103,26 @@ html body .integro-boot-loader .integro-loader-step{
   align-items:flex-start!important;justify-content:center!important;
   width:100%!important;height:auto!important;min-height:38px!important;max-height:none!important;
   margin:0 0 10px!important;padding:0!important;overflow:visible!important;overflow-wrap:anywhere!important;
-  color:#65758a!important;font:400 13px/19px Inter,system-ui,Arial,sans-serif!important;
+  color:#b5c2d5!important;font:400 13px/19px Inter,system-ui,Arial,sans-serif!important;
   letter-spacing:0!important;text-align:center!important;
 }
 html body .login-flow-loader .login-flow-hint,
 html body .integro-boot-loader .integro-loader-percent{
-  box-sizing:border-box!important;order:5!important;display:flex!important;justify-content:space-between!important;
+  box-sizing:border-box!important;order:5!important;display:flex!important;justify-content:flex-end!important;
   align-items:center!important;flex:0 0 auto!important;min-height:18px!important;height:auto!important;width:100%!important;
-  margin:0 0 8px!important;padding:12px 0 0!important;border-top:1px solid #dce4ee!important;
-  color:#11233d!important;font:700 13px/18px Inter,system-ui,Arial,sans-serif!important;
+  margin:0 0 9px!important;padding:0!important;border-top:0!important;
+  color:#f1f5fa!important;font:600 12px/18px Inter,system-ui,Arial,sans-serif!important;
   letter-spacing:0!important;text-align:right!important;
 }
 html body .login-flow-loader .login-flow-hint::before,
 html body .integro-boot-loader .integro-loader-percent::before{
-  content:"Progresso do acesso";font-weight:400;color:#65758a;text-align:left;
+  content:none;
 }
 html body .login-flow-loader .login-flow-track,
 html body .integro-boot-loader .integro-loader-bar{
   box-sizing:border-box!important;order:6!important;display:block!important;
-  flex:0 0 7px!important;width:100%!important;height:7px!important;min-height:7px!important;
-  margin:0!important;border:0!important;border-radius:999px!important;overflow:hidden!important;background:#e6ebf1!important;
+  flex:0 0 4px!important;width:100%!important;height:4px!important;min-height:4px!important;
+  margin:0!important;border:0!important;border-radius:999px!important;overflow:hidden!important;background:#ffffff26!important;
 }
 html body .login-flow-loader .login-flow-progress,
 html body .integro-boot-loader .integro-loader-bar > span{
@@ -130,7 +130,7 @@ html body .integro-boot-loader .integro-loader-bar > span{
   border-radius:inherit!important;background:#ff8a00!important;box-shadow:none!important;transition:width .32s ease;
 }
 html body .integro-boot-loader .integro-loader-caption{display:none!important}
-html body.integro-boot-failed .integro-boot-loader > .integro-loader-card{height:auto!important;min-height:290px!important}
+html body.integro-boot-failed .integro-boot-loader > .integro-loader-card{height:auto!important;min-height:0!important}
 html body.integro-boot-failed .integro-boot-loader .integro-loader-logo::after{animation:none!important;border-color:#ff8a00!important}
 html body .integro-loader-card [data-boot-retry]{
   order:7;min-height:47px;margin-top:20px;padding:12px 20px;border:1px solid #ff8a00;border-radius:8px;
@@ -143,7 +143,7 @@ html body.integro-boot-failed .integro-loader-card [data-boot-retry]{
 @media(max-width:520px){
   html body .login-flow-loader,html body .integro-boot-loader{padding:16px!important}
   html body .login-flow-loader > .login-flow-card,
-  html body .integro-boot-loader > .integro-loader-card{width:100%!important;padding:24px 22px!important}
+  html body .integro-boot-loader > .integro-loader-card{width:min(320px,100%)!important;padding:18px 16px!important}
 }
 @media(max-height:520px){
   html body .login-flow-loader::after,html body .integro-boot-loader::after{display:none}

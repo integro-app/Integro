@@ -39,12 +39,13 @@ def snap(page,name):
         page.screenshot(path=str(a.screenshots/(name+".png")))
 def style(el):
     return el.evaluate("""e=>{const s=getComputedStyle(e);return {background:s.backgroundColor,gradient:s.backgroundImage,ink:s.color,radius:s.borderTopLeftRadius,border:s.borderTopColor,font:s.fontSize}}""")
-def centered(host,child):
+def centered(host,child,minimal=False):
     h=host.bounding_box();c=child.bounding_box()
     assert h and c,(h,c)
     assert abs(h["x"]+h["width"]/2-c["x"]-c["width"]/2)<=3 and abs(h["y"]+h["height"]/2-c["y"]-c["height"]/2)<=3,(h,c)
     assert c["width"]<=h["width"] and c["height"]<=h["height"],(h,c)
-    assert style(child)["background"]=="rgb(255, 255, 255)" and style(child)["radius"]=="10px",style(child)
+    expected=("rgba(0, 0, 0, 0)","0px") if minimal else ("rgb(255, 255, 255)","10px")
+    assert (style(child)["background"],style(child)["radius"])==expected,style(child)
 def progress(page,loader,bar):
     assert loader.get_attribute("role")=="status"
     assert bar.get_attribute("aria-valuenow")=="65"
@@ -79,6 +80,10 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         bg,fg=brand.bounding_box(),form.bounding_box()
         assert (bg["y"]+bg["height"]<=fg["y"]+1 if w<761 else bg["x"]+bg["width"]<=fg["x"]+1),(w,bg,fg)
+        if w<761 and h>=600:
+            assert bg["height"]<=150,(w,h,bg)
+            footer=page.locator(".login-footer").bounding_box()
+            assert footer["y"]+footer["height"]<=h+1,(w,h,footer)
         if w in (390,1440):
             snap(page,f"login-{w}")
         page.locator("#email").fill("teste@empresa.invalid")
@@ -94,7 +99,7 @@ with sync_playwright() as pw:
         assert loader.is_visible()
         progress(page,loader,loader.locator(".login-flow-track"))
         if h>=600:
-            centered(loader,page.locator(".login-flow-card"))
+            centered(loader,page.locator(".login-flow-card"),minimal=True)
         if w in (390,1440):
             snap(page,f"loading-login-{w}")
         page.evaluate("encerrarLoadingLogin()")
@@ -116,7 +121,7 @@ with sync_playwright() as pw:
                 loader=page.locator("#integroBootLoader")
                 assert loader.is_visible(),role
                 progress(page,loader,loader.locator(".integro-loader-bar"))
-                centered(loader,loader.locator(".integro-loader-card"))
+                centered(loader,loader.locator(".integro-loader-card"),minimal=True)
                 assert page.evaluate("IntegroLoadingContinuo.percentual(0)")>=65
                 assert page.evaluate("getComputedStyle(document.querySelector('.layout,.app,.main')).visibility")=="hidden"
                 if role=="master-local":snap(page,f"loading-panel-{w}")

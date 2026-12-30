@@ -110,14 +110,19 @@
     body[data-integro-page="login"] :is(button,a):focus-visible{outline:3px solid #ff8a0060;outline-offset:2px}
     @media(max-width:760px){
       body[data-integro-page="login"] .login-page{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
-      .login-brand-region{height:231px;border-right:0;border-bottom:3px solid #ff8a00;
-        padding:28px max(25px,env(safe-area-inset-left));justify-content:center}
+      .login-brand-region{height:clamp(108px,18dvh,148px);border-right:0;border-bottom:3px solid #ff8a00;
+        padding:14px max(24px,env(safe-area-inset-left));justify-content:center;align-items:center;text-align:center}
       .login-brand-title,.login-brand-copy{display:none}
       .login-brand-region::after{right:-80px;bottom:-149px;width:290px}
       body[data-integro-page="login"] .login-card{
-        justify-content:flex-start;padding:31px max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-bottom));
+        justify-content:center;padding:18px max(24px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-bottom));
         width:min(100%,480px)
       }
+      .login-brand-rule{width:30px;margin-bottom:9px}
+      .login-brand-caption{margin-top:8px;font-size:9px}
+      .login-intro{margin-bottom:19px}
+      .input-wrap{margin-bottom:12px}
+      .login-footer{margin-top:12px;padding-top:12px}
       body[data-integro-page="login"] .login-card .input{font-size:16px}
     }
     @media(max-width:360px){
@@ -125,13 +130,15 @@
       .login-card h1{font-size:24px}
     }
     @media(max-width:760px) and (max-height:550px){
-      .login-brand-region{height:138px}
-      body[data-integro-page="login"] .login-card{padding-top:21px}
+      .login-brand-region{height:100px}
+      body[data-integro-page="login"] .login-card{padding-block:12px}
+      .login-intro{margin-bottom:14px}
+      .login-footer{margin-top:8px;padding-top:8px}
     }
     @media(prefers-reduced-motion:reduce){.login-btn{transition:none}}
   </style>
   <link href="css/integro-mobile.css?v=20260818-v272-perf1&build=20261101-visualrestore2" rel="stylesheet">
-  <link rel="stylesheet" href="css/integro-loading.css?v=20261119-card-unico1&viewport=20261222&av-acesso=20261230">
+  <link rel="stylesheet" href="css/integro-loading.css?v=20261119-card-unico1&viewport=20261222&av-acesso=20261230&compacto=20261230">
   <link rel="stylesheet" href="css/integro-logo.css?v=20261101-visualrestore1">
   <link rel="stylesheet" href="css/integro-form-focus.css?v=20261221-1">
   <script defer src="js/integro-field-viewport.js?v=20261221-1"></script>
