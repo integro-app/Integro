@@ -238,7 +238,7 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  caixas.push(ontem);docs.fechamento_ontem=snap(ontem,0,0,0,0);
  const hojeAberto={...caixas[0],status:"ABERTO",carteiraFinalCentavos:380000,atualizadoEm:"rev1"};
  caixas[0]=hojeAberto;
- let chamadasAbertas=0;
+ let chamadasAbertas=0, fixtureAbertas=null;
  // Executa a implementação real do serviço — não inventar um método em
  // IntegroFinanceiroOperacional que não existe no navegador de produção.
  firebase.functions=()=>({});
@@ -247,9 +247,15 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
   return {httpsCallable:nome=>{
    assert.equal(nome,"conferirCaixaOperacional");
    return async({entrada})=>{
-    assert.equal(entrada.caixaId,"norte");chamadasAbertas++;
-    const {caixaId,clientePlataformaId,vendedorAuthUid,statusFechamento,...totais}=snap(caixas[0],30000,0,28500,19300);
-    return {data:{...totais,caixa:{...caixas[0]}}};
+    chamadasAbertas++;
+    const c=caixas.find(item=>item.id===entrada.caixaId);assert.ok(c);
+    if(fixtureAbertas){
+      assert.ok(fixtureAbertas[entrada.caixaId]);
+      return {data:{...fixtureAbertas[entrada.caixaId],caixa:{...c}}};
+    }
+    assert.equal(entrada.caixaId,"norte");
+    const {caixaId,clientePlataformaId,vendedorAuthUid,statusFechamento,...totais}=snap(c,30000,0,28500,19300);
+    return {data:{...totais,caixa:{...c}}};
    };
   }};
  }});
@@ -272,6 +278,24 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  elements.dashboardDataFim.value=dia;
  window.__testRender();await window.__testConferir();window.__testRender();
  assert.equal(elements.kpiCarteira.textContent,money(7346));
+ // Reprodução do relato: duas jornadas abertas, sem vendas ou baixas,
+ // projeção legada da carteira zero, saldos oficiais do servidor disponíveis.
+ const anteriorSul={...caixas[1],id:"sul-ontem",dataOperacional:yesterday,fechamentoId:"fechamento_sul_ontem",carteiraFinalCentavos:339500};
+ caixas.push(anteriorSul);docs.fechamento_sul_ontem=snap(anteriorSul,0,0,0,0);
+ caixas[0]={...caixas[0],status:"ABERTO",ativo:true,saldoAtualCentavos:17700,carteiraFinalCentavos:0,atualizadoEm:"rev3"};
+ caixas[1]={...caixas[1],status:"ABERTO",ativo:true, saldoAtualCentavos:16500,carteiraFinalCentavos:0,atualizadoEm:"rev3"};
+ fixtureAbertas=Object.fromEntries(caixas.slice(0,2).map((c,i)=>{
+   const {caixaId,clientePlataformaId,vendedorAuthUid,statusFechamento,...totais}=snap(c,0,0,0,i===0?25400:16100);
+   return [c.id,{...totais,carteiraFinalCentavos:i===0?370300:339500}];
+ }));
+ elements.dashboardDataInicio.value=dia;elements.dashboardDataFim.value=dia;
+ window.renderizarDashboardGerencialComCache();
+ await window.__testConferir();window.__testRender();
+ assert.equal(elements.kpiCaixaAtual.textContent,money(342));
+ assert.equal(elements.kpiCarteira.textContent,money(7098));
+ assert.equal(elements.kpiRecebidoHoje.textContent,money(0));
+ assert.equal(elements.kpiVendasHoje.textContent,money(0));
+ assert.equal(elements.recebidoProgressLabel.textContent,"Recolhimento pretendido: "+money(415));
  // Mesmo UID, nova sessão: não reutiliza carteira confirmada de outra sessão.
  sessao="sessao-b";window.__testRender();
  assert.equal(elements.kpiCarteira.textContent,"—");
