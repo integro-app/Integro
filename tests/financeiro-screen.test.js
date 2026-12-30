@@ -27,8 +27,8 @@ test("dashboard operacional usa resumo oficial por periodo e tenant", () => {
   assert.match(financeiroUnificado, /clientePlataformaId:\s*tenant/);
   assert.match(financeiroUnificado, /Créditos no período/);
   assert.match(financeiroUnificado, /Débitos no período/);
-  assert.match(financeiroUnificado, /Entradas no período/);
-  assert.match(financeiroUnificado, /Saídas no período/);
+  assert.match(financeiroUnificado, /Relatório de movimentações/);
+  assert.match(financeiroUnificado, /Resultado líquido das movimentações/);
 });
 
 test("filtros operacionais cobrem tipo vendedor caixa origem natureza valor e busca", () => {
@@ -274,11 +274,11 @@ test("CSV do relatório operacional concilia com a tela apesar do filtro de lan�
   const base = { clientePlataformaId: "tenant-qa", dataOperacional: today, caixaId: "qa", natureza: "DEBITO", tipoLancamento: "GASTO", statusLancamento: "CONFIRMADO" };
   context.IntegroFinanceiroOperacional.listarLancamentosPorPeriodo = async () => [
     { ...base, origemId: "baixa-valida", tipoLancamento: "PAGAMENTO", natureza: "CREDITO", valorCentavos: 3000 },
-    { ...base, origemId: "gasto-valido", valorCentavos: 1249 },
-    { ...base, origemId: "pendente", valorCentavos: 9900, statusLancamento: "PENDENTE" },
-    { ...base, origemId: "estornado", valorCentavos: 7700, statusLancamento: "ESTORNADO" },
+    { ...base, id:"gasto-valido", origemId: "gasto-valido", valorCentavos: 1249 },
+    { ...base, id:"pendente", origemId: "pendente", valorCentavos: 9900, statusLancamento: "PENDENTE" },
+    { ...base, id:"estornado", origemId: "estornado", valorCentavos: 7700, statusLancamento: "ESTORNADO" },
     { ...base, origemId: "estorno-efetivo", tipoLancamento: "ESTORNO", natureza: "CREDITO", valorCentavos: 1 },
-    { ...base, origemId: "ajuste-debito", valorCentavos: 1 }
+    { ...base, id:"ajuste-debito", origemId: "ajuste-debito", valorCentavos: 1 }
   ];
   vm.runInContext(financeiroUnificado, context);
   const app = context.IntegroFinanceiroUnificado;
@@ -287,7 +287,11 @@ test("CSV do relatório operacional concilia com a tela apesar do filtro de lan�
   app.readFilters();
   assert.equal(app.state.filtered.length, 4);
   app.openTab("relatorios");
-  assert.match(node("finViewRelatorios").innerHTML, />Saldo<\/h4><p>1751<\/p>/);
+  assert.match(node("finViewRelatorios").innerHTML, /Resultado líquido das movimentações<\/h4><strong>-1250<\/strong>/);
+  assert.match(node("finViewRelatorios").innerHTML, /2 registro\(s\) não incluído/);
+  app.exportMovementCsv();
+  const movements=(await download.blob.text()).trim().split("\n");assert.equal(movements.length,5);assert.doesNotMatch(movements.join("\n"),/PAGAMENTO|ESTORNO;/);
+  app.selectMovementReportBox("outro");assert.match(node("finViewRelatorios").innerHTML,/Nenhuma movimentação confirmada/);app.selectMovementReportBox("qa");assert.match(node("finViewRelatorios").innerHTML,/Resultado líquido das movimentações<\/h4><strong>-1250<\/strong>/);
   app.exportCsv();
   assert.equal(download.filename, "integro-financeiro-2026-12-01-2026-12-13.csv");
   const rows = (await download.blob.text()).trim().split("\n").slice(1).map(line => line.split(";").map(v => v.replace(/^"|"$/g, "")));
@@ -538,4 +542,41 @@ test("aceite de divergência encerrada usa callable oficial, exige justificativa
   Object.assign(box,{divergenciaAceita:true,statusTratamentoDivergencia:"ACEITA",tratamentoDivergenciaId:"tratamento"});
   assert.equal(api.divergentBoxes().length,0);
   await api.acceptDivergence("box");assert.equal(calls,1);
+});
+
+test("movimentação em lote exige confirmação, mostra resultado por caixa e reutiliza operação após resposta perdida",async()=>{
+ const vm=require("node:vm"),calls=[],notices=[];
+ const fields={finMovCaixa:{selectedOptions:[{value:"n"},{value:"s"}]},finMovTipo:{value:"INGRESSO"},finMovCategoria:{value:"cat"},finMovValor:{value:"30"},finMovObservacao:{value:"aporte"},finBulkPreview:{},finBulkResults:{},finBulkConfirm:{},finBulkAccepted:{checked:false},finBulkClose:{},finBulkReview:{}};
+ const document={getElementById:id=>fields[id]||null,addEventListener(){}};
+ let fail=true;
+ const window={document,IntegroModuloUtils:{access:()=>({perfil:"master_local"}),tenant:()=>"tenant",user:()=>({authUid:"gestor"}),upper:v=>String(v||"").toUpperCase(),esc:v=>String(v??""),moneyCents:v=>"R$ "+v/100,notify:(m,s)=>notices.push([m,s])},IntegroFinanceiroOperacional:{criarLancamentoFinanceiroTransacional:async p=>{calls.push(p);if(p.caixaId==="s"&&fail)throw Error("Resposta perdida");return {ok:true};}}};
+ vm.runInNewContext(financeiroUnificado,{window,document,console,setTimeout:()=>0});const ui=window.IntegroFinanceiroUnificado;
+ ui.state.boxes=[{id:"n",status:"ABERTO",equipeNome:"Norte"},{id:"s",status:"REABERTO",equipeNome:"Sul"}];ui.state.categories=[{id:"cat",nome:"Aporte",tipo:"INGRESSO"}];
+ ui.reviewBulkMovement();assert.match(fields.finBulkPreview.innerHTML,/Total R\$ 60/);
+ await ui.confirmBulkMovement();assert.equal(calls.length,0);
+ fields.finBulkAccepted.checked=true;await ui.confirmBulkMovement();assert.equal(calls.length,2);
+ assert.match(fields.finBulkResults.innerHTML,/1 de 2 respostas confirmadas/);assert.match(fields.finBulkResults.innerHTML,/Lote incompleto/);
+ fail=false;await ui.confirmBulkMovement();assert.equal(calls.length,3);assert.equal(calls[2].caixaId,"s");assert.equal(calls[2].operacaoId,calls[1].operacaoId);assert.notEqual(calls[0].operacaoId,calls[1].operacaoId);assert.match(fields.finBulkResults.innerHTML,/2 de 2/);
+ assert.ok(calls.every(p=>p.valorCentavos===3000&&p.clientePlataformaId==="tenant"));
+});
+
+test("conferência imutável é atômica, idempotente e não modifica caixas nem expõe outra equipe",async()=>{
+ const {conferenciaCaixa}=require("../functions/cash-conference"),day=require("../functions/financial-core").hojeSP();
+ const docs=new Map(),put=(p,d)=>docs.set(p,d);
+ const user=(uid,role,team,permissions={})=>({authUid:uid,clientePlataformaId:"tenant",tipoUsuario:role,acessoLiberado:true,ativo:true,equipeId:team,nome:uid,usarPermissoesPersonalizadas:true,permissoesUsuario:{caixas:permissions}});
+ put("usuarios/master",user("master","master_local",""));put("usuarios/sup",user("sup","supervisor","n",{ver:true,fechar:true}));put("usuarios/read",user("read","supervisor","n",{ver:true,fechar:false}));
+ put("caixas/n",{clientePlataformaId:"tenant",equipeId:"n",dataOperacional:day,saldoAtualCentavos:1234});put("caixas/s",{clientePlataformaId:"tenant",equipeId:"s",dataOperacional:day,saldoAtualCentavos:5678});put("caixas/out",{clientePlataformaId:"outro",equipeId:"n",dataOperacional:day});
+ const ref=path=>({path,id:path.split("/").at(-1),get:async()=>({exists:docs.has(path),id:path.split("/").at(-1),data:()=>docs.get(path)})});
+ const query=(name,filters=[])=>({doc:id=>ref(name+"/"+id),where:(key,op,value)=>query(name,[...filters,[key,op,value]]),limit(){return this;},get:async()=>{const paths=[...docs.keys()].filter(p=>p.startsWith(name+"/")&&filters.every(([k,op,v])=>op==="=="?docs.get(p)[k]===v:op===">="?docs.get(p)[k]>=v:op==="<="?docs.get(p)[k]<=v:false));return {size:paths.length,docs:paths.map(p=>({id:p.split("/").at(-1),data:()=>docs.get(p)}))};}});
+ const db={collection:name=>query(name),runTransaction:async cb=>{const pending=[];const result=await cb({get:r=>r.get(),set:(r,d)=>pending.push([r.path,d])});for(const [p,d] of pending)put(p,d);return result;}};
+ const deps={db,admin:{firestore:{FieldValue:{serverTimestamp:()=>"ts"}}},functions:{https:{HttpsError:class extends Error{constructor(c,m){super(m);this.code=c;}}}}};
+ const input={acaoConferenciaCaixa:"REGISTRAR",inicio:day,fim:day,caixasIds:["n","s"],operacaoId:"unique123",observacoes:"Ajuste recomendado"};
+ const call=(uid,p)=>conferenciaCaixa(deps,p,{auth:{uid}});
+ await assert.rejects(call("sup",input),/fora da empresa/);await assert.rejects(call("read",{...input,caixasIds:["n"]}),/Sem permissão/);await assert.rejects(call("master",{...input,caixasIds:["out"]}),/fora da empresa/);
+ const result=await call("master",input);assert.equal(result.quantidade,2);assert.equal((await call("master",input)).grupoId,result.grupoId);
+ assert.equal([...docs.keys()].filter(k=>k.startsWith("conferencias_caixa/")).length,2);assert.equal([...docs.keys()].filter(k=>k.startsWith("logs/")).length,2);
+ assert.equal(docs.get("caixas/n").saldoAtualCentavos,1234);assert.equal(docs.get("caixas/s").saldoAtualCentavos,5678);
+ await assert.rejects(call("master",{...input,observacoes:"alterado"}),/já utilizado/);
+ const history=await call("sup",{acaoConferenciaCaixa:"LISTAR",inicio:day,fim:day});assert.equal(history.rows.length,1);assert.equal(history.rows[0].caixaId,"n");assert.doesNotMatch(history.rows[0].observacoes,/Ajuste recomendado/);
+ const full=await call("master",{acaoConferenciaCaixa:"LISTAR",inicio:day,fim:day});assert.equal(full.rows.length,2);assert.equal(full.rows[0].observacoes,"Ajuste recomendado");
 });

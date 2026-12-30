@@ -1833,10 +1833,12 @@
         frequencia: entrada?.frequencia || "DIARIA",
         primeiraCobranca: entrada?.primeiraCobranca || entrada?.dataPrimeiraCobranca,
         tipoVenda: entrada?.tipoVenda || "NOVA",
+        produtoId: texto(entrada?.produtoId),
         origem: entrada?.origem || "vendedor"
       });
     }
 
+    if(texto(entrada?.produtoId)) throw new Error("O produto deve ser validado pelo servidor antes de registrar a venda.");
     const vendaId = vendaIdDeterministica({
       clientePlataformaId: tenantId,
       caixaId,

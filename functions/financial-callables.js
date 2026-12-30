@@ -205,7 +205,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       Number(aprovadas.quantidadeParcelas) === Number(condicoes.quantidadeParcelas) &&
       core.normalizarStatus(aprovadas.frequencia) === core.normalizarStatus(condicoes.frequencia) &&
       core.texto(aprovadas.primeiraCobranca) === core.texto(condicoes.primeiraCobranca) &&
-      core.normalizarStatus(aprovadas.tipoVenda) === core.normalizarStatus(condicoes.tipoVenda)
+      core.normalizarStatus(aprovadas.tipoVenda) === core.normalizarStatus(condicoes.tipoVenda) &&
+      core.texto(aprovadas.produtoId) === core.texto(condicoes.produtoId)
     );
     return cliente.vendaComSaldoAutorizada === true && termosValidos &&
       core.texto(cliente.vendaComSaldoAutorizadaParaUid) === core.texto(uid) &&
@@ -254,6 +255,10 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
   async function registrarVenda(dadosRecebidos, contexto, internal=null) {
     const entrada = dadosRecebidos?.entrada || dadosRecebidos || {};
     // Rota operacional explícita na callable existente (IAM não permite novos endpoints).
+    if (entrada.acaoConferenciaCaixa !== undefined) {
+      if(internal)erro("failed-precondition","Rota incompatível com aprovação.");
+      return require("./cash-conference").conferenciaCaixa({admin,functions,db},entrada,contexto);
+    }
     if (entrada.acaoMovimentacaoCaixa !== undefined) {
       if(internal)erro("failed-precondition","Rota incompatível com a aprovação de venda.");
       return require("./cash-movements").movimentarCaixa({admin,functions,db},entrada,contexto);
@@ -272,6 +277,8 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       erro("invalid-argument", "Quantidade de parcelas deve ser um número inteiro de 1 a 90.");
     const frequencia = core.normalizarStatus(entrada.frequencia || "DIARIA");
     const tipoVenda = core.normalizarStatus(entrada.tipoVenda || "NOVA");
+    const produtoId=core.texto(entrada.produtoId);
+    if(produtoId&&!/^[a-z0-9-]{1,80}$/.test(produtoId))erro("invalid-argument","Produto inválido.");
     if (!["NOVA", "RENOVACAO"].includes(tipoVenda)) erro("invalid-argument", "Tipo de venda inválido.");
     const primeiraCobranca = core.texto(entrada.primeiraCobranca || entrada.dataPrimeiraCobranca).slice(0, 10);
     if (!Number.isSafeInteger(valorEmprestadoCentavos) || valorEmprestadoCentavos <= 0) erro("invalid-argument", "Valor emprestado inválido.");
@@ -344,6 +351,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
           core.texto(existente.caixaId) === caixaId &&
           [clienteId, clienteIdCanonico].includes(core.texto(existente.clienteOperacionalId || existente.clienteId)) &&
           core.normalizarStatus(existente.tipoVenda || "NOVA") === tipoVenda &&
+          core.texto(existente.produtoId) === produtoId &&
           core.centavosDe(existente,"valorEmprestadoCentavos",["valorEmprestado"]) === valorEmprestadoCentavos &&
           core.centavosDe(existente,"valorTotalVendaCentavos",["valorTotalVenda"]) === valorTotalCentavos &&
           Number(existente.taxaJuros) === taxaJuros &&
@@ -354,6 +362,15 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
           erro("already-exists", "Operação já existente com condições diferentes. Revise a venda registrada.");
         return { ok: true, modo: "IDEMPOTENTE", vendaId, operacaoId };
       }
+      // Catálogo canônico no mesmo commit: não aceitar produto de outro tenant,
+      // inativo ou removido entre a leitura e a gravação.
+      const snapCatalogo = produtoId && !internal ? await transaction.get(configRefs[0]) : configuracaoAtualSnap;
+      const catalogo = snapCatalogo?.exists ? snapCatalogo.data() : null;
+      const produto = produtoId && Array.isArray(catalogo?.clientes?.produtos)
+        ? catalogo.clientes.produtos.find(p=>p?.id===produtoId&&p.ativo!==false&&typeof p.nome==="string"&&p.nome.trim().length>0&&p.nome.trim().length<=80) : null;
+      if(produtoId&&!produto)erro("failed-precondition","Produto não está ativo no catálogo desta empresa.");
+      const produtoVenda=produto ? {produtoId,produtoNome:produto.nome.trim()} : {};
+
 
       const restricaoRecuperacao=recoverySalePolicy.bloqueio(cliente,dataOperacional);
       const documentoRecuperacao=recoverySalePolicy.documento(cliente);
@@ -374,7 +391,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
           erro("failed-precondition","Cliente em recuperação ou sem liberação confirmada. Revise a ficha antes de vender.");
       }
       const autorizacaoRecuperacaoValida=restricaoRecuperacao.ativo&&recoverySalePolicy.autorizacaoValida(cliente,{
-        clienteId:clienteIdCanonico,tenantId,uid,valorEmprestadoCentavos,condicoes:{taxaJuros,quantidadeParcelas,frequencia,primeiraCobranca,tipoVenda},config:configRecuperacao
+        clienteId:clienteIdCanonico,tenantId,uid,valorEmprestadoCentavos,condicoes:{taxaJuros,quantidadeParcelas,frequencia,primeiraCobranca,tipoVenda,produtoId},config:configRecuperacao
       });
       const precisaAnaliseRecuperacao=restricaoRecuperacao.ativo&&!autorizacaoRecuperacaoValida;
       if(precisaAnaliseRecuperacao&&!recoverySalePolicy.configuracao(configRecuperacao).permitirAutorizacao)
@@ -388,7 +405,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       }
       const autorizacaoSaldoAtivo = autorizacaoVendaComSaldoValida(
         cliente, uid, valorEmprestadoCentavos,
-        { taxaJuros, quantidadeParcelas, frequencia, primeiraCobranca, tipoVenda }
+        { taxaJuros, quantidadeParcelas, frequencia, primeiraCobranca, tipoVenda, produtoId }
       );
       if (precisaAnaliseRecuperacao || (saldoClienteCentavos > 100 && !autorizacaoSaldoAtivo)) {
         if (!precisaAnaliseRecuperacao && !permitirAnaliseSaldoAtivo) {
@@ -407,6 +424,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
               core.texto(solicitacaoExistente.operacaoSolicitadaId) !== operacaoId ||
               Number(solicitacaoExistente.valorEmprestadoCentavos) !== valorEmprestadoCentavos ||
               Number(solicitacaoExistente.valorTotalVendaCentavos) !== valorTotalCentavos ||
+              core.texto(solicitacaoExistente.produtoId) !== produtoId ||
               Number(solicitacaoExistente.taxaJuros) !== taxaJuros ||
               Number(solicitacaoExistente.quantidadeParcelas) !== quantidadeParcelas ||
               core.normalizarStatus(solicitacaoExistente.frequencia) !== frequencia ||
@@ -442,6 +460,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
           frequencia,
           primeiraCobranca,
           tipoVenda,
+          ...produtoVenda,
           caixaId,
           vendedorAuthUid: uid,
           vendedorUid: uid,
@@ -479,7 +498,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         clienteOperacionalId:core.texto(entrada.clienteOperacionalId)||clienteId,
         clienteLegadoId:core.texto(entrada.clienteLegadoId),clienteCanonicoId:clienteIdCanonico,
         clienteNome:core.texto(cliente.nomeCompleto||cliente.nome||cliente.apelido||"Cliente"),
-        operacaoId,valorEmprestadoCentavos,valorTotalCentavos,taxaJuros,quantidadeParcelas,frequencia,primeiraCobranca,tipoVenda,
+        operacaoId,valorEmprestadoCentavos,valorTotalCentavos,taxaJuros,quantidadeParcelas,frequencia,primeiraCobranca,tipoVenda,...produtoVenda,
         saldoClienteEsperadoCentavos:saldoClienteCentavos,diaOperacional:dataOperacional,origem:core.texto(entrada.origem||"vendedor")};
       // A indicação e a primeira venda usam a mesma transação. Consulta
       // limitada ao vínculo canônico do cliente e sua empresa.
@@ -529,6 +548,7 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
         equipeId: core.texto(caixa.equipeId || usuario.equipeId),
         caixaId,
         tipoVenda,
+        ...produtoVenda,
         valorEmprestadoCentavos,
         valorEmprestado: core.reais(valorEmprestadoCentavos),
         taxaJuros,

@@ -224,7 +224,8 @@
       nomeBusca: texto(dados.nome || dados.nomeCliente).toLowerCase(),
       documento: texto(dados.documento),
       documentoNormalizado,
-      tipoCliente: texto(dados.tipoCliente || dados.tipoPessoa || "PF"),
+      tipoCliente: texto(dados.tipoCliente || dados.tipoPessoa || (documentoNormalizado.length===14?"PJ":"PF")),
+      ...(Object.hasOwn(dados,"sexoDeclarado")?{sexoDeclarado:documentoNormalizado.length===11&&["FEMININO","MASCULINO","OUTRO"].includes(dados.sexoDeclarado)?dados.sexoDeclarado:"NAO_INFORMADO"}:{}),
       telefonePrincipal: texto(dados.telefonePrincipal || dados.telefone),
       telefoneNormalizado,
       telefonesNormalizados: telefoneNormalizado ? [telefoneNormalizado] : [],
@@ -534,7 +535,7 @@
     if (entrada.dados && typeof entrada.dados === "object" && !Array.isArray(entrada.dados)) {
       const campos = ["nome","nomeCliente","telefonePrincipal","telefone","documento","origemIndicacao","origem",
         "vendedorDestinoId","vendedorDestinoNome","vendedorAuthUid","equipeDestinoId","equipeDestinoNome",
-        "enderecoResumo","observacao","clientePlataformaId","tipoCliente","paisTelefone","whatsappAtivo","whatsappUrl"];
+        "enderecoResumo","observacao","clientePlataformaId","tipoCliente","sexoDeclarado","paisTelefone","whatsappAtivo","whatsappUrl"];
       const legados = Object.fromEntries(campos.filter(campo => Object.hasOwn(entrada.dados,campo)).map(campo => [campo,entrada.dados[campo]]));
       entrada = { ...legados, ...entrada };
     }

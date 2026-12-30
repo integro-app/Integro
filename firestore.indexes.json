@@ -991,6 +991,38 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "conferencias_caixa",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dataCaixa",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "conferencias_caixa",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "equipeId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dataCaixa",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

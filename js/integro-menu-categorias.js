@@ -45,6 +45,7 @@
         return items;
       }
       const items = ids.filter(([id])=>permitted(id)).map(([id,name,icon])=>({key:id,label:name,icon,active:id===(['vendas','cobrancas'].includes(active)?'operacao':active)||id==='aprovacoesFinanceiro'&&active==='financeiroOperacional'&&global.IntegroFinanceiroUnificado?.state?.activeTab==='aprovacoes',run:()=>navigation().abrirPorId(id)}));
+      if(perfil()==='master_local')items.push({key:'caixa-operacional:caixas',label:'Conferência de caixas',icon:'point_of_sale',active:active==='financeiroOperacional'&&['caixas','divergencias'].includes(global.IntegroFinanceiroUnificado?.state?.activeTab),run:()=>navigation().abrirFinanceiroOperacional('caixas',null,'operacao')});
       if(perfil()!=='master_local'&&global.IntegroAcesso?.pode?.(user(),'financeiro.ver',{})) items.push({key:'extrato-operacional',label:'Extrato operacional',icon:'receipt_long',active:active==='financeiroOperacional',run:()=>navigation().abrirFinanceiroOperacional('lancamentos',null,'operacao')});
       return items;
     }
@@ -116,8 +117,7 @@
       const tab=global.IntegroFinanceiroUnificado?.state?.activeTab||'lancamentos';
       if(perfil()==='master_local')return [
         ['lancamentos','Lançamentos do caixa','receipt_long',['lancamentos']],
-        ['caixas','Conferência de caixas','point_of_sale',['caixas','divergencias']],
-        ['relatorios','Relatórios operacionais','monitoring',['relatorios','resumo']]
+        ['relatorios','Relatórios de movimentações','monitoring',['relatorios','resumo']]
       ].map(([id,label,icon,tabs])=>({key:'caixa-operacional:'+id,label,icon,active:tabs.includes(tab),run:()=>navigation().abrirFinanceiroOperacional(id,null,'movimentacoes')}));
       return [['lancamentos','Lançamentos do caixa','receipt_long'],['aprovacoes','Aprovações de ingressos','task_alt'],['resumo','Resumo operacional','dashboard'],['caixas','Conferência de caixas','point_of_sale'],['divergencias','Divergências','warning'],['relatorios','Relatórios operacionais','monitoring'],['auditoria','Auditoria operacional','policy']].map(([id,label,icon])=>({key:'caixa-operacional:'+id,label,icon,active:tab===id,run:()=>navigation().abrirFinanceiroOperacional(id,null,'movimentacoes')}));
     }

@@ -169,6 +169,7 @@
 
     return {
       ...dados,
+      ...(Object.prototype.hasOwnProperty.call(dados,"sexoDeclarado") ? {sexoDeclarado: normalizarDocumento(documento).length===11 && ["FEMININO","MASCULINO","OUTRO"].includes(dados.sexoDeclarado) ? dados.sexoDeclarado : "NAO_INFORMADO"} : {}),
       nome,
       nomeCompleto: nome,
       nomeBusca: normalizarBusca(nome),

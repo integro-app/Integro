@@ -201,7 +201,7 @@ function criarAprovacoesVendaV27({ admin, functions, db }) {
             quantidadeParcelas: Number(solicitacao.quantidadeParcelas || 0),
             frequencia: normalizar(solicitacao.frequencia),
             primeiraCobranca: texto(solicitacao.primeiraCobranca),
-            tipoVenda: normalizar(solicitacao.tipoVenda || "NOVA")
+            tipoVenda: normalizar(solicitacao.tipoVenda || "NOVA"), produtoId: texto(solicitacao.produtoId)
           },
           vendaComSaldoAutorizadaPorAuthUid: uid,
           vendaComSaldoAutorizadaEmTexto: dataDecisao,
