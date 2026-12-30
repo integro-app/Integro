@@ -39,7 +39,7 @@
     const dates=[...layer.querySelectorAll('input[type=date]')];let found=false;
     dates.forEach(date=>{date.dataset.igDateSelected=String(!!date.value);});
     if(dates.length<2)return;
-    layer.querySelectorAll('.dashboard-period-shortcut,[data-period-shortcut],[data-periodo-atalho],[data-range]').forEach(button=>{
+    layer.querySelectorAll('.dashboard-period-shortcut,button[data-period-shortcut],button[data-periodo-atalho],button[data-range],[role=button][data-period-shortcut],[role=button][data-periodo-atalho],[role=button][data-range]').forEach(button=>{
       const range=periodRange(button);if(!range)return;
       const selected=!found&&range.start===dates[0].value&&range.end===dates[1].value;
       button.setAttribute('aria-pressed',String(selected));if(selected)found=true;
