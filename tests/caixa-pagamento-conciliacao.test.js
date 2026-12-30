@@ -132,6 +132,8 @@ test("baixa, fechamento idempotente, reabertura, correção e novo fechamento pr
   await app.boxes.fechar(input, app.ctx);
   assert.equal((await app.boxes.fechar(input, app.ctx)).modo, "IDEMPOTENTE");
   assert.equal(app.rows.get("caixas/box").status, "FECHADO");
+  assert.equal(app.rows.get("caixas/box").carteiraFinalCentavos, 9000);
+  assert.equal(app.rows.get("fechamentos_caixa/fechamento_box").carteiraFinalCentavos, 9000);
   await assert.rejects(app.api.registrarPagamento({ ...app.input, valorCentavos: 4000 }, app.ctx), /fechado/);
   await app.boxes.reabrir({ caixaId: "box", motivo: "Corrigir baixa", operacaoId: "reopen-1" }, app.master);
   await app.api.registrarPagamento({ ...app.input, valorCentavos: 4000 }, app.ctx);
@@ -227,4 +229,46 @@ test("Revisão não admite caixa de outra empresa ou supervisor fora da equipe",
   app.put("caixas/box",{...app.rows.get("caixas/box"),clientePlataformaId:"other"});
   await assert.rejects(app.boxes.tratar(start,app.master),{code:"permission-denied"});
   assert.equal(app.list("logs").length,0);
+});
+
+function prepararCarteiraAnterior(app, overrides={}) {
+  const ontem=new Date(Date.parse(core.hojeSP()+"T12:00:00Z")-86400000).toISOString().slice(0,10);
+  const anterior={clientePlataformaId:"tenant",vendedorId:"seller",vendedorAuthUid:"seller",status:"FECHADO",dataOperacional:ontem,carteiraFinalCentavos:0,fechamentoId:"fechamento_old-box"};
+  app.put("caixas/old-box",anterior);
+  app.put("fechamentos_caixa/fechamento_old-box",{
+    ...anterior,caixaId:"old-box",carteiraFinalCentavos:12000,snapshotAuditoria:{carteiraFinalCentavos:12000},
+    ...overrides
+  });
+  app.put("caixas/box",{...app.rows.get("caixas/box"),ultimoCaixaFechadoId:"old-box",carteiraInicialCentavos:0});
+}
+
+test("conferência herda carteira oficial anterior mesmo quando projeção legada é zero",async()=>{
+  const app=ambiente();
+  prepararCarteiraAnterior(app);
+  const before=structuredClone(app.rows.get("caixas/box"));
+  const snap=await app.boxes.conferir({caixaId:"box"},app.ctx);
+  assert.equal(snap.carteiraInicialCentavos,12000);
+  assert.equal(snap.carteiraFinalCentavos,12000);
+  assert.deepEqual(app.rows.get("caixas/box"),before);
+  await app.api.registrarPagamento(app.input,app.ctx);
+  const paid=await app.boxes.conferir({caixaId:"box"},app.ctx);
+  assert.equal(paid.carteiraInicialCentavos,12000);
+  assert.equal(paid.carteiraFinalCentavos,9000);
+  await app.boxes.fechar({caixaId:"box",valorInformadoCentavos:53000,conferenciaId:paid.conferenciaId},app.ctx);
+  assert.equal(app.rows.get("caixas/box").carteiraInicialCentavos,12000);
+  assert.equal(app.rows.get("caixas/box").carteiraFinalCentavos,9000);
+  assert.equal(app.rows.get("caixas/old-box").carteiraFinalCentavos,0);
+  assert.equal(app.rows.get("fechamentos_caixa/fechamento_old-box").carteiraFinalCentavos,12000);
+});
+
+for(const bad of [
+  {clientePlataformaId:"outro-tenant"},
+  {vendedorAuthUid:"outro-vendedor"},
+  {snapshotAuditoria:{carteiraFinalCentavos:100}},
+  {reaberto:true}
+]) test("conferência bloqueia fechamento anterior inconsistente "+JSON.stringify(bad),async()=>{
+  const app=ambiente();
+  prepararCarteiraAnterior(app,bad);
+  await assert.rejects(app.boxes.conferir({caixaId:"box"},app.ctx),/Fechamento anterior com carteira ou vínculo inconsistente/);
+  assert.equal(app.rows.get("caixas/box").carteiraInicialCentavos,0);
 });
