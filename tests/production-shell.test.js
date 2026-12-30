@@ -57,8 +57,9 @@ test("card de loading de login e painel compartilha layout, marca oficial e prog
   }
   assert.match(style, /html body \.login-flow-loader > \.login-flow-card/);
   assert.match(style, /html body \.integro-boot-loader > \.integro-loader-card/);
-  assert.match(style, /height: 316px !important/);
-  assert.match(style, /#071323/);
+  assert.match(style, /min-height:290px!important/);
+  assert.match(style, /linear-gradient\(112deg,#11233d,#071428\)/);
+  assert.match(style, /border-radius:10px!important;background:#fff!important/);
   assert.match(login, /login-flow-brand" aria-label="ÍNTEGRO">ÍNTE<span>GRO<\/span>/);
   assert.match(global, /integro-loader-logo" aria-label="ÍNTEGRO">ÍNTE<span>GRO<\/span>/);
   assert.doesNotMatch(global, /ÍNTEGRO<span>\.<\/span>/);

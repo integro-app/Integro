@@ -1,14 +1,67 @@
-.integro-logout-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(420px,calc(100% - 32px));height:fit-content;max-width:calc(100% - 32px);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:32px;border:1px solid #29415e;border-radius:20px;background:#0b203a;color:#edf4ff;font-family:Inter,Arial,sans-serif;text-align:center;box-shadow:0 24px 80px #0006;overflow-wrap:anywhere}
-.integro-logout-dialog::backdrop{background:#031020c9;backdrop-filter:blur(5px)}
-.integro-logout-dialog h2{margin:0 0 20px;font-size:21px;line-height:1.4}
-.integro-logout-dialog p{color:#b6c8df;line-height:1.6}
-.integro-logout-actions{display:flex;gap:12px;justify-content:center;margin-top:24px}
-.integro-logout-actions button{flex:1;min-height:46px;border:1px solid #415873;border-radius:10px;background:#18314f;color:#fff;font:600 15px Inter,Arial,sans-serif;cursor:pointer}
-.integro-logout-actions [data-logout-yes]{background:#ff9800;border-color:#ff9800;color:#07182c}
-.integro-logout-actions button:focus-visible{outline:3px solid #80baff;outline-offset:3px}
-.integro-logout-dialog.is-loading{width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;align-content:center;background:#071a30}
-.integro-logout-spinner{width:44px;height:44px;margin:0 auto 24px;border:4px solid #ffffff26;border-top-color:#ff9800;border-radius:50%;animation:integro-logout-spin 1s linear infinite}
+/* Atlas + Vetor — confirmação e estado indeterminado de encerramento. */
+html body .integro-logout-dialog{
+  position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(390px,calc(100% - 36px));
+  height:fit-content;max-width:calc(100% - 36px);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);
+  overflow:auto;padding:0;border:1px solid #dce4ee;border-radius:10px;background:#fff;color:#11233d;
+  font-family:Inter,system-ui,Arial,sans-serif;text-align:left;box-shadow:0 16px 50px #07142845;overflow-wrap:anywhere;
+}
+html body .integro-logout-dialog::backdrop{background:#0714289e}
+html body .integro-logout-dialog .integro-logout-head{
+  background:linear-gradient(112deg,#11233d,#071428);color:#fff;
+  border-bottom:3px solid #ff8a00;padding:8px 12px 8px 18px;min-height:54px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:700;
+}
+html body .integro-logout-dialog .integro-logout-close{
+  display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;border:none;
+  background:transparent;color:#fff;border-radius:8px;box-shadow:none;cursor:pointer;
+}
+.integro-logout-close svg{width:20px;height:20px}
+.integro-logout-body{padding:22px 18px}
+.integro-logout-icon{width:43px;height:43px;border-radius:10px;background:#fcf3e9;color:#b9660b;display:grid;place-items:center;margin-bottom:14px}
+.integro-logout-icon svg{width:22px;height:22px}
+html body .integro-logout-dialog h2{
+  margin:0 0 8px;color:#11233d!important;font:700 20px/1.3 Inter,system-ui,Arial,sans-serif!important;letter-spacing:-.55px;
+}
+html body .integro-logout-dialog p{margin:0;color:#65758a;font-size:13px;line-height:1.55;font-weight:400}
+.integro-logout-actions{display:flex;gap:9px;justify-content:center;margin-top:24px}
+html body .integro-logout-dialog .integro-logout-actions button{
+  flex:1;min-height:47px;border:1px solid #dce4ee;border-radius:8px!important;background:#fff;color:#11233d;
+  font:650 14px/1.2 Inter,system-ui,Arial,sans-serif;cursor:pointer;box-shadow:none;
+}
+html body .integro-logout-dialog .integro-logout-actions [data-logout-yes],
+html body .integro-logout-dialog .integro-logout-actions [data-logout-retry]{
+  background:#ff8a00;border-color:#ff8a00;color:#071428;font-weight:700;
+}
+html body .integro-logout-dialog :is(.integro-logout-close,.integro-logout-actions button):focus-visible{
+  outline:3px solid #ff8a0070;outline-offset:2px
+}
+html body .integro-logout-dialog.is-loading[open]{
+  width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;
+  padding:18px;border:0;border-top:3px solid #ff8a00;border-radius:0;
+  background:linear-gradient(112deg,#11233d,#071428);display:flex;align-items:center;justify-content:center;
+  box-shadow:none;overflow:auto;
+}
+.integro-logout-loading-card{
+  box-sizing:border-box;width:min(364px,100%);margin:auto;padding:25px;
+  background:#fff;border:1px solid #dce4ee;border-radius:10px;box-shadow:0 12px 40px #07142824;
+  text-align:center;
+}
+.integro-logout-brand{font:800 25px/27px Inter,system-ui,Arial,sans-serif;letter-spacing:-1.5px;color:#11233d}
+.integro-logout-brand span{color:#ff8a00}
+.integro-logout-spinner{
+  width:42px;height:42px;margin:24px auto 20px;border:3px solid #e6ebf0;border-top-color:#ff8a00;
+  border-right-color:#ff8a00;border-radius:50%;box-sizing:border-box;animation:integro-logout-spin .9s linear infinite;
+}
+html body .integro-logout-loading-card h2{font-size:21px!important;line-height:26px!important}
+.integro-logout-track{height:7px;overflow:hidden;background:#e6ebf1;border-radius:999px;margin-top:12px}
+.integro-logout-track span{display:block;height:100%;width:37%;background:#ff8a00;border-radius:inherit;animation:integro-logout-progress 1.7s ease-in-out infinite}
+.integro-logout-foot{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#bbcadc;font-size:11px;letter-spacing:.3px;pointer-events:none}
 @keyframes integro-logout-spin{to{transform:rotate(360deg)}}
-@media(max-width:480px){.integro-logout-dialog{padding:24px 20px;border-radius:16px}.integro-logout-dialog h2{font-size:19px}.integro-logout-actions{gap:10px;margin-top:20px}.integro-logout-actions button{min-height:48px}}
-@media(max-height:400px){.integro-logout-dialog{padding:20px}.integro-logout-dialog h2{margin-bottom:12px}.integro-logout-actions{margin-top:16px}.integro-logout-spinner{width:32px;height:32px;margin-bottom:12px}}
-@media(prefers-reduced-motion:reduce){.integro-logout-spinner{animation:none}}
+@keyframes integro-logout-progress{from{transform:translateX(-100%)}to{transform:translateX(270%)}}
+@media(max-width:480px){.integro-logout-loading-card{padding:24px 22px}}
+@media(max-height:480px){.integro-logout-foot{display:none}}
+@media(max-height:300px){.integro-logout-spinner{margin:12px auto 12px}}
+@media(prefers-reduced-motion:reduce){
+  .integro-logout-spinner,.integro-logout-track span{animation:none}
+  .integro-logout-track span{margin:auto}
+}

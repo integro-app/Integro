@@ -1737,4 +1737,8 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 30/12/2026 — Atlas + Vetor, migração por rotas
 - Em homologação: ajuste das entradas reais dos oito painéis, consulta de clientes, vendas, leads, recuperação, prioridades financeiras e componentes de gestão/relatórios/formulários. Mantidas regras, permissões, cálculos e ações Pago/Não pago.
 - Matriz offline de 73 rotas em mobile e desktop; fixtures de módulos dinâmicos separadas. A matriz não representa homologação física nem aceite definitivo de todas as operações e telas.
-- Próximo passo: testar a publicação no dispositivo do proprietário. Pranchas de login/carregamento/logout aguardam aceite visual separado.
+- Próximo passo: testar a publicação no dispositivo do proprietário.
+
+### 30/12/2026 — Atlas + Vetor, acesso e encerramento (em homologação)
+- Pranchas de login, carregamento, diálogo de saída e encerramento aprovadas pelo proprietário. Login responsivo com marca e formulário; fonte única de carregamento branco com fundo marinho, indicador real e handoff existentes; confirmação de saída em marinho/branco com Não, Sim e X (mesmo cancelamento); encerramento indeterminado e recuperação de falhas. URLs de cache atualizadas nos perfis; nenhuma alteração de autenticação, permissões ou dados.
+- Validação local focada: 51 testes de contrato/comportamento, 30 combinações visuais offline (login em quatro dimensões, boot nos cinco painéis que possuem loader e saída em oito perfis), sem Firebase. CI/publicação e avaliação física ainda pendentes.

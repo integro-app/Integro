@@ -28,8 +28,8 @@ function fixture() {
 test('Todos os oito painéis carregam o mesmo diálogo e CSS antes do menu',()=>{
   for (const profile of profiles) {
     const html=src(profile+'.html');
-    assert.match(html,/<link rel="stylesheet" href="css\/logout-flow\.css\?v=20261225-logout-v2">/);
-    assert.match(html,/<script src="js\/logout-flow\.js\?v=20261225-logout-v2"><\/script>\s*<\/head>/);
+    assert.match(html,/<link rel="stylesheet" href="css\/logout-flow\.css\?v=20261230-av-access1">/);
+    assert.match(html,/<script src="js\/logout-flow\.js\?v=20261230-av-access1"><\/script>\s*<\/head>/);
   }
   for(const f of ['master-global.html','usuario-integro.html','vendedor.html','js/auth.js','financeiro.html'])
     assert.match(src(f),/IntegroLogout\.solicitar\(async/);
@@ -46,6 +46,14 @@ test('Não cancela sem executar logout, navegar ou alterar sessão; devolve foco
   assert.equal(await p,false);assert.equal(runs,0);assert.equal(f.focos(),1);
   assert.deepEqual(f.navigations,[]);assert.equal(f.dialog().removed,true);
   assert.equal(f.window.__integroLogoutEmAndamento,undefined);
+});
+
+test('X de fechamento usa o mesmo cancelamento do Não',async()=>{
+  const f=fixture();let runs=0;
+  const p=f.window.IntegroLogout.solicitar(()=>runs++);
+  f.dialog().querySelector('[data-logout-close]').onclick();
+  assert.equal(await p,false);assert.equal(runs,0);assert.equal(f.focos(),1);
+  assert.deepEqual(f.navigations,[]);assert.equal(f.dialog().removed,true);
 });
 
 test('Sim mostra loading antes de executar, não duplica e navega apenas após confirmação',async()=>{

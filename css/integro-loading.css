@@ -1,246 +1,18 @@
-/* ÍNTEGRO — padrão único de carregamento de acesso e bootstrap */
-:root {
-  --integro-loading-orange: var(--orange-2, var(--orange2, #ff8a00));
-  --integro-loading-orange-strong: var(--orange, #ff6b00);
+/* Atlas + Vetor — cartão único de acesso e bootstrap (mockup aprovado).
+ * Não altera estado, etapas, percentual, handoff ou acesso às telas.
+ */
+:root{
+  --integro-loading-orange:#ff8a00;
+  --integro-loading-orange-strong:#ff8a00;
 }
-
-.login-flow-loader,
-.integro-boot-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 20000;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  color: #fff;
-  background: rgba(4, 13, 28, .88);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  transition: opacity .22s ease, visibility .22s ease;
-}
-
-.login-flow-loader {
-  opacity: 0;
-  visibility: hidden;
-}
-
-.login-flow-loader[hidden] { display: none; }
-
-.login-flow-loader.is-visible,
-.integro-boot-loader {
-  opacity: 1;
-  visibility: visible;
-}
-
-.integro-boot-loader.hide {
-  opacity: 0;
-  visibility: hidden;
-}
-
-/* O painel permanece oculto até concluir dados e indicadores. */
 body.integro-booting .layout,
 body.integro-booting .app,
 body.integro-booting .sidebar,
-body.integro-booting .main {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none;
+body.integro-booting .main{
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
 }
-
-.login-flow-card,
-.integro-loader-card {
-  box-sizing: border-box;
-  width: min(430px, 100%);
-  padding: 34px 30px 30px;
-  border: 1px solid rgba(255, 255, 255, .12);
-  border-radius: 26px;
-  background: linear-gradient(145deg, rgba(17, 35, 61, .96), rgba(7, 20, 40, .97));
-  box-shadow: 0 28px 80px rgba(0, 0, 0, .42);
-  text-align: center;
-}
-
-.integro-loader-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.login-flow-brand,
-.integro-loader-logo {
-  color: #fff;
-  font-size: 29px;
-  font-weight: 950;
-  line-height: 1.1;
-  letter-spacing: -1.5px;
-}
-
-.login-flow-brand { margin-bottom: 24px; }
-
-.login-flow-brand span,
-.integro-loader-logo span {
-  color: var(--integro-loading-orange);
-}
-
-.login-flow-spinner,
-.integro-loader-logo::after {
-  box-sizing: border-box;
-  width: 52px;
-  height: 52px;
-  border: 4px solid rgba(255, 255, 255, .12);
-  border-top-color: var(--integro-loading-orange);
-  border-radius: 50%;
-  animation: integroLoadingSpin .8s linear infinite;
-}
-
-.login-flow-spinner { margin: 0 auto 22px; }
-
-.integro-loader-logo {
-  display: block;
-  order: 1;
-  margin: 0;
-}
-
-.integro-loader-logo::after {
-  content: "";
-  display: block;
-  margin: 24px auto 22px;
-}
-
-.login-flow-card h2,
-.integro-loader-title {
-  margin: 0 0 9px;
-  color: #fff;
-  font-size: 21px;
-  font-weight: 900;
-  line-height: 1.25;
-}
-
-.integro-loader-title { order: 2; }
-
-.login-flow-step,
-.integro-loader-step {
-  min-height: 21px;
-  margin: 0 0 22px;
-  color: #cbd9ea;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
-.integro-loader-step { order: 3; }
-
-.login-flow-track,
-.integro-loader-bar {
-  height: 7px;
-  margin: 0;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .1);
-}
-
-.integro-loader-bar { order: 4; }
-
-.login-flow-progress,
-.integro-loader-bar span {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--integro-loading-orange-strong), #ffb25c);
-  box-shadow: 0 0 18px rgba(255, 107, 0, .5);
-  transition: width .32s ease;
-}
-
-.login-flow-hint,
-.integro-loader-percent {
-  margin: 13px 0 0;
-  color: #8195ad;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: 0;
-}
-
-.integro-loader-percent { order: 5; }
-.integro-loader-percent::after { content: " concluído"; }
-
-.integro-boot-failed .integro-loader-logo::after {
-  animation: none;
-  border-color: #ff8a00;
-}
-
-.integro-loader-card [data-boot-retry] {
-  order: 6;
-  min-height: 48px;
-  margin-top: 20px;
-  padding: 12px 20px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--integro-loading-orange);
-  color: #07182c;
-  font: 700 15px Inter, Arial, sans-serif;
-  cursor: pointer;
-}
-
-@keyframes integroLoadingSpin {
-  to { transform: rotate(360deg); }
-}
-
-@media (max-width: 520px) {
-  .login-flow-loader,
-  .integro-boot-loader { padding: 18px; }
-
-  .login-flow-card,
-  .integro-loader-card {
-    padding: 30px 22px 26px;
-    border-radius: 24px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .login-flow-spinner,
-  .integro-loader-logo::after { animation-duration: 1.8s; }
-
-  .login-flow-loader,
-  .integro-boot-loader,
-  .login-flow-progress,
-  .integro-loader-bar span { transition: none; }
-}
-
-/* O acesso e o painel compartilham o mesmo cartão durante a navegação. */
-.login-flow-card .integro-loader-percent{margin:13px 0 0;order:initial}
-
-.login-flow-loader,.integro-boot-loader{background:#071323}
-.login-flow-card,.integro-loader-card{font-family:Inter,Arial,sans-serif}
-
-/* Dimensões constantes em todas as etapas do acesso. */
-.login-flow-loader, .integro-boot-loader { box-sizing: border-box; }
-.login-flow-card, .integro-loader-card {
-  width: min(430px, calc(100vw - 48px));
-  height: 380px;
-  min-height: 380px;
-  display: flex;
-  flex-direction: column;
-}
-.login-flow-card > *, .integro-loader-card > * { flex-shrink: 0; }
-.login-flow-step, .integro-loader-step {
-  height: 42px;
-  min-height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-/* Falhas permitem acomodar a mensagem e a ação de tentar novamente. */
-.integro-boot-failed .integro-loader-card { height: auto; }
-
-@media (max-width: 520px) {
-  .login-flow-card, .integro-loader-card { width: min(430px, calc(100vw - 36px)); }
-}
-
-
-/* ÍNTEGRO — CARD ÚNICO DE ACESSO | 19/11/2026
-   Mesma geometria, logo, animação e tipografia no login e no bootstrap
-   de todos os perfis. A especificidade prevalece sobre loaders legados
-   declarados nas páginas após a folha compartilhada. */
 html body .login-flow-loader,
 html body .integro-boot-loader {
   box-sizing: border-box !important;
@@ -251,225 +23,140 @@ html body .integro-boot-loader {
   align-items: center !important;
   justify-content: center !important;
   width: 100% !important;
-  /* 100vh pode ser maior que a área visível com a barra do Chrome aberta.
-     A altura dinâmica não pode ser limitada pela altura do layout antigo. */
   height: 100vh !important;
   height: 100dvh !important;
   min-height: 0 !important;
   margin: 0 !important;
   padding: 18px !important;
-  background: #071323 !important;
-  background-image: radial-gradient(ellipse at 50% 24%,rgba(28,62,102,.24),transparent 66%) !important;
-  color: #fff !important;
-  overflow: auto !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
+  border:0 !important;
+  border-top:3px solid #ff8a00 !important;
+  background:linear-gradient(112deg,#11233d,#071428) !important;
+  color:#11233d !important;
+  overflow:auto !important;
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+  transition:opacity .22s ease,visibility .22s ease;
 }
-html body .login-flow-loader[hidden] {
-  display: none !important;
+html body .login-flow-loader::after,
+html body .integro-boot-loader::after{
+  position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:0;right:0;
+  content:"Íntegro · Gestão inteligente";text-align:center;color:#bbcadc;font:400 11px/1.5 Inter,system-ui,Arial,sans-serif;
+  letter-spacing:.3px;pointer-events:none;
 }
+html body .login-flow-loader[hidden]{display:none!important}
 html body .login-flow-loader:not(.is-visible),
-html body .integro-boot-loader.hide {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
+html body .integro-boot-loader.hide{
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
 }
 html body .login-flow-loader.is-visible,
-html body .integro-boot-loader:not(.hide) {
-  opacity: 1 !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
+html body .integro-boot-loader:not(.hide){
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
 }
 html body .login-flow-loader > .login-flow-card,
-html body .integro-boot-loader > .integro-loader-card {
-  box-sizing: border-box !important;
-  width: min(372px, 100%) !important;
-  min-width: 0 !important;
-  max-width: 372px !important;
-  height: 316px !important;
-  min-height: 316px !important;
-  max-height: none !important;
-  margin: 0 auto !important;
-  padding: 24px 27px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 0 !important;
-  overflow: hidden !important;
-  border: 1px solid rgba(166,192,225,.17) !important;
-  border-radius: 20px !important;
-  background: linear-gradient(150deg,#122844 0%,#0b203a 53%,#091a30 100%) !important;
-  box-shadow: 0 20px 55px rgba(0,0,0,.27),inset 0 1px rgba(255,255,255,.045) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  text-align: center !important;
-  font-family: Inter,system-ui,Arial,sans-serif !important;
+html body .integro-boot-loader > .integro-loader-card{
+  box-sizing:border-box!important;
+  width:min(364px,100%)!important;min-width:0!important;max-width:364px!important;
+  height:auto!important;min-height:290px!important;max-height:none!important;
+  margin:auto!important;padding:25px!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  gap:0!important;overflow:visible!important;
+  border:1px solid #dce4ee!important;border-radius:10px!important;background:#fff!important;
+  box-shadow:0 12px 40px #07142824!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  text-align:center!important;font-family:Inter,system-ui,Arial,sans-serif!important;
 }
 html body .login-flow-loader .login-flow-brand,
-html body .integro-boot-loader .integro-loader-logo {
-  box-sizing: content-box !important;
-  display: block !important;
-  flex: 0 0 auto !important;
-  width: 100% !important;
-  height: auto !important;
-  min-height: 0 !important;
-  margin: 0 0 17px !important;
-  padding: 0 !important;
-  color: #fff !important;
-  -webkit-text-fill-color: #fff !important;
-  font: 900 30px/34px Inter,system-ui,Arial,sans-serif !important;
-  letter-spacing: -1.7px !important;
-  text-shadow: none !important;
-  white-space: nowrap !important;
+html body .integro-boot-loader .integro-loader-logo{
+  display:block!important;box-sizing:border-box!important;order:1!important;
+  flex:0 0 auto!important;width:100%!important;height:auto!important;min-height:0!important;
+  margin:0 0 24px!important;padding:0!important;
+  color:#11233d!important;-webkit-text-fill-color:#11233d!important;
+  font:800 25px/27px Inter,system-ui,Arial,sans-serif!important;letter-spacing:-1.5px!important;text-shadow:none!important;
+  white-space:nowrap!important;
 }
 html body .login-flow-loader .login-flow-brand span,
-html body .integro-boot-loader .integro-loader-logo span {
-  color: #ff8a00 !important;
-  -webkit-text-fill-color: #ff8a00 !important;
-  background: none !important;
+html body .integro-boot-loader .integro-loader-logo span{
+  color:#ff8a00!important;-webkit-text-fill-color:#ff8a00!important;background:none!important;
 }
 html body .login-flow-loader .login-flow-spinner,
-html body .integro-boot-loader .integro-loader-logo::after {
-  box-sizing: border-box !important;
-  display: block !important;
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
-  min-height: 40px !important;
-  flex: 0 0 40px !important;
-  margin: 0 auto 19px !important;
-  padding: 0 !important;
-  border: 3px solid rgba(226,236,250,.12) !important;
-  border-top-color: #ff8a00 !important;
-  border-radius: 50% !important;
-  background: transparent !important;
-  content: "" !important;
-  animation: integroLoadingSpin .9s linear infinite !important;
-  box-shadow: none !important;
+html body .integro-boot-loader .integro-loader-logo::after{
+  box-sizing:border-box!important;display:block!important;
+  width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;
+  flex:0 0 42px!important;order:2!important;margin:0 auto 20px!important;padding:0!important;
+  border:3px solid #e6ebf0!important;border-top-color:#ff8a00!important;border-right-color:#ff8a00!important;
+  border-radius:50%!important;background:transparent!important;content:""!important;
+  animation:integroLoadingSpin .9s linear infinite!important;box-shadow:none!important;
 }
-/* O anel do bootstrap ocupa o mesmo ponto do anel do login. */
-html body .integro-boot-loader .integro-loader-logo {
-  margin-bottom: 0 !important;
-}
-html body .integro-boot-loader .integro-loader-logo::after {
-  margin-top: 17px !important;
-}
+/* Mesmo ponto do anel do login, sem novo markup nos bootstrap legados. */
+html body .integro-boot-loader .integro-loader-logo{margin-bottom:0!important}
+html body .integro-boot-loader .integro-loader-logo::after{margin-top:24px!important}
 html body .login-flow-loader .login-flow-card > h2,
-html body .integro-boot-loader .integro-loader-title {
-  box-sizing: border-box !important;
-  order: 3 !important;
-  display: block !important;
-  flex: 0 0 auto !important;
-  width: 100% !important;
-  margin: 0 0 7px !important;
-  padding: 0 !important;
-  color: #f7faff !important;
-  font: 800 18px/23px Inter,system-ui,Arial,sans-serif !important;
-  letter-spacing: -.35px !important;
-  text-align: center !important;
+html body .integro-boot-loader .integro-loader-title{
+  box-sizing:border-box!important;order:3!important;display:block!important;
+  flex:0 0 auto!important;width:100%!important;margin:0 0 8px!important;padding:0!important;
+  color:#11233d!important;font:700 21px/26px Inter,system-ui,Arial,sans-serif!important;
+  letter-spacing:-.55px!important;text-align:center!important;
 }
 html body .login-flow-loader .login-flow-step,
-html body .integro-boot-loader .integro-loader-step {
-  box-sizing: border-box !important;
-  order: 4 !important;
-  display: flex !important;
-  flex: 0 0 40px !important;
-  align-items: flex-start !important;
-  justify-content: center !important;
-  width: 100% !important;
-  height: 40px !important;
-  min-height: 40px !important;
-  max-height: 40px !important;
-  margin: 0 0 10px !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-  color: #b6c8df !important;
-  font: 600 12.5px/19px Inter,system-ui,Arial,sans-serif !important;
-  letter-spacing: 0 !important;
-  text-align: center !important;
-}
-html body .login-flow-loader .login-flow-track,
-html body .integro-boot-loader .integro-loader-bar {
-  box-sizing: border-box !important;
-  order: 5 !important;
-  display: block !important;
-  flex: 0 0 6px !important;
-  width: 100% !important;
-  height: 6px !important;
-  min-height: 6px !important;
-  margin: 0 !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  overflow: hidden !important;
-  background: rgba(210,226,247,.13) !important;
-}
-html body .login-flow-loader .login-flow-progress,
-html body .integro-boot-loader .integro-loader-bar > span {
-  box-sizing: border-box !important;
-  display: block !important;
-  height: 100% !important;
-  border-radius: inherit !important;
-  background: linear-gradient(90deg,#ff7500,#ffb15a) !important;
-  box-shadow: none !important;
+html body .integro-boot-loader .integro-loader-step{
+  box-sizing:border-box!important;order:4!important;display:flex!important;flex:0 0 auto!important;
+  align-items:flex-start!important;justify-content:center!important;
+  width:100%!important;height:auto!important;min-height:38px!important;max-height:none!important;
+  margin:0 0 10px!important;padding:0!important;overflow:visible!important;overflow-wrap:anywhere!important;
+  color:#65758a!important;font:400 13px/19px Inter,system-ui,Arial,sans-serif!important;
+  letter-spacing:0!important;text-align:center!important;
 }
 html body .login-flow-loader .login-flow-hint,
-html body .integro-boot-loader .integro-loader-percent {
-  box-sizing: border-box !important;
-  order: 6 !important;
-  display: block !important;
-  flex: 0 0 auto !important;
-  min-height: 18px !important;
-  height: 18px !important;
-  width: 100% !important;
-  margin: 12px 0 0 !important;
-  padding: 0 !important;
-  color: #8ea4bf !important;
-  font: 600 11px/18px Inter,system-ui,Arial,sans-serif !important;
-  letter-spacing: 0 !important;
-  text-align: center !important;
+html body .integro-boot-loader .integro-loader-percent{
+  box-sizing:border-box!important;order:5!important;display:flex!important;justify-content:space-between!important;
+  align-items:center!important;flex:0 0 auto!important;min-height:18px!important;height:auto!important;width:100%!important;
+  margin:0 0 8px!important;padding:12px 0 0!important;border-top:1px solid #dce4ee!important;
+  color:#11233d!important;font:700 13px/18px Inter,system-ui,Arial,sans-serif!important;
+  letter-spacing:0!important;text-align:right!important;
 }
-html body .integro-boot-loader .integro-loader-caption {
-  display: none !important;
+html body .login-flow-loader .login-flow-hint::before,
+html body .integro-boot-loader .integro-loader-percent::before{
+  content:"Progresso do acesso";font-weight:400;color:#65758a;text-align:left;
 }
-html body.integro-boot-failed .integro-boot-loader > .integro-loader-card {
-  height: auto !important;
-  min-height: 316px !important;
-  overflow: visible !important;
+html body .login-flow-loader .login-flow-track,
+html body .integro-boot-loader .integro-loader-bar{
+  box-sizing:border-box!important;order:6!important;display:block!important;
+  flex:0 0 7px!important;width:100%!important;height:7px!important;min-height:7px!important;
+  margin:0!important;border:0!important;border-radius:999px!important;overflow:hidden!important;background:#e6ebf1!important;
 }
-html body .integro-boot-failed .integro-loader-card [data-boot-retry],
-html body.integro-boot-failed .integro-loader-card [data-boot-retry] {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+html body .login-flow-loader .login-flow-progress,
+html body .integro-boot-loader .integro-loader-bar > span{
+  box-sizing:border-box!important;display:block!important;width:0;height:100%!important;
+  border-radius:inherit!important;background:#ff8a00!important;box-shadow:none!important;transition:width .32s ease;
 }
-/* A tela compacta jamais deve perder conteúdo ao girar o celular. */
-@media (max-height: 370px) {
+html body .integro-boot-loader .integro-loader-caption{display:none!important}
+html body.integro-boot-failed .integro-boot-loader > .integro-loader-card{height:auto!important;min-height:290px!important}
+html body.integro-boot-failed .integro-boot-loader .integro-loader-logo::after{animation:none!important;border-color:#ff8a00!important}
+html body .integro-loader-card [data-boot-retry]{
+  order:7;min-height:47px;margin-top:20px;padding:12px 20px;border:1px solid #ff8a00;border-radius:8px;
+  background:#ff8a00;color:#071428;font:700 14px Inter,Arial,sans-serif;cursor:pointer;
+}
+html body.integro-boot-failed .integro-loader-card [data-boot-retry]{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+}
+@keyframes integroLoadingSpin{to{transform:rotate(360deg)}}
+@media(max-width:520px){
+  html body .login-flow-loader,html body .integro-boot-loader{padding:16px!important}
   html body .login-flow-loader > .login-flow-card,
-  html body .integro-boot-loader > .integro-loader-card {
-    height: auto !important;
-    min-height: 0 !important;
-    padding: 14px 22px !important;
-  }
-  html body .login-flow-loader,
-  html body .integro-boot-loader {
-    align-items: flex-start !important;
-  }
+  html body .integro-boot-loader > .integro-loader-card{width:100%!important;padding:24px 22px!important}
 }
-@media (max-width: 520px) {
-  html body .login-flow-loader,
-  html body .integro-boot-loader { padding: 16px !important; }
+@media(max-height:520px){
+  html body .login-flow-loader::after,html body .integro-boot-loader::after{display:none}
+}
+@media(max-height:370px){
   html body .login-flow-loader > .login-flow-card,
-  html body .integro-boot-loader > .integro-loader-card {
-    max-width: 352px !important;
-    width: 100% !important;
-    border-radius: 18px !important;
-    padding: 22px 22px !important;
-  }
+  html body .integro-boot-loader > .integro-loader-card{height:auto!important;min-height:0!important;padding:14px 22px!important}
+  html body .login-flow-loader,html body .integro-boot-loader{align-items:flex-start!important}
 }
-@media (prefers-reduced-motion: reduce) {
+@media(prefers-reduced-motion:reduce){
   html body .login-flow-loader .login-flow-spinner,
-  html body .integro-boot-loader .integro-loader-logo::after {
-    animation-duration: 1.8s !important;
-  }
+  html body .integro-boot-loader .integro-loader-logo::after{animation:none!important}
+  html body .login-flow-loader,html body .integro-boot-loader,
+  html body .login-flow-loader .login-flow-progress,
+  html body .integro-boot-loader .integro-loader-bar span{transition:none!important}
 }
