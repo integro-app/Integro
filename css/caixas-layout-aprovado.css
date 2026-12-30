@@ -2697,3 +2697,14 @@ html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team 
   html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-query-row {gap:6px!important;grid-template-columns:minmax(0,1fr) auto auto!important;}
   html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-commandbar,html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-searchbar {min-width:0!important;}
 }
+
+@media(max-width:760px){
+  /* Cards compactos de operação: caixa, recolhido, vendas e saídas.
+     Carteira completa e todos os subtotais continuam no detalhamento. */
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team[data-cx-summary-expanded="false"] .cx-approved-wallet {display:none!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team[data-cx-summary-expanded="false"] .cx-approved-movements .cx-approved-saidas {display:grid!important;order:4!important;grid-column:auto!important;grid-template-rows:16px auto!important;min-height:50px!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-inflow {order:2!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-sales-total {order:3!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-metrics {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-metrics .cx-approved-metric {min-width:0!important;overflow-wrap:anywhere!important;}
+}
