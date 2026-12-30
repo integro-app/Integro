@@ -42,7 +42,7 @@
     } catch (_) { return local; }
   }
 
-  async function decidir(solicitacaoId, decisao) {
+  async function decidir(solicitacaoId, decisao, confirmationInDrawer=false) {
     const solicitacao = await buscar(solicitacaoId);
     if (!solicitacao) return;
     const tipo = normalizar(solicitacao.tipo || solicitacao.tipoSolicitacao);
@@ -54,7 +54,12 @@
     const mensagemConfirmacao = tipo === "CADASTRO_DUPLICADO"
       ? "Autorizar este cadastro com documento/telefone já existente por 24 horas?"
       : posRecuperacao?"Autorizar esta venda após recuperação? A exceção vale por 24 horas e permite apenas uma venda nas condições aprovadas.":"Aprovar esta nova venda com saldo ativo? A autorização ficará vinculada ao vendedor e ao valor solicitado por 24 horas.";
-    if (!rejeitar && !global.confirm(mensagemConfirmacao)) return;
+    const scope=global.State?.getTenantId?.(),uid=global.firebase?.auth?.()?.currentUser?.uid;
+    if(!confirmationInDrawer){
+      const confirmation=await global.IntegroModuloUtils?.confirmDecision?.({action:rejeitar?"Recusar solicitação":"Aprovar solicitação",message:rejeitar?"Deseja recusar a solicitação?":mensagemConfirmacao});
+      if(!confirmation)return;
+    }
+    if(scope!==global.State?.getTenantId?.()||uid!==global.firebase?.auth?.()?.currentUser?.uid)return;
     const botoes = document.querySelectorAll("#integroV272SalesApprovalOverlay button");
     botoes.forEach(botao => { botao.disabled = true; });
     try {
@@ -67,6 +72,7 @@
       fechar();
       await global.IntegroPerfisUnificados?.carregarTudo?.();
       await global.IntegroSupervisorUnificado?.carregarTudo?.();
+      if(global.IntegroFinanceiroUnificado?.state?.activeTab==="aprovacoes")await global.IntegroFinanceiroUnificado.load();
       global.IntegroSupervisorOperacao?.refresh?.();
       global.UIHelpers?.alerta?.(rejeitar ? "Solicitação rejeitada." : tipo === "CADASTRO_DUPLICADO" ? "Cadastro duplicado autorizado. O solicitante foi notificado." : "Venda autorizada. O vendedor foi notificado.");
     } catch (erro) {
@@ -76,7 +82,7 @@
     }
   }
 
-  async function abrir(id) {
+  async function abrir(id,decision="") {
     const solicitacao = await buscar(id);
     if (!solicitacao) return anterior?.(id);
     const tipo = normalizar(solicitacao.tipo || solicitacao.tipoSolicitacao);
@@ -104,20 +110,22 @@
         <div class="integro-v272-approval-card"><small>Nova liberação solicitada</small><strong>${moeda(solicitacao.valorEmprestadoCentavos || solicitacao.valorCentavos)}</strong><small>Total projetado: ${moeda(solicitacao.valorTotalVendaCentavos)}</small></div>
         <div class="integro-v272-approval-card"><small>Condições</small><strong>${Number(solicitacao.quantidadeParcelas || 0)} parcela(s) · ${esc(solicitacao.frequencia || "-")}</strong><small>Juros: ${Number(solicitacao.taxaJuros || 0).toLocaleString("pt-BR")}% · Primeira cobrança: ${esc(solicitacao.primeiraCobranca || "-")}</small></div>
         <div class="integro-v272-approval-card"><small>Status</small><strong>${esc(solicitacao.status || solicitacao.statusSolicitacao || "-")}</strong></div>`;
+    const isIntent=["APROVAR","REJEITAR"].includes(decision);
+    const intentText=decision==="APROVAR"?"Deseja aprovar a solicitação?":"Deseja recusar a solicitação?";
     overlay.innerHTML = `<aside class="integro-v272-approval-drawer" role="dialog" aria-modal="true" aria-label="${duplicado ? "Autorização de cadastro duplicado" : "Análise de nova venda"}">
       <div class="integro-v272-approval-head"><div><h3>${duplicado ? "Cadastro duplicado" : "Análise de nova venda"}</h3><p>${duplicado ? "Documento ou telefone já existente" : posRecuperacao?"Cliente após recuperação de crédito":"Cliente com saldo devedor ativo"}</p></div><button class="integro-v272-approval-close" type="button" aria-label="Fechar" onclick="IntegroV27SalesApproval.close()">✕</button></div>
-      <div class="integro-v272-approval-body">${conteudo}</div>
+      <div class="integro-v272-approval-body">${isIntent?`<p class="ig-approval-question">${intentText}</p>`:""}${conteudo}</div>
       <div class="integro-v272-approval-actions">${pendente ? `
         <label style="width:100%;font-size:13px;color:#071a33" for="motivoRejeicaoVendaV27">${posRecuperacao?"Justificativa obrigatória para aprovar ou rejeitar":"Motivo obrigatório para rejeição"}
           <textarea id="motivoRejeicaoVendaV27" rows="2" maxlength="1200" placeholder="${posRecuperacao?"Explique a decisão de exceção":"Explique por que a solicitação não foi aprovada"}" style="display:block;width:100%;min-height:62px;padding:10px;border:1px solid #d8e0e8;border-radius:10px"></textarea>
         </label>
-        <button class="reject" type="button" data-v27-decisao="REJEITAR">Rejeitar</button>
-        <button class="approve" type="button" data-v27-decisao="APROVAR">${duplicado ? "Autorizar cadastro" : "Aprovar venda"}</button>`
+        ${isIntent?`<button type="button" onclick="IntegroV27SalesApproval.close()">Não</button><button class="${decision==="APROVAR"?"approve":"reject"}" type="button" data-v27-decisao="${decision}">Sim, ${decision==="APROVAR"?"aprovar":"recusar"}</button>`:`<button class="reject" type="button" data-v27-decisao="REJEITAR">Recusar</button>
+        <button class="approve" type="button" data-v27-decisao="APROVAR">${duplicado ? "Autorizar cadastro" : "Aprovar venda"}</button>`}`
         : `<button type="button" onclick="IntegroV27SalesApproval.close()">Fechar</button>`}</div>
     </aside>`;
     document.body.appendChild(overlay);
     overlay.querySelectorAll("[data-v27-decisao]").forEach(botao =>
-      botao.addEventListener("click", () => decidir(id, botao.dataset.v27Decisao)));
+      botao.addEventListener("click", () => decidir(id, botao.dataset.v27Decisao,isIntent)));
   }
 
   function instalar() {

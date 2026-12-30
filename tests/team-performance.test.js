@@ -105,3 +105,57 @@ test("ranking e tendência exigem jornada fechada e valor confirmado",()=>{
   assert.equal(compare(closed,closed,false,"vendas"),true);
   assert.match(attention(closed,open,false)[0],/fechamento/);
 });
+
+test("Gestão de Equipes mantém rascunho de seleção autorizado, compara dois dias e filtra agregados sem consultar antes de aplicar",async()=>{
+  const fs=require("node:fs"),vm=require("node:vm");
+  const source=fs.readFileSync("js/modules/supervisor-operacao-unificada.js","utf8");
+  const drawer=fs.readFileSync("js/integro-filter-drawer.js","utf8");
+  const calls=[],node=()=>({value:"",textContent:"",innerHTML:"",isConnected:true});
+  const elements={
+    supervisao:{classList:{contains:s=>s==="active"}},
+    supervisaoUnificadaRoot:node(),gestaoDesempenhoRoot:node(),
+    gestaoConsultar:node(),gestaoFiltroTrigger:node(),gestaoDia:node(),gestaoComparar:node(),
+    gestaoPeriodoResumo:node(),gestaoEquipesResumo:node(),gestaoStatus:node(),gestaoResultado:node()
+  };
+  let user={clientePlataformaId:"tenant"};
+  const metric=v=>({caixas:1,caixasFechados:1,vendas:v});
+  const response={hoje:"2026-12-30",dia:"2026-12-29",compararCom:"2026-12-28",equipes:[
+    {id:"norte",nome:"Norte",dias:{"2026-12-29":metric(80000),"2026-12-28":metric(100000)}},
+    {id:"sul",nome:"Sul",dias:{"2026-12-29":metric(30000),"2026-12-28":metric(20000)}}
+  ]};
+  const document={getElementById:id=>elements[id],addEventListener(){}};
+  const window={
+    State:{getUsuario:()=>user},IntegroAcesso:{acessoUsuario:()=>({perfil:"master_local"})},
+    firebase:{auth:()=>({currentUser:{uid:"uid"}}),app:()=>({functions:()=>({httpsCallable:()=>async params=>{calls.push(params);return {data:response};}})})}
+  };
+  vm.runInNewContext(source,{window,document});
+  const ui=window.IntegroGestaoEquipes;
+  await ui.load();
+  assert.equal(calls.length,1);
+  assert.match(elements.gestaoResultado.innerHTML,/Norte/);
+  assert.match(elements.gestaoResultado.innerHTML,/Sul/);
+  assert.match(elements.gestaoResultado.innerHTML,/Acompanhar: Menor volume de vendas/);
+  const draft=ui.filterSnapshot();
+  assert.equal(draft.opcoes.length,2);
+  assert.equal(draft.ids,null);
+  assert.equal(ui.applyTeamDraft({acesso:draft.acesso,ids:["externa"]}),false);
+  assert.equal(ui.applyTeamDraft({acesso:draft.acesso,ids:[]}),false);
+  assert.equal(ui.applyTeamDraft({acesso:draft.acesso,ids:["norte"]}),true);
+  assert.equal(calls.length,1,"apenas aceitar o rascunho não dispara consulta");
+  await ui.load();
+  assert.equal(calls.length,2);
+  assert.match(elements.gestaoResultado.innerHTML,/Norte/);
+  assert.doesNotMatch(elements.gestaoResultado.innerHTML,/Sul/);
+  assert.match(elements.gestaoResultado.innerHTML,/800,00/);
+  assert.match(elements.gestaoEquipesResumo.textContent,/1 equipe/);
+  elements.gestaoDia.value=elements.gestaoComparar.value="2026-12-29";
+  await ui.load();
+  assert.equal(calls.length,3);
+  assert.equal(calls.at(-1).dia,"2026-12-29");
+  assert.equal(calls.at(-1).compararCom,undefined,"data única usa comparação anterior do servidor");
+  user={clientePlataformaId:"outra"};
+  assert.equal(ui.applyTeamDraft({acesso:draft.acesso,ids:["norte"]}),false);
+  assert.equal(ui.filterSnapshot(),null);
+  assert.match(drawer,/gestaoEquipes\?global\.IntegroGestaoEquipes\?\.filterSnapshot/);
+  assert.match(drawer,/equipeDraft\.gestao\?global\.IntegroGestaoEquipes\?\.applyTeamDraft/);
+});

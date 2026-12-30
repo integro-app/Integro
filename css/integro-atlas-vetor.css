@@ -1231,3 +1231,48 @@ html body[data-integro-page] .av-sale-status-dot::before{content:"";display:inli
 html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #abaVendasDia .vendedor-venda-card .av-sale-meta{grid-column:1/-1!important;display:flex!important;justify-content:flex-start!important;align-items:center!important;flex-wrap:wrap!important;gap:6px 10px!important;margin:4px 0 0!important;}
 html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #abaVendasDia .vendedor-venda-card .av-sale-meta>.vendedor-venda-tipo{background:none!important;border:0!important;border-radius:0!important;padding:0!important;color:#65758a!important;font-weight:500!important;gap:3px!important;}
 html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #abaVendasDia .vendedor-venda-card .av-sale-meta>.av-sale-status-dot{background:none!important;border:0!important;border-radius:0!important;padding:0!important;color:var(--sale-status-ink)!important;font-weight:600!important;}
+
+/* Aprovações: três filas compactas; histórico separado, em Auditoria. */
+html body[data-integro-page] #financeiroOperacional[data-fin-active-tab="aprovacoes"] :is(#finNovoLancamento,#finOperationalRefresh,#finOperationalPeriod,nav[data-fin-contextual][hidden]){display:none!important;}
+html body[data-integro-page] #finViewAprovacoes .ig-approval-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 12px;}
+html body[data-integro-page] #finViewAprovacoes .ig-approval-tabs button{min-height:42px!important;border:1px solid #dce4ee!important;background:#fff!important;border-radius:9px!important;color:#11233d!important;padding:6px!important;font-size:13px!important;font-weight:650!important;}
+html body[data-integro-page] #finViewAprovacoes .ig-approval-tabs button.active{background:#ffedcf!important;border-color:#ff8a00!important;color:#704000!important;}
+html body[data-integro-page] #finViewAprovacoes .ig-approval-filter{margin-bottom:12px;border:1px solid #dce4ee;border-radius:10px;padding:8px 12px;}
+html body[data-integro-page] #finViewAprovacoes .ig-approval-filter summary{cursor:pointer;color:#11233d;font-size:13px;font-weight:650;}
+html body[data-integro-page] #finViewAprovacoes :is([data-operational-approvals],[data-legacy-sales-approvals]){border:0!important;padding:0!important;box-shadow:none!important;background:transparent!important;}
+html body[data-integro-page] #finViewAprovacoes [data-operational-approvals][hidden]{display:none!important;}
+html body[data-integro-page] #finViewAprovacoes .unified-record-card{border:1px solid #dce4ee!important;border-left:4px solid #ff8a00!important;border-radius:12px!important;box-shadow:none!important;margin:0 0 10px!important;padding:12px!important;gap:8px!important;}
+html body[data-integro-page] #finViewAprovacoes .unified-record-card .unified-profile-actions,html body[data-integro-page] #finViewAprovacoes .ig-approval-card-actions{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap;}
+html body[data-integro-page] #finViewAprovacoes .ig-approval-card-actions button,html body[data-integro-page] #finViewAprovacoes :is([data-legacy-decision],[data-operational-decision]){min-height:42px!important;border-radius:8px!important;flex:1 1 96px!important;}
+html body[data-integro-page] #finViewAprovacoes [data-operational-decision="APROVAR"]{background:#11233d!important;color:#fff!important;border-color:#11233d!important;}
+html body[data-integro-page] .ig-approval-confirm{width:min(410px,calc(100vw - 32px));border:0;border-radius:14px;padding:0;background:#fff;color:#11233d;box-shadow:0 12px 48px #07142840;}
+html body[data-integro-page] .ig-approval-confirm::backdrop{background:#07142888;}
+html body[data-integro-page] .ig-approval-confirm header{background:#11233d;color:#fff;padding:15px 18px;}
+html body[data-integro-page] .ig-approval-confirm h3{margin:0;color:#fff;font-size:17px;}
+html body[data-integro-page] .ig-approval-confirm-body{padding:18px;display:grid;gap:12px;}
+html body[data-integro-page] .ig-approval-confirm-body p{margin:0;}
+html body[data-integro-page] .ig-approval-confirm-body label{display:grid;gap:5px;}
+html body[data-integro-page] .ig-approval-confirm footer{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 18px 18px;}
+html body[data-integro-page] .ig-approval-confirm footer button{min-height:44px!important;}
+html body[data-integro-page] #audApprovalStatus[hidden]{display:none!important;}
+@media(max-width:760px){
+ html body[data-integro-page] #financeiroOperacional[data-fin-active-tab="aprovacoes"] #financeiroUnificadoRoot .unified-profile-head{margin-top:0!important;}
+ html body[data-integro-page] #finViewAprovacoes .unified-record-card{display:grid!important;grid-template-columns:1fr!important;}
+ html body[data-integro-page] #finViewAprovacoes .unified-approval-value{display:grid!important;grid-template-columns:1fr;justify-items:start;text-align:left!important;}
+ html body[data-integro-page] #finViewAprovacoes .ig-approval-card-actions{width:100%;}
+
+
+/* Gestão de Equipes: cabeçalho persistente, consulta na mesma gaveta
+   de período/equipes do Dashboard e conteúdo abaixo das abas. */
+html body[data-integro-page] #gestaoDesempenhoRoot #gestaoFiltros{display:none!important;}
+html body[data-integro-page] .ig-filter-layer [data-ig-original-id="gestaoFiltros"]{display:grid!important;}
+html body[data-integro-page] .ig-filter-layer .gestao-filter-caption{font-size:12px!important;color:#65758a!important;line-height:1.4;margin:0 0 8px!important;}
+html body[data-integro-page] #gestaoDesempenhoRoot .gestao-workspace{border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;}
+html body[data-integro-page] #gestaoDesempenhoRoot .gestao-toolbar{padding:8px 0 4px!important;}
+html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8fafc!important;}
+@media(max-width:760px){
+  html body[data-integro-page="master-local"] main:has(#supervisao.screen.active #gestaoHeader){padding-top:0!important;}
+  html body[data-integro-page="master-local"] #supervisao.screen.active>.section-card:has(#gestaoHeader){padding-top:0!important;margin-top:0!important;}
+  html body[data-integro-page="master-local"] #supervisao.screen.active #gestaoHeader{min-height:62px!important;margin-top:0!important;}
+  html body[data-integro-page="master-local"] #gestaoDesempenhoRoot{margin-top:0!important;}
+}

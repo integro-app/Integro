@@ -140,11 +140,12 @@
     layer.innerHTML='<div class="ig-filter-backdrop" data-ig-filter-cancel></div><aside class="ig-filter-side" role="dialog" aria-modal="true" aria-labelledby="igFilterTitle"><header class="ig-filter-head"><div><small>REFINAR CONSULTA</small><h2 id="igFilterTitle"></h2></div><button type="button" class="ghost-btn ig-filter-close" data-ig-filter-cancel aria-label="Fechar filtros">×</button></header><div class="ig-filter-body"></div><p class="ig-filter-error" role="alert" hidden></p><footer class="ig-filter-footer"><button class="ghost-btn" type="button" data-ig-filter-cancel>Cancelar</button><button class="primary-btn" type="button" data-ig-filter-apply>Aplicar filtros</button></footer></aside>';
     const dashboard=config.sources.some(source=>source.id==="dashboardPeriodoPopover");
     const dashboardEquipes=dashboard&&document.getElementById("dashboard")?.dataset.dashboardView==="equipe";
-    const filtroEquipes=dashboardEquipes?global.obterFiltroEquipesDashboard?.():null;
+    const gestaoEquipes=config.sources[0]?.id==="gestaoFiltros";
+    const filtroEquipes=gestaoEquipes?global.IntegroGestaoEquipes?.filterSnapshot?.():dashboardEquipes?global.obterFiltroEquipesDashboard?.():null;
 
-    if(dashboard){layer.classList.add("ig-filter-dashboard");layer.querySelector(".ig-filter-head small")?.remove();}
+    if(dashboard||gestaoEquipes){layer.classList.add("ig-filter-dashboard");layer.querySelector(".ig-filter-head small")?.remove();}
     if(masterSales)layer.classList.add("ig-filter-master-vendas");
-    layer.querySelector("h2").textContent=dashboardEquipes?"Filtros":dashboard?"Período":"Filtros · "+title(config);
+    layer.querySelector("h2").textContent=dashboardEquipes||gestaoEquipes?"Filtros":dashboard?"Período":"Filtros · "+title(config);
     const body=layer.querySelector(".ig-filter-body"),pairs=[];
     for(const source of config.sources){
       if(config.sources.some(s=>s.matches('.cfe-compact-filters'))&&(source.matches('.cfe-premium-filter-panel')||source.querySelector('#cfePremiumSearch')))continue;
@@ -203,7 +204,7 @@
       if(clone.matches(controls)||clone.querySelector(controls)||clone.querySelector("button,[role=button]"))body.append(clone);
     }
     let equipeDraft=null;
-    if(dashboardEquipes){
+    if(dashboardEquipes||gestaoEquipes){
       const secao=document.createElement("section");secao.className="ig-dashboard-teams";secao.setAttribute("aria-label","Equipes");
       secao.innerHTML='<div class="ig-dashboard-teams-head"><h3>Equipes</h3><small data-team-count></small></div><label class="ig-team-row ig-team-all"><input type="checkbox" data-team-all><span>Selecionar todas</span></label><div class="ig-team-list"></div>';
       const lista=secao.querySelector(".ig-team-list"),todas=secao.querySelector("[data-team-all]"),contador=secao.querySelector("[data-team-count]");
@@ -219,7 +220,7 @@
         const refresh=()=>{const checked=options.filter(c=>c.checked).length;todas.checked=checked===options.length;todas.indeterminate=checked>0&&checked<options.length;contador.textContent=checked===options.length?"Todas selecionadas":checked+" selecionada(s)";};
         todas.addEventListener("change",()=>{options.forEach(c=>{c.checked=todas.checked;});refresh();});
         lista.addEventListener("change",refresh);refresh();
-        equipeDraft={acesso:filtroEquipes.acesso,options,ranking:null};
+        equipeDraft={acesso:filtroEquipes.acesso,options,ranking:null,gestao:gestaoEquipes};
         if(filtroEquipes.view==="ranking"&&filtroEquipes.ranking?.length===2){
           const ranking=document.createElement("div");ranking.className="ig-team-ranking-filters";
           equipeDraft.ranking=filtroEquipes.ranking.map((field,i)=>{
@@ -266,7 +267,7 @@
     if(!body.querySelector(".ig-date-period"))padronizarPeriodo(body,{rascunho:true});
     refreshPeriodSelection(layer);
     ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
-    if(dashboard){
+    if(dashboard||gestaoEquipes){
       layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
     }else if(masterSales)layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
     else (layer.querySelector(controls)||layer.querySelector("[data-ig-filter-cancel]"))?.focus();
@@ -279,7 +280,9 @@
     if(session.equipeDraft){
       const ids=session.equipeDraft.options.filter(c=>c.checked).map(c=>c.dataset.teamDraft);
       if(!ids.length){error.textContent="Selecione pelo menos uma equipe.";error.hidden=false;return;}
-      if(global.aplicarFiltroEquipesDashboard?.({acesso:session.equipeDraft.acesso,ids,ranking:session.equipeDraft.ranking?.map(el=>({id:el.dataset.teamRanking,value:el.value}))})!==true){error.textContent="A lista de equipes mudou. Reabra os filtros.";error.hidden=false;return;}
+      const payload={acesso:session.equipeDraft.acesso,ids,ranking:session.equipeDraft.ranking?.map(el=>({id:el.dataset.teamRanking,value:el.value}))};
+      const accepted=session.equipeDraft.gestao?global.IntegroGestaoEquipes?.applyTeamDraft?.(payload):global.aplicarFiltroEquipesDashboard?.(payload);
+      if(accepted!==true){error.textContent="A lista de equipes mudou. Reabra os filtros.";error.hidden=false;return;}
     }
     const values=session.pairs.map(pair=>({...pair,value:read(pair.draft)}));const queued=[...session.actions.values()];
     close();await execute(config,values,queued);atualizarBadgeFiltro(config);

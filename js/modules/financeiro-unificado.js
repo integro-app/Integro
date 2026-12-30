@@ -17,7 +17,7 @@
     categories: [],
     requests: [],
     legacySales: [],
-    approvalFilters: { status: "PENDENTE", type: "", seller: "", team: "", box: "", search: "" },
+    approvalFilters: { status: "PENDENTE", type: "VENDA", seller: "", team: "", box: "", search: "" },
     summary: null,
     reportContext: "",
     reportPeriod: null,
@@ -194,18 +194,18 @@
     host.innerHTML = `
       <div class="unified-profile-module integro-shared-module" data-somente-leitura>
         <header class="unified-profile-head integro-shared-header">
-          <div><h2>Caixa Operacional</h2></div>
+          <div><h2 id="finOperationalTitle">Caixa Operacional</h2></div>
           <div class="unified-profile-actions integro-shared-actions">
 
             <button id="finNovoLancamento" class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.openNewMovement()" hidden><span class="material-symbols-rounded">add</span>Novo lançamento</button>
-            <button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.load()"><span class="material-symbols-rounded">refresh</span>Atualizar</button>
+            <button id="finOperationalRefresh" class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.load()"><span class="material-symbols-rounded">refresh</span>Atualizar</button>
           </div>
         </header>
         <style>html body[data-integro-page].integro-menu-categorias #financeiroUnificadoRoot nav[data-fin-contextual="true"]:not([hidden]){display:flex!important;flex-wrap:wrap}#financeiroUnificadoRoot .unified-profile-tabs[hidden],#financeiroUnificadoRoot [data-fin-tab][hidden]{display:none!important}</style>
         <nav class="unified-profile-tabs integro-shared-nav" aria-label="Áreas do financeiro">
           ${[["resumo","dashboard","Resumo"],["aprovacoes","task_alt","Aprovações"],["lancamentos","receipt_long","Lançamentos"],["caixas","point_of_sale","Caixas"],["divergencias","warning","Divergências"],["relatorios","monitoring","Relatórios"],["auditoria","policy","Auditoria"]].map(([id,icon,label]) => `<button class="unified-profile-tab${id === "resumo" ? " active" : ""}" type="button" data-fin-tab="${id}" onclick="IntegroFinanceiroUnificado.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}</button>`).join("")}
         </nav>
-        <details class="av-insight-filter-card"><summary>Filtros de período</summary>
+        <details id="finOperationalPeriod" class="av-insight-filter-card"><summary>Filtros de período</summary>
           <div id="finCustomPeriod" class="unified-filterbar" data-ig-native-query data-ig-native-period>
             <select id="finPeriodo" aria-label="Período" onchange="IntegroFinanceiroUnificado.setPeriod(this.value)">
               <option value="hoje">Hoje</option><option value="7dias">Últimos 7 dias</option><option value="mes" selected>Mês atual</option><option value="custom">Personalizado</option>
@@ -294,7 +294,7 @@
       state.reportPeriod = period;
       state.reportReady = true;
       const newButton = document.getElementById("finNovoLancamento");
-      if (newButton) newButton.hidden = !canManageMovements();
+      if (newButton) newButton.hidden = state.activeTab==="aprovacoes" || !canManageMovements();
       state.page = 1;
       applyFilters();
       renderAll();
@@ -456,7 +456,7 @@
       const status = requestStatus(item);
       const type = requestType(item);
       if (filters.status && status !== U().upper(filters.status)) return false;
-      if (filters.type && type !== U().upper(filters.type)) return false;
+      if (filters.type && !(filters.type==="GASTO" ? ["GASTO","RETIRADA"].includes(type) : type===U().upper(filters.type))) return false;
       if (filters.seller && ![item.vendedorId, item.vendedorAuthUid, item.criadoPorId, item.usuarioId].map(String).includes(String(filters.seller))) return false;
       if (filters.team && String(item.equipeId || "") !== String(filters.team)) return false;
       if (filters.box && requestBoxId(item) !== String(filters.box)) return false;
@@ -505,27 +505,29 @@
       if(!live()||result.clientePlataformaId!==tenant)return;
       const findName=(list,id,fallback)=>{const row=list.find(x=>String(x.authUid||x.id)===String(id));return row?.nome||row?.nomeCompleto||fallback||id;};
       const list=(result.itens||[]).filter(item=>{
-        if(filters.status&&item.status!==filters.status || filters.type&&item.tipo!==filters.type || filters.box&&item.caixaId!==filters.box ||
+        if(filters.status&&item.status!==filters.status || filters.type&&!(filters.type==="VENDA"?["VENDA","QUITACAO"].includes(item.tipo):filters.type==="GASTO"?["GASTO","RETIRADA"].includes(item.tipo):item.tipo===filters.type) || filters.box&&item.caixaId!==filters.box ||
           filters.team&&item.equipeId!==filters.team || filters.seller&&![item.actorUid,item.responsavelUid].includes(filters.seller))return false;
         const q=String(filters.search||"").trim().toLowerCase();
         return !q||[item.tipo,item.detalhes?.clienteNome,item.detalhes?.observacao,findName(state.users,item.actorUid),findName(state.teams,item.equipeId)].some(v=>String(v||"").toLowerCase().includes(q));
       });
-      panel.innerHTML=`<div class="unified-panel-head"><div><h3>Travas por operação</h3><p>Aprovação automática, condicionada à revalidação no servidor.</p></div></div>${list.length?'<div class="unified-card-list">'+list.map(item=>{
+      panel.innerHTML=`${list.length?'<div class="unified-card-list">'+list.map(item=>{
         const details=item.detalhes||{},manual=item.status==="PENDENTE"&&!item.propria;
         const reasons=(item.motivos||[]).map(m=>U().esc(m.escopo)+" · limite "+U().moneyCents(m.limiteCentavos)).join(" • ");
         return `<article class="unified-record-card"><div><h4>${U().esc(item.tipo==="QUITACAO"?"Quitação":item.tipo)}</h4><p>${U().esc(findName(state.users,item.actorUid))} · ${U().esc(findName(state.teams,item.equipeId))}</p>
           <p>${U().esc(details.clienteNome||details.clienteId||details.observacao||"")}</p>
           ${details.quantidadeParcelas?`<p>${U().esc(details.quantidadeParcelas)} parcelas · ${U().esc(details.taxaJuros)}% · total ${U().moneyCents(details.valorTotalCentavos||0)} · ${U().esc(details.frequencia)} · primeira cobrança ${U().esc(details.primeiraCobranca)}</p>`:""}
           <p>${reasons}</p><span class="unified-badge ${statusClass(item.status)}">${U().esc(item.status)}</span><p>${U().esc(item.motivoRecusa||"")}</p></div>
-          <div class="unified-profile-actions"><strong>${U().moneyCents(item.valorCentavos)}</strong>${manual?`<button type="button" class="success-btn" data-operational-decision="APROVAR" data-request-id="${U().esc(item.id)}">Aprovar e executar</button><button type="button" class="danger-btn" data-operational-decision="REJEITAR" data-request-id="${U().esc(item.id)}">Recusar</button>`:""}</div></article>`;
+          <div class="unified-profile-actions"><strong>${U().moneyCents(item.valorCentavos)}</strong>${manual?`<button type="button" class="success-btn" data-operational-decision="APROVAR" data-request-id="${U().esc(item.id)}">Aprovar</button><button type="button" class="danger-btn" data-operational-decision="REJEITAR" data-request-id="${U().esc(item.id)}">Recusar</button>`:""}</div></article>`;
       }).join("")+"</div>":empty("Nenhuma solicitação por limite para os filtros.")}`;
+      if(!list.length&&panel.parentElement?.querySelector(".ig-approval-queue .unified-record-card,[data-legacy-sales-approvals] .unified-record-card"))panel.hidden=true;
       panel.onclick=async event=>{
         const button=event.target.closest?.("[data-operational-decision]");
         if(!button||!live()||button.disabled)return;
         const decisao=button.dataset.operationalDecision,solicitacaoId=button.dataset.requestId;
-        let motivo="";
-        if(decisao==="APROVAR"){if(!global.confirm?.("Executar a operação original? Se os dados tiverem mudado, o servidor bloqueará."))return;}
-        else{motivo=String(global.prompt?.("Informe o motivo da recusa:")||"").trim();if(motivo.length<3)return;}
+        const confirmacao=await U().confirmDecision({action:decisao==="APROVAR"?"Aprovar solicitação":"Recusar solicitação",message:decisao==="APROVAR"?"Deseja aprovar a solicitação? A operação será executada após conferência do servidor.":"Deseja recusar a solicitação?",reasonRequired:decisao==="REJEITAR"});
+        if(!confirmacao||!live())return;
+        const motivo=confirmacao.motivo;
+        const lock="operational-approval:"+solicitacaoId;if(state.locks.has(lock))return;state.locks.add(lock);
         button.disabled=true;
         try{
           const response=await operationalApprovalCall({__integroRota:"DECIDIR_APROVACAO_OPERACIONAL_V27",solicitacaoId,decisao,motivo});
@@ -533,7 +535,7 @@
           U().notify(response.status==="APROVADA"?"Operação aprovada e confirmada no caixa.":"Solicitação recusada.","ok");
           await load();
         }catch(error){if(live())U().notify(error.message||"Não foi possível decidir a solicitação.","err");}
-        finally{if(button.isConnected)button.disabled=false;}
+        finally{state.locks.delete(lock);if(button.isConnected)button.disabled=false;}
       };
     }catch(error){if(live())panel.textContent="Travas operacionais indisponíveis: "+String(error.message||"");}
   }
@@ -545,10 +547,10 @@
       (!filters.team||String(item.equipeId||"")===filters.team)&&(!filters.seller||[item.vendedorAuthUid,item.vendedorId,item.solicitanteAuthUid].map(String).includes(filters.seller))&&
       (!filters.search||U().key(JSON.stringify(item)).includes(U().key(filters.search))));
     if(!list.length)return;
-    view.insertAdjacentHTML?.("beforeend",`<section class="unified-panel" data-legacy-sales-approvals><div class="unified-panel-head"><div><h3>Exceções de venda com saldo ativo</h3><p>Autorização da exceção comercial, separada do limite por operação.</p></div></div><div class="unified-card-list">${list.map(item=>`<article class="unified-record-card"><div><h4>${U().esc(item.clienteNome||"Cliente")}</h4><p>${U().esc(userNameByRequest(item))} · ${U().esc(item.equipeNome||item.equipeId||"")}</p><span class="unified-badge ${statusClass(requestStatus(item))}">${U().esc(requestStatus(item))}</span></div><div class="unified-profile-actions"><strong>${U().moneyCents(requestValueCents(item))}</strong><button class="ghost-btn" type="button" data-legacy-sale-id="${U().esc(item.id||item.docId)}">Analisar</button></div></article>`).join("")}</div></section>`);
+    view.insertAdjacentHTML?.("beforeend",`<section class="unified-panel" data-legacy-sales-approvals><div class="unified-card-list">${list.map(item=>`<article class="unified-record-card"><div><h4>${U().esc(item.clienteNome||"Cliente")}</h4><p>${U().esc(userNameByRequest(item))} · ${U().esc(item.equipeNome||item.equipeId||"")}</p><span class="unified-badge ${statusClass(requestStatus(item))}">${U().esc(requestStatus(item))}</span></div><div class="unified-profile-actions"><strong>${U().moneyCents(requestValueCents(item))}</strong><button class="danger-btn" type="button" data-legacy-sale-id="${U().esc(item.id||item.docId)}" data-legacy-decision="REJEITAR">Recusar</button><button class="primary-btn" type="button" data-legacy-sale-id="${U().esc(item.id||item.docId)}" data-legacy-decision="APROVAR">Aprovar</button></div></article>`).join("")}</div></section>`);
     view.querySelector?.("[data-legacy-sales-approvals]")?.addEventListener("click",event=>{
       const b=event.target.closest?.("[data-legacy-sale-id]");
-      if(b&&canSeeLegacySalesApprovals())void global.IntegroV27SalesApproval.open(b.dataset.legacySaleId);
+      if(b&&canSeeLegacySalesApprovals())void global.IntegroV27SalesApproval.open(b.dataset.legacySaleId,b.dataset.legacyDecision);
     });
   }
 
@@ -558,17 +560,17 @@
     const list = approvalList();
     const option = (value, label, selected) => `<option value="${U().esc(value)}"${String(selected) === String(value) ? " selected" : ""}>${U().esc(label)}</option>`;
     const filters = state.approvalFilters;
-    const controls = `<div class="unified-filterbar is-wide financeiro-aprovacoes-filtros">
+    const tabs=`<nav class="ig-approval-tabs" aria-label="Tipos de solicitação">${[["VENDA","Vendas"],["INGRESSO","Ingressos"],["GASTO","Gastos"]].map(([type,label])=>`<button type="button" data-approval-type="${type}" aria-pressed="${filters.type===type}" class="${filters.type===type?"active":""}">${label}</button>`).join("")}</nav>`;
+    const controls = `<details class="ig-approval-filter"><summary>Filtros</summary><div class="unified-filterbar is-wide financeiro-aprovacoes-filtros">
       <input id="finAprBusca" type="search" placeholder="Buscar solicitante, categoria, caixa ou observação" value="${U().esc(filters.search)}" onkeydown="if(event.key==='Enter'){IntegroFinanceiroUnificado.readApprovalFilters()}">
-      <select id="finAprStatus">${option("","Todos os status",filters.status)}${option("PENDENTE","Pendentes",filters.status)}${option("APROVADA","Aprovadas",filters.status)}${option("RECUSADA","Recusadas",filters.status)}${option("CANCELADA","Canceladas",filters.status)}</select>
-      <select id="finAprTipo">${option("","Todos os tipos",filters.type)}${option("INGRESSO","Ingressos",filters.type)}${option("GASTO","Gastos",filters.type)}${option("RETIRADA","Retiradas",filters.type)}${option("VENDA","Vendas",filters.type)}${option("QUITACAO","Quitações",filters.type)}</select>
+      <input id="finAprStatus" type="hidden" value="PENDENTE"><input id="finAprTipo" type="hidden" value="${U().esc(filters.type)}">
       <select id="finAprCaixa">${option("","Todos os caixas",filters.box)}${state.boxes.map(box => option(box.id, box.vendedorNome || box.nomeVendedor || box.id, filters.box)).join("")}</select>
       <button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.readApprovalFilters()"><span class="material-symbols-rounded">search</span>Buscar</button>
     </div><div class="unified-filterbar is-wide" style="margin-top:10px">
       <select id="finAprVendedor">${option("","Todos os solicitantes",filters.seller)}${state.users.map(user => option(user.id, user.nome || user.nomeCompleto || user.email || user.id, filters.seller)).join("")}</select>
       <select id="finAprEquipe">${option("","Todas as equipes",filters.team)}${state.teams.map(team => option(team.id, team.nome || team.descricao || team.id, filters.team)).join("")}</select>
       <button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.clearApprovalFilters()">Limpar filtros</button>
-    </div>`;
+    </div></details>`;
     const cards = list.length ? `<div class="unified-card-list financeiro-aprovacoes-lista">${list.map(item => {
       const id = item.id || item.docId;
       const type = requestType(item);
@@ -577,25 +579,36 @@
       const boxStatus = U().upper(box?.status || box?.statusCaixa || "NÃO LOCALIZADO");
       const category = item.categoriaNome || item.categoria || item.motivo || "Sem categoria";
       const description = item.observacao || item.descricao || item.justificativa || "Sem observação";
-      return `<article class="unified-record-card unified-approval-card ${approvalTypeClass(type)}" onclick="IntegroFinanceiroUnificado.openApproval('${U().esc(id)}')">
+      return `<article class="unified-record-card unified-approval-card ${approvalTypeClass(type)}" data-fin-approval-card="${U().esc(id)}">
         <div><div class="unified-approval-title"><span class="material-symbols-rounded">${type === "INGRESSO" ? "add_circle" : type === "GASTO" ? "remove_circle" : "outbound"}</span><div><h4>${U().esc(type)}</h4><p>${U().esc(category)}</p></div></div>
         <div class="unified-record-meta"><span class="unified-badge ${statusClass(status)}">${U().esc(status)}</span><span class="unified-badge">Caixa ${U().esc(boxStatus)}</span></div>
         <p>${U().esc(userNameByRequest(item))} • ${U().esc(item.equipeNome || item.equipeId || "Sem equipe")}</p><p>${U().esc(description)}</p></div>
-        <div class="unified-approval-value"><strong>${U().moneyCents(requestValueCents(item))}</strong><small>${U().esc(U().dateLabel(item, false) || "-")}</small><button class="ghost-btn" type="button">Analisar</button></div>
+        <div class="unified-approval-value"><strong>${U().moneyCents(requestValueCents(item))}</strong><small>${U().esc(U().dateLabel(item, false) || "-")}</small>${canApproveRequests()&&status==="PENDENTE"?`<div class="ig-approval-card-actions"><button class="danger-btn" type="button" data-fin-approval-action="reject" data-request-id="${U().esc(id)}">Recusar</button><button class="primary-btn" type="button" data-fin-approval-action="approve" data-request-id="${U().esc(id)}" ${!box||!["ABERTO","REABERTO"].includes(boxStatus)?"disabled title=\"Caixa fechado ou não localizado\"":""}>Aprovar</button></div>`:""}
+</div>
       </article>`;
     }).join("")}</div>` : empty("Nenhuma solicitação financeira encontrada para os filtros.");
-    view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Aprovações financeiras</h3><p>Ingressos solicitados e demais movimentações pendentes do tenant.</p></div><span class="unified-badge aviso">${list.filter(item => requestStatus(item) === "PENDENTE").length} pendente(s)</span></div>${controls}<div style="margin-top:14px">${cards}</div></div>`;
+    view.innerHTML = `${tabs}${controls}<div class="ig-approval-queue">${filters.type==="VENDA"||!list.length&&canSeeOperationalApprovals()?"":cards}</div>`;
+    view.onclick=event=>{
+      const tab=event.target.closest?.("[data-approval-type]");
+      if(tab){state.approvalFilters.type=tab.dataset.approvalType;renderApprovals();return;}
+      const button=event.target.closest?.("[data-fin-approval-action]");
+      if(!button){const card=event.target.closest?.("[data-fin-approval-card]");if(card)openApproval(card.dataset.finApprovalCard);return;}
+      if(button.disabled)return;
+      const id=button.dataset.requestId,action=button.dataset.finApprovalAction;
+      if(action==="approve")openApproveRequest(id);else if(action==="reject")openRejectRequest(id);else openApproval(id);
+    };
     if(canSeeOperationalApprovals()){
       view.insertAdjacentHTML?.("beforeend",'<section class="unified-panel" data-operational-approvals></section>');
       void renderOperationalApprovals(view.querySelector?.("[data-operational-approvals]"),{...filters});
     }
     if(canSeeLegacySalesApprovals())renderLegacySalesApprovals(view,filters);
+    if(filters.type==="VENDA"&&!canSeeOperationalApprovals()&&!view.querySelector?.("[data-legacy-sales-approvals]"))view.insertAdjacentHTML?.("beforeend",empty("Nenhuma solicitação de venda pendente."));
   }
 
   function readApprovalFilters() {
     state.approvalFilters.search = document.getElementById("finAprBusca")?.value || "";
-    state.approvalFilters.status = document.getElementById("finAprStatus")?.value || "";
-    state.approvalFilters.type = document.getElementById("finAprTipo")?.value || "";
+    state.approvalFilters.status = "PENDENTE";
+    state.approvalFilters.type = document.getElementById("finAprTipo")?.value || "VENDA";
     state.approvalFilters.box = document.getElementById("finAprCaixa")?.value || "";
     state.approvalFilters.seller = document.getElementById("finAprVendedor")?.value || "";
     state.approvalFilters.team = document.getElementById("finAprEquipe")?.value || "";
@@ -603,7 +616,7 @@
   }
 
   function clearApprovalFilters() {
-    state.approvalFilters = { status: "PENDENTE", type: "", seller: "", team: "", box: "", search: "" };
+    state.approvalFilters = { status: "PENDENTE", type: state.approvalFilters.type || "VENDA", seller: "", team: "", box: "", search: "" };
     renderApprovals();
   }
 
@@ -641,7 +654,7 @@
   function openApproveRequest(id) {
     const item = requestById(id);
     if (!item || requestStatus(item) !== "PENDENTE" || !canApproveRequests()) return;
-    U().openDrawer("Aprovar solicitação", `${requestType(item)} de ${userNameByRequest(item)}`, `<div class="unified-form"><label class="full">Resposta ao vendedor <small>(opcional)</small><textarea id="finAprResposta" placeholder="Solicitação aprovada e creditada no caixa.">Solicitação aprovada e creditada no caixa.</textarea></label></div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openApproval('${U().esc(id)}')">Voltar</button><button class="success-btn" type="button" onclick="IntegroFinanceiroUnificado.approveRequest('${U().esc(id)}')">Confirmar aprovação</button></div>`);
+    U().openDrawer("Aprovar solicitação", `${requestType(item)} de ${userNameByRequest(item)}`, `<p>Deseja aprovar a solicitação?</p><div class="unified-form"><label class="full">Resposta ao vendedor <small>(opcional)</small><textarea id="finAprResposta" placeholder="Solicitação aprovada e creditada no caixa.">Solicitação aprovada e creditada no caixa.</textarea></label></div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroModuloUtils.closeDrawer()">Não</button><button class="success-btn" type="button" onclick="IntegroFinanceiroUnificado.approveRequest('${U().esc(id)}')">Sim, aprovar</button></div>`);
   }
 
   async function approveRequest(id) {
@@ -672,7 +685,7 @@
   function openRejectRequest(id) {
     const item = requestById(id);
     if (!item || requestStatus(item) !== "PENDENTE" || !canApproveRequests()) return;
-    U().openDrawer("Recusar solicitação", `${requestType(item)} de ${userNameByRequest(item)}`, `<div class="unified-form"><label class="full">Motivo da recusa<textarea id="finAprMotivoRecusa" placeholder="Explique ao vendedor por que a solicitação foi recusada."></textarea></label></div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openApproval('${U().esc(id)}')">Voltar</button><button class="danger-btn" type="button" onclick="IntegroFinanceiroUnificado.rejectRequest('${U().esc(id)}')">Confirmar recusa</button></div>`);
+    U().openDrawer("Recusar solicitação", `${requestType(item)} de ${userNameByRequest(item)}`, `<p>Deseja recusar a solicitação?</p><div class="unified-form"><label class="full">Motivo da recusa<textarea id="finAprMotivoRecusa" placeholder="Explique ao vendedor por que a solicitação foi recusada."></textarea></label></div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroModuloUtils.closeDrawer()">Não</button><button class="danger-btn" type="button" onclick="IntegroFinanceiroUnificado.rejectRequest('${U().esc(id)}')">Sim, recusar</button></div>`);
   }
 
   async function rejectRequest(id) {
@@ -786,7 +799,7 @@
     if (!nav) return;
     // Master Local: somente subáreas da seção atual, sem atalhos duplicados.
     // Outros perfis conservam exatamente suas abas e acessos anteriores.
-    nav.hidden = master && related.length === 1;
+    nav.hidden = tab==="aprovacoes" || master && related.length === 1;
     nav.dataset.finContextual = String(master && related.length > 1);
     nav.querySelectorAll("[data-fin-tab]").forEach(button => {
       button.hidden = master && !related.includes(button.dataset.finTab);
@@ -798,7 +811,13 @@
 
   function openTab(tab) {
     state.activeTab = tab;
+    const approvals=tab==="aprovacoes";
+    const heading=document.getElementById("finOperationalTitle");if(heading)heading.textContent=approvals?"Aprovações":"Caixa Operacional";
+    const screen=document.getElementById("financeiroOperacional");if(screen?.dataset)screen.dataset.finActiveTab=tab;
+    for(const id of ["finOperationalPeriod","finOperationalRefresh"]){const el=document.getElementById(id);if(el)el.hidden=approvals;}
+    const novo=document.getElementById("finNovoLancamento");if(novo)novo.hidden=approvals||!canManageMovements();
     syncOperationalTabs(tab);
+    if(typeof CustomEvent==="function")document.dispatchEvent?.(new CustomEvent("integro-financeiro-aba-alterada"));
     document.querySelectorAll("[data-fin-tab]").forEach(button => button.classList.toggle("active", button.dataset.finTab === tab));
     document.querySelectorAll("[data-fin-view]").forEach(view => { view.hidden = view.dataset.finView !== tab; });
     if (tab === "aprovacoes") renderApprovals();
