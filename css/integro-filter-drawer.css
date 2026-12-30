@@ -66,8 +66,8 @@ html body .ig-filter-dashboard .dashboard-period-shortcut[aria-pressed="true"] {
   border-color: #f28b20 !important; box-shadow: inset 0 0 0 1px #f28b20;
 }
 html body .ig-filter-dashboard .dashboard-period-fields {
-  display: grid !important; grid-template-columns: minmax(0,1fr) !important;
-  gap: 14px !important; width: 100%; min-width: 0; margin: 0;
+  display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  gap: 8px !important; width: 100%; min-width: 0; margin: 0;
 }
 html body .ig-filter-dashboard .dashboard-period-field {
   min-width: 0; max-width: 100%; gap: 6px;
@@ -129,4 +129,28 @@ html body[data-integro-page] .ig-querybar.ig-query-standard>.ig-query-standard-a
     flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;
   }
   html body[data-integro-page] .ig-querybar.ig-query-standard .ig-query-standard-caption{display:none}
+}
+
+/* Atlas + Vetor — estado selecionado sempre legível.
+   A camada explícita evita que botões genéricos voltem ao branco. */
+@layer atlas-vetor-layout {
+  html body[data-integro-page] .ig-filter-layer .ig-filter-side .ig-filter-body :is(button,[role=button])[aria-pressed="true"] {
+    background:#ff9c24!important;background-image:none!important;color:#11233d!important;
+    border:1px solid #e17800!important;box-shadow:none!important;font-weight:750!important;
+  }
+  html body[data-integro-page] .ig-filter-layer .ig-filter-side .ig-filter-body input[type=date][data-ig-date-selected="true"] {
+    background:#fff7ec!important;border:1px solid #ed921c!important;color:#11233d!important;
+  }
+  html body[data-integro-page] .ig-filter-layer .ig-filter-side .ig-filter-body input[type=date]:focus {
+    border-color:#ff8a00!important;outline:2px solid #ff8a0055!important;outline-offset:1px;
+  }
+  html body[data-integro-page] .ig-filter-layer .ig-filter-side .ig-filter-body .dashboard-period-fields {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;
+  }
+  html body[data-integro-page] .ig-filter-layer .ig-filter-side .ig-filter-body .dashboard-period-field input {
+    min-width:0!important;width:100%!important;padding-inline:7px!important;font-size:16px!important;
+  }
+  @media(max-width:340px) {
+    html body[data-integro-page] .ig-filter-layer .ig-filter-side .ig-filter-body .dashboard-period-fields {grid-template-columns:minmax(0,1fr)!important;}
+  }
 }
