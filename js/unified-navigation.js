@@ -100,7 +100,7 @@
   function permitido(usuario, item) {
     if (!item) return false;
     if (item.sempre) return true;
-    if (item.id === "conciliacao") return perfil(usuario) === "master_local";
+    if (item.id === "conciliacao") return false; // Conciliação técnica não é um módulo do produto.
     const perfilAtual = perfil(usuario);
     if (perfilAtual === "vendedor" && item.id === "caixas") return false;
     if (perfilAtual === "vendedor" && item.id === "operacao")
