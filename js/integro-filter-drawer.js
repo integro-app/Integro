@@ -30,7 +30,7 @@
     else if(/amanha|tomorrow/.test(kind)){now.setUTCDate(now.getUTCDate()+1);start=end=iso(now);}
     else if(/7|sete/.test(kind)){now.setUTCDate(now.getUTCDate()-6);start=iso(now);}
     else if(/nextmonth|proximo mes/.test(kind)){start=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1,12)));end=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+2,0,12)));}
-    else if(/mes anterior|lastmonth|previousmonth/.test(kind)){start=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1,12)));end=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),0,12)));}
+    else if(/mes[- ]anterior|lastmonth|previousmonth/.test(kind)){start=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1,12)));end=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),0,12)));}
     else if(/mes|month/.test(kind)){start=start.slice(0,7)+"-01";}
     else if(!/hoje|today/.test(kind))return false;
     return {start,end};
@@ -49,6 +49,80 @@
     const dates=[...layer.querySelectorAll('input[type=date]')],range=periodRange(button);
     if(dates.length<2||!range)return false;
     dates[0].value=range.start;dates[1].value=range.end;refreshPeriodSelection(layer);return true;
+  }
+
+  // Um seletor de período compartilhado. Só entra em contextos de consulta com
+  // exatamente duas datas; não altera vencimentos, cadastros ou movimentos.
+  function padronizarPeriodo(root,{rascunho=false}={}){
+    if(!root||root.querySelector(".ig-date-period")||(!rascunho&&root.closest("[data-ig-filter-source],.ig-filter-layer")))return false;
+    const dates=[...root.querySelectorAll('input[type=date]')].filter(d=>!d.disabled);
+    if(dates.length!==2)return false;
+    const [de,ate]=dates;
+    const mode=[...root.querySelectorAll("select:not([multiple])")].map(select=>({
+      select,custom:[...select.options].find(o=>/^(custom|personalizado|intervalo|entre.?datas)$/.test(normal(o.value))||/^(personalizado|entre datas|intervalo personalizado)$/.test(normal(text(o))))
+    })).find(({select,custom})=>custom&&[...select.options].some(o=>/hoje|ontem|7 dias|mes atual|este mes/i.test(normal(text(o)))));
+    const period=document.createElement("div");period.className="ig-date-period";period.setAttribute("role","group");period.setAttribute("aria-label","Período");
+    const heading=document.createElement("div");heading.className="ig-date-heading";heading.textContent="Período";
+    const grid=document.createElement("div");grid.className="ig-date-shortcuts";
+    const keys=[["hoje","Hoje"],["ontem","Ontem"],["7dias","Últimos 7 dias"],["mes","Mês atual"],["mes-anterior","Mês anterior"],["personalizado","Personalizado"]];
+    let chosen=null;
+    const getRange=key=>periodRange({dataset:{range:key}});
+    const usable=(date,value)=>!value||(!date.min||value>=date.min)&&(!date.max||value<=date.max);
+    function refresh(){
+      const matched=keys.find(([key])=>{const r=getRange(key);return r&&r.start===de.value&&r.end===ate.value;})?.[0];
+      const active=chosen==="personalizado"?"personalizado":matched||"personalizado";
+      dates.forEach(d=>d.dataset.igDateSelected=String(!!d.value));
+      grid.querySelectorAll("button").forEach(b=>{
+        const selected=b.dataset.igPeriod===active;
+        b.setAttribute("aria-pressed",String(selected));
+        const range=getRange(b.dataset.igPeriod);
+        b.disabled=!!range&&(!usable(de,range.start)||!usable(ate,range.end));
+      });
+    }
+    function showDates(){
+      // A opção personalizada existente é a via canônica do módulo: os
+      // callbacks recebem o mesmo select e os mesmos inputs, não um filtro paralelo.
+      if(mode){mode.select.value=mode.custom.value;}
+      for(const date of dates){const wrapper=date.closest("label,.dashboard-period-field,.filter-block,.form-group");if(wrapper&&root.contains(wrapper)&&wrapper.querySelectorAll(controls).length===1)wrapper.hidden=false;}
+    }
+    for(const [key,label] of keys){
+      const b=document.createElement("button");b.type="button";b.className="ig-date-shortcut";b.dataset.igPeriod=key;b.textContent=label;
+      b.addEventListener("click",event=>{
+        event.preventDefault();event.stopPropagation();chosen=key;showDates();
+        const range=getRange(key);
+        if(range){de.value=range.start;ate.value=range.end;}
+        refresh();
+        // Gavetas compartilhadas são rascunhos: nenhuma consulta antes de Aplicar.
+        // Em filtros nativos, os listeners originais recebem os dois valores já definidos.
+        if(!rascunho&&range){de.dispatchEvent(new Event("change",{bubbles:true}));ate.dispatchEvent(new Event("change",{bubbles:true}));}
+        if(!range)de.focus({preventScroll:true});
+      });grid.append(b);
+    }
+    period.append(heading,grid);root.prepend(period);
+    if(mode){
+      const label=mode.select.closest("label,.filter-block,.form-group");
+      const hide=label&&root.contains(label)&&label.querySelectorAll(controls).length===1?label:mode.select;
+      hide.dataset.igPeriodLegacy="true";hide.hidden=true;
+      // "Todos os períodos" continua uma ação explícita quando já existia.
+      const all=[...mode.select.options].find(o=>/todos os periodos|^todos$|^all$/.test(normal(text(o)))||/^(todos|all)$/.test(normal(o.value)));
+      if(all){const b=document.createElement("button");b.type="button";b.className="ig-period-all";b.textContent="Todos os períodos";b.addEventListener("click",()=>{mode.select.value=all.value;de.value=ate.value="";chosen=null;refresh();if(!rascunho)mode.select.dispatchEvent(new Event("change",{bubbles:true}));});period.append(b);}
+    }
+    // Desativa somente atalhos de período substituídos; filtros de status,
+    // categoria, busca e demais ações permanecem intactos.
+    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified").forEach(group=>{if(!group.closest(".ig-date-period")){group.hidden=true;group.dataset.igPeriodLegacy="true";}});
+    root.querySelectorAll("button[data-period-shortcut],button[data-periodo-atalho],button[data-range]").forEach(b=>{if(!b.closest(".ig-date-period")&&periodRange(b)){b.hidden=true;b.dataset.igPeriodLegacy="true";}});
+    const wrappers=dates.map(d=>d.closest("label,.dashboard-period-field,.filter-block,.form-group")||d);
+    if(wrappers.every(w=>root.contains(w)&&w.querySelectorAll(controls).length<=1)&&wrappers[0]!==wrappers[1]&&wrappers[0].parentElement===wrappers[1].parentElement){
+      const row=document.createElement("div");row.className="ig-date-range";wrappers[0].before(row);row.append(...wrappers);
+    }
+    // Campo manual é sempre o modo personalizado, sem apagar a outra data.
+    for(const d of dates){const manual=()=>{chosen="personalizado";showDates();refresh();};d.addEventListener("input",manual);d.addEventListener("change",()=>{if(chosen!=="personalizado"&&keys.some(([key])=>key===chosen))refresh();else manual();});}
+    if(mode)for(const date of dates){const wrapper=date.closest("label,.dashboard-period-field,.filter-block,.form-group");if(wrapper&&root.contains(wrapper)&&wrapper.querySelectorAll(controls).length===1)wrapper.hidden=false;}
+    refresh();return true;
+  }
+  function padronizarFiltrosNativos(){
+    const scopes=document.querySelectorAll(".av-insight-filters,.insight-filters,[data-ig-native-period],.clientes-filtros-body,.vendedor-filtros-body,.indicacoes-filtros-body,.movu-filters,.cx-filter-options,.cx-detail-filters,.cfe-compact-filters,.cfe-report-filters,.filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros");
+    for(const root of scopes)if(!root.closest("[data-ig-filter-source],.ig-filter-layer")&&!root.querySelector(".ig-date-period"))padronizarPeriodo(root);
   }
   async function open(config,trigger=config.trigger){
     if(!config.sources.every(source=>source.isConnected))return;close(false);
@@ -150,6 +224,9 @@
     }
     trigger?.setAttribute("aria-expanded","true");layer.querySelectorAll("[data-ig-filter-cancel]").forEach(button=>button.onclick=()=>close());layer.querySelector("[data-ig-filter-apply]").onclick=apply;
     layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button,summary")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,summary,[tabindex]')].filter(el=>!el.disabled&&visible(el)&&(!el.closest('details:not([open])')||el.matches('summary')));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+    const periodSections=[...body.querySelectorAll(".ig-filter-section")].filter(section=>section.querySelectorAll("input[type=date]").length===2);
+    for(const section of periodSections)padronizarPeriodo(section,{rascunho:true});
+    if(!body.querySelector(".ig-date-period"))padronizarPeriodo(body,{rascunho:true});
     refreshPeriodSelection(layer);
     ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
     if(dashboard){
@@ -336,6 +413,7 @@
       else{register([wrapper]);const c=owners.get(wrapper);if(c?.generated&&field.type==='search')c.trigger.textContent='Buscar';}
     });
     configs.forEach(queryBar);
+    padronizarFiltrosNativos();
   }
   function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(scan);}}
   document.addEventListener('click',event=>{
@@ -346,6 +424,6 @@
   },true);
   document.addEventListener('integro-tela-alterada',()=>{opening++;close(false);schedule();});
   function start(){if(document.body?.dataset.integroPage==='login')return;scan();new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});}
-  global.IntegroFilterDrawer={scan,close,apply,get isOpen(){return !!current;}};
+  global.IntegroFilterDrawer={scan,close,apply,padronizarPeriodo,get isOpen(){return !!current;}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })(window);
