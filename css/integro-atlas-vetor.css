@@ -258,3 +258,325 @@ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard 
  html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card])>.kpi-content{grid-template-columns:minmax(0,1fr)!important}
  html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean>:is(#dashboardRecuperacaoCard,.kpi-card[data-dashboard-card]) .kpi-value{grid-column:1!important;grid-row:2!important;text-align:left!important}
 }
+
+/* DS-02.1 — implementação estrutural dos mockups Atlas + Vetor.
+   Declarações importantes em camada explícita têm precedência sobre CSS
+   legado sem camada (inclusive estilos injetados depois do carregamento).
+   A camada só controla propriedades VISUAIS: não muda visibility/display
+   de controles condicionados por permissões, nem z-index de diálogos. */
+@layer atlas-vetor-layout {
+  body[data-integro-page]:not([data-integro-page="login"]) {
+    --av-line:#dce4ee!important;
+    --ds01-radius-panel:10px!important;--ds01-radius-card:10px!important;--ds01-radius-field:8px!important;
+    --ds01-action-accent:linear-gradient(135deg,#ff8a00,#ff8a00)!important;
+    --ds01-drawer-bg:linear-gradient(#ff8a00,#ff8a00) bottom/100% 1px no-repeat,linear-gradient(112deg,#11233d,#071428)!important;
+    color:#11233d!important;background:#fff!important;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+    font-size:14px!important;font-weight:400!important;line-height:1.45!important;
+  }
+  body[data-integro-page]:not([data-integro-page="login"]) :is(main.main,.main,.screen.active) {
+    background:#fff!important;background-image:none!important;color:#11233d!important;
+  }
+
+  /* Um canvas, sem caixas brancas aninhadas. As superfícies internas de
+     conteúdo e os cards de entidade continuam separados e semânticos. */
+  body[data-integro-page] :is(.screen.active,.unified-profile-module) > :is(.section-card,.panel,.card,.integro-shared-surface,.vendedor-operacao-unificada,.vendedor-clientes-gestao):not(.dashboard-kpis-primary):not([hidden]),
+  body[data-integro-page] .screen.active:is(.section-card,.panel,.integro-shared-surface) {
+    background:#fff!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;
+  }
+  body[data-integro-page] :is(.screen.active .unified-panel,.config-block,.cfe-report-panel,.cfe-panel,.dashboard-analytics-grid .panel,.dashboard-evolution-panel,.mgd-panel,.cx-detail-panel,.rc-summary-card,.mlc-module-card) {
+    background:#fff!important;border:1px solid #dce4ee!important;border-radius:10px!important;box-shadow:none!important;padding:14px!important;
+  }
+  body[data-integro-page] :is(.section-header,.unified-profile-head,.integro-page-header-standard,.dashboard-page-header,.vendedor-operacao-header,.vendedor-clientes-header,.panel-head,.panel-header,.equipes-header,.mgd-intro,.mgui-intro,.mgdp-heading) {
+    box-shadow:none!important;text-shadow:none!important;
+  }
+  body[data-integro-page] :is(.section-header,.unified-profile-head,.dashboard-page-header,.vendedor-operacao-header,.vendedor-clientes-header,.equipes-header,.mgd-intro,.mgui-intro,.mgdp-heading) :is(h1,h2) {
+    font-weight:700!important;letter-spacing:-.55px!important;line-height:1.2!important;text-transform:none!important;
+  }
+
+  /* Navegação Atlas: fundo marinho, texto leve e destaque vertical. */
+  body[data-integro-page] .sidebar {background:linear-gradient(145deg,#11233d,#071428)!important;box-shadow:none!important;border:0!important;border-right:1px solid #20344b!important;}
+  body[data-integro-page] .sidebar :is(.brand-logo-wrap,.brand-premium,.brand,.sidebar-profile-card,.user-card,.integro-rail-heading) {box-shadow:none!important;}
+  body[data-integro-page] .sidebar :is(.sidebar-profile-card,.user-card,.company-card) {background:#ffffff0c!important;border:1px solid #ffffff14!important;border-radius:9px!important;}
+  body[data-integro-page] .sidebar :is(.user-card,.sidebar-profile-card) :is(strong,b) {font-weight:650!important;color:#fff!important;}
+  body[data-integro-page] .sidebar :is(.menu-item,.menu-subitem,.nav-item,.sidebar-link):not([hidden]) {border-radius:7px!important;box-shadow:none!important;font-size:13px!important;font-weight:500!important;text-transform:none!important;letter-spacing:0!important;}
+  body[data-integro-page] .sidebar :is(.menu-item,.menu-subitem,.nav-item,.sidebar-link):is(.active,.selected,[aria-current="page"],[aria-current="true"]):not(:disabled) {background:#ffffff13!important;border-left:3px solid #ff8a00!important;color:#fff!important;}
+  body[data-integro-page] .sidebar :is(.menu-item,.menu-subitem,.nav-item,.sidebar-link):is(.active,.selected,[aria-current="page"],[aria-current="true"]) :is(svg,.material-symbols-rounded,.material-symbols-outlined) {color:#ffb25c!important;}
+  body[data-integro-page] .sidebar :is(.menu-item,.menu-subitem,.nav-item,.sidebar-link):not(.active):not(.selected):not([aria-current="page"]):not(:disabled) {background:transparent!important;color:#c8d5e3!important;}
+  body[data-integro-page] .sidebar :is(.menu-item,.menu-subitem,.nav-item,.sidebar-link):hover:not(:disabled) {background:#ffffff13!important;}
+  body[data-integro-page] .sidebar :is(.menu-group-title,.integro-rail-heading-label) {font-size:10px!important;letter-spacing:1px!important;font-weight:500!important;color:#94a7bb!important;}
+
+  /* Cabeçalhos reais, inclusive as variantes renderizadas pelos módulos.
+     O filete horizontal substitui a diagonal laranja antiga. */
+  body[data-integro-page] :is(.integro-global-header,.av-desktop-header,.drawer-header,.drawer-side-header,.drawer-head,.ig-filter-head,.vendedor-filtros-head,.vendedor-operacao-modal-head,.cliente-modal-head,.vendedor-cliente-pagina-head,.integro-nc-head,.vendedor-mov-drawer-card>header,#igVendaDetalhe>header,#rcPanel .rc-dialog>header,.integro-chat-unified .integro-chat-thread-head) {
+    background:var(--ds01-drawer-bg)!important;border-bottom:3px solid #ff8a00!important;box-shadow:none!important;color:white!important;border-radius:0!important;
+  }
+  body[data-integro-page] :is(.integro-global-header,.av-desktop-header,.drawer-header,.drawer-side-header,.drawer-head,.ig-filter-head,.vendedor-filtros-head,.vendedor-operacao-modal-head,.cliente-modal-head,.vendedor-cliente-pagina-head,.integro-nc-head,.vendedor-mov-drawer-card>header,#igVendaDetalhe>header,#rcPanel .rc-dialog>header) :is(h1,h2,h3,h4) {
+    color:#fff!important;font-size:17px!important;font-weight:700!important;line-height:1.25!important;letter-spacing:0!important;text-transform:none!important;
+  }
+  body[data-integro-page] :is(.drawer-header,.drawer-side-header,.drawer-head,.ig-filter-head,.vendedor-filtros-head,.vendedor-operacao-modal-head,.cliente-modal-head,.vendedor-cliente-pagina-head,.integro-nc-head,.vendedor-mov-drawer-card>header,#igVendaDetalhe>header,#rcPanel .rc-dialog>header) :is(p,small,[data-summary]) {
+    color:#e5edf7!important;font-weight:400!important;font-size:12px!important;
+  }
+  body[data-integro-page] :is(.integro-global-header,.av-desktop-header,.drawer-header,.drawer-side-header,.drawer-head,.ig-filter-head,.vendedor-filtros-head,.vendedor-operacao-modal-head,.cliente-modal-head,.vendedor-cliente-pagina-head,.integro-nc-head,.vendedor-mov-drawer-card>header,#igVendaDetalhe>header,#rcPanel .rc-dialog>header)::after {content:none!important;}
+  body[data-integro-page] :is(.drawer-header,.drawer-side-header,.drawer-head,.ig-filter-head,.vendedor-filtros-head,.vendedor-operacao-modal-head,.cliente-modal-head,.vendedor-cliente-pagina-head,.integro-nc-head,.vendedor-mov-drawer-card>header,#igVendaDetalhe>header,#rcPanel .rc-dialog>header) :is(.drawer-close,.ig-filter-close,.close-btn,.integro-nc-close,button[aria-label="Fechar"],button[aria-label="Voltar"]) {
+    background:#13263e!important;color:#fff!important;border:0!important;border-radius:8px!important;box-shadow:none!important;
+  }
+  body[data-integro-page] :is(.drawer-side,.drawer-card,.vendedor-filtros-card,.ig-filter-panel,.integro-nc-panel,.vendedor-operacao-modal-card,.cliente-modal-card) {background:#fff!important;box-shadow:-8px 0 22px #07142820!important;border-radius:0!important;}
+  body[data-integro-page] :is(.drawer-side-body,.drawer-body,.ig-filter-body,.vendedor-filtros-body,.vendedor-operacao-modal-body,.cliente-modal-body,.integro-nc-body) {background:#fff!important;padding:14px!important;gap:12px!important;}
+  body[data-integro-page] :is(.drawer-actions,.modal-actions,.vendedor-operacao-modal-actions,.vendedor-cliente-pagina-actions,.ig-filter-footer,.cfe-detail-actions) {background:#fff!important;box-shadow:none!important;border-color:#dce4ee!important;gap:8px!important;}
+
+  /* Hierarquia de texto e controles. Os estados bloqueado, inválido,
+     seleção, foco, pago/não pago e ícones mantêm suas regras próprias. */
+  body[data-integro-page]:not([data-integro-page="login"]) :is(main,.drawer,.drawer-side,[role="dialog"],.modal-content,.modal-card) :is(h3,h4,legend) {font-weight:700!important;letter-spacing:-.15px!important;text-transform:none!important;}
+  body[data-integro-page] :is(main,.drawer,[role="dialog"],.drawer-side,.modal-card) :is(button.primary-btn,button.btn-primary,button.btn.primary,button.orange-btn,button[data-integro-ui-component="button"][data-variant="primary"]):not(:disabled):not([aria-disabled="true"]):not(.danger):not(.success):not(.danger-btn):not(.success-btn):not(.btn-danger):not(.btn-success):not(.btn-pago-clean):not(.btn-nao-pago-clean):not([data-variant="danger"]):not([data-variant="success"]) {
+    background:linear-gradient(135deg,#ff8a00,#ff8a00)!important;color:#071428!important;border:1px solid #ff8a00!important;border-radius:8px!important;box-shadow:none!important;font-weight:700!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;
+  }
+  body[data-integro-page] :is(main,.drawer,[role="dialog"],.drawer-side,.modal-card) :is(button.ghost-btn,button.outline-btn,button.secondary-btn,button[data-integro-ui-component="button"][data-variant="secondary"],button[data-integro-ui-component="button"][data-variant="ghost"]):not(:disabled):not([aria-disabled="true"]):not(.active):not(.selected):not(.is-active):not([aria-selected="true"]):not([aria-pressed="true"]):not([aria-current="page"]):not([role="tab"]):not([role="tablist"] *):not(.integro-shared-nav *):not(.cfe-account-card):not(.cfe-overview-kpi) {
+    background:#fff!important;color:#11233d!important;border:1px solid #dce4ee!important;border-radius:8px!important;box-shadow:none!important;font-size:13px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;
+  }
+  body[data-integro-page] :is(main,.drawer,.drawer-side,[role="dialog"]) :is(label,.form-label) {font-weight:650!important;letter-spacing:0!important;text-transform:none!important;}
+  body[data-integro-page] :is(main,.drawer,.drawer-side,[role="dialog"]) :is(input:not([type]),input:is([type="text"],[type="number"],[type="email"],[type="password"],[type="tel"],[type="date"],[type="time"],[type="datetime-local"],[type="url"],[type="month"]),select,textarea):not([readonly]):not(:disabled):not([aria-invalid="true"]):not(:user-invalid):not(:focus):not(:focus-visible) {
+    background:#fff!important;border-color:#dce4ee!important;border-radius:8px!important;box-shadow:none!important;color:#193552!important;font-weight:400!important;
+  }
+  body[data-integro-page] :is(.form-grid,.field-grid,.unified-form,.config-form-grid,.cliente-form-panel,.cliente-op-form,.vendedor-nova-venda-form,.vendedor-pagamento-form,.cfe-overview-drawer-fields) {gap:12px!important;}
+  body[data-integro-page] :is(.cliente-form-panel,.cliente-form-section,.cliente-form-group,.cliente-op-form,.vendedor-cliente-pagina,.vendedor-nova-venda-form,.vendedor-pagamento-form,.unified-form,.config-form-grid,.cfe-overview-drawer-fields) :is(.form-group,.form-section,.cliente-form-section,.cliente-form-group,.form-block,.field-group,.form-card,.cliente-identificacao-grid,.cliente-endereco-grid) {
+    border-radius:0!important;box-shadow:none!important;border:0!important;border-top:1px solid #dce4ee!important;background:#fff!important;padding:12px 0!important;
+  }
+  body[data-integro-page] :is(.cliente-form-panel,.cliente-op-form,.vendedor-cliente-pagina,.vendedor-nova-venda-form,.vendedor-pagamento-form,.unified-form,.config-form-grid,.cfe-overview-drawer-fields) :is(h3,h4,legend) {
+    border-inline-start:3px solid #ff8a00!important;padding-inline-start:8px!important;color:#11233d!important;font-size:14px!important;
+  }
+  body[data-integro-page] :is(.integro-shared-nav,.cliente-form-tabs,.vendedor-operacao-tabs,.clientes-module-nav,.clientes-submenu-integro,.integro-module-nav,.unified-profile-tabs,.config-module-nav,.config-tabs,.vendedor-clientes-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"]) {
+    background:#fff!important;border:1px solid #dce4ee!important;border-radius:8px!important;box-shadow:none!important;padding:3px!important;gap:4px!important;
+  }
+  body[data-integro-page] :is(.integro-shared-nav,.cliente-form-tabs,.vendedor-operacao-tabs,.clientes-module-nav,.clientes-submenu-integro,.integro-module-nav,.unified-profile-tabs,.config-module-nav,.config-tabs,.vendedor-clientes-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"]) > :is(button,a[role="tab"]):not(:disabled):not([aria-disabled="true"]):not(.integro-module-create):not(.clientes-submenu-acao) {
+    background:#fff!important;color:#65758a!important;border:0!important;border-radius:6px!important;box-shadow:none!important;text-shadow:none!important;text-transform:none!important;letter-spacing:0!important;font-weight:650!important;
+  }
+  body[data-integro-page] :is(.integro-shared-nav,.cliente-form-tabs,.vendedor-operacao-tabs,.clientes-module-nav,.clientes-submenu-integro,.integro-module-nav,.unified-profile-tabs,.config-module-nav,.config-tabs,.vendedor-clientes-tabs,.vendedor-cliente-drawer-tabs,.cliente360-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.cx-team-tabs,.cx-individual-tabs,.cx-journey-client-tabs,.movu-tabs,.cfe-detail-tabs,.cfe-overview-display,.indicacoes-view-switch,[data-dashboard-navigation],[role="tablist"]) > :is(button,a[role="tab"]):is(.active,.selected,.is-active,[aria-selected="true"],[aria-current="page"],[aria-current="true"],[aria-pressed="true"]):not(:disabled):not([aria-disabled="true"]):not(.integro-module-create):not(.clientes-submenu-acao) {
+    background:#ff8a00!important;color:#071428!important;font-weight:700!important;
+  }
+
+  /* Vetor: seis indicadores compactos, valor/ícone em posições do mockup. */
+  body[data-integro-page] [data-ds01-finance][data-ds01-finance-mode="full"] {border-radius:10px!important;border:0!important;background:var(--dsf-light,#f3f6fa)!important;box-shadow:inset 4px 0 0 var(--dsf-main,#94a3b8)!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance] {
+    min-height:0!important;padding:11px 12px 10px 14px!important;text-align:left!important;position:relative!important;
+  }
+  body[data-integro-page] #dashboard [data-ds01-finance="carteira"][data-ds01-finance-mode="full"] {
+    background:#11233d!important;color:white!important;box-shadow:inset 4px 0 #b2873e!important;
+  }
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-content {
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:5px 8px!important;min-width:0!important;
+  }
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-icon {
+    position:absolute!important;inset:12px auto auto 14px!important;width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;box-shadow:none!important;background:none!important;border:0!important;padding:0!important;border-radius:0!important;
+  }
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-label {
+    font-size:13px!important;font-weight:650!important;letter-spacing:0!important;line-height:1.25!important;text-transform:none!important;min-height:0!important;padding:0 0 0 34px!important;margin:0!important;grid-column:1!important;grid-row:1!important;
+  }
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-value {
+    font-size:clamp(19px,5.6vw,25px)!important;font-weight:700!important;line-height:1.12!important;letter-spacing:-.6px!important;text-align:right!important;grid-row:1!important;grid-column:2!important;padding:0!important;margin:0!important;color:#11233d!important;white-space:normal!important;font-variant-numeric:tabular-nums!important;
+  }
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card :is(.kpi-sub,.kpi-trend,.kpi-breakdown,.progress-head,.dashboard-caixa-pendencias) {grid-column:1/-1!important;margin:2px 0 0!important;font-size:11px!important;line-height:1.3!important;letter-spacing:0!important;font-weight:400!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-breakdown :is(small,strong) {font-weight:500!important;font-size:11px!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card[data-ds01-finance="carteira"] :is(.kpi-value,.kpi-label,.kpi-sub,.kpi-trend,.kpi-breakdown,small,strong) {color:#fff!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-sparkline {position:static!important;grid-column:1/-1!important;height:20px!important;min-height:0!important;inset:auto!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-sparkline:empty {height:0!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary {gap:8px!important;margin-bottom:14px!important;}
+
+  /* Cobranças: faixa de status, identificação/avatar, valores, progresso e
+     as duas ações existentes, em vez de painéis enormes com mini-grupos. */
+  body[data-integro-page] #listaCobrancas .cobranca-card-operacional:has(>.av-cobranca-status) {
+    border:1px solid #dce4ee!important;border-radius:10px!important;box-shadow:none!important;overflow:hidden!important;grid-template-columns:minmax(0,1fr)!important;padding:0 11px 11px 14px!important;gap:8px!important;min-height:0!important;
+  }
+  body[data-integro-page] #listaCobrancas .av-cobranca-status {
+    grid-column:1/-1!important;min-height:29px!important;padding:5px 10px 5px 14px!important;margin:0 -11px 0 -14px!important;gap:6px!important;align-items:center!important;border:0!important;border-bottom:1px solid #edf0f4!important;background:color-mix(in srgb,var(--av-cobranca-status,#8195ad) 10%,white)!important;
+  }
+  body[data-integro-page] #listaCobrancas .cobranca-chip-status {font-size:11px!important;border:0!important;padding:0!important;background:none!important;letter-spacing:0!important;text-transform:none!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-chip-status::before {content:""!important;display:inline-block!important;width:6px!important;height:6px!important;border-radius:50%!important;background:currentColor!important;margin-right:5px!important;vertical-align:1px!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-cliente-linha {display:flex!important;align-items:center!important;gap:9px!important;}
+  body[data-integro-page] #listaCobrancas .av-client-avatar {flex:0 0 34px!important;width:34px!important;height:34px!important;display:grid!important;place-items:center!important;background:#f4f6fa!important;color:#193552!important;border:1px solid #dce4ee!important;border-radius:9px!important;font-size:13px!important;font-weight:700!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-identidade-clean {flex:1!important;min-width:0!important;}
+  body[data-integro-page] #listaCobrancas .apelido-cliente-cobranca {font-size:15px!important;font-weight:700!important;line-height:1.25!important;color:#11233d!important;}
+  body[data-integro-page] #listaCobrancas .nome-cliente-cobranca {color:#65758a!important;font-size:11px!important;font-weight:400!important;line-height:1.3!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-whatsapp-btn {border:1px solid #dce4ee!important;box-shadow:none!important;background:#fff!important;border-radius:8px!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-metricas-clean {gap:8px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-mini-clean {border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-mini-clean span {font-size:11px!important;line-height:1.2!important;font-weight:400!important;min-height:0!important;letter-spacing:0!important;text-transform:none!important;color:#65758a!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-mini-clean strong {font-size:clamp(12px,3.75vw,17px)!important;color:#11233d!important;font-weight:700!important;letter-spacing:-.25px!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-progress-clean {margin-top:6px!important;gap:3px!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-progresso-topo {font-size:10px!important;font-weight:400!important;color:#65758a!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-progresso-wrap {height:4px!important;border-radius:4px!important;background:#e5eaf0!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-actions-clean {position:static!important;inset:auto!important;width:100%!important;height:auto!important;grid-column:1/-1!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:8px!important;}
+  body[data-integro-page] #listaCobrancas .cobranca-actions-clean .btn {font-weight:700!important;box-shadow:none!important;min-height:40px!important;height:auto!important;border-radius:8px!important;font-size:12px!important;}
+  /* Status e operação não são ações de marca. */
+  body[data-integro-page] #listaCobrancas .btn-pago-clean:not(.is-active):not(:disabled) {background:#e8f5ee!important;color:#17633d!important;border:1px solid #9dd5b3!important;}
+  body[data-integro-page] #listaCobrancas .btn-nao-pago-clean:not(.is-active):not(:disabled) {background:#fcebed!important;color:#9c2932!important;border:1px solid #e9b3b8!important;}
+
+  /* Vendas, clientes, leads, recuperação, caixa e cadastros de plataforma.
+     As faixas/eixos semânticos são mantidos pelo módulo, sem inventar status. */
+  body[data-integro-page] :is(.vendedor-venda-card,.clientes-venda-card,.vendedor-cliente-mobile-card,.unified-record-card,.detail-card,.rc-case-face,.cx-approved-team,.mg-clientes-card,.mgui-user-card,.mgdp-card,.indicacao-card,.lead-card,.vendedor-cliente-card) {
+    background:#fff!important;background-image:none!important;border-radius:10px!important;border-block-color:#dce4ee!important;border-inline-end-color:#dce4ee!important;box-shadow:none!important;gap:9px!important;
+  }
+  body[data-integro-page] .vendedor-venda-card {padding:12px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  body[data-integro-page] .vendedor-venda-card .vendedor-venda-identidade {grid-column:1/-1!important;min-width:0!important;}
+  body[data-integro-page] .vendedor-venda-card .vendedor-venda-identidade >strong {font-size:15px!important;font-weight:700!important;letter-spacing:0!important;}
+  body[data-integro-page] .vendedor-venda-card .vendedor-venda-identidade >small {font-size:11px!important;font-weight:400!important;color:#65758a!important;}
+  body[data-integro-page] .vendedor-venda-card .vendedor-venda-metrica {background:transparent!important;border:0!important;padding:3px 0!important;box-shadow:none!important;}
+  body[data-integro-page] .vendedor-venda-card .vendedor-venda-metrica>span {font-size:11px!important;font-weight:400!important;color:#65758a!important;text-transform:none!important;letter-spacing:0!important;}
+  body[data-integro-page] .vendedor-venda-card .vendedor-venda-metrica>strong {font-size:17px!important;font-weight:700!important;color:#11233d!important;letter-spacing:-.4px!important;}
+  body[data-integro-page] :is(.cliente360-kpis,.vendedor-cliente-drawer-kpis) {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+  body[data-integro-page] .cliente360-kpis>div {border:1px solid #dce4ee!important;box-shadow:none!important;border-radius:9px!important;background:#fff!important;padding:10px!important;}
+  body[data-integro-page] .cliente360-kpis>div:first-child {grid-column:1/-1!important;background:#11233d!important;box-shadow:inset 4px 0 #b2873e!important;border:0!important;}
+  body[data-integro-page] .cliente360-kpis>div:first-child :is(strong,small) {color:#fff!important;}
+  body[data-integro-page] .cliente360-kpis>div:first-child strong {font-size:30px!important;font-weight:700!important;}
+  body[data-integro-page] .cliente360-records article {border:0!important;border-top:1px solid #dce4ee!important;border-radius:0!important;padding:12px 0!important;background:#fff!important;}
+  body[data-integro-page] :is(.cliente360,.cfe-detail-section,.config-page) :is(.detail-card,.config-block,.detail-section,.cfe-detail-section) {box-shadow:none!important;border-radius:0!important;border:0!important;border-top:1px solid #dce4ee!important;background:#fff!important;padding:12px 0!important;}
+
+  /* Financeiro e relatórios: grupos leves, quatro faixas e tabela Atlas. */
+  body[data-integro-page] #cfeDashboard .cfe-overview-kpis:not([hidden]) {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+  body[data-integro-page] #cfeDashboard button.cfe-overview-kpi {min-height:64px!important;border-radius:10px!important;background:var(--cfe-kpi-soft,#f2f5f8)!important;border:1px solid #dce4ee!important;border-left:4px solid var(--cfe-kpi-accent,#8195ad)!important;box-shadow:none!important;padding:10px 12px!important;}
+  body[data-integro-page] #cfeDashboard .cfe-overview-kpi-value {font-size:18px!important;font-weight:700!important;letter-spacing:-.5px!important;color:#11233d!important;}
+  body[data-integro-page] #cfeDashboard .cfe-overview-kpi-text small {font-size:13px!important;font-weight:650!important;color:#11233d!important;}
+  body[data-integro-page] #cfeDashboard .cfe-overview-kpi-text>span {font-size:11px!important;font-weight:400!important;color:#65758a!important;}
+  body[data-integro-page] .cfe-overview-expanded {border:1px solid #dce4ee!important;border-radius:10px!important;padding:8px!important;background:#fff!important;box-shadow:none!important;}
+  body[data-integro-page] :is(.cfe-premium-card,.cfe-report-kpi,.report-kpi,.mgd-stat) {background:#fff!important;border-radius:9px!important;box-shadow:none!important;}
+  body[data-integro-page] :is(.cfe-premium-card,.cfe-report-kpi,.report-kpi) :is(strong,.kpi-value) {font-size:clamp(20px,3vw,28px)!important;font-weight:700!important;letter-spacing:-.5px!important;}
+  body[data-integro-page] :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap,.cfe-overview-table) {border:1px solid #dce4ee!important;border-radius:10px!important;box-shadow:none!important;background:#fff!important;}
+  body[data-integro-page] :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap,.cfe-overview-table) th {background:#f4f6fa!important;color:#65758a!important;text-transform:none!important;font-size:11px!important;font-weight:650!important;letter-spacing:0!important;}
+  body[data-integro-page] :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap,.cfe-overview-table) td {border-bottom-color:#edf0f4!important;font-size:12px!important;font-weight:400!important;}
+
+  body[data-integro-page] .integro-fechamento-lancamentos {background:#fff!important;border:1px solid #dce4ee!important;border-radius:10px!important;padding:12px!important;box-shadow:none!important;}
+  body[data-integro-page] .integro-fechamento-linha {background:none!important;border:0!important;border-bottom:1px solid #edf0f4!important;border-radius:0!important;box-shadow:none!important;padding:9px 0!important;}
+  body[data-integro-page] .integro-fechamento-linha :is(dt,dd) {font-size:13px!important;letter-spacing:0!important;}
+  body[data-integro-page] .integro-fechamento-resultado {border-radius:8px!important;background:#11233d!important;border:0!important;padding:12px!important;box-shadow:none!important;}
+  body[data-integro-page] .integro-fechamento-resultado :is(dt,dd) {color:#fff!important;}
+  body[data-integro-page] .integro-fechamento-resultado dd {font-size:23px!important;font-weight:700!important;}
+  body[data-integro-page] .integro-fechamento-progresso {border:0!important;border-top:1px solid #dce4ee!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;padding:12px 0!important;}
+
+  @media(min-width:761px) {
+    body[data-integro-page] :is(.screen.active,.unified-profile-module) > :is(.section-card,.panel,.integro-shared-surface){margin:0!important;}
+    body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-content {grid-template-columns:minmax(0,1fr)!important;}
+    body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-value {grid-row:2!important;grid-column:1!important;text-align:left!important;font-size:clamp(22px,2.2vw,29px)!important;}
+    body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card] {min-height:104px!important;}
+    body[data-integro-page] .sidebar:not(.collapsed) {padding:16px 10px!important;}
+    body[data-integro-page] .av-desktop-header {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-height:52px;gap:8px;padding:0 12px;margin:0 0 18px;}
+  }
+  @media(min-width:1100px) {
+    body[data-integro-page] #dashboard .dashboard-kpis-primary {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;}
+    body[data-integro-page] #listaCobrancas:has(>.cobranca-card-operacional) {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;}
+  }
+  @media(max-width:760px) {
+    body[data-integro-page] #dashboard .dashboard-kpis-primary {grid-template-columns:minmax(0,1fr)!important;}
+    body[data-integro-page] #cfeDashboard .cfe-overview-kpis:not([hidden]) {grid-template-columns:minmax(0,1fr)!important;}
+    body[data-integro-page] .av-desktop-header {display:none!important;}
+    /* Faixas que de fato aparecem no celular, inclusive as criadas DEPOIS
+       do carregamento pelo vendedor, financeiro, clientes e recuperação. */
+    body[data-integro-page] :is(.screen.active>.section-card>.section-header,.screen.active>.section-header,.screen.active>.section-card>.unified-profile-head,.screen.active>.section-card>.integro-page-header-standard,.screen.active .dashboard-page-title,.screen.active .vendedor-operacao-header,.screen.active .vendedor-clientes-header,.screen.active .vendedor-mov-head,.screen.active .vendas-master-header,.screen.active .clientes-page-header,.screen.active .mobile-captacao-title,.screen.active #rcTitle,.screen.active .equipes-header,.topbar>.top-left,.topbar>div:first-child,.shell>main>header>div:first-child):not([hidden]) {
+      background:linear-gradient(112deg,#11233d,#071428)!important;border-bottom:3px solid #ff8a00!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;
+    }
+    body[data-integro-page] :is(.screen.active>.section-card>.section-header,.screen.active>.section-header,.screen.active>.section-card>.unified-profile-head,.screen.active>.section-card>.integro-page-header-standard,.screen.active .dashboard-page-title,.screen.active .vendedor-operacao-header,.screen.active .vendedor-clientes-header,.screen.active .vendedor-mov-head,.screen.active .vendas-master-header,.screen.active .clientes-page-header,.screen.active .mobile-captacao-title,.screen.active #rcTitle,.screen.active .equipes-header,.topbar>.top-left,.topbar>div:first-child,.shell>main>header>div:first-child) :is(h1,h2) {
+      color:#fff!important;font-size:17px!important;font-weight:700!important;line-height:1.2!important;letter-spacing:0!important;text-align:center!important;
+    }
+    body[data-integro-page] :is(.dashboard-page-header,.dashboard-page-title,.vendedor-operacao-header,.vendedor-clientes-header,.vendedor-mov-head,.vendas-master-header,.clientes-page-header,.mobile-captacao-title,#rcTitle,.equipes-header,.topbar>.top-left,.topbar>div:first-child,.shell>main>header>div:first-child)::after,
+    body[data-integro-page] :is(.clientes-page-header,.vendas-master-header,.unified-profile-head,.integro-page-header-standard,.topbar) > div:first-child::after {content:none!important;}
+    body[data-integro-page] :is(.clientes-page-header,.vendas-master-header,.screen.active>.section-card>.unified-profile-head,.screen.active>.section-card>.integro-page-header-standard) > div:first-child:has(>h2) {background:transparent!important;border:0!important;color:#fff!important;}
+    body[data-integro-page] .screen.active .dashboard-page-header:has(.dashboard-page-title) {background:transparent!important;border:0!important;}
+    body[data-integro-page] #dashboard .dashboard-page-title {min-height:56px!important;align-content:center!important;padding:0 52px!important;}
+    body[data-integro-page] #dashboard .dashboard-page-title h2 {top:auto!important;}
+  }
+  /* Sem reativar controles escondidos/desabilitados. */
+  body[data-integro-page] .av-desktop-header[hidden],body[data-integro-page] .av-mobile-bell[hidden] {display:none!important;}
+}
+.av-desktop-header{display:none}
+.av-desktop-header strong{font-size:17px;font-weight:700;color:white;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av-desktop-header button,.av-mobile-bell{position:relative;display:grid;place-items:center;border:0;background:transparent;color:white;border-radius:8px;min-width:44px;min-height:44px;box-shadow:none}
+.av-desktop-header button:focus-visible,.av-mobile-bell:focus-visible{outline:2px solid #ff8a00;outline-offset:1px}
+.av-desktop-header button svg,.av-mobile-bell svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
+.av-bell-badge{position:absolute;right:3px;top:3px;background:#ff8a00;color:#071428;border-radius:12px;min-width:17px;padding:2px 4px;font-size:10px;line-height:13px;font-weight:700}
+.av-bell-badge[hidden]{display:none!important}
+.av-mobile-bell{display:none}
+
+@layer atlas-vetor-layout {
+  @media(min-width:761px){
+    body[data-integro-page].integro-booting .av-desktop-header,
+    body[data-integro-page].integro-shell-pending .av-desktop-header {display:none!important;}
+    body[data-integro-page] .av-desktop-header {display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px!important;box-sizing:border-box!important;align-items:center!important;min-height:52px!important;margin:0 0 18px!important;padding:0 12px!important;width:100%!important;}
+    body[data-integro-page] .av-desktop-header button {background:transparent!important;border:0!important;color:#fff!important;box-shadow:none!important;}
+    body[data-integro-page] .av-desktop-header [data-av-menu]{grid-column:1;}
+    body[data-integro-page] .av-desktop-header [data-av-title]{grid-column:2;}
+    body[data-integro-page] .av-desktop-header [data-av-bell]{grid-column:3;}
+    body[data-integro-page] .av-desktop-header button[hidden]{display:none!important;}
+    body[data-integro-page] .vendedor-operacao-unificada .vendedor-operacao-tabs {width:max-content!important;max-width:100%!important;}
+    body[data-integro-page] :is(.vendedor-cliente-pagina,.cliente-cadastro-pagina) {max-width:780px!important;margin-inline:auto!important;}
+  }
+}
+@layer atlas-vetor-layout {
+  body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-panel.active[data-cliente-form-panel="dados"] {grid-template-columns:minmax(0,1fr)!important;gap:10px!important;}
+  body[data-integro-page] #clientes .vendedor-cliente-pagina .cliente-form-panel[data-cliente-form-panel="dados"] > :is(label, h3,.integro-doc-consulta,.cliente-form-lead-box) {grid-column:1/-1!important;}
+  body[data-integro-page] #clientes .vendedor-cliente-pagina .av-form-section-title {font-size:14px!important;font-weight:700!important;border-inline-start:3px solid #ff8a00!important;padding-inline-start:8px!important;margin:8px 0 0!important;line-height:1.3!important;}
+  body[data-integro-page] #clientes .cliente-form-panel .cliente-foto-field {box-shadow:none!important;border:1px solid #dce4ee!important;border-radius:8px!important;}
+  body[data-integro-page] .av-desktop-header[hidden]{display:none!important;}
+  @media(max-width:760px) {
+    body[data-integro-page] #clientes .vendedor-clientes-barra > button {font-size:11px!important;padding:5px!important;min-width:0!important;gap:3px!important;}
+    body[data-integro-page] #clientes .vendedor-clientes-barra > button .material-symbols-rounded {font-size:16px!important;}
+    body[data-integro-page] #clientes .vendedor-clientes-barra input {font-size:16px!important;}
+  }
+}
+
+@layer atlas-vetor-layout {
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card:not([data-ds01-finance="carteira"]) .kpi-breakdown :is(small,strong) {color:#394b62!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-breakdown {display:flex!important;justify-content:space-between!important;gap:8px!important;border:0!important;padding:0!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-breakdown > span {background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-breakdown > span small {display:inline!important;margin-right:4px!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-breakdown > span strong {display:inline!important;}
+  body[data-integro-page] #dashboard .dashboard-kpis-primary > .kpi-card .kpi-sparkline:not(:has(svg,canvas)) {background:none!important;border:0!important;height:0!important;margin:0!important;}
+  @media(min-width:981px) {
+    body[data-integro-page].integro-desktop-nav-ready:not(.integro-desktop-nav-compact){--integro-desktop-rail-width:240px!important;}
+    body[data-integro-page].integro-desktop-nav-ready:not(.integro-desktop-nav-compact) .sidebar {padding:0 10px 10px!important;}
+    body[data-integro-page].integro-desktop-nav-ready .sidebar>.integro-desktop-brand {min-height:65px!important;height:65px!important;flex-basis:65px!important;margin-bottom:10px!important;padding:0 16px!important;background:transparent!important;border-bottom:0!important;}
+    body[data-integro-page].integro-desktop-nav-ready .sidebar :is(.menu-item,.nav-item,.sidebar-link) {min-height:40px!important;padding-block:8px!important;}
+  }
+  @media(min-width:761px) {
+    body[data-integro-page] main.main:has(>.av-desktop-header) {padding-top:0!important;padding-inline:20px!important;}
+    body[data-integro-page] main.main:has(>.av-desktop-header) > .av-desktop-header {width:calc(100% + 40px)!important;margin-inline:-20px!important;margin-bottom:18px!important;min-height:52px!important;}
+    body[data-integro-page] #dashboard.screen.active .dashboard-page-title h2 {font-size:25px!important;font-weight:700!important;}
+    body[data-integro-page] #dashboard.screen.active .dashboard-page-header {margin-bottom:12px!important;}
+    body[data-integro-page] #dashboard.screen.active .dashboard-kpis-primary>.kpi-card .kpi-value {font-size:29px!important;}
+  }
+  @media(max-width:760px) {
+    body[data-integro-page] #dashboard.screen.active .section-card .dashboard-page-header:has(.dashboard-page-title) {background:transparent!important;border:0!important;}
+    body[data-integro-page] #dashboard.screen.active .dashboard-page-title {width:100vw!important;max-width:none!important;}
+    body[data-integro-page] #dashboard.screen.active .dashboard-period-trigger {border-radius:8px!important;box-shadow:none!important;}
+    body[data-integro-page] .main:has(.screen.active :is(.vendedor-clientes-header,.vendedor-operacao-header,[data-controle-financeiro-empresarial]>.unified-profile-head)) {padding-top:0!important;}
+    body[data-integro-page] .screen.active :is(.vendedor-clientes-header,.vendedor-operacao-header,[data-controle-financeiro-empresarial]>.unified-profile-head) {min-height:56px!important;}
+    body[data-integro-page] [data-controle-financeiro-empresarial]>.unified-profile-head > div:first-child:has(>h2) {background:linear-gradient(112deg,#11233d,#071428)!important;border-bottom:3px solid #ff8a00!important;}
+    body[data-integro-page] [data-controle-financeiro-empresarial]>.unified-profile-head > div:first-child:has(>h2)::after {content:none!important;}
+    body[data-integro-page] #cfeDashboard .cfe-overview-dateline {margin:6px 0 8px!important;font-weight:400!important;color:#65758a!important;}
+    body[data-integro-page] .av-mobile-bell:not([hidden]) {display:grid!important;position:fixed!important;top:max(5px,env(safe-area-inset-top))!important;right:max(8px,env(safe-area-inset-right))!important;z-index:9201!important;background:transparent!important;color:#fff!important;border:0!important;}
+    body[data-integro-page]:is(.integro-booting,.integro-shell-pending) .av-mobile-bell,
+    body[data-integro-page]:has(:is(.drawer.show,.cliente-modal.show,.cliente-modal.open,.vendedor-cliente-pagina,.vendedor-operacao-modal.show,#integroNotificationCenter:not([hidden]),dialog[open],.ig-filter-drawer.open,.sidebar.show)) .av-mobile-bell {display:none!important;}
+  }
+}
+
+/* Markup Atlas com os dados já disponíveis na sessão, não placeholders. */
+@layer atlas-vetor-layout {
+  body[data-integro-page] .vendedor-venda-card .av-sale-identity {display:grid!important;grid-template-columns:36px minmax(0,1fr)!important;gap:4px 9px!important;align-items:start!important;border-bottom:1px solid #edf0f4!important;padding:0 0 9px!important;}
+  body[data-integro-page] .vendedor-venda-card .av-sale-avatar {grid-column:1;grid-row:1/5;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:#f4f6fa;color:#193552;font:700 13px/1 Inter,system-ui,sans-serif;}
+  body[data-integro-page] .vendedor-venda-card .av-sale-identity>:not(.av-sale-avatar) {grid-column:2!important;}
+  body[data-integro-page] .vendedor-venda-card .av-sale-identity>strong {grid-row:1!important;}
+  body[data-integro-page] .vendedor-venda-card .av-sale-identity>.vendedor-venda-etiquetas {grid-row:2!important;justify-content:space-between!important;font-weight:500!important;}
+  body[data-integro-page] .vendedor-venda-card .av-sale-details {grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:5px;border-top:1px solid #edf0f4;padding-top:8px;color:#11233d;font-size:12px;font-weight:650;}
+  body[data-integro-page] .cliente360>.av-client-hero {display:flex!important;align-items:center!important;gap:12px!important;border-bottom:1px solid #dce4ee!important;padding:0 0 12px!important;background:#fff!important;}
+  body[data-integro-page] .cliente360>.av-client-hero>div {min-width:0;}
+  body[data-integro-page] .cliente360>.av-client-hero h3 {font-size:18px!important;font-weight:700!important;color:#11233d!important;margin:0!important;}
+  body[data-integro-page] .cliente360>.av-client-hero p {font-size:12px!important;color:#65758a!important;font-weight:400!important;margin:4px 0 0!important;overflow-wrap:anywhere;}
+  body[data-integro-page] .cliente360 .av-client-hero-avatar {display:grid;place-items:center;width:52px;height:52px;flex:0 0 52px;border-radius:9px;background:#11233d;color:white;font-size:17px;font-weight:700;}
+  body[data-integro-page] #c360Status {font-size:12px;font-weight:650;color:#65758a;}
+  body[data-integro-page] #c360Status:before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;vertical-align:1px;margin-right:5px;}
+  body[data-integro-page] #c360Status[data-status="ATIVO"] {color:#337b5a;}
+  body[data-integro-page] #c360Status[data-status="INADIMPLENTE"] {color:#b34e58;}
+  body[data-integro-page] .cliente360 .av-client-info {border-top:1px solid #dce4ee;background:white;padding:12px 0;}
+  body[data-integro-page] .cliente360 .av-client-info h4 {font-size:14px;font-weight:700;margin:0 0 8px;color:#11233d;}
+  body[data-integro-page] .cliente360 .av-client-info dl {margin:0;}
+  body[data-integro-page] .cliente360 .av-client-info dl>div {display:flex;align-items:start;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #edf0f4;}
+  body[data-integro-page] .cliente360 .av-client-info dt {color:#65758a;flex:0 0 auto;font-size:12px;}
+  body[data-integro-page] .cliente360 .av-client-info dd {color:#11233d;text-align:right;margin:0;overflow-wrap:anywhere;font-weight:650;font-size:12px;}
+}

@@ -1486,7 +1486,8 @@
       const vinculo = dataVinculoVenda(venda, contexto);
       return [
         '<article class="vendedor-venda-card" data-venda-status="', classeStatus, '" data-venda-indice="', indice, '" role="button" tabindex="0" aria-label="Detalhes da venda de ', nome, '">',
-        '<div class="vendedor-venda-identidade">',
+        '<div class="vendedor-venda-identidade av-sale-identity">',
+        '<span class="av-sale-avatar" aria-hidden="true">', esc(nomeExibicao.trim().split(/\s+/).filter(Boolean).slice(0,2).map(p=>p[0].toUpperCase()).join("") || "?"), '</span>',
         '<div class="vendedor-venda-etiquetas"><span class="vendedor-venda-tipo">', tipo, '</span>',
         '<span class="vendedor-venda-status ', classeStatus, '">', esc(situacao), '</span></div>',
         '<strong title="', nome, '">', nome, '</strong>',
@@ -1502,6 +1503,7 @@
           moeda(valorCarteira(venda)), '</strong></div>',
         '<div class="vendedor-venda-metrica"><span>Parcela</span><strong>',
           moeda(venda.valorParcela ?? 0), '</strong></div>',
+        '<div class="av-sale-details" aria-hidden="true"><span>Detalhes da venda</span><span class="material-symbols-rounded">chevron_right</span></div>',
         '</article>'
       ].join("");
     }).join("");
@@ -1969,14 +1971,16 @@
         </nav>
         <section class="cliente-form-panel active" id="clientePanel-dados" role="tabpanel" aria-labelledby="clienteTab-dados" data-cliente-form-panel="dados">
           ${veioLeads ? `<div class="cliente-form-lead-box"><strong>Gestão do lead</strong><p>Atualize o status do lead sem sair do cadastro.</p>${selectStatusLead(cliente || {})}</div>` : ""}
-          <label class="cliente-foto-field cliente-file-field">
-            <span class="cliente-file-icon material-symbols-rounded" aria-hidden="true">add_a_photo</span><span class="cliente-file-info"><strong>Foto de perfil</strong><small id="clienteVendedorFotoNome">${esc(cliente?.fotoPerfilNome || (cliente?.fotoUrl ? "Foto cadastrada" : "Selecionar foto"))}</small></span><span class="material-symbols-rounded cliente-file-arrow" aria-hidden="true">chevron_right</span><input id="clienteVendedorFoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar foto de perfil"></label>
-          <label>Apelido<input id="clienteVendedorApelido" value="${esc(cliente?.apelido || "")}"></label>
-          <label>Nome completo<input id="clienteVendedorNome" value="${esc(cliente?.nomeCompleto || cliente?.nome || "")}" autocomplete="name" required></label>
+          <h3 class="av-form-section-title">Identificação</h3>
           <input id="clienteVendedorTipoCliente" type="hidden" value="${tipoDocumento==="CNPJ"?"PJ":esc(cliente?.tipoCliente||"PF")}">
           <label>Tipo de documento<select id="clienteVendedorTipoDocumento" onchange="atualizarDocumentoCadastroVendedor(true)"><option value="CPF" ${tipoDocumento==="CPF"?"selected":""}>CPF</option><option value="CNPJ" ${tipoDocumento==="CNPJ"?"selected":""}>CNPJ</option>${!novo&&tipoDocumento==="RG"?'<option value="RG" selected>RG</option>':""}</select></label>
           <label>Documento<input id="clienteVendedorDocumento" value="${esc(cliente?.documento || cliente?.cpfCnpj || "")}" inputmode="numeric" maxlength="${tipoDocumento==="CNPJ"?18:tipoDocumento==="RG"?20:14}" placeholder="${tipoDocumento==="CNPJ"?"00.000.000/0000-00":"000.000.000-00"}" oninput="atualizarDocumentoCadastroVendedor(false)" autocomplete="off" required></label>
           ${novo?'<div class="integro-doc-consulta" data-doc-state="incompleto"><div id="statusConsultaDocumentoCliente" class="integro-doc-status" role="status" aria-live="polite">Preencha o documento completo para consultar e liberar o cadastro.</div><button class="ghost-btn" type="button" id="btnConsultarDocumentoCliente" onclick="consultarDocumentoClienteVendedor()" hidden>Consultar novamente</button></div>':""}
+          <label>Nome completo<input id="clienteVendedorNome" value="${esc(cliente?.nomeCompleto || cliente?.nome || "")}" autocomplete="name" required></label>
+          <label>Apelido<input id="clienteVendedorApelido" value="${esc(cliente?.apelido || "")}"></label>
+          <label class="cliente-foto-field cliente-file-field">
+            <span class="cliente-file-icon material-symbols-rounded" aria-hidden="true">add_a_photo</span><span class="cliente-file-info"><strong>Foto de perfil</strong><small id="clienteVendedorFotoNome">${esc(cliente?.fotoPerfilNome || (cliente?.fotoUrl ? "Foto cadastrada" : "Selecionar foto"))}</small></span><span class="material-symbols-rounded cliente-file-arrow" aria-hidden="true">chevron_right</span><input id="clienteVendedorFoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar foto de perfil"></label>
+          <h3 class="av-form-section-title">Contato</h3>
           <label>Telefone principal<input id="clienteVendedorTelefone" value="${esc(cliente?.telefonePrincipal || cliente?.telefone || cliente?.celular || "")}" inputmode="tel" required${etapa}></label>
           <label class="cliente-form-check"><input id="clienteVendedorTelefoneWhatsapp" type="checkbox" ${cliente?.telefonePrincipalWhatsapp !== false && cliente?.temWhatsapp !== false ? "checked" : ""}${etapa}><span>Telefone principal tem WhatsApp</span></label>
           ${novo?`<label>Observação<textarea id="clienteVendedorObservacao"${etapa}>${esc(cliente?.observacao||"")}</textarea></label>`:""}
