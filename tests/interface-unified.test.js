@@ -23,13 +23,13 @@ test("submenus usam barra horizontal oficial e o período fica dentro do Dashboa
   assert.match(ui, /adicionarAtalhosDatas/);
 });
 
-test("sidebar principal contém os módulos aprovados e notificações no menu", () => {
+test("sidebar principal contém os módulos aprovados, sem central de conciliação de carteira", () => {
   const catalogo = nav.match(/const CATALOGO = Object\.freeze\(\[([\s\S]*?)\n  \]\);/)?.[1] || "";
   const ids = [...catalogo.matchAll(/id:\s*"([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(ids, ["operacao","dashboard","chatInterno","clientes","conciliacao","movimentacoes","financeiro","auditoria","notificacoes","configuracoes","minhaConta","sair"]);
   assert.match(nav, /const SUBMODULOS/);
   assert.match(nav, /pai:\s*"operacao"/);
-  assert.match(nav, /item\.id === "conciliacao"\) return perfil\(usuario\) === "master_local"/);
+  assert.match(nav, /item\.id === "conciliacao"\) return false/);
 });
 
 test("chat mostra contatos, cria grupos e conta conversas distintas não lidas", () => {
