@@ -437,7 +437,7 @@ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard 
   body[data-integro-page] #cfeDashboard .cfe-overview-kpi-text small {font-size:13px!important;font-weight:650!important;color:#11233d!important;}
   body[data-integro-page] #cfeDashboard .cfe-overview-kpi-text>span {font-size:11px!important;font-weight:400!important;color:#65758a!important;}
   body[data-integro-page] .cfe-overview-expanded {border:1px solid #dce4ee!important;border-radius:10px!important;padding:8px!important;background:#fff!important;box-shadow:none!important;}
-  body[data-integro-page] :is(.cfe-premium-card,.cfe-report-kpi,.report-kpi,.mgd-stat) {background:#fff!important;border-radius:9px!important;box-shadow:none!important;}
+  body[data-integro-page] :is(.cfe-premium-card,.cfe-report-kpi,.report-kpi) {background:#fff!important;border-radius:9px!important;box-shadow:none!important;}
   body[data-integro-page] :is(.cfe-premium-card,.cfe-report-kpi,.report-kpi) :is(strong,.kpi-value) {font-size:clamp(20px,3vw,28px)!important;font-weight:700!important;letter-spacing:-.5px!important;}
   body[data-integro-page] :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap,.cfe-overview-table) {border:1px solid #dce4ee!important;border-radius:10px!important;box-shadow:none!important;background:#fff!important;}
   body[data-integro-page] :is(.unified-table-wrap,.cx-table-scroll,.table-wrap,.table-container,.clientes-table-wrap,.cfe-overview-table) th {background:#f4f6fa!important;color:#65758a!important;text-transform:none!important;font-size:11px!important;font-weight:650!important;letter-spacing:0!important;}

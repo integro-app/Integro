@@ -13,7 +13,7 @@ test("Paleta de sete acentos suaves distintos e contraste marinho comum",()=>{
  const main={carteira:"#b2873e",caixa:"#5275a5",vendas:"#8270b6",gastos:"#b96872",retiros:"#a06a8f",recebido:"#4d9472",ingressos:"#508d91"};
  assert.equal(new Set(Object.values(main)).size,7);
  for(const [tone,hex] of Object.entries(main))assert.match(css,new RegExp('data-ds01-finance="'+tone+'"[^}]*--dsf-main:'+hex));
- assert.match(css,/--dsf-contrast:#11233d/);assert.match(css,/linear-gradient\(125deg,#ffffff 8%,var\(--dsf-light\) 100%\)/);assert.match(css,/inset 4px 0 0 var\(--dsf-main\)/);assert.match(css,/data-ds01-finance-mode="compact"/);
+ assert.match(css,/--dsf-contrast:#11233d/);assert.match(css,/background:var\(--dsf-light\)!important/);assert.match(css,/inset 4px 0 0 var\(--dsf-main\)/);assert.match(css,/data-ds01-finance-mode="compact"/);
  assert.doesNotMatch(css,/\bdisplay\s*:/);assert.doesNotMatch(css,/\bz-index\s*:/);
  assert.doesNotMatch(css,/\.cx-approved-team\s*\{/);
 });
@@ -83,7 +83,7 @@ test("carga legada não reinicia indicadores do período exibido pelo dashboard 
 
 test("Dashboard do vendedor usa paleta clara e comparações com contraste legível",()=>{
   const css=fs.readFileSync(path.join(root,"css/integro-financial-colors.css"),"utf8");
-  assert.match(css,/\.perfil-vendedor #dashboard\.dashboard-vendedor-pro[^\n]+\[data-ds01-finance-mode="full"\]\{\s*background:linear-gradient\(125deg,#fff 8%,var\(--dsf-light\)/);
+  assert.match(css,/\.perfil-vendedor #dashboard\.dashboard-vendedor-pro[^\n]+\[data-ds01-finance-mode="full"\]\{\s*background:var\(--dsf-light\)!important/);
   assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\{color:#50647a!important/);
   assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\.up\{color:#27674b!important/);
   assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\.down\{color:#8e3d50!important/);
@@ -99,7 +99,7 @@ test("DS-01.5: padrão Executivo carregado após a paleta nos oito perfis",()=>{
    assert.equal(html.split(arquivo+"?v=20261228-executivo-01").length-1,1,role);
    assert.ok(html.indexOf(arquivo)>html.indexOf("css/integro-financial-colors.css"),role);
  }
- assert.match(executivo,/linear-gradient\(108deg,var\(--dsf-light/);
+ assert.match(executivo,/background:var\(--dsf-light/);
  assert.match(executivo,/box-shadow:inset 4px 0 0 var\(--dsf-main/);
  assert.match(executivo,/grid-template-columns:minmax\(0,1fr\) minmax\(0,54%\)/);
  assert.match(executivo,/font-variant-numeric:tabular-nums/);
@@ -118,9 +118,9 @@ test("DS-01.6: abas explicitamente identificadas, paleta exata, movimento reduzi
    assert.equal(html.split(arquivo+"?v=20261228-abas-executivo").length-1,1,role);
    assert.ok(html.indexOf(arquivo)>html.indexOf("css/integro-cards-executivo.css"),role);
  }
- for(const cor of ["#FFF1E0","#13263E","#FF8A00","#F1F5F9"])assert.ok(tabs.includes(cor),cor);
+ for(const cor of ["#FF8A00","#071428","#FFFFFF","#65758A"])assert.ok(tabs.includes(cor),cor);
  for(const s of [".vendedor-operacao-tabs",".cliente-form-tabs",".vendedor-cliente-drawer-tabs",".cliente360-tabs",".usuarios-permissoes-tabs",".cx-individual-tabs",".cx-journey-client-tabs",".movu-tabs",".cfe-detail-tabs",".cfe-overview-display",".indicacoes-view-switch",".config-module-nav",'[role="tablist"]','[aria-selected="true"]','[aria-current="page"]','[aria-pressed="true"]',':not(:disabled)','[hidden]{display:none!important}','prefers-reduced-motion:reduce'])assert.ok(tabs.includes(s),s);
- assert.match(tabs,/box-shadow:inset 0 -3px 0 var\(--ds01-tab-accent\)/);
+ assert.match(tabs,/border-color:#FF8A00!important;box-shadow:none!important/);
  assert.doesNotMatch(tabs,/\.cfe-overview-kpi|\.primary-btn|\bz-index\s*:/);
  const firebase=JSON.parse(fs.readFileSync(path.join(root,"firebase.json"),"utf8"));
  for(const asset of ["integro-cards-executivo.css","integro-tabs-ds01.css"])assert.ok(firebase.hosting.headers.some(e=>e.source==="/css/"+asset&&e.headers.some(h=>h.key==="Cache-Control"&&h.value.includes("no-cache"))));

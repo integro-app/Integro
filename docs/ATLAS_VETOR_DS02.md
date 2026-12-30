@@ -24,3 +24,9 @@ A primeira entrega não substituiu suficientemente a aparência antiga. O CSS ap
 - Financeiro: prioridades em duas colunas no desktop e uma no mobile, ficha/relatórios e filtros com superfícies planas.
 - Os oito painéis carregam a mesma versão, com cache-bust e a mesma lógica de navegação. O contrato de renderização acrescenta 16 combinações dos HTMLs reais e injeta deliberadamente CSS legado conflitante depois da folha aprovada.
 - Fixtures usam dados fictícios, isoladas do Firebase. Não equivalem a homologação autenticada integral em dispositivos físicos. Aceite visual do proprietário permanece pendente.
+
+## DS-02.2 — consolidação das fontes, sem tema concorrente
+
+As folhas que continham o desenho Executivo/DS-01 foram migradas diretamente para os tokens Atlas + Vetor (não apenas cobertas com uma nova regra): paleta sólida das métricas, abas laranja e brancas, raios 8/10 px, superfície branca e cabeçalhos navy com filete horizontal. Foram retiradas dez declarações de ornamento diagonal nos cabeçalhos de dashboard, clientes, cobrança, chat, caixas e perfis dedicados. Os cartões de Master Global e Master Local tiveram seus fundos antigos substituídos na própria fonte. Os arquivos continuam existindo como compatibilidade de seletores, geometria responsiva, acessibilidade e estados, e não como opção de tema antigo. Os caches das folhas alteradas têm uma nova revisão. O teste de fonte rejeita reintrodução das diagonais/degradês legados conhecidos; o teste de navegador protege contra estilos tardios e valida navegação e gavetas.
+
+Não se deve apagar as declarações de dimensões, visibilidade, foco, desabilitado, animação de estado e acessibilidade para remover estética antiga. Nenhuma alteração de lógica ou de dados.

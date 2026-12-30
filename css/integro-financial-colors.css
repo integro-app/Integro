@@ -16,7 +16,7 @@ html body[data-integro-page] [data-ds01-finance="inadimplencia"] {--dsf-main:#b9
 html body[data-integro-page]:not([data-integro-page="login"]) [data-ds01-finance][data-ds01-finance-mode="full"],
 html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary > .kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"]:not(#dashboardRecuperacaoCard),
 html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-ds01-finance][data-ds01-finance-mode="full"] {
-  background:linear-gradient(125deg,#ffffff 8%,var(--dsf-light) 100%)!important;color:var(--dsf-contrast)!important;
+  background:var(--dsf-light)!important;color:var(--dsf-contrast)!important;
   border-color:var(--dsf-border)!important;
   box-shadow:inset 4px 0 0 var(--dsf-main),0 4px 12px rgba(17,35,61,.045)!important;
 }
@@ -43,7 +43,7 @@ html body[data-integro-page]:not([data-integro-page="login"]) .cx-approved-metri
 /* O layout de Caixas possui regras de cor próprias com prioridade histórica.
    Substituir só cores em indicadores, não a faixa de status do card da equipe. */
 html body[data-integro-page]:not([data-integro-page="login"]) #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-metric[data-ds01-finance][data-ds01-finance-mode="full"] {
-  background:linear-gradient(125deg,#ffffff 8%,var(--dsf-light) 100%)!important;color:var(--dsf-contrast)!important;
+  background:var(--dsf-light)!important;color:var(--dsf-contrast)!important;
   border-color:var(--dsf-border)!important;
   box-shadow:inset 4px 0 0 var(--dsf-main),0 4px 12px rgba(17,35,61,.045)!important;
 }
@@ -104,7 +104,7 @@ html[data-perfil-integro="master_local"] body[data-integro-page="master-local"] 
 /* O Dashboard do vendedor carrega estilos históricos mais específicos
    após o shell. A paleta aprovada deve prevalecer também nesse perfil. */
 html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"]{
-  background:linear-gradient(125deg,#fff 8%,var(--dsf-light) 100%)!important;color:var(--dsf-contrast)!important;
+  background:var(--dsf-light)!important;color:var(--dsf-contrast)!important;
   border:1px solid var(--dsf-border)!important;box-shadow:inset 4px 0 0 var(--dsf-main),0 3px 10px rgba(17,35,61,.05)!important;
 }
 html body[data-integro-page="master-local"].perfil-vendedor #dashboard.dashboard-vendedor-pro .dashboard-kpis-primary>.kpi-card[data-dashboard-card][data-ds01-finance][data-ds01-finance-mode="full"]::before,

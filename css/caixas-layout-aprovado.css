@@ -380,13 +380,9 @@
    position:relative;display:flex!important;min-height:66px!important;align-items:center!important;justify-content:center!important;
    box-sizing:border-box;width:100vw!important;max-width:none!important;
    padding:0 max(64px,calc(56px + env(safe-area-inset-left)),calc(56px + env(safe-area-inset-right)))!important;margin:0 calc((100% - 100vw)/2) 15px!important;
-   background:linear-gradient(115deg,#071a33,#112c4c)!important;overflow:hidden;
+   background:linear-gradient(112deg,#11233d,#071428)!important;border-bottom:3px solid #ff8a00!important;overflow:hidden;
  }
- #caixas [data-caixas-supervisao] .cx-approved-head::after{
-   content:"";position:absolute;right:0;top:0;bottom:0;width:34px;
-   background:linear-gradient(140deg,#ff9816,#fb7404);
-   clip-path:polygon(100% 0,100% 100%,0 100%)
- }
+ #caixas [data-caixas-supervisao] .cx-approved-head::after{content:none!important;}
  #caixas [data-caixas-supervisao] .cx-approved-head .cx-head-brand{
    position:relative;z-index:1;gap:0;display:flex!important;flex-wrap:nowrap;justify-content:center;min-width:0
  }
