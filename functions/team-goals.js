@@ -132,7 +132,9 @@ function criarMetas({db,functions,diaAtual}){
         goal={clientePlataformaId:tenant,equipeId:t.id,vendedorAuthUid:seller,vendedorNome:"",indicador:data.indicador,cadencia:data.cadencia,inicio:data.inicio,fim:data.fim,valorCentavos:data.valorCentavos,ativo:true};
         if(seller)sellerRef=db.collection("usuarios").doc(seller);
       }
-      const metaId=data.metaId||hash([t.id,goal.vendedorAuthUid,goal.indicador,goal.cadencia,goal.inicio,goal.fim]);
+      // IDs ficam estáveis durante a edição; uma meta desativada não reserva o período para sempre.
+      // O lock por equipe impede sobreposição concorrente e o pedido torna a criação idempotente.
+      const metaId=data.metaId||hash([tenant,t.id,uid,data.pedidoId]);
       const ref=goals.doc(metaId),audit=teamRoot.collection("auditoria").doc(hash([uid,data.pedidoId])),fingerprint=hash(data);
       return db.runTransaction(async tx=>{
         const [actorDoc,teamDoc,lockDoc,oldDoc,eventDoc]=await Promise.all([tx.get(db.collection("usuarios").doc(uid)),tx.get(db.collection("equipes").doc(t.id)),tx.get(teamRoot),tx.get(ref),tx.get(audit)]);
