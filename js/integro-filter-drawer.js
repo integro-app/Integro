@@ -21,22 +21,27 @@
   }
   function title(config){const scope=config.sources[0].closest('.screen,[data-cfe-view],.panel,.section-card');return text(scope?.querySelector("h2,h3"))||"Consulta";}
   function periodRange(button){
-    const kind=normal(button.dataset.periodShortcut||button.dataset.periodoAtalho||button.dataset.range||text(button));
-    const iso=date=>date.toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});const now=new Date();let start=iso(now),end=start;
-    if(/ontem|yesterday/.test(kind)){now.setDate(now.getDate()-1);start=end=iso(now);}
-    else if(/amanha|tomorrow/.test(kind)){now.setDate(now.getDate()+1);start=end=iso(now);}
-    else if(/7|sete/.test(kind)){now.setDate(now.getDate()-6);start=iso(now);}
-    else if(/nextmonth|proximo mes/.test(kind)){const next=new Date(now.getFullYear(),now.getMonth()+1,1,12);start=iso(next);end=iso(new Date(now.getFullYear(),now.getMonth()+2,0,12));}
-    else if(/mes|month/.test(kind)){const parts=start.split("-");start=parts[0]+"-"+parts[1]+"-01";}
+    const kind=normal(button.dataset.periodShortcut||button.dataset.periodoAtalho||button.dataset.clientesPeriodo||button.dataset.range||text(button));
+    // Data civil da empresa, independente do idioma/fuso do dispositivo.
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+    const now=new Date(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),12));
+    const iso=date=>date.toISOString().slice(0,10);let start=iso(now),end=start;
+    if(/ontem|yesterday/.test(kind)){now.setUTCDate(now.getUTCDate()-1);start=end=iso(now);}
+    else if(/amanha|tomorrow/.test(kind)){now.setUTCDate(now.getUTCDate()+1);start=end=iso(now);}
+    else if(/7|sete/.test(kind)){now.setUTCDate(now.getUTCDate()-6);start=iso(now);}
+    else if(/nextmonth|proximo mes/.test(kind)){start=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1,12)));end=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+2,0,12)));}
+    else if(/mes[- ]anterior|lastmonth|previousmonth/.test(kind)){start=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1,12)));end=iso(new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),0,12)));}
+    else if(/mes|month/.test(kind)){start=start.slice(0,7)+"-01";}
     else if(!/hoje|today/.test(kind))return false;
     return {start,end};
   }
   function refreshPeriodSelection(layer){
     const dates=[...layer.querySelectorAll('input[type=date]')];let found=false;
+    dates.forEach(date=>{date.dataset.igDateSelected=String(!!date.value);});
     if(dates.length<2)return;
-    layer.querySelectorAll('.dashboard-period-shortcut').forEach(button=>{
-      const range=periodRange(button);
-      const selected=!found&&!!range&&range.start===dates[0].value&&range.end===dates[1].value;
+    layer.querySelectorAll('.dashboard-period-shortcut,button[data-period-shortcut],button[data-periodo-atalho],button[data-range],[role=button][data-period-shortcut],[role=button][data-periodo-atalho],[role=button][data-range]').forEach(button=>{
+      if(button.closest('.ig-date-period'))return;const range=periodRange(button);if(!range)return;
+      const selected=!found&&range.start===dates[0].value&&range.end===dates[1].value;
       button.setAttribute('aria-pressed',String(selected));if(selected)found=true;
     });
   }
@@ -44,6 +49,83 @@
     const dates=[...layer.querySelectorAll('input[type=date]')],range=periodRange(button);
     if(dates.length<2||!range)return false;
     dates[0].value=range.start;dates[1].value=range.end;refreshPeriodSelection(layer);return true;
+  }
+
+  // Um seletor de período compartilhado. Só entra em contextos de consulta com
+  // exatamente duas datas; não altera vencimentos, cadastros ou movimentos.
+  function padronizarPeriodo(root,{rascunho=false}={}){
+    if(!root||(!rascunho&&root.closest("[data-ig-filter-source],.ig-filter-layer")))return false;
+    if(root.querySelector(".ig-date-period")){root.__igRefreshPeriodo?.();return false;}
+    const dates=[...root.querySelectorAll('input[type=date]')].filter(d=>!d.disabled);
+    if(dates.length!==2)return false;
+    const [de,ate]=dates;
+    const mode=[...root.querySelectorAll("select:not([multiple])")].map(select=>({
+      select,custom:[...select.options].find(o=>/^(custom|personalizado|intervalo|entre.?datas)$/.test(normal(o.value))||/^(personalizado|entre datas|intervalo personalizado)$/.test(normal(text(o))))
+    })).find(({select,custom})=>custom&&[...select.options].some(o=>/hoje|ontem|7 dias|mes atual|este mes/i.test(normal(text(o)))));
+    const period=document.createElement("div");period.className="ig-date-period";period.setAttribute("role","group");period.setAttribute("aria-label","Período");
+    const heading=document.createElement("div");heading.className="ig-date-heading";heading.textContent=root.matches(".clientes-periodo-filtro")?"Período de cadastro":"Período";
+    const grid=document.createElement("div");grid.className="ig-date-shortcuts";
+    const keys=[["hoje","Hoje"],["ontem","Ontem"],["7dias","Últimos 7 dias"],["mes","Mês atual"],["mes-anterior","Mês anterior"],["personalizado","Personalizado"]];
+    let chosen=null,writing=false,lastRange="";
+    const getRange=key=>periodRange({dataset:{range:key}});
+    const usable=(date,value)=>!value||(!date.min||value>=date.min)&&(!date.max||value<=date.max);
+    function refresh(external=false){
+      const rangeNow=de.value+"|"+ate.value;if(external&&lastRange!==rangeNow)chosen=null;lastRange=rangeNow;
+      const matched=keys.find(([key])=>{const r=getRange(key);return r&&r.start===de.value&&r.end===ate.value;})?.[0];
+      const active=chosen==="todos"?"todos":chosen==="personalizado"?"personalizado":matched||"personalizado";
+      dates.forEach(d=>d.dataset.igDateSelected=String(!!d.value));
+      grid.querySelectorAll("button").forEach(b=>{
+        const selected=b.dataset.igPeriod===active;
+        b.setAttribute("aria-pressed",String(selected));
+        const range=getRange(b.dataset.igPeriod);
+        b.disabled=!!range&&(!usable(de,range.start)||!usable(ate,range.end));
+      });
+    }
+    function showDates(){
+      // A opção personalizada existente é a via canônica do módulo: os
+      // callbacks recebem o mesmo select e os mesmos inputs, não um filtro paralelo.
+      if(mode){mode.select.value=mode.custom.value;}
+      for(const date of dates){const wrapper=date.closest("label,.dashboard-period-field,.filter-block,.form-group");if(wrapper&&root.contains(wrapper)&&wrapper.querySelectorAll(controls).length===1)wrapper.hidden=false;}
+    }
+    for(const [key,label] of keys){
+      const b=document.createElement("button");b.type="button";b.className="ig-date-shortcut";b.dataset.igPeriod=key;b.dataset.periodShortcut=key;b.textContent=label;
+      b.addEventListener("click",event=>{
+        event.preventDefault();event.stopPropagation();chosen=key;showDates();
+        const range=getRange(key);
+        if(range){const clientShortcut=!rascunho&&root.querySelector('[data-clientes-periodo="'+key+'"]');if(clientShortcut)clientShortcut.click();else{de.value=range.start;ate.value=range.end;}}
+        refresh();
+        // Gavetas compartilhadas são rascunhos: nenhuma consulta antes de Aplicar.
+        // Em filtros nativos, os listeners originais recebem os dois valores já definidos.
+        if(!rascunho&&range){writing=true;try{de.dispatchEvent(new Event("change",{bubbles:true}));ate.dispatchEvent(new Event("change",{bubbles:true}));}finally{writing=false;}}
+        if(!range)de.focus({preventScroll:true});
+      });grid.append(b);
+    }
+    period.append(heading,grid);root.prepend(period);
+    if(root.matches(".clientes-periodo-filtro")){const oldHeading=[...root.children].find(el=>el.tagName==="STRONG");if(oldHeading){oldHeading.hidden=true;oldHeading.dataset.igPeriodLegacy="true";}const all=root.querySelector('[data-clientes-periodo="todos"]');if(all){all.classList.add("ig-period-all");period.append(all);all.addEventListener("click",()=>{chosen="todos";refresh();});}}
+    if(mode){
+      const label=mode.select.closest("label,.filter-block,.form-group");
+      const hide=label&&root.contains(label)&&label.querySelectorAll(controls).length===1?label:mode.select;
+      hide.dataset.igPeriodLegacy="true";hide.hidden=true;
+      // "Todos os períodos" continua uma ação explícita quando já existia.
+      const all=[...mode.select.options].find(o=>/todos os periodos|^todos$|^all$/.test(normal(text(o)))||/^(todos|all)$/.test(normal(o.value)));
+      if(all){const b=document.createElement("button");b.type="button";b.className="ig-period-all";b.textContent="Todos os períodos";b.addEventListener("click",()=>{mode.select.value=all.value;de.value=ate.value="";chosen=null;refresh();if(!rascunho)mode.select.dispatchEvent(new Event("change",{bubbles:true}));});period.append(b);}
+    }
+    // Desativa somente atalhos de período substituídos; filtros de status,
+    // categoria, busca e demais ações permanecem intactos.
+    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified,.ig-dashboard-period-heading,.clientes-periodo-atalhos").forEach(group=>{if(!group.closest(".ig-date-period")){if(rascunho)group.remove();else{group.hidden=true;group.dataset.igPeriodLegacy="true";}}});
+    root.querySelectorAll("button[data-period-shortcut],button[data-periodo-atalho],button[data-range]").forEach(b=>{if(!b.closest(".ig-date-period")&&periodRange(b)){b.hidden=true;b.dataset.igPeriodLegacy="true";}});
+    const wrappers=dates.map(d=>d.closest("label,.dashboard-period-field,.filter-block,.form-group")||d);
+    if(wrappers.every(w=>root.contains(w)&&w.querySelectorAll(controls).length<=1)&&wrappers[0]!==wrappers[1]&&wrappers[0].parentElement===wrappers[1].parentElement&&!wrappers[0].parentElement.classList.contains("ig-date-range")){
+      const row=document.createElement("div");row.className="ig-date-range";wrappers[0].before(row);row.append(...wrappers);
+    }
+    // Campo manual é sempre o modo personalizado, sem apagar a outra data.
+    for(const d of dates){const manual=()=>{if(writing){refresh();return;}chosen="personalizado";showDates();refresh();};d.addEventListener("input",manual);d.addEventListener("change",manual);}
+    if(mode)for(const date of dates){const wrapper=date.closest("label,.dashboard-period-field,.filter-block,.form-group");if(wrapper&&root.contains(wrapper)&&wrapper.querySelectorAll(controls).length===1)wrapper.hidden=false;}
+    root.__igRefreshPeriodo=()=>refresh(true);refresh();return true;
+  }
+  function padronizarFiltrosNativos(){
+    const scopes=document.querySelectorAll(".av-insight-filters,.insight-filters,[data-ig-native-period],.clientes-periodo-filtro,.clientes-filtros-body,.vendedor-filtros-body,.vendedor-filtros-periodo,.indicacoes-filtros-body,.movu-filters,.cx-filter-options,.cx-detail-filters,.cfe-compact-filters,.cfe-report-filters,.cfe-premium-filter-panel,.unified-filterbar,.filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros");
+    for(const scope of scopes){const root=scope.querySelector(".clientes-periodo-filtro")||scope;if(!root.closest("[data-ig-filter-source],.ig-filter-layer"))padronizarPeriodo(root); }
   }
   async function open(config,trigger=config.trigger){
     if(!config.sources.every(source=>source.isConnected))return;close(false);
@@ -92,12 +174,13 @@
         const label=normal(text(button)),original=originalButtons[index];
         if(/aplicar|buscar|cancelar|fechar|^close$/.test(label)){button.remove();return;}
         button.onclick=event=>{event.preventDefault();event.stopPropagation();
-          if(/todos os periodos/.test(label)){layer.querySelectorAll('input[type=date]').forEach(el=>el.value="");return;}
-          if(/limpar/.test(label)){pairs.forEach(({draft,original,initial,mainSearch})=>{if(mainSearch)return;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else if(draft.type==="date")draft.value=original.defaultValue||initial.value;else draft.value=draft.tagName==="SELECT"?draft.options[0]?.value||"":"";});if(/hoje/.test(label))preset({dataset:{range:"today"}},layer);return;}
+          if(/todos os periodos/.test(label)){layer.querySelectorAll('input[type=date]').forEach(el=>el.value="");refreshPeriodSelection(layer);return;}
+          if(/limpar/.test(label)){pairs.forEach(({draft,original,initial,mainSearch})=>{if(mainSearch)return;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else if(draft.type==="date")draft.value=original.defaultValue||initial.value;else draft.value=draft.tagName==="SELECT"?draft.options[0]?.value||"":"";});if(/hoje/.test(label))preset({dataset:{range:"today"}},layer);refreshPeriodSelection(layer);return;}
           if(preset(button,layer))return;
           if(original){current.actions.set(source,original);clone.querySelectorAll("button,[role=button]").forEach(b=>b.classList.toggle("active",b===button));}
         };
       });
+      clone.querySelectorAll(".ig-date-period").forEach(el=>el.remove());
       if(masterSales){
         clone.querySelector('.vendas-filter-actions')?.remove();
         if(source.id!=='painelFiltrosVendas')clone.hidden=true;
@@ -138,16 +221,19 @@
         const hoje=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
         const profile=global.IntegroAcesso?.acessoUsuario?.(global.State?.getUsuario?.()||{})?.perfil;
         for(const {draft,original,mainSearch} of pairs){if(mainSearch||original.id==='vendaBuscaTexto')continue;if(draft.matches('input[type=checkbox],input[type=radio]'))draft.checked=false;else draft.value=['master_local','gerente','supervisor'].includes(profile)&&['vendaFiltroDataInicio','vendaFiltroDataFim'].includes(original.id)?hoje:'';}
-        refreshTeams();if(grid?.parentElement?.tagName==='DETAILS')grid.parentElement.open=false;
+        refreshTeams();refreshPeriodSelection(layer);if(grid?.parentElement?.tagName==='DETAILS')grid.parentElement.open=false;
       };
       footer.querySelector('[data-ig-filter-cancel]').replaceWith(clear);
       footer.querySelector('[data-ig-filter-apply]').textContent='Buscar';
     }
     trigger?.setAttribute("aria-expanded","true");layer.querySelectorAll("[data-ig-filter-cancel]").forEach(button=>button.onclick=()=>close());layer.querySelector("[data-ig-filter-apply]").onclick=apply;
     layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button,summary")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,summary,[tabindex]')].filter(el=>!el.disabled&&visible(el)&&(!el.closest('details:not([open])')||el.matches('summary')));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+    const periodSections=[...body.querySelectorAll(".ig-filter-section")].filter(section=>section.querySelectorAll("input[type=date]").length===2);
+    for(const section of periodSections)padronizarPeriodo(section,{rascunho:true});
+    if(!body.querySelector(".ig-date-period"))padronizarPeriodo(body,{rascunho:true});
+    refreshPeriodSelection(layer);
+    ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
     if(dashboard){
-      refreshPeriodSelection(layer);
-      ["input","change"].forEach(type=>layer.addEventListener(type,event=>{if(event.target.matches("input[type=date]"))refreshPeriodSelection(layer);}));
       layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
     }else if(masterSales)layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
     else (layer.querySelector(controls)||layer.querySelector("[data-ig-filter-cancel]"))?.focus();
@@ -331,6 +417,7 @@
       else{register([wrapper]);const c=owners.get(wrapper);if(c?.generated&&field.type==='search')c.trigger.textContent='Buscar';}
     });
     configs.forEach(queryBar);
+    padronizarFiltrosNativos();
   }
   function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(scan);}}
   document.addEventListener('click',event=>{
@@ -341,6 +428,6 @@
   },true);
   document.addEventListener('integro-tela-alterada',()=>{opening++;close(false);schedule();});
   function start(){if(document.body?.dataset.integroPage==='login')return;scan();new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});}
-  global.IntegroFilterDrawer={scan,close,apply,get isOpen(){return !!current;}};
+  global.IntegroFilterDrawer={scan,close,apply,padronizarPeriodo,get isOpen(){return !!current;}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })(window);

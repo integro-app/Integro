@@ -196,9 +196,7 @@
         <header class="unified-profile-head integro-shared-header">
           <div><h2>Caixa Operacional</h2></div>
           <div class="unified-profile-actions integro-shared-actions">
-            <select id="finPeriodo" aria-label="Período" onchange="IntegroFinanceiroUnificado.setPeriod(this.value)">
-              <option value="hoje">Hoje</option><option value="7dias">Últimos 7 dias</option><option value="mes" selected>Mês atual</option><option value="custom">Personalizado</option>
-            </select>
+
             <button id="finNovoLancamento" class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.openNewMovement()" hidden><span class="material-symbols-rounded">add</span>Novo lançamento</button>
             <button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.load()"><span class="material-symbols-rounded">refresh</span>Atualizar</button>
           </div>
@@ -207,9 +205,16 @@
         <nav class="unified-profile-tabs integro-shared-nav" aria-label="Áreas do financeiro">
           ${[["resumo","dashboard","Resumo"],["aprovacoes","task_alt","Aprovações"],["lancamentos","receipt_long","Lançamentos"],["caixas","point_of_sale","Caixas"],["divergencias","warning","Divergências"],["relatorios","monitoring","Relatórios"],["auditoria","policy","Auditoria"]].map(([id,icon,label]) => `<button class="unified-profile-tab${id === "resumo" ? " active" : ""}" type="button" data-fin-tab="${id}" onclick="IntegroFinanceiroUnificado.openTab('${id}')"><span class="material-symbols-rounded">${icon}</span>${label}</button>`).join("")}
         </nav>
-        <div id="finCustomPeriod" class="unified-filterbar" hidden>
-          <input id="finDataInicio" type="date" aria-label="Data inicial"><input id="finDataFim" type="date" aria-label="Data final"><button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.applyCustomPeriod()">Aplicar</button>
-        </div>
+        <details class="av-insight-filter-card"><summary>Filtros de período</summary>
+          <div id="finCustomPeriod" class="unified-filterbar" data-ig-native-query data-ig-native-period>
+            <select id="finPeriodo" aria-label="Período" onchange="IntegroFinanceiroUnificado.setPeriod(this.value)">
+              <option value="hoje">Hoje</option><option value="7dias">Últimos 7 dias</option><option value="mes" selected>Mês atual</option><option value="custom">Personalizado</option>
+            </select>
+            <label>Data inicial<input id="finDataInicio" type="date" aria-label="Data inicial" value="${currentPeriod().start}"></label>
+            <label>Data final<input id="finDataFim" type="date" aria-label="Data final" value="${currentPeriod().end}"></label>
+            <button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.applyCustomPeriod()">Aplicar</button>
+          </div>
+        </details>
         <div id="finStatus" class="unified-status"></div>
         <section id="finViewResumo" data-fin-view="resumo"></section>
         <section id="finViewAprovacoes" data-fin-view="aprovacoes" hidden></section>
@@ -803,16 +808,21 @@
   function setPeriod(period) {
     state.period = period;
     state.reportReady = false;
-    document.getElementById("finCustomPeriod").hidden = period !== "custom";
-    if (period !== "custom") return load();
+    if (period !== "custom") {
+      const range=currentPeriod();
+      const de=document.getElementById("finDataInicio"),ate=document.getElementById("finDataFim");
+      if(de)de.value=range.start;if(ate)ate.value=range.end;
+      return load();
+    }
   }
   function applyCustomPeriod() {
     const start = document.getElementById("finDataInicio")?.value || "";
     const end = document.getElementById("finDataFim")?.value || "";
-    if (start && end && start > end) {
+    if (!start || !end || start > end) {
       setStatus("A data inicial deve ser anterior ou igual à data final.", "err");
       return false;
     }
+    state.period="custom";state.reportReady=false;
     state.start = start; state.end = end;
     return load();
   }

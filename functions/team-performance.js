@@ -1,5 +1,6 @@
 "use strict";
 const { hojeSP, normalizarStatus, texto } = require("./financial-core");
+const { criarMetas } = require("./team-goals");
 const { exigirEmpresaOperacional } = require("./company-access");
 
 const METRICS = {
@@ -81,6 +82,7 @@ function aggregate({team,tenant,dates,boxes,ledger,cases,receipts,recoveryComple
 
 function criarGestaoEquipes({db,functions,diaAtual=hojeSP}) {
   const fail=(code,message)=>{throw new functions.https.HttpsError(code,message);};
+  const metas=criarMetas({db,functions,diaAtual});
   const MAX=3500, CASES=200, MAX_TEAMS=100;
   const read=async(query,limit,label)=>{
     const result=await query.limit(limit+1).get();
@@ -105,6 +107,7 @@ function criarGestaoEquipes({db,functions,diaAtual=hojeSP}) {
        ["INATIVO","BLOQUEADO","SUSPENSO"].includes(normalized(profile.status)))
       fail("permission-denied","Perfil sem permissão para consultar desempenho.");
     await exigirEmpresaOperacional({db,functions,usuario:profile,tenantId:tenant});
+    if(typeof data?.acao==="string"&&data.acao.startsWith("METAS_"))return metas(data,{uid,profile,role,tenant,allowed:scopes(profile)});
     if(data?.acao!=="CONSULTAR" || Object.keys(data).some(k=>!["acao","dia","compararCom"].includes(k)))fail("invalid-argument","Informe somente as duas datas de comparação.");
     const today=diaAtual(), selected=data.dia||today;
     if(!day(selected))fail("invalid-argument","Selecione uma data válida.");

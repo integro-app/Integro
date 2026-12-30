@@ -296,6 +296,19 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  assert.equal(elements.kpiRecebidoHoje.textContent,money(0));
  assert.equal(elements.kpiVendasHoje.textContent,money(0));
  assert.equal(elements.recebidoProgressLabel.textContent,"Recolhimento pretendido: "+money(415));
+ // Período de duas jornadas com apenas uma anterior disponível: os
+ // estoques confirmados continuam comparáveis, fluxos não são extrapolados.
+ const diaAnterior=new Date(Date.parse(yesterday+"T12:00:00Z")-86400000).toISOString().slice(0,10);
+ const historicos=[{...ontem,id:"norte-historico",dataOperacional:diaAnterior,fechamentoId:"fechamento_norte_historico",carteiraFinalCentavos:320000,valorRealFechamentoCentavos:10000},{...anteriorSul,id:"sul-historico",dataOperacional:diaAnterior,fechamentoId:"fechamento_sul_historico",carteiraFinalCentavos:320000,valorRealFechamentoCentavos:20000}];
+ for(const c of historicos){caixas.push(c);docs[c.fechamentoId]=snap(c,0,0,100,200);}
+ elements.dashboardDataInicio.value=yesterday;elements.dashboardDataFim.value=dia;
+ window.renderizarDashboardGerencialComCache();await window.__testConferir();window.__testRender();
+ const comparativo=window.obterComparativoOperacionalDashboard();
+ assert.equal(comparativo.comparacaoFluxosIncompleta,true);
+ assert.equal(comparativo.jornadasAtuais,2);assert.equal(comparativo.jornadasAnteriores,1);
+ assert.equal(comparativo.atual.wallet,7098);assert.equal(comparativo.anterior.wallet,6400);
+ assert.equal(comparativo.anterior.cash,300);
+ assert.equal(comparativo.anterior.received,null);assert.equal(comparativo.anterior.sales,null);
  // Mesmo UID, nova sessão: não reutiliza carteira confirmada de outra sessão.
  sessao="sessao-b";window.__testRender();
  assert.equal(elements.kpiCarteira.textContent,"—");

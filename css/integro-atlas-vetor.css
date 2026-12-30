@@ -754,9 +754,97 @@ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard 
 
 html body[data-integro-page="master-local"] #dashboard [data-dashboard-card="vendas-hoje"]:has(.kpi-workday-compare) .kpi-vendas-legacy-compare {display:none!important;}
 
+/* KPI de inadimplência: não herdar fundo branco do botão legado.
+   Mesmo grid, tipografia e barra lateral dos indicadores Atlas + Vetor. */
+@layer atlas-vetor-layout {
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card="inadimplentes-recuperacao"][data-ds01-finance="inadimplencia"] {
+    --dsf-main:#d97706!important;--dsf-light:#fff4e7!important;--dsf-border:#f2d5b4!important;
+    background:#fff4e7!important;background-image:none!important;border:0!important;
+    box-shadow:inset 4px 0 #d97706!important;border-radius:10px!important;color:#11233d!important;
+    text-align:left!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] :is(.kpi-label,.kpi-value,.kpi-sub) {color:#11233d!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] :is(.kpi-icon,.dashboard-recuperacao-atalho) {color:#a65308!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] .av-recovery-total {grid-column:1/-1!important;display:flex!important;align-items:baseline!important;justify-content:space-between!important;gap:8px!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] .av-recovery-total small {color:#51627a!important;font-size:11px!important;font-weight:500!important;text-transform:none!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean > button#dashboardRecuperacaoCard[data-dashboard-card] .av-recovery-total strong {color:#17633d!important;font-size:17px!important;font-weight:750!important;}
+}
+
+
+/* Cabeçalhos móveis: centro comum para título, menu e sino. */
+@layer atlas-vetor-layout {
+  @media(max-width:760px) {
+    html body[data-integro-page]:not([data-integro-page="login"]) :is(.screen.active>.section-card>.section-header,.screen.active>.section-header,.screen.active>.section-card>.unified-profile-head,.screen.active>.section-card>.integro-page-header-standard,.screen.active #dashboardTitle,.screen.active .dashboard-page-title,.screen.active .vendedor-operacao-header,.screen.active .vendedor-clientes-header,.screen.active .vendedor-mov-head,.screen.active .vendas-master-header,.screen.active .clientes-page-header,.screen.active .mobile-captacao-title,.screen.active #rcTitle,.screen.active .equipes-header,.topbar>.top-left,.shell>main>header>div:first-child):not([hidden]) {
+      min-height:62px!important;align-items:center!important;align-content:center!important;box-sizing:border-box!important;
+    }
+    html body[data-integro-page]:not([data-integro-page="login"]) #dashboard.screen.active .dashboard-page-title {min-height:62px!important;padding-block:0!important;}
+    html body[data-integro-page]:not([data-integro-page="login"]) > :is(.mobile-menu-btn,.hamburger,#btnMenu,[data-integro-menu-trigger]):not([hidden]),
+    html body[data-integro-page]:not([data-integro-page="login"]) > .av-mobile-bell:not([hidden]) {
+      top:calc(max(0px,env(safe-area-inset-top)) + 9px)!important;
+      width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+      padding:0!important;align-items:center!important;justify-content:center!important;
+    }
+  }
+}
+/* Uma ficha resumida para os indicadores analíticos, sem três cartões
+   empilhados. O dado principal tem hierarquia e os complementares ficam lado a lado. */
+@layer atlas-vetor-layout {
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 12px!important;
+    border:1px solid #dce4ee!important;border-radius:10px!important;padding:10px 12px!important;background:#fff!important;
+    margin:8px 0 12px!important;box-shadow:none!important;
+  }
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid:has(>.insight-summary-item:nth-child(4)):not(:has(>.insight-summary-item:nth-child(5))) {
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  }
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid > .insight-summary-item {
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;
+    min-height:0!important;min-width:0!important;height:auto!important;padding:2px 0!important;
+    border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;
+  }
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid > .insight-summary-item:first-child {
+    grid-column:1/-1!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;
+    border-bottom:1px solid #e7edf3!important;padding-bottom:8px!important;gap:8px!important;
+  }
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid > .insight-summary-item small {font-size:11px!important;line-height:1.25!important;color:#65758a!important;white-space:normal!important;}
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid > .insight-summary-item strong {font-size:15px!important;line-height:1.22!important;overflow-wrap:anywhere!important;white-space:normal!important;}
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid > .insight-summary-item:first-child strong {font-size:clamp(16px,4.7vw,22px)!important;text-align:right!important;}
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid > .insight-summary-item strong.positive {color:#17633d!important;}
+  html body[data-integro-page] #dashboardInsightBody .insight-summary-grid > .insight-summary-item strong.negative {color:#a3333d!important;}
+}
+
+
+/* Botões de visualização: estado ativo persistente, transição sutil sem
+   piscar nem animar números financeiros. */
+@layer atlas-vetor-layout {
+  html body[data-integro-page] #dashboardInsightBody .av-carteira-views > button {
+    transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease!important;
+  }
+  html body[data-integro-page] #dashboardInsightBody .av-carteira-views > button[aria-pressed="true"] {
+    background:#ff9c24!important;background-image:none!important;color:#11233d!important;
+    border:1px solid #e17800!important;box-shadow:inset 0 -2px 0 #dc7900!important;font-weight:750!important;
+  }
+  @media(prefers-reduced-motion:reduce) {html body[data-integro-page] #dashboardInsightBody .av-carteira-views > button {transition:none!important;}}
+}
+
+
+@layer atlas-vetor-layout {
+  html body[data-integro-page] #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-head {
+    display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px!important;align-items:center!important;
+    min-height:62px!important;padding:6px 10px!important;gap:4px!important;
+    background:var(--insight-color,#11233d)!important;border:0!important;border-bottom:3px solid var(--insight-accent,#ff8a00)!important;
+  }
+  html body[data-integro-page] #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-head>div {grid-column:2!important;min-width:0!important;text-align:center!important;}
+  html body[data-integro-page] #dashboardInsightDrawer[data-av-insight-tone] #dashboardInsightTitle {color:white!important;text-align:center!important;margin:0!important;font-size:17px!important;line-height:1.2!important;}
+  html body[data-integro-page] #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-close {
+    grid-column:3!important;display:grid!important;place-items:center!important;width:40px!important;height:40px!important;min-height:40px!important;min-width:40px!important;padding:0!important;
+    border:1px solid #ffffff30!important;background:#ffffff14!important;background-image:none!important;color:#fff!important;box-shadow:none!important;font-size:24px!important;
+  }
+}
+
 /* Carteira inadimplente e gavetas analíticas do Master Local. */
-html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-rc-autorizado] {background:#fbf1f2!important;background-image:none!important;border:0!important;box-shadow:inset 4px 0 #b96872!important;border-radius:10px!important;color:#11233d!important;}
-html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .kpi-icon {color:#b96872!important;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-rc-autorizado] {background:#fff4e7!important;background-image:none!important;border:0!important;box-shadow:inset 4px 0 #d97706!important;border-radius:10px!important;color:#11233d!important;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .kpi-icon {color:#a65308!important;}
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total {grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total small {font-size:11px;font-weight:500;color:#65758a;}
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total strong {font-size:17px;font-weight:750;color:#17633d;}

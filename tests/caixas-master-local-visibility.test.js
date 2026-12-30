@@ -519,7 +519,7 @@ test("Indicadores financeiros não confundem cache ou histórico incompleto com 
   assert.match(source,/class="cx-approved-metric cx-approved-current cx-approved-balance"/);
   assert.match(source,/class="cx-approved-metric cx-approved-current cx-approved-balance cx-approved-wallet"/);
   assert.match(source,/cx-approved-sales-total/);
-  assert.match(source,/\['saidas','Gastos e retiros','receipt_long','cx-approved-expenses cx-approved-saidas'\]/);
+  assert.match(source,/\['saidas','Saídas','receipt_long','cx-approved-expenses cx-approved-saidas'\]/);
   assert.match(source,/valorIndicador\(jornadaFechada\?'final':'current'\)/);
   assert.match(source,/valorIndicador\(key\)/);
   assert.match(source,/valorIndicador\('wallet'\)/);
@@ -1010,12 +1010,12 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   assert.match(cards,/cx-approved-expenses/);
   assert.match(cards,/cx-approved-saidas/);
   assert.doesNotMatch(cards,/class="cx-approved-metric cx-approved-withdrawals"/);
-  assert.match(cards,/<small>Gastos e retiros<\/small>\s*<strong>T634500<\/strong>/);
+  assert.match(cards,/<small>Saídas<\/small>\s*<strong>T634500<\/strong>/);
   assert.match(cards,/<small>Pretendido<\/small><strong>T68000<\/strong>/);
   const semPrevisto=renderCards([{...entry,models:[{...caixa,expected:null}]}],()=>true);
   assert.match(semPrevisto,/<small>Pretendido<\/small><strong class="cx-metric-state">Não registrado<\/strong>/);
   const semRetiro=renderCards([{...entry,models:[{...caixa,withdrawals:null}]}],()=>true);
-  assert.match(semRetiro,/<small>Gastos e retiros<\/small>\s*<strong class="cx-metric-state">Não registrado<\/strong>/);
+  assert.match(semRetiro,/<small>Saídas<\/small>\s*<strong class="cx-metric-state">Não registrado<\/strong>/);
   assert.match(cards,/cx-approved-income/);
   const legado=renderCards([{...entry,latest:antigo,history:[antigo],
     models:[{...caixa,box:antigo,fechamento:{totalVendasCentavos:1850000}}]}],()=>true);
@@ -1096,11 +1096,9 @@ test("Caixa aberto de data anterior usa o mesmo rótulo no desktop e no mobile",
   assert.match(htmlCard,/aria-label="Aberto"/);
   assert.doesNotMatch(htmlCard,/PENDENTE DE FECHAMENTO|cx-status-mobile/);
   assert.match(htmlCard,/data-cx-summary-expanded="false"/);
-  assert.match(htmlCard,/data-cx-summary-toggle="equipe-norte" aria-expanded="false"/);
-  context.ui.summaryExpandedTeams.add("equipe-norte");
-  const expanded=render([{row:{id:"equipe-norte",nome:"Norte",ativa:true,vendedores:[]},latest:box,history:[box],models:[{box,current:100,loans:0,expenses:0}],avisos:[],status:"ABERTO"}],()=>true);
-  assert.match(expanded,/data-cx-summary-expanded="true"/);
-  assert.match(expanded,/Recolher indicadores/);
+  assert.doesNotMatch(htmlCard,/data-cx-summary-toggle|Ver indicadores|Recolher indicadores/);
+  assert.match(htmlCard,/data-cx-open="equipe-norte"/);
+  assert.match(source,/card\.addEventListener\('click',[\s\S]*?open\(card\.dataset\.cxCardTeam\)/);
 });
 
 
@@ -1703,7 +1701,8 @@ test("M12: leitura de detalhe antecipada, deduplicada e protegida por sessão", 
       return new Promise(resolve=>{docResolver=()=>resolve({id:key,exists:true,data:()=>documentData});});
     }})};
   }};
-  const ctx={global:{db},ui:{context:scope},estrutura:{},contextoCaixas:()=>scope,allowed:()=>true,
+  let conferencias=0;
+  const ctx={global:{db,IntegroCaixa:{prepararSnapshotFechamentoCaixa:async input=>{assert.equal(input.caixaId,"c1");assert.equal(input.clientePlataformaId,"t1");conferencias++;return {conferenciaId:"oficial"};}}},ui:{context:scope},estrutura:{},contextoCaixas:()=>scope,allowed:()=>true,podeGerir:()=>true,console,
     access:()=>({perfil}),tenant:()=>"t1",tenantOf:v=>v.clientePlataformaId,
     id:v=>v.id,text:v=>String(v??""),openBox:v=>v.status==="ABERTO",
     unique:ls=>[...new Map(ls.map(x=>[x.id,x])).values()],verifiedBoxes,leiturasCaixaEmCurso,
@@ -1722,6 +1721,8 @@ test("M12: leitura de detalhe antecipada, deduplicada e protegida por sessão", 
   assert.equal(a,b);
   assert.equal(a.data.sales[0].id,"s1");
   assert.equal(a.data.registrosCompletos,true);
+  assert.equal(conferencias,1,"Resumo e detalhe compartilham a mesma conferência autorizada.");
+  assert.equal(a.data.conferencia.conferenciaId,"oficial");
   assert.equal(leiturasCaixaEmCurso.size,0);
   reads.length=0;
   // Fechamento durante a leitura: não reutilizar a carteira aberta.
@@ -1861,4 +1862,24 @@ test("Abertura de equipes consulta em lotes independentes, cancela sem mutar e c
   modo="trocar";await assert.rejects(abrir(),/usuário mudou/);assert.equal(aberturas.length,0);
   contexto=ui.context;modo="sim";semConfirmar=true;await assert.rejects(abrir(),/não encontrado/);assert.equal(caixas.size,1);assert.equal(incorporados.length,0);
   semConfirmar=false;assert.equal((await abrir()).abertos,6);assert.equal(caixas.size,6);assert.equal(incorporados.length,6);assert.equal(maxWrite,1);
+});
+
+test("Caixas abertos usam a mesma conferência de carteira do Dashboard, sem contar recuperação",()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const fim=source.indexOf("  const overview = new Map()");
+  const runtime={window:{},console};
+  vm.runInNewContext(source.slice(0,fim)+"\n global.modeloEmTeste = model;\n})(window);",runtime);
+  const box={id:"cx",clientePlataformaId:"empresa",vendedorId:"vendedor",vendedorAuthUid:"uid",status:"ABERTO",ativo:true,dataOperacional:"2026-12-30",saldoInicialCentavos:17700,saldoAtualCentavos:17700,carteiraInicialCentavos:0,carteiraFinalCentavos:0};
+  const portfolio=[
+    {id:"venda-ativa",clientePlataformaId:"empresa",vendedorAuthUid:"uid",statusVenda:"ATIVA",saldoDevedorCentavos:370300},
+    {id:"recuperacao",clientePlataformaId:"empresa",vendedorAuthUid:"uid",statusVenda:"EM_RECUPERACAO",recuperacaoCreditoId:"rc",saldoDevedorCentavos:56000}
+  ];
+  const conf={caixa:{...box},dataOperacional:box.dataOperacional,versaoCalculo:"fechamento_backend_v1",conferenciaId:"hash",carteiraInicialCentavos:370300,carteiraFinalCentavos:370300,totalPagamentosCentavos:0,totalVendasCentavos:0,totalVendasNovasCentavos:0,totalVendasRenovadasCentavos:0,totalIngressosCentavos:0,totalGastosCentavos:0,totalRetiradasCentavos:0,totalRecolhimentosCentavos:0,totalPrevistoCentavos:25400,totalCobrancas:7,totalVisitadas:0,totalPagas:0,totalNaoPagas:0,caixaInicialCentavos:17700,caixaFinalEsperadoCentavos:17700};
+  const model=runtime.window.modeloEmTeste;
+  const result=model(box,{portfolio,portfolioReady:true,conferenciaSolicitada:true,conferencia:conf});
+  assert.equal(result.walletInitial,370300);assert.equal(result.wallet,370300);assert.equal(result.expected,25400);assert.equal(result.clients,7);assert.equal(result.current,17700);
+  assert.equal(model(box,{portfolio,portfolioReady:true}).wallet,370300);
+  const awaiting=model(box,{portfolio,portfolioReady:true,conferenciaSolicitada:true,conferencia:{...conf,caixa:{...box,clientePlataformaId:"outra"}}});
+  assert.equal(awaiting.wallet,null);assert.equal(awaiting.walletInitial,null);assert.equal(awaiting.expected,null);
 });
