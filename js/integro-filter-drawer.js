@@ -21,7 +21,7 @@
   }
   function title(config){const scope=config.sources[0].closest('.screen,[data-cfe-view],.panel,.section-card');return text(scope?.querySelector("h2,h3"))||"Consulta";}
   function periodRange(button){
-    const kind=normal(button.dataset.periodShortcut||button.dataset.periodoAtalho||button.dataset.range||text(button));
+    const kind=normal(button.dataset.periodShortcut||button.dataset.periodoAtalho||button.dataset.clientesPeriodo||button.dataset.range||text(button));
     // Data civil da empresa, independente do idioma/fuso do dispositivo.
     const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(p=>[p.type,p.value]));
     const now=new Date(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),12));
@@ -54,7 +54,8 @@
   // Um seletor de período compartilhado. Só entra em contextos de consulta com
   // exatamente duas datas; não altera vencimentos, cadastros ou movimentos.
   function padronizarPeriodo(root,{rascunho=false}={}){
-    if(!root||root.querySelector(".ig-date-period")||(!rascunho&&root.closest("[data-ig-filter-source],.ig-filter-layer")))return false;
+    if(!root||(!rascunho&&root.closest("[data-ig-filter-source],.ig-filter-layer")))return false;
+    if(root.querySelector(".ig-date-period")){root.__igRefreshPeriodo?.();return false;}
     const dates=[...root.querySelectorAll('input[type=date]')].filter(d=>!d.disabled);
     if(dates.length!==2)return false;
     const [de,ate]=dates;
@@ -62,15 +63,16 @@
       select,custom:[...select.options].find(o=>/^(custom|personalizado|intervalo|entre.?datas)$/.test(normal(o.value))||/^(personalizado|entre datas|intervalo personalizado)$/.test(normal(text(o))))
     })).find(({select,custom})=>custom&&[...select.options].some(o=>/hoje|ontem|7 dias|mes atual|este mes/i.test(normal(text(o)))));
     const period=document.createElement("div");period.className="ig-date-period";period.setAttribute("role","group");period.setAttribute("aria-label","Período");
-    const heading=document.createElement("div");heading.className="ig-date-heading";heading.textContent="Período";
+    const heading=document.createElement("div");heading.className="ig-date-heading";heading.textContent=root.matches(".clientes-periodo-filtro")?"Período de cadastro":"Período";
     const grid=document.createElement("div");grid.className="ig-date-shortcuts";
     const keys=[["hoje","Hoje"],["ontem","Ontem"],["7dias","Últimos 7 dias"],["mes","Mês atual"],["mes-anterior","Mês anterior"],["personalizado","Personalizado"]];
-    let chosen=null,writing=false;
+    let chosen=null,writing=false,lastRange="";
     const getRange=key=>periodRange({dataset:{range:key}});
     const usable=(date,value)=>!value||(!date.min||value>=date.min)&&(!date.max||value<=date.max);
-    function refresh(){
+    function refresh(external=false){
+      const rangeNow=de.value+"|"+ate.value;if(external&&lastRange!==rangeNow)chosen=null;lastRange=rangeNow;
       const matched=keys.find(([key])=>{const r=getRange(key);return r&&r.start===de.value&&r.end===ate.value;})?.[0];
-      const active=chosen==="personalizado"?"personalizado":matched||"personalizado";
+      const active=chosen==="todos"?"todos":chosen==="personalizado"?"personalizado":matched||"personalizado";
       dates.forEach(d=>d.dataset.igDateSelected=String(!!d.value));
       grid.querySelectorAll("button").forEach(b=>{
         const selected=b.dataset.igPeriod===active;
@@ -90,7 +92,7 @@
       b.addEventListener("click",event=>{
         event.preventDefault();event.stopPropagation();chosen=key;showDates();
         const range=getRange(key);
-        if(range){de.value=range.start;ate.value=range.end;}
+        if(range){const clientShortcut=!rascunho&&root.querySelector('[data-clientes-periodo="'+key+'"]');if(clientShortcut)clientShortcut.click();else{de.value=range.start;ate.value=range.end;}}
         refresh();
         // Gavetas compartilhadas são rascunhos: nenhuma consulta antes de Aplicar.
         // Em filtros nativos, os listeners originais recebem os dois valores já definidos.
@@ -99,6 +101,7 @@
       });grid.append(b);
     }
     period.append(heading,grid);root.prepend(period);
+    if(root.matches(".clientes-periodo-filtro")){const oldHeading=[...root.children].find(el=>el.tagName==="STRONG");if(oldHeading){oldHeading.hidden=true;oldHeading.dataset.igPeriodLegacy="true";}const all=root.querySelector('[data-clientes-periodo="todos"]');if(all){all.classList.add("ig-period-all");period.append(all);all.addEventListener("click",()=>{chosen="todos";refresh();});}}
     if(mode){
       const label=mode.select.closest("label,.filter-block,.form-group");
       const hide=label&&root.contains(label)&&label.querySelectorAll(controls).length===1?label:mode.select;
@@ -109,7 +112,7 @@
     }
     // Desativa somente atalhos de período substituídos; filtros de status,
     // categoria, busca e demais ações permanecem intactos.
-    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified,.ig-dashboard-period-heading").forEach(group=>{if(!group.closest(".ig-date-period")){group.hidden=true;group.dataset.igPeriodLegacy="true";}});
+    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified,.ig-dashboard-period-heading,.clientes-periodo-atalhos").forEach(group=>{if(!group.closest(".ig-date-period")){group.hidden=true;group.dataset.igPeriodLegacy="true";}});
     root.querySelectorAll("button[data-period-shortcut],button[data-periodo-atalho],button[data-range]").forEach(b=>{if(!b.closest(".ig-date-period")&&periodRange(b)){b.hidden=true;b.dataset.igPeriodLegacy="true";}});
     const wrappers=dates.map(d=>d.closest("label,.dashboard-period-field,.filter-block,.form-group")||d);
     if(wrappers.every(w=>root.contains(w)&&w.querySelectorAll(controls).length<=1)&&wrappers[0]!==wrappers[1]&&wrappers[0].parentElement===wrappers[1].parentElement&&!wrappers[0].parentElement.classList.contains("ig-date-range")){
@@ -118,11 +121,11 @@
     // Campo manual é sempre o modo personalizado, sem apagar a outra data.
     for(const d of dates){const manual=()=>{if(writing){refresh();return;}chosen="personalizado";showDates();refresh();};d.addEventListener("input",manual);d.addEventListener("change",manual);}
     if(mode)for(const date of dates){const wrapper=date.closest("label,.dashboard-period-field,.filter-block,.form-group");if(wrapper&&root.contains(wrapper)&&wrapper.querySelectorAll(controls).length===1)wrapper.hidden=false;}
-    refresh();return true;
+    root.__igRefreshPeriodo=()=>refresh(true);refresh();return true;
   }
   function padronizarFiltrosNativos(){
     const scopes=document.querySelectorAll(".av-insight-filters,.insight-filters,[data-ig-native-period],.clientes-filtros-body,.vendedor-filtros-body,.indicacoes-filtros-body,.movu-filters,.cx-filter-options,.cx-detail-filters,.cfe-compact-filters,.cfe-report-filters,.filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros");
-    for(const root of scopes)if(!root.closest("[data-ig-filter-source],.ig-filter-layer")&&!root.querySelector(".ig-date-period"))padronizarPeriodo(root);
+    for(const scope of scopes){const root=scope.querySelector(".clientes-periodo-filtro")||scope;if(!root.closest("[data-ig-filter-source],.ig-filter-layer"))padronizarPeriodo(root); }
   }
   async function open(config,trigger=config.trigger){
     if(!config.sources.every(source=>source.isConnected))return;close(false);
