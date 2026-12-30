@@ -216,6 +216,7 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  window.renderizarDashboardGerencialComCache();
  assert.match(elements.recebidoProgressLabel.textContent,/aguardando conferência/);
  assert.equal(elements.kpiCarteira.textContent,"—");
+ assert.equal(elements.kpiRecebidoHoje.textContent,"—");
  assert.equal(elements.kpiCarteiraFonte.textContent,"Aguardando conferência da carteira");
  await window.__testConferir();
  window.__testRender();
@@ -238,10 +239,23 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  const hojeAberto={...caixas[0],status:"ABERTO",carteiraFinalCentavos:380000,atualizadoEm:"rev1"};
  caixas[0]=hojeAberto;
  let chamadasAbertas=0;
- window.IntegroFinanceiroOperacional={prepararSnapshotFechamentoCaixa:async({caixaId,clientePlataformaId})=>{
-  assert.equal(clientePlataformaId,tenant);assert.equal(caixaId,"norte");chamadasAbertas++;
-  return snap(caixas[0],30000,0,28500,19300);
- }};
+ // Executa a implementação real do serviço — não inventar um método em
+ // IntegroFinanceiroOperacional que não existe no navegador de produção.
+ firebase.functions=()=>({});
+ firebase.app=()=>({functions:region=>{
+  assert.equal(region,"southamerica-east1");
+  return {httpsCallable:nome=>{
+   assert.equal(nome,"conferirCaixaOperacional");
+   return async({entrada})=>{
+    assert.equal(entrada.caixaId,"norte");chamadasAbertas++;
+    const {caixaId,clientePlataformaId,vendedorAuthUid,statusFechamento,...totais}=snap(caixas[0],30000,0,28500,19300);
+    return {data:{...totais,caixa:{...caixas[0]}}};
+   };
+  }};
+ }});
+ vm.runInNewContext(read("js/services/financial-operations.js"),ctx);
+ assert.equal(typeof window.IntegroCaixa.prepararSnapshotFechamentoCaixa,"function");
+ assert.equal(window.IntegroFinanceiroOperacional.prepararSnapshotFechamentoCaixa,undefined);
  window.renderizarDashboardGerencialComCache();
  await window.__testConferir();window.__testRender();
  assert.equal(elements.kpiCarteira.textContent,money(7356));
