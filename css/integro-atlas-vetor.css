@@ -811,3 +811,24 @@ html body #dashboardInsightDrawer [data-insight-series] svg{width:100%;height:au
 html body #dashboardInsightDrawer .av-insight-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;font-weight:600;color:#65758a;}
 html body #dashboardInsightDrawer .av-insight-legend span{display:inline-flex;align-items:center;gap:4px;}
 html body #dashboardInsightDrawer .av-insight-legend i{width:12px;height:5px;border-radius:3px;}
+
+/* Dashboard Equipes: análise individual, sem nota nem total financeiro repetido. */
+html body[data-integro-page="master-local"] #dashboardEquipesResumo {display:block!important;}
+html body #dashboardEquipesResumo .av-team-context {display:flex;justify-content:space-between;align-items:center;gap:10px;color:#65758a;font-size:12px;padding:6px 0;}
+html body #dashboardEquipesResumo .av-team-context strong {color:#11233d;font-size:13px;}
+html body #dashboardEquipesDetalhes .av-team-performance {border:1px solid #dce4ee;border-radius:9px;background:#fff;box-shadow:none;overflow:hidden;}
+html body #dashboardEquipesDetalhes .av-team-performance>summary {grid-template-columns:minmax(0,1fr) minmax(0,auto) 24px;gap:8px;padding:10px;align-items:center;}
+html body #dashboardEquipesDetalhes .av-team-performance>summary strong {font-size:15px;font-weight:750;}
+html body #dashboardEquipesDetalhes .av-team-performance .av-team-attainment {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:#edf7f1;padding:10px;margin:0 10px 10px;border-radius:8px;color:#11233d;}
+html body #dashboardEquipesDetalhes .av-team-attainment small,html body #dashboardEquipesDetalhes .av-team-context-grid small {font-size:10px;display:block;color:#65758a;}
+html body #dashboardEquipesDetalhes .av-team-attainment strong,html body #dashboardEquipesDetalhes .av-team-context-grid strong {display:block;font-size:14px;font-weight:750;overflow-wrap:anywhere;}
+html body #dashboardEquipesDetalhes .av-team-attainment progress,html body #dashboardEquipesDetalhes .av-team-attainment>span {grid-column:1/-1;width:100%;accent-color:#4d9472;font-size:11px;}
+html body #dashboardEquipesDetalhes .av-team-attainment progress {height:6px;}
+html body #dashboardEquipesDetalhes .av-team-context-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 10px 12px;}
+html body #dashboardEquipesDetalhes .av-team-context-grid>div {border-bottom:1px solid #edf0f4;padding:7px 0;}
+html body #dashboardEquipesDetalhes .av-team-seller {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;}
+html body #dashboardEquipesDetalhes .av-team-seller>span{text-align:right;font-weight:700;}
+html body #dashboardEquipesDetalhes .av-team-seller>span small{display:block;font-size:10px;font-weight:500;}
+html body #dashboardEquipesDetalhes .av-team-seller>small{grid-column:1/-1;}
+html body #dashboard .av-ranking-filter {display:grid;gap:3px;margin-top:8px;color:#65758a;font-size:11px;}
+html body #dashboard .av-ranking-filter select {height:44px;max-width:100%;border:1px solid #dce4ee;border-radius:8px;padding:0 8px;background:#fff;color:#11233d;font-size:16px;}
