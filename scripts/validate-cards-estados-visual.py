@@ -62,6 +62,14 @@ with sync_playwright() as pw:
     altos=cards.evaluate_all("""els=>els.map(e=>e.getBoundingClientRect().height)""")
     assert max(altos)-min(altos)<=1,(width,altos)
     assert page.locator("#kpiCaixasAntigosAviso").is_visible()
+    if width<760:
+      # Mesmo desenho e área de toque do hambúrguer, incluindo sino dentro
+      # do cabeçalho nativo (não deve herdar fundo branco do botão genérico).
+      page.evaluate("""()=>{const h=document.createElement('div');h.className='dashboard-page-title';document.querySelector('#dashboard .section-card').prepend(h);const menu=document.createElement('button');menu.className='mobile-menu-btn';menu.setAttribute('data-integro-menu-trigger','');document.body.prepend(menu);const bell=document.createElement('button');bell.className='av-mobile-bell';bell.setAttribute('data-av-anchored','');bell.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 3v18"/></svg><span class="av-bell-badge">2</span>';h.append(bell);}""")
+      estilos=page.evaluate("""()=>{const m=document.querySelector('[data-integro-menu-trigger]'),b=document.querySelector('.av-mobile-bell');const ac=e=>{const a=getComputedStyle(e),p=getComputedStyle(e,'::before');return {w:a.width,h:a.height,bg:a.backgroundColor,border:a.borderTopWidth,pseudo:p.backgroundColor,box:p.width,radius:p.borderRadius,outline:p.borderTopColor}};return {menu:ac(m),bell:ac(b),svg:getComputedStyle(b.querySelector('svg')).stroke};}""")
+      assert estilos["menu"]==estilos["bell"],(width,estilos)
+      assert estilos["bell"]["bg"]=="rgba(0, 0, 0, 0)" and estilos["bell"]["box"]=="32px" and estilos["svg"]=="rgb(255, 255, 255)",(width,estilos)
+      page.evaluate("""()=>{document.querySelector('[data-integro-menu-trigger]').remove();document.querySelector('.dashboard-page-title').remove()}""")
     empty_node=page.locator(".unified-empty")
     assert empty_node.get_attribute("role")=="status"
     styles=empty_node.evaluate("e=>({border:getComputedStyle(e).borderTopStyle,bg:getComputedStyle(e).backgroundColor,ink:getComputedStyle(e).color})")

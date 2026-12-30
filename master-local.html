@@ -2732,7 +2732,7 @@ body.integro-data-refreshing .section-card{
 }
 </style>
 <link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2&mobile=20261224&vendas=5&busca-unica=20261228-1&filtro-ui=20261230-2">
-<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=6&busca-unica=20261228-1&periodo=20261228-2&filtro-ui=20261230-2"></script>
+<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=6&busca-unica=20261228-1&periodo=20261228-2&filtro-ui=20261230-2&periodo-titulo=20261230-1&equipes-gaveta=20261230-2"></script>
 <link rel="stylesheet" href="css/integro-chat-mobile.css?v=20261101-ui-october-safe2&fix=20261104-chat-func-v1&viewport=20261224&retorno=2&atlas-consolidado=20261229-3">
 
 
@@ -2781,7 +2781,7 @@ body.integro-data-refreshing .section-card{
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
   <link rel="stylesheet" href="css/logout-flow.css?v=20261230-av-access2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2">
 <script src="js/logout-flow.js?v=20261230-av-access1"></script>
 </head>
 
@@ -2852,12 +2852,12 @@ body.integro-data-refreshing .section-card{
             <div class="dashboard-page-actions">
             <div class="dashboard-period-control" id="dashboardPeriodoToolbar">
             <button class="dashboard-period-trigger" id="dashboardPeriodoTrigger" type="button" aria-haspopup="dialog" aria-expanded="false">
-              <span class="material-symbols-rounded dashboard-period-trigger-icon" aria-hidden="true">tune</span>
+              <span class="material-symbols-rounded dashboard-period-trigger-icon" aria-hidden="true">filter_alt</span>
               <span class="dashboard-period-trigger-copy"><small>Filtros</small><strong id="dashboardPeriodoResumo">Hoje</strong></span>
               <span class="material-symbols-rounded dashboard-period-trigger-chevron" aria-hidden="true">expand_more</span>
             </button>
-            <div class="dashboard-period-popover" id="dashboardPeriodoPopover" role="dialog" aria-label="Filtrar período do dashboard">
-              <div class="dashboard-period-popover-head"><strong>Filtros do dashboard</strong><button class="dashboard-period-close" id="dashboardPeriodoFechar" type="button" aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="dashboard-period-popover" id="dashboardPeriodoPopover" role="dialog" aria-label="Período">
+              <div class="dashboard-period-popover-head"><strong>Período</strong><button class="dashboard-period-close" id="dashboardPeriodoFechar" type="button" aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></div>
               <div class="dashboard-period-shortcuts">
                 <button class="dashboard-period-shortcut" type="button" data-period-shortcut="hoje">Hoje</button>
                 <button class="dashboard-period-shortcut" type="button" data-period-shortcut="ontem">Ontem</button>
@@ -2961,44 +2961,28 @@ body.integro-data-refreshing .section-card{
         </div>
 
         <section id="dashboardEquipesConsolidado" data-dashboard-views="equipe" hidden class="dashboard-equipes-view">
-          <div class="dashboard-equipes-toolbar"><details id="dashboardEquipesFiltro"><summary><span class="material-symbols-rounded" aria-hidden="true">groups</span><span id="dashboardEquipesFiltroRotulo">Todas as equipes</span><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></summary><div id="dashboardEquipesOpcoes"></div></details></div>
+          <nav class="av-team-subnav" aria-label="Análise das equipes">
+            <button type="button" data-team-view="resumo" aria-pressed="true">Resumo</button>
+            <button type="button" data-team-view="ranking" aria-pressed="false">Ranking</button>
+            <button type="button" data-team-view="graficos" aria-pressed="false">Gráficos</button>
+            <button type="button" data-team-view="comparativos" aria-pressed="false">Comparativos</button>
+          </nav>
           <div id="dashboardEquipesResumo" class="dashboard-equipes-resumo" aria-live="polite"></div>
-          <div id="dashboardEquipesDetalhes" class="dashboard-equipes-detalhes"></div>
-          <div id="dashboardEquipesGraficos" class="dashboard-equipes-graficos"></div>
-          <div id="dashboardEquipesComparativos" class="dashboard-equipes-comparativos"></div>
-        </section>
-        <div class="dashboard-analytics-grid" data-dashboard-container data-dashboard-views="equipe" hidden>
-          <section class="panel dashboard-evolution-panel" data-dashboard-views="equipe" hidden data-integro-ui-component="surface">
-            <div class="panel-head dashboard-evolution-head" data-integro-ui-component="panel-header">
-              <div>
-                <h3>Evolução do período</h3>
-                
-              </div>
-              
-            </div>
-            <div class="dashboard-chart-legend" aria-label="Legenda do gráfico">
-              <span data-serie="novas"><i></i>Vendas novas</span>
-              <span data-serie="renovadas"><i></i>Vendas renovadas</span>
-              <span data-serie="recebido"><i></i>Recolhido</span>
-              <span data-serie="gastos"><i></i>Gastos</span>
-              <span data-serie="retiros"><i></i>Retiros</span>
-            </div>
-            <div id="dashboardEvolutionChart" class="dashboard-evolution-chart" role="img" aria-label="Gráfico de evolução financeira do período"></div>
-            
-      </section>
-
-          <aside class="panel dashboard-team-ranking-panel" data-dashboard-views="equipe" hidden>
+          <div id="dashboardEquipesDetalhes" class="dashboard-equipes-detalhes" data-team-panel="resumo"></div>
+          <div id="dashboardEquipesGraficos" class="dashboard-equipes-graficos" data-team-panel="graficos" hidden></div>
+          <div id="dashboardEquipesComparativos" class="dashboard-equipes-comparativos" data-team-panel="comparativos" hidden></div>
+          <aside class="panel dashboard-team-ranking-panel" data-team-panel="ranking" hidden>
             <div class="panel-head" data-integro-ui-component="panel-header">
-              <div>
+              <div class="av-team-ranking-head">
                 <h3>Ranking de equipes</h3>
-                <label class="av-ranking-filter">Indicador<select id="dashboardRankingIndicador"><option value="recolhido">Recolhido (R$)</option><option value="eficiencia">Recolhido / previsto (%)</option><option value="vendas">Vendas (R$)</option><option value="novas">Novas vendas (R$)</option><option value="renovadas">Renovações (R$)</option><option value="gastos">Gastos (R$)</option><option value="retiros">Retiros (R$)</option><option value="caixa">Caixa (R$)</option><option value="carteira">Carteira (R$)</option><option value="previsto">Previsto (R$)</option></select></label><label class="av-ranking-filter">Ordenar<select id="dashboardRankingOrdem"><option value="desc">Maior para menor</option><option value="asc">Menor para maior</option></select></label>
+                <div hidden><label class="av-ranking-filter">Indicador<select id="dashboardRankingIndicador"><option value="recolhido">Recolhido (R$)</option><option value="eficiencia">Recolhido / previsto (%)</option><option value="vendas">Vendas (R$)</option><option value="novas">Novas vendas (R$)</option><option value="renovadas">Renovações (R$)</option><option value="gastos">Gastos (R$)</option><option value="retiros">Retiros (R$)</option><option value="caixa">Caixa (R$)</option><option value="carteira">Carteira (R$)</option><option value="previsto">Previsto (R$)</option></select></label><label class="av-ranking-filter">Ordenar<select id="dashboardRankingOrdem"><option value="desc">Maior para menor</option><option value="asc">Menor para maior</option></select></label></div>
               </div>
             </div>
             <div id="dashboardTeamRanking" class="dashboard-team-ranking">
               <div class="dashboard-empty-state">Sem dados de equipes no período.</div>
             </div>
           </aside>
-        </div>
+        </section>
 
         <div class="bottom-grid" data-dashboard-container>
           <div class="panel" data-dashboard-views="comercial,carteira" data-integro-ui-component="surface">
@@ -16059,12 +16043,18 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       return !(f.dataInicio||f.dataFim)||!!v._data&&(!f.dataInicio||v._data>=f.dataInicio)&&(!f.dataFim||v._data<=f.dataFim);
     });
   }
-  function linhaVenda(v,gerencial){
+  function botoesOpcoesVenda(v,gerencial){
     const situacao=situacaoVenda(v);
     const status=emRecuperacao(v)?'Inadimplente · recuperação':situacao==='INATIVA'&&STATUS_ATIVOS.has(normalStatus(v._status))?'Inativa':v._status;
     const cls=norm(status).replace(/\s+/g,'-');
     const transferir=gerencial&&situacao==='ATIVA'&&Number.isSafeInteger(v.saldoDevedorCentavos)&&v.saldoDevedorCentavos>0&&(v.clienteOperacionalId||v.clienteId);
-    return `<tr class="av-entity-row" role="row" data-venda-id="${esc(v._id)}" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><div class="av-entity-identity"><span class="av-entity-avatar" aria-hidden="true">${esc(String(v._clienteNome||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase())}</span><div><strong>${esc(v._clienteNome)}</strong><small>${esc(v._tipo)} · ${dataBR(v)}</small></div></div></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver venda</button>${(gerencial&&valorVenda(v,["totalPago","valorPago"])>0)||(situacao==="ATIVA"&&valorVenda(v,["totalPago","valorPago"])===0)?` <button class="ghost-btn" type="button" data-vendas-acoes="${esc(v._id)}">Ações</button>`:""}${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}</td></tr>`;
+    return `<button class="ghost-btn" type="button" data-vendas-ver="${esc(v._id)}">Ver venda</button>${(gerencial&&valorVenda(v,["totalPago","valorPago"])>0)||(situacao==="ATIVA"&&valorVenda(v,["totalPago","valorPago"])===0)?` <button class="ghost-btn" type="button" data-vendas-acoes="${esc(v._id)}">Ações</button>`:""}${transferir?` <button class="ghost-btn" type="button" data-vendas-inadimplente="${esc(v._id)}">Encaminhar como inadimplente</button>`:''}`;
+  }
+  function linhaVenda(v,gerencial){
+    const situacao=situacaoVenda(v);
+    const status=emRecuperacao(v)?'Inadimplente · recuperação':situacao==='INATIVA'&&STATUS_ATIVOS.has(normalStatus(v._status))?'Inativa':v._status;
+    const cls=norm(status).replace(/\s+/g,'-');
+    return `<tr class="av-entity-row" role="row" data-venda-id="${esc(v._id)}" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><div class="av-entity-identity"><span class="av-entity-avatar" aria-hidden="true">${esc(String(v._clienteNome||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase())}</span><div><strong>${esc(v._clienteNome)}</strong><small>${esc(v._tipo)} · ${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</small></div><button class="av-sale-menu-btn av-sale-menu-mobile" type="button" data-vendas-opcoes="${esc(v._id)}" aria-label="Opções da venda" aria-haspopup="dialog"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></button></div></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="av-sale-menu-btn av-sale-menu-desktop" type="button" data-vendas-opcoes="${esc(v._id)}" aria-label="Opções da venda" aria-haspopup="dialog"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></button></td></tr>`;
   }
   function ordenarResultadosVendas(lista,modo='DATA_DESC'){
     const tie=(a,b)=>String(a._id||'').localeCompare(String(b._id||''));
@@ -16162,12 +16152,23 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     }
     consulta=null;box.className='vendas-empty-state';box.innerHTML='<strong>Entre com um perfil autorizado para consultar as vendas.</strong>';
   };
+  function abrirOpcoesVenda(id){
+    const venda=consulta?.items.get(String(id)),scope=scopeVendas();
+    if(!venda||!scope||consulta.scope?.key!==scope.key||!pertence(venda,scope.tenant))return;
+    document.getElementById("igVendaOpcoes")?.remove();
+    const dialog=document.createElement("dialog");dialog.id="igVendaOpcoes";dialog.className="ig-sale-detail av-sale-options";
+    dialog.setAttribute("aria-labelledby","igVendaOpcoesTitulo");
+    dialog.innerHTML=`<header><h2 id="igVendaOpcoesTitulo">Opções da venda</h2><form method="dialog"><button type="submit" class="ghost-btn" aria-label="Fechar opções">×</button></form></header><div class="ig-sale-detail-body"><p class="av-sale-options-name">${esc(venda._clienteNome)}</p><div class="av-sale-option-list">${botoesOpcoesVenda(venda,scope.perfil==="master_local")}</div></div>`;
+    document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+  }
   document.addEventListener('click',event=>{
-    const btn=event.target.closest?.('#vendas [data-vendas-ver],#vendas [data-vendas-mais],#vendas [data-vendas-inadimplente],#vendas [data-vendas-acoes]');
+    const btn=event.target.closest?.('#vendas [data-vendas-opcoes],#vendas [data-vendas-mais],#igVendaOpcoes [data-vendas-ver],#igVendaOpcoes [data-vendas-acoes],#igVendaOpcoes [data-vendas-inadimplente]');
     const row=!btn&&!event.target.closest?.('button,a,input,select,textarea')?event.target.closest?.('#vendas tr[data-venda-id]'):null;
     if((!btn&&!row)||!consulta)return;
     if(consulta.scope&&scopeVendas()?.key!==consulta.scope.key)return;
     if(row){window.abrirDetalheVendaMasterLocal(row.dataset.vendaId);return;}
+    if(btn.dataset.vendasOpcoes){abrirOpcoesVenda(btn.dataset.vendasOpcoes);return;}
+    if(btn.closest("#igVendaOpcoes"))btn.closest("#igVendaOpcoes").close();
     if(btn.dataset.vendasAcoes){window.abrirDetalheVendaMasterLocal(btn.dataset.vendasAcoes,true);return;}
     if(btn.hasAttribute('data-vendas-mais')){if(consulta.scope)void carregarPagina(consulta);return;}
     if(btn.dataset.vendasVer){window.abrirDetalheVendaMasterLocal(btn.dataset.vendasVer);return;}
@@ -16178,7 +16179,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   });
 
   document.addEventListener('usuario-validado',()=>{
-    if(consulta?.scope&&consulta.scope.key!==scopeVendas()?.key){detalheVendaToken++;document.getElementById('igVendaDetalhe')?.remove();window.limparFiltrosVendasMasterLocal();}
+    if(consulta?.scope&&consulta.scope.key!==scopeVendas()?.key){detalheVendaToken++;document.getElementById('igVendaDetalhe')?.remove();document.getElementById('igVendaOpcoes')?.remove();window.limparFiltrosVendasMasterLocal();}
   });
   function dadosVenda(v){
     const recorded=campo(v,['scoreNaVenda','scoreNoContrato','scoreClienteNaVenda','scoreVenda'],null);
@@ -19034,10 +19035,10 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     text(byId("dashboardChartPeriodo"),rotuloPeriodo(periodo));
   }
 
-  let filtroEquipesDashboard={acesso:"",ids:null};
+  let filtroEquipesDashboard={acesso:"",ids:null,view:"resumo"};
   function estadoEquipesDashboard(){
     const chave=chaveCaixasLiveDashboard();
-    if(filtroEquipesDashboard.acesso!==chave)filtroEquipesDashboard={acesso:chave,ids:null};
+    if(filtroEquipesDashboard.acesso!==chave)filtroEquipesDashboard={acesso:chave,ids:null,view:"resumo"};
     return filtroEquipesDashboard;
   }
   function equipesDashboardDisponiveis(plano){
@@ -19054,6 +19055,34 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return mapa;
   }
   function chaveEquipeCaixaDashboard(c){return String(c.equipeId||c.unidadeId||"__sem_equipe__");}
+  // O filtro de equipes fica no rascunho da mesma gaveta de período.
+  // Expor apenas as equipes do escopo confirmado, sem disparar consultas.
+  function obterFiltroEquipesDashboard(){
+    const real=window.__integroDashboardRealData;
+    if(isVendedor()||byId("dashboard")?.dataset.dashboardView!=="equipe"||
+      !window.IntegroRuntime?.contextoValidado?.()||!window.IntegroRuntime?.permiteConsultaAmpla?.()||
+      real?.tenantId!==tenantPrincipal()||real.authUid!==authUid()||real.caixasAbertosConferencia!=="CONFIRMADA")return null;
+    const plano=planoConferenciasDashboard(periodoAtual()),equipes=equipesDashboardDisponiveis(plano);
+    if([...plano.caixas,...selecaoCarteiraDashboard(periodoAtual().fim).sessoes].some(c=>chaveEquipeCaixaDashboard(c)==="__sem_equipe__"))equipes.set("__sem_equipe__","Vínculo de equipe a revisar");
+    const estado=estadoEquipesDashboard();
+    const rankingFields=["dashboardRankingIndicador","dashboardRankingOrdem"].map(id=>byId(id));
+    const ranking=rankingFields.every(Boolean)?rankingFields.map(el=>({id:el.id,value:el.value,options:[...el.options].map(o=>({value:o.value,label:o.textContent}))})):null;
+    return {acesso:estado.acesso,view:estado.view,ranking,opcoes:[...equipes].map(([id,nome])=>({id,nome})),ids:estado.ids===null?null:[...estado.ids].filter(id=>equipes.has(id))};
+  }
+  function aplicarFiltroEquipesDashboard(rascunho){
+    const atual=obterFiltroEquipesDashboard();
+    if(!atual||rascunho?.acesso!==atual.acesso||!Array.isArray(rascunho.ids))return false;
+    const permitidos=new Set(atual.opcoes.map(e=>e.id)),selecionados=new Set(rascunho.ids);
+    if(!selecionados.size||[...selecionados].some(id=>!permitidos.has(id)))return false;
+    const ranking=rascunho.ranking;
+    if(ranking&&(!Array.isArray(ranking)||ranking.length!==2||ranking.some((r,i)=>r.id!==atual.ranking?.[i]?.id||!atual.ranking[i].options.some(o=>o.value===r.value))))return false;
+    if(ranking)ranking.forEach(r=>{byId(r.id).value=r.value;});
+    estadoEquipesDashboard().ids=selecionados.size===permitidos.size?null:selecionados;
+    return true; // refresh único no botão aplicar período, sem render aqui.
+  }
+  window.obterFiltroEquipesDashboard=obterFiltroEquipesDashboard;
+  window.aplicarFiltroEquipesDashboard=aplicarFiltroEquipesDashboard;
+
   function dadosEquipesDashboard(periodo){
     const M=window.IntegroMasterLocalMetrics,real=window.__integroDashboardRealData;
     if(isVendedor()||!M||!window.IntegroRuntime?.contextoValidado?.()||!window.IntegroRuntime?.permiteConsultaAmpla?.()||
@@ -19147,48 +19176,61 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const pct=anterior>0?" ("+Math.abs(delta/anterior*100).toLocaleString("pt-BR",{maximumFractionDigits:1})+"%)":"";
     return {cls:delta>0?"up":"down",txt:(delta>0?"↑ ":"↓ ")+valorEquipeDashboard(Math.abs(delta))+pct};
   }
-  function renderGraficosEquipesDashboard(dados){
+  function renderGraficosEquipesDashboard(dados,view=estadoEquipesDashboard().view){
     const graficos=byId("dashboardEquipesGraficos"),comparativos=byId("dashboardEquipesComparativos");
     if(!graficos||!comparativos)return;
     if(!dados?.grupos.length){graficos.replaceChildren();comparativos.replaceChildren();return;}
+    if(view==="graficos"){
     const datas=dados.grupos[0]?.serie?.map(d=>d.iso)||[];
     const um=dados.grupos.length===1;
     const html=um?graficoEquipesDashboard(dados.grupos[0].nome,equipeMetricasGrafico.map(([nome,chave,cor])=>({nome,cor,valores:dados.grupos[0].serie.map(d=>d[chave])})),datas):
       equipeMetricasGrafico.map(([nome,chave])=>graficoEquipesDashboard(nome,dados.grupos.map((g,i)=>({nome:g.nome,cor:coresEquipesDashboard[i]||"hsl("+((i*137.508)%360).toFixed(0)+" 62% 43%)",valores:g.serie.map(d=>d[chave])})),datas)).join("");
     if(graficos.__html!==html||!graficos.children.length){graficos.innerHTML=html;graficos.__html=html;}
-    const referencia=dados.referencia?.length?dados.referencia.map(brData).join(", "):"Sem jornada anterior";
+    }
+    if(view!=="comparativos")return;
+    const referencia=dados.referencia?.length?`${dados.referencia.map(brData).join(", ")} → ${brData(dados.plano.periodo.fim)}`:"Sem jornada anterior";
     const linhas=dados.grupos;
-    const comps=`<h3>Comparativo operacional</h3><small>Referência: ${esc(referencia)}</small>${linhas.map(g=>`<article><strong>${esc(g.nome)}</strong><div class="dashboard-equipe-comparativo-grid">${equipeMetricasGrafico.filter(([,chave])=>chave!=="caixa").map(([nome,chave])=>{const d=deltaEquipeDashboard(g[chave],g.anterior?.[chave]);return `<div><small>${nome}</small><strong>${valorEquipeDashboard(g[chave])}</strong><span class="${d.cls}">${d.txt}</span></div>`;}).join("")}</div></article>`).join("")}`;
+    const comps=`<h3>Comparativo operacional</h3><small>Referência: ${esc(referencia)}</small>${linhas.map(g=>`<article><strong>${esc(g.nome)}</strong><div class="dashboard-equipe-comparativo-grid">${equipeMetricasGrafico.map(([nome,chave])=>{const final=g.corteFinal?.[chave],inicio=g.anterior?.[chave],d=deltaEquipeDashboard(final,inicio);return `<div><small>${nome}</small><strong>${valorEquipeDashboard(final)}</strong><span class="${d.cls}">${d.txt}</span><small>Anterior: ${valorEquipeDashboard(inicio)}</small></div>`;}).join("")}</div></article>`).join("")}`;
     if(comparativos.__html!==comps||!comparativos.children.length){comparativos.innerHTML=comps;comparativos.__html=comps;}
   }
+  let equipesSubvisaoCache=null;
+  function configurarSubvisaoEquipes(periodo,dados){
+    const nav=byId("dashboardEquipesConsolidado")?.querySelector(".av-team-subnav");if(!nav)return;
+    const estado=estadoEquipesDashboard(),chave=JSON.stringify([estado.acesso,periodo.inicio,periodo.fim]);
+    equipesSubvisaoCache={chave,dados,periodo:{...periodo}};
+    const exibir=()=>{
+      const view=estadoEquipesDashboard().view||"resumo";
+      nav.querySelectorAll("[data-team-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.teamView===view)));
+      byId("dashboardEquipesConsolidado")?.querySelectorAll("[data-team-panel]").forEach(p=>p.hidden=p.dataset.teamPanel!==view);
+      const atual=periodoAtual(),st=estadoEquipesDashboard(),key=JSON.stringify([st.acesso,atual.inicio,atual.fim]);
+      const dadosView=equipesSubvisaoCache?.chave===key?equipesSubvisaoCache.dados:dadosEquipesDashboard(atual);
+      if(view==="ranking")renderRankingEquipesDashboard(atual,dadosView);
+      else if(view==="graficos"||view==="comparativos")renderGraficosEquipesDashboard(dadosView,view);
+    };
+    if(!nav.dataset.avTeamBound){nav.dataset.avTeamBound="1";nav.addEventListener("click",ev=>{const b=ev.target.closest("[data-team-view]");if(!b)return;const view=b.dataset.teamView;if(!["resumo","ranking","graficos","comparativos"].includes(view))return;estadoEquipesDashboard().view=view;exibir();});}
+    exibir();
+  }
   function renderEquipesDashboard(periodo,dados=dadosEquipesDashboard(periodo)){
-    const host=byId("dashboardEquipesDetalhes"),resumo=byId("dashboardEquipesResumo"),opcoes=byId("dashboardEquipesOpcoes");
-    if(!host||!resumo||!opcoes)return;
-    if(!dados){resumo.textContent="Aguardando conferência das equipes";host.replaceChildren();host.__html="";opcoes.replaceChildren();opcoes.__html="";renderGraficosEquipesDashboard(null);return;}
-    const estado=dados.estado;
-    const opcoesHtml=`<button type="button" class="ghost-btn" data-equipes-todas>Selecionar todas</button><div class="dashboard-equipes-checks">${[...dados.equipes].map(([id,nome])=>`<label><input type="checkbox" data-dashboard-equipe-id="${esc(id)}" ${dados.selecionadas.has(id)?"checked":""}>${esc(nome)}</label>`).join("")}</div>`;
-    if(opcoes.__html!==opcoesHtml){opcoes.innerHTML=opcoesHtml;opcoes.__html=opcoesHtml;
-      opcoes.querySelector("[data-equipes-todas]")?.addEventListener("click",()=>{estado.ids=null;renderDashboardAnalitico(periodoAtual());});
-      opcoes.querySelectorAll("[data-dashboard-equipe-id]").forEach(el=>el.addEventListener("change",()=>{estado.ids=new Set([...opcoes.querySelectorAll("[data-dashboard-equipe-id]:checked")].map(x=>x.dataset.dashboardEquipeId));renderDashboardAnalitico(periodoAtual());}));
-    }
-    text(byId("dashboardEquipesFiltroRotulo"),estado.ids===null?"Todas as equipes":dados.selecionadas.size+" equipe(s) selecionada(s)");
-    const metricas=[["Carteira","carteira"],["Caixa","caixa"],["Recolhido","recolhido"],["Previsto","previsto"],["Vendas","vendas"],["Novas vendas","novas"],["Renovações","renovadas"],["Gastos","gastos"],["Retiros","retiros"]];
+    const host=byId("dashboardEquipesDetalhes"),resumo=byId("dashboardEquipesResumo");
+    if(!host||!resumo)return;
+    if(!dados){resumo.textContent="Aguardando conferência das equipes";host.replaceChildren();host.__html="";renderGraficosEquipesDashboard(null);configurarSubvisaoEquipes(periodo,null);return;}
+    const metricas=[["Novas vendas","novas"],["Renovações","renovadas"],["Gastos","gastos"],["Retiros","retiros"]];
     const ratio=r=>Number.isFinite(r.recolhido)&&Number.isFinite(r.previsto)&&r.previsto>0?r.recolhido/r.previsto*100:null;
     const percent=r=>ratio(r)===null?"—":ratio(r).toLocaleString("pt-BR",{maximumFractionDigits:1})+"%";
     const falta=r=>Number.isFinite(r.recolhido)&&Number.isFinite(r.previsto)?Math.max(0,r.previsto-r.recolhido):null;
     const avg=(r,key)=>r.dias>0&&Number.isFinite(r[key])?Math.round(r[key]/r.dias):null;
     const cards=r=>metricas.map(([label,key])=>`<div class="dashboard-equipe-metrica" data-ds01-finance="${key}"><small>${label}</small><strong>${valorEquipeDashboard(r[key])}</strong></div>`).join("");
     resumo.innerHTML=dados.selecionadas.size?`<div class="av-team-context"><strong>${dados.grupos.length} ${dados.grupos.length===1?"equipe selecionada":"equipes selecionadas"}</strong><span>${rotuloPeriodo(periodo)}</span></div>`:'<p>Selecione pelo menos uma equipe.</p>';
-    renderGraficosEquipesDashboard(dados);
+    configurarSubvisaoEquipes(periodo,dados);
     const abertos=new Set([...host.querySelectorAll("details[open]")].map(e=>e.dataset.equipe));
     const html=dados.grupos.map(r=>{
       const anteriorRatio=ratio(r.anterior||{}),atualRatio=ratio(r),finalRatio=ratio(r.corteFinal||{}),diferenca=finalRatio!==null&&anteriorRatio!==null?finalRatio-anteriorRatio:null;
       const tendencia=diferenca===null?"Sem referência confirmada":(diferenca>0?"+":"")+diferenca.toLocaleString("pt-BR",{maximumFractionDigits:1})+" p.p. entre datas";
-      return `<details class="dashboard-equipe-detail av-team-performance" data-equipe="${esc(r.id)}" ${abertos.has(r.id)||dados.grupos.length===1?"open":""}>
-      <summary><div><strong>${esc(r.nome)}</strong><small>${r.dias} dia(s) operacional(is) · ${r.vendedores.length} vendedor(es)</small></div><span>${percent(r)}<small>Recolhido / previsto</small></span><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
-      <div class="av-team-attainment"><div><small>Recolhido</small><strong>${valorEquipeDashboard(r.recolhido)}</strong></div><div><small>Previsto</small><strong>${valorEquipeDashboard(r.previsto)}</strong></div><div><small>Falta recolher</small><strong>${valorEquipeDashboard(falta(r))}</strong></div>${atualRatio===null?"":`<progress max="100" value="${Math.min(100,Math.max(0,atualRatio))}" aria-label="Percentual do recolhimento previsto"></progress>`}<span>${esc(tendencia)}</span></div>
+      return `<details class="dashboard-equipe-detail av-team-performance" data-equipe="${esc(r.id)}" ${abertos.has(r.id)?"open":""}>
+      <summary class="av-team-summary"><div class="av-team-summary-top"><div><strong>${esc(r.nome)}</strong><small>${r.dias} ${r.dias===1?"jornada":"jornadas"} · ${r.vendedores.length} ${r.vendedores.length===1?"vendedor":"vendedores"}</small></div><span class="av-team-ratio">${percent(r)}<small>da meta de recolhimento</small></span><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></div>
+      <div class="av-team-summary-metrics">${[["Carteira","carteira"],["Caixa","caixa"],["Recolhido","recolhido"],["Vendas","vendas"]].map(([label,key])=>`<span><small>${label}</small><strong>${valorEquipeDashboard(r[key])}</strong></span>`).join("")}</div></summary>
+      <div class="av-team-attainment"><div><small>Previsto</small><strong>${valorEquipeDashboard(r.previsto)}</strong></div><div><small>Falta recolher</small><strong>${valorEquipeDashboard(falta(r))}</strong></div>${atualRatio===null?"":`<progress max="100" value="${Math.min(100,Math.max(0,atualRatio))}" aria-label="Percentual do recolhimento previsto"></progress>`}<span>${esc(tendencia)}</span></div>
       <div class="dashboard-equipe-metricas">${cards(r)}</div>
-      ${resumoComparativoDashboard(periodo,[["wallet","Carteira"],["cash","Caixa"],["sales","Vendas"],["received","Recolhido"],["previsto","Previsto"],["exits","Saídas"]],new Set([r.id]),dados.plano)}
       <div class="av-team-context-grid"><div><small>Vendas / dia operacional</small><strong>${valorEquipeDashboard(avg(r,"vendas"))}</strong></div><div><small>Recolhido / dia operacional</small><strong>${valorEquipeDashboard(avg(r,"recolhido"))}</strong></div><div><small>Caixas fechados</small><strong>${r.fechados} / ${r.sessoes}</strong></div><div><small>Caixas abertos</small><strong>${r.abertos}</strong></div></div>
       <h4>Desempenho por vendedor</h4>${r.vendedores.length?r.vendedores.map(v=>`<details class="dashboard-equipe-vendedor av-team-seller"><summary><strong>${esc(v.nome)}</strong><span>${percent(v)}<small>Recolhido / previsto</small></span><small>Vendas ${valorEquipeDashboard(v.vendas)} · Recolhido ${valorEquipeDashboard(v.recolhido)} · Previsto ${valorEquipeDashboard(v.previsto)}</small></summary><div class="dashboard-equipe-metricas">${[["Novas vendas","novas"],["Renovações","renovadas"],["Gastos","gastos"],["Retiros","retiros"]].map(([label,key])=>`<div class="dashboard-equipe-metrica"><small>${label}</small><strong>${valorEquipeDashboard(v[key])}</strong></div>`).join("")}<div class="dashboard-equipe-metrica"><small>Jornadas fechadas</small><strong>${v.fechados} / ${v.sessoes}</strong></div><div class="dashboard-equipe-metrica"><small>Falta recolher</small><strong>${valorEquipeDashboard(falta(v))}</strong></div></div></details>`).join(""):"<p>Sem jornadas neste período.</p>"}</details>`;
     }).join("");
@@ -19243,8 +19285,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     renderSparkCardsDashboard(serie);
     const visaoEquipe=byId("dashboard")?.dataset.dashboardView==="equipe";
     const dadosEquipes=visaoEquipe?dadosEquipesDashboard(periodo):undefined;
-    if(visaoEquipe){renderEquipesDashboard(periodo,dadosEquipes);renderEvolutionChartDashboard(dadosEquipes?.selecionadas?.size?dadosEquipes.serie:[],periodo);}
-    renderRankingEquipesDashboard(periodo,dadosEquipes);
+    if(visaoEquipe)renderEquipesDashboard(periodo,dadosEquipes);
   }
 
   function updateCards(){

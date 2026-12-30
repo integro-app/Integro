@@ -139,9 +139,12 @@
     const layer=document.createElement("div");layer.id="integroFilterDrawer";layer.className="ig-filter-layer";
     layer.innerHTML='<div class="ig-filter-backdrop" data-ig-filter-cancel></div><aside class="ig-filter-side" role="dialog" aria-modal="true" aria-labelledby="igFilterTitle"><header class="ig-filter-head"><div><small>REFINAR CONSULTA</small><h2 id="igFilterTitle"></h2></div><button type="button" class="ghost-btn ig-filter-close" data-ig-filter-cancel aria-label="Fechar filtros">×</button></header><div class="ig-filter-body"></div><p class="ig-filter-error" role="alert" hidden></p><footer class="ig-filter-footer"><button class="ghost-btn" type="button" data-ig-filter-cancel>Cancelar</button><button class="primary-btn" type="button" data-ig-filter-apply>Aplicar filtros</button></footer></aside>';
     const dashboard=config.sources.some(source=>source.id==="dashboardPeriodoPopover");
-    if(dashboard)layer.classList.add("ig-filter-dashboard");
+    const dashboardEquipes=dashboard&&document.getElementById("dashboard")?.dataset.dashboardView==="equipe";
+    const filtroEquipes=dashboardEquipes?global.obterFiltroEquipesDashboard?.():null;
+
+    if(dashboard){layer.classList.add("ig-filter-dashboard");layer.querySelector(".ig-filter-head small")?.remove();}
     if(masterSales)layer.classList.add("ig-filter-master-vendas");
-    layer.querySelector("h2").textContent=dashboard?"Período do dashboard":"Filtros · "+title(config);
+    layer.querySelector("h2").textContent=dashboardEquipes?"Filtros":dashboard?"Período":"Filtros · "+title(config);
     const body=layer.querySelector(".ig-filter-body"),pairs=[];
     for(const source of config.sources){
       if(config.sources.some(s=>s.matches('.cfe-compact-filters'))&&(source.matches('.cfe-premium-filter-panel')||source.querySelector('#cfePremiumSearch')))continue;
@@ -199,7 +202,37 @@
       // Não reservar espaço para uma fonte que só continha a pesquisa movida.
       if(clone.matches(controls)||clone.querySelector(controls)||clone.querySelector("button,[role=button]"))body.append(clone);
     }
-    current={config,trigger,layer,pairs,actions:new Map(),overflow:document.body.style.overflow};document.body.style.overflow="hidden";document.body.append(layer);
+    let equipeDraft=null;
+    if(dashboardEquipes){
+      const secao=document.createElement("section");secao.className="ig-dashboard-teams";secao.setAttribute("aria-label","Equipes");
+      secao.innerHTML='<div class="ig-dashboard-teams-head"><h3>Equipes</h3><small data-team-count></small></div><label class="ig-team-row ig-team-all"><input type="checkbox" data-team-all><span>Selecionar todas</span></label><div class="ig-team-list"></div>';
+      const lista=secao.querySelector(".ig-team-list"),todas=secao.querySelector("[data-team-all]"),contador=secao.querySelector("[data-team-count]");
+      if(!filtroEquipes?.opcoes?.length){todas.disabled=true;contador.textContent="Indisponíveis";lista.textContent="Aguardando dados das equipes."; }
+      else {
+        const selecionadas=new Set(filtroEquipes.ids===null?filtroEquipes.opcoes.map(e=>e.id):filtroEquipes.ids);
+        for(const equipe of filtroEquipes.opcoes){
+          const row=document.createElement("label");row.className="ig-team-row";
+          const input=document.createElement("input");input.type="checkbox";input.dataset.teamDraft=equipe.id;input.checked=selecionadas.has(equipe.id);
+          const nome=document.createElement("span");nome.textContent=equipe.nome;row.append(input,nome);lista.append(row);
+        }
+        const options=[...lista.querySelectorAll("[data-team-draft]")];
+        const refresh=()=>{const checked=options.filter(c=>c.checked).length;todas.checked=checked===options.length;todas.indeterminate=checked>0&&checked<options.length;contador.textContent=checked===options.length?"Todas selecionadas":checked+" selecionada(s)";};
+        todas.addEventListener("change",()=>{options.forEach(c=>{c.checked=todas.checked;});refresh();});
+        lista.addEventListener("change",refresh);refresh();
+        equipeDraft={acesso:filtroEquipes.acesso,options,ranking:null};
+        if(filtroEquipes.view==="ranking"&&filtroEquipes.ranking?.length===2){
+          const ranking=document.createElement("div");ranking.className="ig-team-ranking-filters";
+          equipeDraft.ranking=filtroEquipes.ranking.map((field,i)=>{
+            const label=document.createElement("label");label.textContent=i===0?"Indicador":"Ordenar";
+            const select=document.createElement("select");select.dataset.teamRanking=field.id;
+            for(const item of field.options){const option=document.createElement("option");option.value=item.value;option.textContent=item.label;select.append(option);}
+            select.value=field.value;label.append(select);ranking.append(label);return select;
+          });secao.append(ranking);
+        }
+      }
+      body.append(secao);
+    }
+    current={config,trigger,layer,pairs,actions:new Map(),equipeDraft,overflow:document.body.style.overflow};document.body.style.overflow="hidden";document.body.append(layer);
     if(masterSales){
       // A pesquisa fica na barra; o rascunho ainda transporta o termo sem exibir outro campo.
       const grid=layer.querySelector('[data-ig-original-id="vendaFiltroEquipes"]');
@@ -243,8 +276,13 @@
     const dates=session.pairs.filter(p=>p.draft.type==="date");const error=session.layer.querySelector(".ig-filter-error");
     if(dates.length>=2&&dates[0].draft.value&&dates[1].draft.value&&dates[0].draft.value>dates[1].draft.value){error.textContent="A data inicial deve ser anterior ou igual à data final.";error.hidden=false;return;}
     const invalid=session.pairs.find(p=>!p.draft.checkValidity());if(invalid){invalid.draft.reportValidity();return;}
+    if(session.equipeDraft){
+      const ids=session.equipeDraft.options.filter(c=>c.checked).map(c=>c.dataset.teamDraft);
+      if(!ids.length){error.textContent="Selecione pelo menos uma equipe.";error.hidden=false;return;}
+      if(global.aplicarFiltroEquipesDashboard?.({acesso:session.equipeDraft.acesso,ids,ranking:session.equipeDraft.ranking?.map(el=>({id:el.dataset.teamRanking,value:el.value}))})!==true){error.textContent="A lista de equipes mudou. Reabra os filtros.";error.hidden=false;return;}
+    }
     const values=session.pairs.map(pair=>({...pair,value:read(pair.draft)}));const queued=[...session.actions.values()];
-    close();await execute(config,values,queued);
+    close();await execute(config,values,queued);atualizarBadgeFiltro(config);
   }
   async function execute(config,values,queued=[]){
     const action=applyButton(config);
@@ -394,6 +432,27 @@
     for(const source of sources){source.dataset.igFilterSource="true";owners.set(source,config);source.querySelectorAll(controls).forEach(el=>{if(!el.id)el.dataset.igFilterField="field-"+(++sequence);});}
     configs.add(config);
   }
+  // Um único botão compacto para abrir filtros. O resumo do Dashboard
+  // conserva o período legível; a seleção e os listeners não são alterados.
+  function padronizarBotaoFiltro(button){
+    if(!button||button.id==="dashboardPeriodoTrigger"||button.closest(".ig-filter-layer")||button.matches("[data-ig-filter-apply],[data-ig-filter-cancel]"))return;
+    if(!button.hasAttribute("data-av-filter-button"))button.setAttribute("data-av-filter-button","");
+    if(!button.hasAttribute("aria-label"))button.setAttribute("aria-label","Filtros");
+    if(!button.hasAttribute("title"))button.title="Filtros";
+  }
+  function atualizarBadgeFiltro(config){
+    const b=config.trigger;if(!b||b.id==="dashboardPeriodoTrigger"||b.classList.contains("vendas-filter-btn")||b.querySelector(".indicacoes-filter-badge"))return;
+    const grupos=new Set();
+    for(const f of fields(config)){
+      if(f===config.search?.original||f.type==="search"||f.disabled||f.type==="hidden")continue;
+      if(f.matches("input[type=checkbox],input[type=radio]")){if(f.checked)grupos.add(f.name||"opcoes");continue;}
+      const v=normal(f.value).trim();if(!v||["todos","todas","all","qualquer","sem filtro","*"].includes(v))continue;
+      if(f.type==="date")grupos.add("periodo");else if(f.type==="time")grupos.add("hora");else grupos.add(f.id||f.name||"criterio");
+    }
+    const n=String(grupos.size);
+    if(grupos.size){if(b.dataset.avFilterCount!==n)b.dataset.avFilterCount=n;}
+    else if(b.hasAttribute("data-av-filter-count"))b.removeAttribute("data-av-filter-count");
+  }
   function scan(){
     scheduled=false;
     for(const config of configs)if(!config.sources.every(source=>source.isConnected)){if(current?.config===config)close(false);for(const source of config.sources){owners.delete(source);source.removeAttribute("data-ig-filter-source");}config.apply?.removeAttribute("data-ig-filter-source");config.trigger.removeAttribute("data-ig-filter-trigger");if(config.search?.bar.isConnected){config.search.bar.before(config.trigger);if(config.clear)config.search.bar.before(config.clear);config.search.bar.remove();}if(config.generated)config.trigger.remove();configs.delete(config);}
@@ -416,7 +475,11 @@
       if(config){config.sources.push(wrapper);wrapper.dataset.igFilterSource='true';owners.set(wrapper,config);if(!field.id)field.dataset.igFilterField='field-'+(++sequence);}
       else{register([wrapper]);const c=owners.get(wrapper);if(c?.generated&&field.type==='search')c.trigger.textContent='Buscar';}
     });
-    configs.forEach(queryBar);
+    configs.forEach(config=>{queryBar(config);padronizarBotaoFiltro(config.trigger);atualizarBadgeFiltro(config);});
+    document.querySelectorAll('main button[aria-label*="iltro"],main button[title*="iltro"],main button.vendas-filter-btn,main button.indicacoes-filter-action,main button.estrutura-filter-btn,main button.mgui-filter-btn,main button.mgdp-filter-btn,main button[data-cx-filter],main button.cfe-filter-btn').forEach(b=>{
+      const t=normal(b.getAttribute("aria-label")||b.title||text(b));
+      if(/^(filtros|filtrar)( |$)/.test(t))padronizarBotaoFiltro(b);
+    });
     padronizarFiltrosNativos();
   }
   function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(scan);}}

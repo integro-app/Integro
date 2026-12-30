@@ -80,7 +80,7 @@ with sync_playwright() as p:
    for create in stat['create']:
     if 'rgb(255, 138, 0)' not in create['bg'] or create['text']!='rgb(7, 20, 40)':bad.append(create)
    act=stat['action']
-   if ('rgb(255, 138, 0)' not in act['primary'] or 'rgb(255, 138, 0)' not in act['export'] or act['danger']!='rgb(177, 42, 64)' or act['success']!='rgb(19, 122, 72)' or act['disabled']!='rgb(239, 242, 245)' or act['readOnly']!='rgb(241, 244, 247)'):bad.append(act)
+   if ('rgb(17, 35, 61)' not in act['primary'] or 'rgb(255, 138, 0)' not in act['export'] or act['danger']!='rgb(177, 42, 64)' or act['success']!='rgb(19, 122, 72)' or act['disabled']!='rgb(239, 242, 245)' or act['readOnly']!='rgb(241, 244, 247)'):bad.append(act)
    if role in ['supervisor','financeiro','auditor','captador'] and width<761 and ('rgb(7, 20, 40)' not in stat['dedicated']['gradient'] or stat['dedicated']['diagonal']!='none' or stat['dedicated']['accent']!='rgb(255, 138, 0)'):bad.append(stat['dedicated'])
    if stat['standalone']!='1px':bad.append({'standalone':stat['standalone']})
    for i in range(len(wrappers)):
