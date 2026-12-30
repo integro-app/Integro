@@ -40,7 +40,7 @@
     dates.forEach(date=>{date.dataset.igDateSelected=String(!!date.value);});
     if(dates.length<2)return;
     layer.querySelectorAll('.dashboard-period-shortcut,button[data-period-shortcut],button[data-periodo-atalho],button[data-range],[role=button][data-period-shortcut],[role=button][data-periodo-atalho],[role=button][data-range]').forEach(button=>{
-      const range=periodRange(button);if(!range)return;
+      if(button.closest('.ig-date-period'))return;const range=periodRange(button);if(!range)return;
       const selected=!found&&range.start===dates[0].value&&range.end===dates[1].value;
       button.setAttribute('aria-pressed',String(selected));if(selected)found=true;
     });
@@ -88,7 +88,7 @@
       for(const date of dates){const wrapper=date.closest("label,.dashboard-period-field,.filter-block,.form-group");if(wrapper&&root.contains(wrapper)&&wrapper.querySelectorAll(controls).length===1)wrapper.hidden=false;}
     }
     for(const [key,label] of keys){
-      const b=document.createElement("button");b.type="button";b.className="ig-date-shortcut";b.dataset.igPeriod=key;b.textContent=label;
+      const b=document.createElement("button");b.type="button";b.className="ig-date-shortcut";b.dataset.igPeriod=key;b.dataset.periodShortcut=key;b.textContent=label;
       b.addEventListener("click",event=>{
         event.preventDefault();event.stopPropagation();chosen=key;showDates();
         const range=getRange(key);
@@ -112,7 +112,7 @@
     }
     // Desativa somente atalhos de período substituídos; filtros de status,
     // categoria, busca e demais ações permanecem intactos.
-    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified,.ig-dashboard-period-heading,.clientes-periodo-atalhos").forEach(group=>{if(!group.closest(".ig-date-period")){group.hidden=true;group.dataset.igPeriodLegacy="true";}});
+    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified,.ig-dashboard-period-heading,.clientes-periodo-atalhos").forEach(group=>{if(!group.closest(".ig-date-period")){if(rascunho)group.remove();else{group.hidden=true;group.dataset.igPeriodLegacy="true";}}});
     root.querySelectorAll("button[data-period-shortcut],button[data-periodo-atalho],button[data-range]").forEach(b=>{if(!b.closest(".ig-date-period")&&periodRange(b)){b.hidden=true;b.dataset.igPeriodLegacy="true";}});
     const wrappers=dates.map(d=>d.closest("label,.dashboard-period-field,.filter-block,.form-group")||d);
     if(wrappers.every(w=>root.contains(w)&&w.querySelectorAll(controls).length<=1)&&wrappers[0]!==wrappers[1]&&wrappers[0].parentElement===wrappers[1].parentElement&&!wrappers[0].parentElement.classList.contains("ig-date-range")){
@@ -124,7 +124,7 @@
     root.__igRefreshPeriodo=()=>refresh(true);refresh();return true;
   }
   function padronizarFiltrosNativos(){
-    const scopes=document.querySelectorAll(".av-insight-filters,.insight-filters,[data-ig-native-period],.clientes-filtros-body,.vendedor-filtros-body,.indicacoes-filtros-body,.movu-filters,.cx-filter-options,.cx-detail-filters,.cfe-compact-filters,.cfe-report-filters,.filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros");
+    const scopes=document.querySelectorAll(".av-insight-filters,.insight-filters,[data-ig-native-period],.clientes-periodo-filtro,.clientes-filtros-body,.vendedor-filtros-body,.vendedor-filtros-periodo,.indicacoes-filtros-body,.movu-filters,.cx-filter-options,.cx-detail-filters,.cfe-compact-filters,.cfe-report-filters,.cfe-premium-filter-panel,.unified-filterbar,.filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros");
     for(const scope of scopes){const root=scope.querySelector(".clientes-periodo-filtro")||scope;if(!root.closest("[data-ig-filter-source],.ig-filter-layer"))padronizarPeriodo(root); }
   }
   async function open(config,trigger=config.trigger){
