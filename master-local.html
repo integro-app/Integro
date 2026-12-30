@@ -2781,7 +2781,7 @@ body.integro-data-refreshing .section-card{
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
   <link rel="stylesheet" href="css/logout-flow.css?v=20261230-av-access2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-3">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4">
 <script src="js/logout-flow.js?v=20261230-av-access1"></script>
 </head>
 
@@ -2972,9 +2972,9 @@ body.integro-data-refreshing .section-card{
         <section id="dashboardEquipesConsolidado" data-dashboard-views="equipe" hidden class="dashboard-equipes-view">
           <div class="dashboard-equipes-toolbar"><details id="dashboardEquipesFiltro"><summary><span class="material-symbols-rounded" aria-hidden="true">groups</span><span id="dashboardEquipesFiltroRotulo">Todas as equipes</span><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></summary><div id="dashboardEquipesOpcoes"></div></details></div>
           <div id="dashboardEquipesResumo" class="dashboard-equipes-resumo" aria-live="polite"></div>
+          <div id="dashboardEquipesDetalhes" class="dashboard-equipes-detalhes"></div>
           <div id="dashboardEquipesGraficos" class="dashboard-equipes-graficos"></div>
           <div id="dashboardEquipesComparativos" class="dashboard-equipes-comparativos"></div>
-          <div id="dashboardEquipesDetalhes" class="dashboard-equipes-detalhes"></div>
         </section>
         <div class="dashboard-analytics-grid" data-dashboard-container data-dashboard-views="equipe" hidden>
           <section class="panel dashboard-evolution-panel" data-dashboard-views="equipe" hidden data-integro-ui-component="surface">
@@ -3000,7 +3000,7 @@ body.integro-data-refreshing .section-card{
             <div class="panel-head" data-integro-ui-component="panel-header">
               <div>
                 <h3>Ranking de equipes</h3>
-                
+                <label class="av-ranking-filter">Indicador<select id="dashboardRankingIndicador"><option value="recolhido">Recolhido (R$)</option><option value="eficiencia">Recolhido / previsto (%)</option><option value="vendas">Vendas (R$)</option><option value="novas">Novas vendas (R$)</option><option value="renovadas">Renovações (R$)</option><option value="gastos">Gastos (R$)</option><option value="retiros">Retiros (R$)</option></select></label>
               </div>
             </div>
             <div id="dashboardTeamRanking" class="dashboard-team-ranking">
@@ -19050,7 +19050,10 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     };
     const caixas=todas.filter(caixaNoEscopo);
     const saldoPorEquipe=caixas=>{const selecao=M.selecionarSessoesCaixa({tenantId:tenantPrincipal(),caixas,usuarios:cache("usuarios"),inicio:periodo.inicio,fim:periodo.fim,ultimas:false});return confirmacaoCompleta&&selecao.completo?selecao.totalCentavos:null;};
-    const resumo=(caixas)=>{const t=somar(caixas);return {vendas:t?.totalVendasCentavos??null,novas:t?.totalVendasNovasCentavos??null,renovadas:t?.totalVendasRenovadasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,gastos:t?.totalGastosCentavos??null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos):null,caixa:saldoPorEquipe(caixas)};};
+    const resumo=(caixas)=>{const t=somar(caixas);const dias=new Set(caixas.map(c=>M.diaCaixa(c)).filter(Boolean)).size;
+      return {vendas:t?.totalVendasCentavos??null,novas:t?.totalVendasNovasCentavos??null,renovadas:t?.totalVendasRenovadasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,previsto:t?.totalPrevistoCentavos??null,
+        gastos:t?.totalGastosCentavos??null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos):null,caixa:saldoPorEquipe(caixas),dias,fechados:caixas.filter(c=>M.caixaFechadoConfirmado(c)).length,abertos:caixas.filter(c=>M.caixaAbertoOperacional(c)).length};
+    };
     const carteiraSelecao=selecaoCarteiraDashboard(periodo.fim), confirmados=Object.create(null);
     if(carteiraSelecao.completo&&cacheConferenciasDashboard.acesso===chaveCaixasLiveDashboard()){
       for(const c of carteiraSelecao.sessoes){const conf=cacheConferenciasDashboard.itens.get(revisaoConferenciaDashboard(c));if(conf)confirmados[idOf(c)]=conf;}
@@ -19087,7 +19090,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       const anteriores=plano.diasComparacao.flatMap(d=>d.caixas.filter(c=>ids.has(chaveEquipeCaixaDashboard(c))));
       const valido=anteriores.length>0&&!plano.diasComparacao.some(d=>d.ambiguos)&&anteriores.every(c=>M.caixaFechadoConfirmado(c));
       const t=valido?M.somarConferenciasDashboard(anteriores,conferenciasDashboard.porCaixa,tenantPrincipal()):null;
-      return {vendas:t?.totalVendasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,carteira:valido?carteiraEquipeDia(anteriorFim,ids):null};
+      return {vendas:t?.totalVendasCentavos??null,novas:t?.totalVendasNovasCentavos??null,renovadas:t?.totalVendasRenovadasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,previsto:t?.totalPrevistoCentavos??null,gastos:t?.totalGastosCentavos??null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos):null,carteira:valido?carteiraEquipeDia(anteriorFim,ids):null,dias:valido?new Set(anteriores.map(c=>M.diaCaixa(c)).filter(Boolean)).size:0};
     };
     resultado.referencia=plano.datasComparacao.anteriores;
     resultado.geral.anterior=comparar(selecionadas);
@@ -19137,8 +19140,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       equipeMetricasGrafico.map(([nome,chave])=>graficoEquipesDashboard(nome,dados.grupos.map((g,i)=>({nome:g.nome,cor:coresEquipesDashboard[i]||"hsl("+((i*137.508)%360).toFixed(0)+" 62% 43%)",valores:g.serie.map(d=>d[chave])})),datas)).join("");
     if(graficos.__html!==html||!graficos.children.length){graficos.innerHTML=html;graficos.__html=html;}
     const referencia=dados.referencia?.length?dados.referencia.map(brData).join(", "):"Sem jornada anterior";
-    const linhas=dados.grupos.length>1?[{nome:"Consolidado",...dados.geral},...dados.grupos]:dados.grupos;
-    const comps=`<h3>Comparativo operacional</h3><small>Referência: ${esc(referencia)}</small>${linhas.map(g=>`<article><strong>${esc(g.nome)}</strong><div class="dashboard-equipe-comparativo-grid">${equipeMetricasGrafico.map(([nome,chave])=>{const d=deltaEquipeDashboard(g[chave],g.anterior?.[chave]);return `<div><small>${nome}</small><strong>${valorEquipeDashboard(g[chave])}</strong><span class="${d.cls}">${d.txt}</span></div>`;}).join("")}</div></article>`).join("")}`;
+    const linhas=dados.grupos;
+    const comps=`<h3>Comparativo operacional</h3><small>Referência: ${esc(referencia)}</small>${linhas.map(g=>`<article><strong>${esc(g.nome)}</strong><div class="dashboard-equipe-comparativo-grid">${[...equipeMetricasGrafico,["Gastos","gastos"],["Retiros","retiros"]].map(([nome,chave])=>{const d=deltaEquipeDashboard(g[chave],g.anterior?.[chave]);return `<div><small>${nome}</small><strong>${valorEquipeDashboard(g[chave])}</strong><span class="${d.cls}">${d.txt}</span></div>`;}).join("")}</div></article>`).join("")}`;
     if(comparativos.__html!==comps||!comparativos.children.length){comparativos.innerHTML=comps;comparativos.__html=comps;}
   }
   function renderEquipesDashboard(periodo,dados=dadosEquipesDashboard(periodo)){
@@ -19152,12 +19155,25 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       opcoes.querySelectorAll("[data-dashboard-equipe-id]").forEach(el=>el.addEventListener("change",()=>{estado.ids=new Set([...opcoes.querySelectorAll("[data-dashboard-equipe-id]:checked")].map(x=>x.dataset.dashboardEquipeId));renderDashboardAnalitico(periodoAtual());}));
     }
     text(byId("dashboardEquipesFiltroRotulo"),estado.ids===null?"Todas as equipes":dados.selecionadas.size+" equipe(s) selecionada(s)");
-    const metricas=[["Carteira","carteira"],["Caixa","caixa"],["Recolhido","recolhido"],["Vendas","vendas"],["Gastos","gastos"],["Retiros","retiros"]];
+    const metricas=[["Carteira","carteira"],["Caixa","caixa"],["Recolhido","recolhido"],["Previsto","previsto"],["Vendas","vendas"],["Novas vendas","novas"],["Renovações","renovadas"],["Gastos","gastos"],["Retiros","retiros"]];
+    const ratio=r=>Number.isFinite(r.recolhido)&&Number.isFinite(r.previsto)&&r.previsto>0?r.recolhido/r.previsto*100:null;
+    const percent=r=>ratio(r)===null?"—":ratio(r).toLocaleString("pt-BR",{maximumFractionDigits:1})+"%";
+    const falta=r=>Number.isFinite(r.recolhido)&&Number.isFinite(r.previsto)?Math.max(0,r.previsto-r.recolhido):null;
+    const avg=(r,key)=>r.dias>0&&Number.isFinite(r[key])?Math.round(r[key]/r.dias):null;
     const cards=r=>metricas.map(([label,key])=>`<div class="dashboard-equipe-metrica" data-ds01-finance="${key}"><small>${label}</small><strong>${valorEquipeDashboard(r[key])}</strong></div>`).join("");
-    resumo.innerHTML=dados.selecionadas.size?cards(dados.geral):'<p>Selecione pelo menos uma equipe.</p>';
+    resumo.innerHTML=dados.selecionadas.size?`<div class="av-team-context"><strong>${dados.grupos.length} ${dados.grupos.length===1?"equipe selecionada":"equipes selecionadas"}</strong><span>${rotuloPeriodo(periodo)}</span></div>`:'<p>Selecione pelo menos uma equipe.</p>';
     renderGraficosEquipesDashboard(dados);
     const abertos=new Set([...host.querySelectorAll("details[open]")].map(e=>e.dataset.equipe));
-    const html=dados.grupos.map(r=>`<details class="dashboard-equipe-detail" data-equipe="${esc(r.id)}" ${abertos.has(r.id)?"open":""}><summary><div><strong>${esc(r.nome)}</strong><small>${r.sessoes} jornada(s) · ${r.vendedores.length} operador(es)</small></div><span>${valorEquipeDashboard(r.recolhido)}<small>Recolhido</small></span><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></summary><div class="dashboard-equipe-metricas">${cards(r)}</div><h4>Desempenho por vendedor</h4>${r.vendedores.length?r.vendedores.map(v=>`<div class="dashboard-equipe-vendedor"><strong>${esc(v.nome)}</strong><small>Vendas ${valorEquipeDashboard(v.vendas)} · Recolhido ${valorEquipeDashboard(v.recolhido)}</small></div>`).join(""):"<p>Sem jornadas neste período.</p>"}</details>`).join("");
+    const html=dados.grupos.map(r=>{
+      const anteriorRatio=ratio(r.anterior||{}),atualRatio=ratio(r),diferenca=atualRatio!==null&&anteriorRatio!==null?atualRatio-anteriorRatio:null;
+      const tendencia=diferenca===null?"Sem referência confirmada":(diferenca>0?"+":"")+diferenca.toLocaleString("pt-BR",{maximumFractionDigits:1})+" p.p. vs. anterior";
+      return `<details class="dashboard-equipe-detail av-team-performance" data-equipe="${esc(r.id)}" ${abertos.has(r.id)||dados.grupos.length===1?"open":""}>
+      <summary><div><strong>${esc(r.nome)}</strong><small>${r.dias} dia(s) operacional(is) · ${r.vendedores.length} vendedor(es)</small></div><span>${percent(r)}<small>Recolhido / previsto</small></span><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="av-team-attainment"><div><small>Recolhido</small><strong>${valorEquipeDashboard(r.recolhido)}</strong></div><div><small>Previsto</small><strong>${valorEquipeDashboard(r.previsto)}</strong></div><div><small>Falta recolher</small><strong>${valorEquipeDashboard(falta(r))}</strong></div>${atualRatio===null?"":`<progress max="100" value="${Math.min(100,Math.max(0,atualRatio))}" aria-label="Percentual do recolhimento previsto"></progress>`}<span>${esc(tendencia)}</span></div>
+      <div class="dashboard-equipe-metricas">${cards(r)}</div>
+      <div class="av-team-context-grid"><div><small>Vendas / dia operacional</small><strong>${valorEquipeDashboard(avg(r,"vendas"))}</strong></div><div><small>Recolhido / dia operacional</small><strong>${valorEquipeDashboard(avg(r,"recolhido"))}</strong></div><div><small>Caixas fechados</small><strong>${r.fechados} / ${r.sessoes}</strong></div><div><small>Caixas abertos</small><strong>${r.abertos}</strong></div></div>
+      <h4>Desempenho por vendedor</h4>${r.vendedores.length?r.vendedores.map(v=>`<div class="dashboard-equipe-vendedor av-team-seller"><strong>${esc(v.nome)}</strong><span>${percent(v)}<small>Recolhido / previsto</small></span><small>Vendas ${valorEquipeDashboard(v.vendas)} · Recolhido ${valorEquipeDashboard(v.recolhido)} · Previsto ${valorEquipeDashboard(v.previsto)}</small></div>`).join(""):"<p>Sem jornadas neste período.</p>"}</details>`;
+    }).join("");
     if(host.__html!==html){host.innerHTML=html;host.__html=html;}
   }
 
@@ -19170,10 +19186,15 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const host=byId("dashboardTeamRanking"); if(!host) return;
     if(!isVendedor()&&window.IntegroRuntime?.permiteConsultaAmpla?.()){
       if(!dados){host.innerHTML='<div class="dashboard-empty-state">Aguardando conferência das equipes.</div>';return;}
-      const lista=dados.grupos.filter(g=>g.sessoes>0&&g.recolhido!==null&&g.vendas!==null).sort((a,b)=>b.recolhido-a.recolhido||b.vendas-a.vendas);
-      if(!lista.length){host.innerHTML='<div class="dashboard-empty-state">Sem jornadas confirmadas no período.</div>';return;}
-      const max=Math.max(1,...lista.map(r=>r.recolhido));
-      host.innerHTML=lista.map((r,i)=>`<div class="dashboard-ranking-row"><div class="dashboard-ranking-position">${i+1}</div><div class="dashboard-ranking-copy"><strong>${esc(r.nome)}</strong><div class="dashboard-ranking-meta"><span>Vendas ${valorEquipeDashboard(r.vendas)}</span><span>Recolhido ${valorEquipeDashboard(r.recolhido)}</span></div></div><div class="dashboard-ranking-score"><strong>${valorEquipeDashboard(r.recolhido)}</strong><small>RECOLHIDO</small></div><div class="dashboard-ranking-bar"><span style="width:${Math.max(0,r.recolhido/max*100).toFixed(1)}%"></span></div></div>`).join("");
+      const select=byId("dashboardRankingIndicador"),metric=select?.value||"recolhido";
+      if(select&&!select.dataset.bound){select.dataset.bound="true";select.addEventListener("change",()=>renderRankingEquipesDashboard(periodoAtual()));}
+      const valor=g=>metric==="eficiencia"?(Number.isFinite(g.recolhido)&&Number.isFinite(g.previsto)&&g.previsto>0?g.recolhido/g.previsto*100:null):g[metric];
+      // Ranking objetivo por volume/percentual; não é nota de desempenho.
+      const lista=dados.grupos.filter(g=>g.sessoes>0&&Number.isFinite(valor(g))).sort((a,b)=>valor(b)-valor(a)||a.nome.localeCompare(b.nome,"pt-BR"));
+      if(!lista.length){host.innerHTML='<div class="dashboard-empty-state">Sem jornadas confirmadas para este indicador.</div>';return;}
+      const max=Math.max(1,...lista.map(valor)),label=select?.selectedOptions?.[0]?.textContent||"Recolhido";
+      const format=v=>metric==="eficiencia"?v.toLocaleString("pt-BR",{maximumFractionDigits:1})+"%":valorEquipeDashboard(v);
+      host.innerHTML=lista.map((r,i)=>`<div class="dashboard-ranking-row"><div class="dashboard-ranking-position">${i+1}</div><div class="dashboard-ranking-copy"><strong>${esc(r.nome)}</strong><div class="dashboard-ranking-meta"><span>${r.dias} dia(s)</span><span>${r.fechados}/${r.sessoes} caixas fechados</span></div></div><div class="dashboard-ranking-score"><strong>${format(valor(r))}</strong><small>${esc(label)}${r.fechados!==r.sessoes?" · parcial":""}</small></div><div class="dashboard-ranking-bar"><span style="width:${Math.max(0,valor(r)/max*100).toFixed(1)}%"></span></div></div>`).join("");
       return;
     }
     const mapa=new Map();
