@@ -2781,7 +2781,7 @@ body.integro-data-refreshing .section-card{
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
   <link rel="stylesheet" href="css/logout-flow.css?v=20261230-av-access2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2&venda-status=20261230-1&aprovacoes-ui=20261230-1&gestao-gaveta=20261230-1">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2&venda-status=20261230-1&aprovacoes-ui=20261230-1&gestao-gaveta=20261230-1&clientes-compacto=20261230-1">
 <script src="js/logout-flow.js?v=20261230-av-access1"></script>
 </head>
 
@@ -3092,7 +3092,7 @@ body.integro-data-refreshing .section-card{
               <h4 id="rcListTitle" tabindex="-1" class="rc-list-title-compact">Fila de acordos</h4>
               <form id="rcSearchForm" novalidate>
                 <div class="rc-toolbar">
-                  <label for="rcSearch"><input id="rcSearch" type="search" maxlength="100" autocomplete="off" placeholder="Nome, CPF ou telefone" aria-label="Buscar cliente"></label>
+                  <label for="rcSearch"><input id="rcSearch" type="search" maxlength="100" autocomplete="off" placeholder="Nome, documento ou telefone" aria-label="Buscar cliente"></label>
                   <button class="ghost-btn" id="rcFilterToggle" type="button" aria-label="Filtros" title="Filtros" aria-controls="rcFilters" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">tune</span><span class="rc-toolbar-label">Filtros</span></button>
                   <button class="primary-btn" type="submit" aria-label="Buscar" title="Buscar"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="rc-toolbar-label">Buscar</span></button>
                 </div>
@@ -11850,7 +11850,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <p id="clientesConsultaPeriodoAtual" class="clientes-consulta-periodo-atual" role="status" aria-live="polite"></p>
       <div id="filtrosClientesMaster" class="clientes-master-toolbar" data-ig-native-query data-ig-native-period hidden>
         <div class="clientes-periodo-filtro">
-          <strong>Período de cadastro</strong>
+          <strong>Período de cadastro</strong><small class="clientes-periodo-nota">Todos os períodos inclui cadastros sem data registrada.</small>
           <div class="clientes-periodo-atalhos">
             <button type="button" data-clientes-periodo="hoje" aria-pressed="false" onclick="definirPeriodoClientesMaster('hoje',this)">Hoje</button>
             <button type="button" data-clientes-periodo="ontem" aria-pressed="false" onclick="definirPeriodoClientesMaster('ontem',this)">Ontem</button>
@@ -12138,7 +12138,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     }
     const tons = {total:"neutral",ativos:"positive",inativos:"negative",saldoEmAberto:"warning",emAtendimento:"neutral",convertidos:"positive",conversao:"commercial"};
     const tom = tons[chave] || "neutral";
-    return `<div class="clientes-kpi-card integro-tone-${tom}" data-integro-kpi data-integro-tone="${tom}" data-cliente-kpi="${chave}"><div class="clientes-kpi-icon"><span class="material-symbols-outlined">${esc(icone)}</span></div><div class="clientes-kpi-content"><small>${esc(titulo)}</small><strong>${esc(valorExibido ?? Number(valorNumerico || 0).toLocaleString("pt-BR"))}</strong><span class="clientes-kpi-trend ${tendencia}" data-kpi-live="${legenda==="Atualização em tempo real"}"><span class="material-symbols-outlined">${iconeTendencia}</span>${esc(legenda)}</span></div></div>`;
+    return `<div class="clientes-kpi-card integro-tone-${tom}" data-integro-kpi data-integro-tone="${tom}" data-cliente-kpi="${chave}" data-cliente-meta="${possuiMeta}"><div class="clientes-kpi-icon"><span class="material-symbols-outlined">${esc(icone)}</span></div><div class="clientes-kpi-content"><small>${esc(titulo)}</small><strong>${esc(valorExibido ?? Number(valorNumerico || 0).toLocaleString("pt-BR"))}</strong><span class="clientes-kpi-trend ${tendencia}" data-kpi-live="${legenda==="Atualização em tempo real"}"><span class="material-symbols-outlined">${iconeTendencia}</span>${esc(legenda)}</span></div></div>`;
   }
 
   function renderListaClientesMaster(lista){
@@ -12163,15 +12163,20 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       const v = masterLocal ? c._vendaAtivaRecuperacao : null;
       const eid = v?.equipeId || c.equipeId || c.unidadeId || c.equipe || "";
       const vid = v?.vendedorAuthUid || c.vendedorAuthUid || c.vendedorId || c.usuarioId || c.responsavelId || "";
+      const podeRemover=podeExcluir&&!possuiHistorico(c);
+      const doc=String(documentoCliente(c)||""),digitosDoc=doc.replace(/\D/g,"");
+      const docExibido=digitosDoc.length===11?digitosDoc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4"):digitosDoc.length===14?digitosDoc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,"$1.$2.$3/$4-$5"):doc;
+      const atendimento=c.statusAtendimento?String(c.statusAtendimento).replace(/_/g," "):"";
+      const statusInline=`<span class="av-client-status av-sale-status-dot" data-status-tone="${status==="ATIVO"?"green":status==="INADIMPLENTE"?"red":"neutral"}">${esc(status)}</span>`;
       return `
-        <tr class="av-entity-row" data-cliente-status="${esc(status)}">
-          <td data-label="Cliente"><div class="av-entity-identity"><span class="av-entity-avatar" aria-hidden="true">${esc(String(nomeCliente(c)||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase())}</span><div><button class="cliente-link-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')">${esc(nomeCliente(c))}</button><small>${esc(documentoCliente(c))}</small></div></div></td>
+        <tr class="av-entity-row" data-cliente-id="${esc(c.id)}" data-cliente-status="${esc(status)}" data-cliente-remover="${podeRemover}">
+          <td data-label="Cliente"><div class="av-entity-identity av-client-identity"><span class="av-entity-avatar" aria-hidden="true">${esc(String(nomeCliente(c)||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase())}</span><div class="av-client-title"><button class="cliente-link-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')">${esc(nomeCliente(c))}</button><small class="av-client-meta"><span>${esc(docExibido)}</span><span class="av-client-status-inline">${statusInline}</span></small></div><button type="button" class="av-sale-menu-btn av-client-menu" data-client-options="${esc(c.id)}" aria-label="Opções do cliente" aria-haspopup="dialog"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></button></div></td>
           <td data-label="Telefone">${esc(telefoneCliente(c))}</td>
           <td data-label="Vendedor">${esc(v?.vendedorNome || ((v?.vendedorAuthUid && v.vendedorAuthUid!==c.vendedorAuthUid)?nomeUsuarioPorId(vid):c.vendedorNome) || nomeUsuarioPorId(vid))}</td>
           <td data-label="Equipe">${esc(v?.equipeNome || ((v?.equipeId && v.equipeId!==c.equipeId)?nomeEquipePorId(eid):c.equipeNome) || c.unidadeNome || nomeEquipePorId(eid))}</td>
           <td data-label="Score"><span class="score-pill">${scoreCliente(c)}</span></td>
           <td data-label="Saldo devedor">${masterLocal && saldoConsultaClienteCentavos(c) == null ? "—" : v ? `<button class="ghost-btn clientes-saldo-acao" type="button" data-cliente-saldo="${esc(c.id)}" aria-label="Opções do saldo de ${esc(nomeCliente(c))}">${moeda(saldoConsultaClienteCentavos(c)/100)}</button>` : moeda(masterLocal ? saldoConsultaClienteCentavos(c)/100 : saldoCliente(c))}</td>
-          <td data-label="Status"><span class="status-badge ${cls}">${esc(status)}</span><small>${esc(String(c.statusAtendimento || "AGUARDANDO_ATENDIMENTO").replace(/_/g," "))}</small></td>
+          <td data-label="Status">${statusInline}${atendimento?`<small>${esc(atendimento)}</small>`:""}</td>
           <td data-label="Ações"><div class="cliente-operacional-acoes"><button class="ghost-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')"><span class="material-symbols-outlined">visibility</span> Ver perfil</button>${podeExcluir && !possuiHistorico(c) ? `<button class="danger-btn" type="button" onclick="solicitarExclusaoClienteMaster('${esc(c.id)}')" title="Excluir cliente sem histórico de venda"><span class="material-symbols-outlined">delete</span></button>` : ""}</div></td>
         </tr>
       `;
@@ -12189,6 +12194,33 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         ${exibidos<ordenados.length?'<button type="button" class="ghost-btn" data-clientes-mais>Ver mais clientes</button>':""}
       </footer>
     `;
+    const escopoLista=escopoPerfilClientesMaster();
+    box.onclick=evento=>{
+      const row=evento.target.closest?.("[data-cliente-id]");
+      if(!row||escopoPerfilClientesMaster()!==escopoLista)return;
+      const c=ordenados.find(item=>String(item.id)===row.dataset.clienteId);
+      if(!c||!clienteVisivelParaUsuario(c))return;
+      const btn=evento.target.closest?.("[data-client-options]");
+      if(btn){
+        const anterior=document.getElementById("igClienteOpcoes");anterior?.remove();
+        const dialog=document.createElement("dialog");dialog.id="igClienteOpcoes";dialog.className="ig-sale-detail av-sale-options";
+        dialog.setAttribute("aria-labelledby","igClienteOpcoesTitulo");
+        const podeSaldo=Boolean(c._vendaAtivaRecuperacao&&masterLocal);
+        dialog.innerHTML=`<header><h2 id="igClienteOpcoesTitulo">Opções do cliente</h2><form method="dialog"><button type="submit" class="ghost-btn" aria-label="Fechar opções">×</button></form></header><div class="ig-sale-detail-body"><p class="av-sale-options-name">${esc(nomeCliente(c))}</p><div class="av-sale-option-list"><button class="ghost-btn" type="button" data-menu-cliente="perfil">Ver ficha completa</button>${podeSaldo?'<button class="ghost-btn" type="button" data-menu-cliente="saldo">Opções do saldo</button>':""}${row.dataset.clienteRemover==="true"?'<button class="danger-btn" type="button" data-menu-cliente="excluir">Excluir cliente</button>':""}</div></div>`;
+        document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+        dialog.addEventListener("click",e=>{
+          const action=e.target.closest?.("[data-menu-cliente]");if(!action)return;
+          const atual=(window.clientesEmpresaMasterResultado||[]).find(item=>String(item.id)===String(c.id));
+          if(escopoPerfilClientesMaster()!==escopoLista||!atual||!clienteVisivelParaUsuario(atual)){dialog.close();return;}
+          dialog.close();
+          if(action.dataset.menuCliente==="perfil")window.abrirPerfilClienteMaster(c.id);
+          if(action.dataset.menuCliente==="saldo"&&podeSaldo)row.querySelector("[data-cliente-saldo]")?.click();
+          if(action.dataset.menuCliente==="excluir"&&row.dataset.clienteRemover==="true")window.solicitarExclusaoClienteMaster(c.id);
+        });
+        return;
+      }
+      if(!evento.target.closest?.("button,a,input,select,textarea")&&window.matchMedia?.("(max-width:760px)")?.matches)window.abrirPerfilClienteMaster(c.id);
+    };
     const mais=box.querySelector("[data-clientes-mais]");
     mais?.addEventListener("click",()=>{
       const inicio=exibidos;
@@ -12324,8 +12356,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         estadoPerfilClientesMaster()===estadoPerfil&&estadoPerfil.revisao===revisaoPerfil&&
         (!master || (String(document.getElementById("filtroClienteDataInicioMaster")?.value||"")===periodo.inicio&&
         String(document.getElementById("filtroClienteDataFimMaster")?.value||"")===periodo.fim));
-      const rotulo=periodo?.todos?"Todos os períodos (inclui cadastros históricos sem data canônica)":periodo?
-        `Cadastro: ${periodo.inicio||"sem início"} até ${periodo.fim||"sem fim"} · Horário de São Paulo`:"";
+      const dataBR=d=>d?d.split("-").reverse().join("/"):"—";
+      const rotulo=periodo?.todos?"Cadastro: todos os períodos":periodo?
+        `Cadastro: ${dataBR(periodo.inicio)}${periodo.fim===periodo.inicio?"":" a "+dataBR(periodo.fim)} · Horário de São Paulo`:"";
       if(aviso&&master)aviso.textContent="Consultando "+rotulo+"…";
       const [lista]=await Promise.all([master?carregarClientesPeriodoMaster(periodo,vigente):carregarClientesEmpresa(force),window.carregarConfiguracoesIndicadoresEmpresa?.()]);
       if(!vigente())return;
@@ -12336,7 +12369,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       if(!registrarClientesPerfilMaster(filtrados,escopo,revisaoPerfil))return;
       window.clientesEmpresaMasterResultado=filtrados.slice();
       renderListaClientesMaster(filtrados);
-      if(aviso&&master)aviso.textContent=rotulo+(periodo.todos?"":" · Registros sem data de cadastro canônica estão em Todos os períodos.");
+      if(aviso&&master){aviso.textContent=rotulo;aviso.title="Registros sem data de cadastro canônica estão em Todos os períodos.";}
     }catch(erro){
       if(geracao!==geracaoConsultaPeriodoClientes||escopoPerfilClientesMaster()!==escopo||
          estadoPerfilClientesMaster()!==estadoPerfil||estadoPerfil.revisao!==revisaoPerfil)return;
@@ -27738,6 +27771,6 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   })();
   </script>
 <script src="js/services/caixa-revisao-ui.js?v=20261226"></script>
-<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4&bell=20261230-1&aprovacoes-ui=20261230-1"></script>
+<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4&bell=20261230-1&aprovacoes-ui=20261230-1&clientes-compacto=20261230-1"></script>
 </body>
 </html>

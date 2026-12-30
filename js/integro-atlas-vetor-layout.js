@@ -72,10 +72,10 @@
     }
     if (mobileBell) {
       mobileBell.hidden=!global.IntegroNotificationCenter?.toggle;
-      const dashboardTitle=active?.id==="dashboard"&&doc.body.dataset.integroPage==="master-local"&&global.matchMedia?.("(max-width: 760px)")?.matches?active.querySelector(".dashboard-page-title"):null;
-      const parent=dashboardTitle||doc.body;
+      const mobileHeader=doc.body.dataset.integroPage==="master-local"&&global.matchMedia?.("(max-width: 760px)")?.matches?active?.querySelector(active.id==="dashboard"?".dashboard-page-title":active.id==="clientes"?".clientes-page-header":active.id==="vendas"?".vendas-master-header":active.id==="supervisao"?"#gestaoHeader":active.id==="financeiroOperacional"?".unified-profile-head":".__no-mobile-title"):null;
+      const parent=mobileHeader||doc.body;
       if(mobileBell.parentNode!==parent)parent.appendChild(mobileBell);
-      mobileBell.toggleAttribute("data-av-anchored",!!dashboardTitle);
+      mobileBell.toggleAttribute("data-av-anchored",!!mobileHeader);
     }
     if(!bar.dataset.avInitialized){bar.dataset.avInitialized="true";global.atualizarBadgeNotificacoes?.();}
   }
