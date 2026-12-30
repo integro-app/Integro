@@ -1828,12 +1828,16 @@
     const whatsapp = telefoneWhatsappCliente(cliente);
     const telefoneExibicao = texto(cliente.telefonePrincipal || cliente.telefone || cliente.celular || "-");
     const documento = texto(cliente.documento || cliente.cpfCnpj || "-");
-    const tabs = [
-      `<button type="button" class="active" data-cliente-drawer-tab="resumo" onclick="abrirAbaDrawerClienteVendedor('resumo')">Resumo</button>`,
-      `<button type="button" data-cliente-drawer-tab="vendas" onclick="abrirAbaDrawerClienteVendedor('vendas')">Vendas</button>`,
-      `<button type="button" data-cliente-drawer-tab="pagamentos" onclick="abrirAbaDrawerClienteVendedor('pagamentos')">Pagamentos</button>`,
-      `<button type="button" data-cliente-drawer-tab="historico" onclick="abrirAbaDrawerClienteVendedor('historico')">Histórico</button>`
-    ];
+    const tabs=[["dados","Dados"],["telefones","Telefones"],["historico","Histórico"],["anexos","Anexos"]].map(([id,label])=>`<button type="button" class="${id==="dados"?"active":""}" data-cliente-drawer-tab="${id}" aria-pressed="${id==="dados"}" onclick="abrirAbaDrawerClienteVendedor('${id}')">${label}</button>`);
+    const telefones=Array.isArray(cliente.telefones)?cliente.telefones:[];
+    const principal=telefones.find(item=>texto(item.tipo).toUpperCase()==="PRINCIPAL");
+    const referencias=telefones.filter(item=>item!==principal&&texto(item.tipo).toUpperCase()!=="PRINCIPAL");
+    const contatos=referencias.length?referencias:Array.isArray(cliente.referencias)?cliente.referencias:[];
+    const docs=Array.isArray(cliente.anexos)?cliente.anexos:[];
+    const dataNascimento=texto(cliente.dataNascimento||cliente.nascimento).slice(0,10);
+    const idade=window.IntegroModuloUtils?.idadeCivil?.(dataNascimento);
+    const cpf=texto(cliente.documento||cliente.cpfCnpj).replace(/\D/g,"").length!==14;
+    const endereco=cliente.endereco||{};
     const statusLeadDestaque = emLead ? `<section id="clienteDrawerStatusDestaque" class="vendedor-lead-status-destaque status-${statusClienteMeta(status).classe}">
       <div class="vendedor-lead-status-destaque-head"><span class="material-symbols-rounded">fact_check</span><div><small>Status do lead</small><strong>Atualize a etapa do atendimento</strong><p>O vendedor pode movimentar o lead sem abrir o cadastro completo.</p></div></div>
       <div class="vendedor-lead-status-destaque-controles">${selectStatusLead(cliente, "clienteDrawerStatusLead")}<button id="salvarStatusLeadDrawerBtn" class="primary-btn" type="button" onclick="salvarStatusLeadDrawerVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">save</span>Salvar status</button></div>
@@ -1842,11 +1846,15 @@
     </section>` : "";
     return `<div class="vendedor-cliente-drawer-v24" data-cliente-id="${esc(clienteId)}">
       <div class="vendedor-cliente-drawer-identidade"><div><span class="vendedor-tipo-badge ${emLead ? "lead" : "cliente"}">${emLead ? "Lead" : "Cliente"}</span><h3>${esc(cliente.nomeCompleto || cliente.nome || cliente.apelido || "Cliente")}</h3><p>${esc(documento)} · ${esc(telefoneExibicao)}</p></div><span class="vendedor-score-badge grande">${scoreCliente(cliente)}</span></div>
-      ${statusLeadDestaque}
-      <nav class="vendedor-cliente-drawer-tabs">${tabs.join("")}</nav>
-      <section class="vendedor-cliente-drawer-panel active" data-cliente-drawer-panel="resumo">
+      <nav class="vendedor-cliente-drawer-tabs av-client-profile-tabs">${tabs.join("")}</nav>
+      <section class="vendedor-cliente-drawer-panel active" data-cliente-drawer-panel="dados">
+        ${statusLeadDestaque}
         <div class="vendedor-cliente-resumo-grid">
           ${emLead ? "" : resumoCampoDrawer("Status", badgeStatusCliente(status), "full")}
+          ${cpf?resumoCampoDrawer("Nascimento",esc(dataNascimento?dataClienteFormatada(dataNascimento):"Não informado")):""}
+          ${cpf?resumoCampoDrawer("Idade",idade==null?"—":esc(idade+" anos")):""}
+          ${resumoCampoDrawer("Apelido",esc(cliente.apelido||"—"))}
+          ${resumoCampoDrawer("Endereço",esc([endereco.logradouro||cliente.logradouro,endereco.numero||cliente.numero,endereco.bairro||cliente.bairro,endereco.cidade||cliente.cidade,endereco.uf||cliente.uf||cliente.estado].filter(Boolean).join(", ")||"—"),"full")}
           ${resumoCampoDrawer("Origem", esc(origemClienteVendedor(cliente)))}
           ${resumoCampoDrawer("Último movimento", ultimoMovimentoCliente(cliente))}
           ${resumoCampoDrawer("Data de cadastro", dataCadastroCliente(cliente))}
@@ -1856,9 +1864,9 @@
         </div>
         <div class="vendedor-cliente-drawer-observacao"><span>Observação cadastrada</span><p>${esc(cliente.observacao || cliente.observacoes || "Nenhuma observação registrada.")}</p></div>
       </section>
-      <section class="vendedor-cliente-drawer-panel" data-cliente-drawer-panel="vendas"><div class="vendedor-cliente-historico">${historicoVendasClienteHtml(clienteId)}</div></section>
-      <section class="vendedor-cliente-drawer-panel" data-cliente-drawer-panel="pagamentos"><div class="vendedor-cliente-historico">${historicoPagamentosClienteHtml(clienteId)}</div></section>
-      <section class="vendedor-cliente-drawer-panel" data-cliente-drawer-panel="historico"><div id="clienteDrawerHistorico" class="vendedor-cliente-historico"><div class="vendedor-historico-loading"><span class="material-symbols-rounded">history</span>Carregando histórico...</div></div></section>
+      <section class="vendedor-cliente-drawer-panel" data-cliente-drawer-panel="telefones"><div class="vendedor-cliente-resumo-grid">${resumoCampoDrawer("Telefone principal",esc(principal?.numero||telefoneExibicao),"full")}${resumoCampoDrawer("WhatsApp",whatsapp?"Disponível":"Não informado","full")}</div>${contatos.length?`<h4>Referências</h4>${contatos.map(ref=>`<div class="vendedor-historico-item"><span class="material-symbols-rounded">call</span><div><strong>${esc(ref.nomeReferencia||ref.nome||ref.parentesco||"Referência")}</strong><p>${esc(ref.numero||ref.telefone||"—")}</p><small>${ref.whatsapp===true?"WhatsApp":""}</small></div></div>`).join("")}`:""}</section>
+      <section class="vendedor-cliente-drawer-panel" data-cliente-drawer-panel="historico"><div id="clienteDrawerHistorico" class="av-client-loans">Selecione Histórico para consultar empréstimos.</div></section>
+      <section class="vendedor-cliente-drawer-panel" data-cliente-drawer-panel="anexos">${docs.length?docs.map(doc=>`<div class="vendedor-historico-item"><span class="material-symbols-rounded">description</span><div><strong>${esc(doc.nome||"Documento")}</strong><small>${esc(doc.categoria||"Anexo")}</small></div></div>`).join(""):'<p>Consulte os arquivos vinculados à ficha.</p>'}<button type="button" class="ghost-btn" onclick="abrirDocumentosCliente('${esc(clienteId)}')">Consultar arquivos</button></section>
       <div class="vendedor-cliente-drawer-actions">
         <button class="ghost-btn" type="button" ${whatsapp ? "" : "disabled"} onclick="abrirWhatsAppClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">chat</span>WhatsApp</button>
         <button class="ghost-btn" type="button" onclick="editarCadastroCompletoClienteVendedor('${esc(clienteId)}')"><span class="material-symbols-rounded">edit</span>Editar cadastro</button>
@@ -1874,12 +1882,12 @@
     if (typeof window.abrirDrawer !== "function") return abrirFormularioCliente(clienteId);
     window.abrirDrawer(clienteEmFluxoLead(cliente) ? "Atendimento do lead" : "Cliente", cliente.nomeCompleto || cliente.nome || cliente.apelido || "", conteudoDrawerCliente(cliente));
     atualizarCamposStatusLeadVendedor("clienteDrawerStatusLead");
-    carregarHistoricoDrawerCliente(clienteId);
   }
 
-  function abrirAbaDrawerCliente(aba = "resumo") {
-    document.querySelectorAll("[data-cliente-drawer-tab]").forEach(btn => btn.classList.toggle("active", btn.dataset.clienteDrawerTab === aba));
+  function abrirAbaDrawerCliente(aba = "dados") {
+    document.querySelectorAll("[data-cliente-drawer-tab]").forEach(btn => {const active=btn.dataset.clienteDrawerTab===aba;btn.classList.toggle("active",active);btn.setAttribute("aria-pressed",String(active));});
     document.querySelectorAll("[data-cliente-drawer-panel]").forEach(panel => panel.classList.toggle("active", panel.dataset.clienteDrawerPanel === aba));
+    if(aba==="historico"&&clienteDrawerAbertoId)void carregarHistoricoDrawerCliente(clienteDrawerAbertoId);
   }
 
   function atualizarCamposStatusLeadVendedor(selectId = "clienteDrawerStatusLead") {
@@ -1898,14 +1906,9 @@
 
   async function carregarHistoricoDrawerCliente(clienteId) {
     const host = document.getElementById("clienteDrawerHistorico");
-    if (!host) return;
-    try {
-      const lista = await window.ClientesService?.obterHistorico?.(clienteId, usuarioAtual || State.getUsuario?.(), { db: window.db || window.firebase?.firestore?.() }) || [];
-      if (!document.getElementById("clienteDrawerHistorico")) return;
-      host.innerHTML = lista.length ? lista.slice(0, 40).map(item => `<article class="vendedor-historico-item"><span class="material-symbols-rounded">history</span><div><strong>${esc(item.tipoAcao || item.tipo || item.statusNovo || "Movimentação")}</strong><p>${esc(item.observacao || item.motivo || item.resultado || item.statusNovo || "")}</p><small>${esc(item.dataHoraTexto || item.criadoEmTexto || item.ultimaMovimentacaoTexto || "")}</small></div></article>`).join("") : `<div class="vendedor-historico-vazio"><span class="material-symbols-rounded">history_toggle_off</span><strong>Sem histórico</strong><p>Nenhuma movimentação registrada para este cliente.</p></div>`;
-    } catch (erro) {
-      host.innerHTML = `<div class="vendedor-historico-vazio"><strong>Histórico indisponível</strong><p>${esc(erro?.message || "Não foi possível carregar agora.")}</p></div>`;
-    }
+    if(!host)return;
+    if(typeof window.renderizarHistoricoEmprestimosCliente!=="function"){host.textContent="Histórico de empréstimos indisponível.";return;}
+    await window.renderizarHistoricoEmprestimosCliente(host,clienteId);
   }
 
   async function devolverLeadAoSetorVendedor(clienteId, motivo, usuario, dbAtual) {

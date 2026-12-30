@@ -1317,3 +1317,42 @@ html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8f
     html body[data-integro-page] #clientes .clientes-master-table .av-entity-row>td:not([data-label="Cliente"]){padding:3px 0!important;}
   }
 }
+
+@layer atlas-vetor-layout {
+ html body[data-integro-page] .av-client-loans,html body[data-integro-page] #clienteDrawerHistorico{padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;}
+ html body[data-integro-page] .av-client-loans-list{display:grid;gap:9px;}
+ html body[data-integro-page] button.av-client-loan{--loan-tone:#8493a6;display:grid!important;gap:5px!important;width:100%!important;min-width:0!important;min-height:0!important;text-align:left!important;align-items:start!important;border:1px solid #dce4ee!important;border-left:4px solid var(--loan-tone)!important;background:#fff!important;box-shadow:none!important;border-radius:11px!important;padding:12px!important;color:#11233d!important;white-space:normal!important;}
+ html body[data-integro-page] button.av-client-loan[data-venda-tone="green"]{--loan-tone:#247653;}
+ html body[data-integro-page] button.av-client-loan[data-venda-tone="blue"]{--loan-tone:#368adf;}
+ html body[data-integro-page] button.av-client-loan[data-venda-tone="yellow"]{--loan-tone:#e8ae21;}
+ html body[data-integro-page] button.av-client-loan[data-venda-tone="orange"]{--loan-tone:#f48b24;}
+ html body[data-integro-page] button.av-client-loan[data-venda-tone="red"]{--loan-tone:#d34450;}
+ html body[data-integro-page] .av-client-loan-head{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:8px;font-size:13px!important;font-weight:600!important;}
+ html body[data-integro-page] .av-client-loan-value{font-size:21px!important;font-weight:750!important;color:#11233d!important;}
+ html body[data-integro-page] .av-client-loan-meta{font-size:11px!important;color:#65758a!important;font-weight:500!important;line-height:1.4!important;}
+ html body[data-integro-page] #igClienteVendaDetalhe>header{background:#11233d!important;}
+}
+
+@layer atlas-vetor-layout {
+ html body[data-integro-page] .av-client-profile-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;position:sticky!important;top:0!important;z-index:3!important;padding:6px 0 10px!important;background:#fff!important;border:0!important;}
+ html body[data-integro-page] .av-client-profile-tabs button{min-width:0!important;min-height:42px!important;border:1px solid #dce4ee!important;background:#fff!important;color:#11233d!important;border-radius:8px!important;padding:5px 2px!important;font-weight:600!important;font-size:12px!important;white-space:normal!important;}
+ html body[data-integro-page] .av-client-profile-tabs button.active{background:#ffedcf!important;border-color:#ff8a00!important;color:#704000!important;}
+ html body[data-integro-page] [data-ficha-cliente-painel][hidden],html body[data-integro-page] .cliente-op-form-actions[hidden]{display:none!important;}
+ html body[data-integro-page] .cliente-cadastro-drawer .cliente-op-form-actions{position:static!important;padding-bottom:max(12px,env(safe-area-inset-bottom))!important;}
+ html body[data-integro-page] .cliente-op-form .cliente-nascimento-row:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) max-content!important;gap:10px!important;align-items:end!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-age{min-width:66px;align-self:end;display:grid;gap:5px;}
+ html body[data-integro-page] .cliente-op-form .av-client-age output{display:flex!important;align-items:center!important;justify-content:center!important;height:44px!important;min-width:66px!important;padding:0 6px!important;border:1px solid #dce4ee!important;border-radius:8px!important;color:#11233d!important;font-weight:700!important;font-size:14px!important;}
+}
+
+@layer atlas-vetor-layout {
+ @media(max-width:760px){
+  html body[data-integro-page] .cliente-op-form .cliente-telefone-principal{display:grid!important;grid-template-columns:minmax(112px,.85fr) minmax(0,1.3fr)!important;gap:9px!important;align-items:end!important;}
+  html body[data-integro-page] .cliente-op-form .cliente-telefone-principal>div{min-width:0!important;grid-column:auto!important;}
+  html body[data-integro-page] .cliente-op-form .cliente-telefone-principal>div :is(select,input){width:100%!important;min-width:0!important;font-size:13px!important;}
+  html body[data-integro-page] .cliente-op-form .cliente-pais-select .material-symbols-outlined{display:none!important;}
+  html body[data-integro-page] .cliente-op-form .cliente-pais-select select{padding-left:8px!important;padding-right:18px!important;}
+  html body[data-integro-page] .cliente-op-form .cliente-whatsapp-check{grid-column:1/-1!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;}
+  html body[data-integro-page] .cliente-op-form .cliente-whatsapp-link{grid-column:1/-1!important;}
+  html body[data-integro-page] .cliente-op-form :is(.cliente-wa-switch,.cliente-telefone-adicional .cliente-whatsapp-check) input[type=checkbox]{appearance:none!important;position:relative!important;width:42px!important;min-width:42px!important;height:24px!important;min-height:24px!important;flex:0 0 42px!important;border-radius:20px!important;padding:0!important;}
+ }
+}

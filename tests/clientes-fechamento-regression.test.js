@@ -499,3 +499,14 @@ test("gate rejeita assinatura idêntica READY de outra collection group e pagina
  assert.deepEqual(chamadas,["https://example.invalid/clientes","https://example.invalid/clientes?pageToken=segunda"]);
  assert.match(script,/Índice READY confirmado:/);
 });
+
+test("idade do cadastro segue aniversário e dia civil real de São Paulo",()=>{
+ const vm=require("node:vm"),src=source("js/modules/unified-module-utils.js");
+ const start=src.indexOf("  function idadeCivil("),end=src.indexOf("  // Segunda confirmação",start);
+ const ctx={Intl,Date};vm.createContext(ctx);vm.runInContext(src.slice(start,end),ctx);
+ assert.equal(ctx.idadeCivil("1990-12-30",new Date("2026-12-30T01:00:00Z")),35);
+ assert.equal(ctx.idadeCivil("1990-12-30",new Date("2026-12-30T03:00:00Z")),36);
+ assert.equal(ctx.idadeCivil("2026-12-31",new Date("2026-12-30T10:00:00Z")),null);
+ assert.equal(ctx.idadeCivil("2000-02-31",new Date("2026-12-30T10:00:00Z")),null);
+ assert.equal(ctx.idadeCivil("",new Date("2026-12-30T10:00:00Z")),null);
+});

@@ -2781,7 +2781,7 @@ body.integro-data-refreshing .section-card{
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
   <link rel="stylesheet" href="css/logout-flow.css?v=20261230-av-access2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2&venda-status=20261230-1&aprovacoes-ui=20261230-1&gestao-gaveta=20261230-1&clientes-compacto=20261230-1">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2&venda-status=20261230-1&aprovacoes-ui=20261230-1&gestao-gaveta=20261230-1&clientes-compacto=20261230-1&historico-emprestimos=20261230-1&ficha-abas=20261230-1">
 <script src="js/logout-flow.js?v=20261230-av-access1"></script>
 </head>
 
@@ -12400,6 +12400,39 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     else window.consultarClientesMasterAcao();
   };
 
+  function configurarAbasFichaClienteMaster(drawer,cliente){
+    const body=drawer.querySelector(".drawer-side-body"),form=body?.querySelector("form.cliente-op-form");
+    if(!form)return;
+    const tabs=document.createElement("nav");tabs.className="av-client-profile-tabs";tabs.setAttribute("aria-label","Ficha do cliente");
+    const sections=[...form.querySelectorAll(".cliente-form-section")];
+    for(const section of sections)section.dataset.fichaClientePainel=section.querySelector("#opClienteTelefone")?"telefones":section.querySelector("#opClienteArquivos")?"anexos":"dados";
+    const history=document.createElement("section");history.id="historicoFichaCliente";history.dataset.fichaClientePainel="historico";history.className="av-client-loans";history.hidden=true;
+    const actions=form.querySelector(".cliente-op-form-actions");
+    actions.before(history);
+    actions.querySelector('button[onclick*="abrirHistoricoClienteOperacional"]')?.remove();
+    // WhatsApp principal e referências já estão disponíveis na aba Telefones.
+    actions.querySelector('button[onclick*="abrirWhatsAppClienteOperacional"]')?.remove();
+    for(const [id,label] of [["dados","Dados"],["telefones","Telefones"],["historico","Histórico"],["anexos","Anexos"]]){
+      const button=document.createElement("button");button.type="button";button.dataset.fichaClienteTab=id;button.textContent=label;tabs.append(button);
+    }
+    const switchTab=async(id)=>{
+      for(const el of [...sections,history])el.hidden=el.dataset.fichaClientePainel!==id;
+      actions.hidden=id==="historico";
+      for(const button of tabs.querySelectorAll("button")){const active=button.dataset.fichaClienteTab===id;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));}
+      body.scrollTop=0;
+      if(id==="historico")await window.renderizarHistoricoEmprestimosCliente?.(history,cliente.id);
+    };
+    tabs.addEventListener("click",ev=>{const button=ev.target.closest("[data-ficha-cliente-tab]");if(button)void switchTab(button.dataset.fichaClienteTab);});
+    body.prepend(tabs);
+    // Os valores e arquivos permanecem no mesmo formulário. Se outro campo
+    // obrigatório estiver inválido, abra sua aba antes de o navegador focá-lo.
+    let firstInvalid=false;form.addEventListener("invalid",event=>{
+      if(firstInvalid)return;firstInvalid=true;queueMicrotask(()=>{firstInvalid=false;});
+      const panel=event.target.closest("[data-ficha-cliente-painel]");if(panel)void switchTab(panel.dataset.fichaClientePainel);
+    },true);
+    void switchTab("dados");
+  }
+
   window.abrirPerfilClienteMaster = function(id){
     const c = clientePerfilRenderizado(id);
     if(!c){ notificarIntegro("Cliente não encontrado."); return; }
@@ -12410,13 +12443,14 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <div class="drawer-overlay" onclick="fecharDrawerClienteMaster()"></div>
       <div class="drawer-side cliente-cadastro-drawer">
         <div class="drawer-side-header">
-          <div><h2>${esc(nomeCliente(c))}</h2><p>Cadastro completo do cliente</p></div>
+          <div><h2>${esc(nomeCliente(c))}</h2></div>
           <button class="drawer-close" type="button" aria-label="Fechar" onclick="fecharDrawerClienteMaster()">&times;</button>
         </div>
         <div class="drawer-side-body">${formularioCadastroClienteOperacional(false,c)}</div>
       </div>
     `;
     preencherFormularioClienteOperacional(c);
+    configurarAbasFichaClienteMaster(drawer,c);
     aplicarCaixaAltaFormularioCliente(drawer.querySelector("form"));
     formularioPerfilClienteMaster={id:String(c.id),escopo:escopoPerfilClientesMaster(),form:drawer.querySelector("form"),base:coletarDadosEdicaoClienteMaster()};
   };
@@ -12448,9 +12482,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   }
 
   const PAISES_TELEFONE_CLIENTE = [
-    ["55","Brasil (+55)"],["351","Portugal (+351)"],["1","Estados Unidos/Canadá (+1)"],
-    ["54","Argentina (+54)"],["595","Paraguai (+595)"],["598","Uruguai (+598)"],
-    ["56","Chile (+56)"],["591","Bolívia (+591)"],["51","Peru (+51)"],["57","Colômbia (+57)"]
+    ["55","BRA (+55)"],["351","PRT (+351)"],["1","USA/CAN (+1)"],
+    ["54","ARG (+54)"],["595","PRY (+595)"],["598","URY (+598)"],
+    ["56","CHL (+56)"],["591","BOL (+591)"],["51","PER (+51)"],["57","COL (+57)"]
   ];
 
   function opcoesPaisesTelefoneCliente(selecionado="55"){
@@ -12481,12 +12515,29 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(inicio != null && fim != null) campo.setSelectionRange(inicio,fim);
   });
 
+  function formatarNumeroNacionalCliente(pais,valor){
+    const code=String(pais||"55").replace(/\D/g,"")||"55";
+    const max=code==="55"?11:code==="1"?10:15-code.length;
+    const d=String(valor||"").replace(/\D/g,"").slice(0,max);
+    if(code==="55"){
+      if(d.length<=2)return d?"("+d:"";
+      const corte=d.length===10?6:7;
+      return `(${d.slice(0,2)}) ${d.slice(2,corte)}${d.length>corte?"-"+d.slice(corte):""}`;
+    }
+    if(code==="1"){
+      if(d.length<=3)return d?"("+d:"";
+      return `(${d.slice(0,3)}) ${d.slice(3,6)}${d.length>6?"-"+d.slice(6):""}`;
+    }
+    return d.replace(/(\d{3})(?=\d)/g,"$1 ");
+  }
+
   window.formatarTelefoneClienteCadastro = function(input){
-    const d = digitosTelefoneCliente(input?.value);
-    let valor = d;
-    if(d.length > 2){const corte=d.length===10?6:7;valor=`(${d.slice(0,2)}) ${d.slice(2,corte)}${d.length>corte?`-${d.slice(corte,11)}`:""}`;}
-    else if(d.length) valor = `(${d}`;
-    if(input) input.value = valor;
+    if(!input)return;
+    const seletor=input.closest?.(".cliente-telefone-adicional")?.querySelector(".telefone-ref-pais")||document.getElementById("opClientePais");
+    const pais=seletor?.value||"55";
+    input.maxLength=22;
+    input.placeholder=pais==="55"?"(11) 99999-9999":pais==="1"?"(555) 123-4567":"Número local";
+    input.value=formatarNumeroNacionalCliente(pais,input.value);
   };
 
   window.formatarCepClienteCadastro = function(input){
@@ -12495,8 +12546,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   };
 
   function numeroE164Cliente(pais,telefone){
-    const numero = digitosTelefoneCliente(telefone);
-    return numero ? `${String(pais || "55").replace(/\D/g,"")}${numero}` : "";
+    const code=String(pais||"55").replace(/\D/g,"")||"55";
+    const numero=String(telefone||"").replace(/\D/g,"").slice(0,code==="55"?11:code==="1"?10:15-code.length);
+    return numero ? code+numero : "";
   }
 
   window.atualizarWhatsAppClienteCadastro = function(){
@@ -12519,7 +12571,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const card = document.createElement("div");
     card.className = "cliente-telefone-adicional";
     card.dataset.telefoneId = String(id);
-    card.innerHTML = `<div class="cliente-form-title-row"><strong>Referência</strong><button class="icon-btn" type="button" title="Remover telefone" onclick="this.closest('.cliente-telefone-adicional').remove()"><span class="material-symbols-outlined">delete</span></button></div><div><label>Nome da referência</label><input class="telefone-ref-nome" placeholder="EX.: MARIA, MÃE"></div><div class="cliente-telefone-principal cliente-telefone-adicional-grid"><div><label>País</label><select class="telefone-ref-pais" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))">${opcoesPaisesTelefoneCliente()}</select></div><div><label>Telefone</label><input class="telefone-ref-numero" inputmode="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"></div><label class="cliente-whatsapp-check"><input class="telefone-ref-whatsapp" type="checkbox" role="switch" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"><span>Possui WhatsApp</span></label><a class="cliente-whatsapp-link telefone-ref-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div>`;
+    card.innerHTML = `<div class="cliente-form-title-row"><strong>Referência</strong><button class="icon-btn" type="button" title="Remover telefone" onclick="this.closest('.cliente-telefone-adicional').remove()"><span class="material-symbols-outlined">delete</span></button></div><div><label>Nome da referência</label><input class="telefone-ref-nome" placeholder="EX.: MARIA, MÃE"></div><div class="cliente-telefone-principal cliente-telefone-adicional-grid"><div><label>País</label><select class="telefone-ref-pais" onchange="formatarTelefoneClienteCadastro(this.closest('.cliente-telefone-adicional').querySelector('.telefone-ref-numero'));atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))">${opcoesPaisesTelefoneCliente()}</select></div><div><label>Telefone</label><input class="telefone-ref-numero" inputmode="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"></div><label class="cliente-whatsapp-check"><input class="telefone-ref-whatsapp" type="checkbox" role="switch" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"><span>Possui WhatsApp</span></label><a class="cliente-whatsapp-link telefone-ref-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div>`;
     box.appendChild(card);
   };
 
@@ -12642,15 +12694,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   window.calcularIdadeClienteCadastro = function(){
     const valor=document.getElementById("opClienteNascimento")?.value;
     const output=document.getElementById("opClienteIdade");
-    if(!output) return;
-    if(!valor){output.textContent="";output.hidden=true;return;}
+    if(!output)return;
+    const idade=window.IntegroModuloUtils?.idadeCivil?.(valor);
     output.hidden=false;
-    const nascimento=new Date(`${valor}T12:00:00`);
-    const hoje=new Date();
-    let idade=hoje.getFullYear()-nascimento.getFullYear();
-    const aniversarioPendente=hoje.getMonth()<nascimento.getMonth() || (hoje.getMonth()===nascimento.getMonth() && hoje.getDate()<nascimento.getDate());
-    if(aniversarioPendente) idade--;
-    output.textContent=idade>=0 && idade<=130 ? `${idade} ANO${idade===1?"":"S"}` : "DATA INVÁLIDA";
+    output.textContent=idade==null?(valor?"Data inválida":"—"):`${idade} ano${idade===1?"":"s"}`;
   };
 
   window.previewFotoClienteCadastro = function(input){
@@ -12741,7 +12788,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const submit = cliente ? `salvarCadastroCompletoClienteOperacional(event,'${esc(cliente.id)}')` : "salvarCadastroClienteOperacional(event)";
     return `<form class="cliente-op-form integro-form-caixa-alta ${emPagina?"cliente-op-form-pagina":""}" data-novo-cliente="${!cliente}" data-documento-estado="${cliente?"edicao":"pendente"}" onsubmit="${submit}">
       <div class="cliente-form-section cliente-documento-primeiro"><h3>Identificação</h3><div class="cliente-op-grid cliente-doc-row"><div><label for="opClienteTipo">Tipo de documento *</label><select id="opClienteTipo" required onchange="ajustarTipoClienteCadastro();invalidarDocumentoCadastroMaster(this)"><option value="PF">CPF</option><option value="PJ">CNPJ</option></select></div><div><label id="opClienteDocumentoLabel" for="opClienteDocumento">CPF *</label><div class="cliente-doc-input"><input id="opClienteDocumento" required inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" oninput="formatarDocumentoClienteCadastro(this);invalidarDocumentoCadastroMaster(this)" onblur="if(this.value.replace(/[^0-9]/g,'').length===(document.getElementById('opClienteTipo').value==='PJ'?14:11))consultarDocumentoCadastroMaster(this)" onkeydown="if(event.key==='Enter'&&this.closest('form')?.dataset.novoCliente==='true'){event.preventDefault();consultarDocumentoCadastroMaster(this)}">${cliente?"":'<button type="button" class="primary-btn" id="btnConsultarDocumentoCadastroMaster" onclick="consultarDocumentoCadastroMaster(this)" aria-label="Consultar documento"><span class="material-symbols-outlined">search</span></button>'}</div></div></div>${cliente?"":'<p id="opClienteConsultaStatus" class="cliente-doc-status" role="status" aria-live="polite">Consulte o documento para continuar.</p>'}</div>
-      <fieldset data-cliente-dados-liberados class="cliente-dados-liberados" ${cliente?"":"hidden disabled"}><div class="cliente-form-section"><div class="cliente-identificacao-sem-foto"><div class="cliente-identificacao-campos"><div><label id="opClienteNomeLabel">Nome completo *</label><input id="opClienteNome" required autocomplete="name"></div><div><label>Apelido</label><input id="opClienteApelido" autocomplete="nickname" placeholder="COMO O CLIENTE É CONHECIDO"></div><div id="opClienteNascimentoWrap" class="cliente-nascimento-row"><div><label>Data de nascimento</label><input id="opClienteNascimento" type="date" onchange="calcularIdadeClienteCadastro()"></div><output id="opClienteIdade" class="cliente-idade-output">IDADE NÃO INFORMADA</output></div></div></div></div>
+      <fieldset data-cliente-dados-liberados class="cliente-dados-liberados" ${cliente?"":"hidden disabled"}><div class="cliente-form-section"><div class="cliente-identificacao-sem-foto"><div class="cliente-identificacao-campos"><div><label id="opClienteNomeLabel">Nome completo *</label><input id="opClienteNome" required autocomplete="name"></div><div><label>Apelido</label><input id="opClienteApelido" autocomplete="nickname" placeholder="COMO O CLIENTE É CONHECIDO"></div><div id="opClienteNascimentoWrap" class="cliente-nascimento-row"><div><label>Data de nascimento</label><input id="opClienteNascimento" type="date" onchange="calcularIdadeClienteCadastro()"></div><div class="av-client-age"><label>Idade</label><output id="opClienteIdade" class="cliente-idade-output">—</output></div></div></div></div></div>
       <div class="cliente-form-section"><h3>Endereço</h3><div class="cliente-cep-row"><div><label>CEP</label><input id="opClienteCep" inputmode="numeric" maxlength="9" placeholder="00000-000" oninput="formatarCepClienteCadastro(this)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();buscarCepClienteCadastro()}"></div><button id="btnBuscarCepCliente" class="ghost-btn" type="button" onclick="buscarCepClienteCadastro()"><span class="material-symbols-outlined">location_searching</span> Buscar CEP</button></div><div class="cliente-op-grid"><div><label>Logradouro</label><input id="opClienteLogradouro"></div><div><label>Número</label><input id="opClienteNumero"></div></div><div class="cliente-op-grid"><div><label>Complemento</label><input id="opClienteComplemento"></div><div><label>Bairro</label><input id="opClienteBairro"></div></div><div class="cliente-op-grid"><div><label>Cidade</label><input id="opClienteCidade"></div><div><label>Estado</label><input id="opClienteEstado" maxlength="2" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"></div></div></div>
       <div class="cliente-form-section"><div class="cliente-form-title-row"><h3>Contatos</h3></div><div class="cliente-telefone-principal"><div class="cliente-pais-telefone"><label for="opClientePais">País</label><div class="cliente-pais-select"><span class="material-symbols-outlined" aria-hidden="true">public</span><select id="opClientePais" onchange="formatarTelefoneClienteCadastro(document.getElementById(\'opClienteTelefone\'));atualizarWhatsAppClienteCadastro()">${opcoesPaisesTelefoneCliente()}</select></div></div><div><label>Telefone principal *</label><input id="opClienteTelefone" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsAppClienteCadastro()"></div><label class="cliente-whatsapp-check cliente-wa-switch"><input id="opClienteWhatsapp" type="checkbox" role="switch" onchange="atualizarWhatsAppClienteCadastro()"><span>Possui WhatsApp</span></label><a id="opClienteWhatsappLink" class="cliente-whatsapp-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div><div id="opClienteTelefonesAdicionais" class="cliente-telefones-adicionais"></div><button class="ghost-btn cliente-ref-add" type="button" onclick="adicionarTelefoneClienteCadastro()"><span class="material-symbols-outlined">add_call</span> Adicionar referência</button></div>
       <div class="cliente-form-section"><h3>Captação</h3><label>Origem do cliente *</label><select id="opClienteOrigem" required onchange="document.getElementById('opClienteOrigemOutro').hidden=this.value!=='OUTRO'"><option value="CADASTRO_DIRETO">Cadastro direto</option><option value="INDICACAO_CLIENTE">Indicação de cliente</option><option value="CAPTACAO_VENDEDOR">Captação de vendedor</option><option value="CAMPANHA">Campanha</option><option value="PARCEIRO">Parceiro</option><option value="LIGACAO">Ligação</option><option value="REDES_SOCIAIS">Redes sociais</option><option value="OUTRO">Outro</option></select><input id="opClienteOrigemOutro" hidden placeholder="Descreva a origem"><label>Observações</label><textarea id="opClienteObservacoes" rows="4"></textarea></div>
@@ -13132,12 +13179,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
   window.abrirHistoricoClienteOperacional = async function(id){
     const c=clienteAcaoConsultaMaster(id);
-    abrirDrawerOperacional("Histórico do cliente",nomeCliente(c || {}),`<div id="historicoClienteOp" class="placeholder-dev">Carregando histórico...</div>`);
-    try{
-      const eventos=await ClientesService.obterHistorico(id,usuarioAtual(),{db:db()});
-      const box=document.getElementById("historicoClienteOp");
-      if(box) box.innerHTML=eventos.length?eventos.map(item=>`<div class="detail-card"><strong>${esc(item.tipo || item.tipoAcao || item.statusNovo || "EVENTO")}</strong><small>${esc(item.dataHoraTexto || item.criadoEmTexto || "Data registrada no servidor")}</small><small>${esc(item.usuarioNome || item.usuarioId || "Sistema")}</small>${item.motivo?`<small>${esc(item.motivo)}</small>`:""}</div>`).join(""):`<div class="placeholder-dev">Nenhuma movimentação registrada.</div>`;
-    }catch(erro){const box=document.getElementById("historicoClienteOp");if(box) box.innerHTML=`<div class="placeholder-dev">${esc(erro.message || "Erro ao carregar histórico.")}</div>`;}
+    if(!c){notificarIntegro("Cliente não encontrado ou fora do seu acesso.");return;}
+    abrirDrawerOperacional("Histórico de empréstimos",nomeCliente(c),`<div id="historicoClienteOp" class="av-client-loans" role="status">Consultando empréstimos…</div>`);
+    const host=document.getElementById("historicoClienteOp");
+    if(host)await window.renderizarHistoricoEmprestimosCliente?.(host,id);
   };
 
   const css = document.createElement("style");
@@ -16397,6 +16442,71 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       target.innerHTML=htmlRegistrosVenda(venda,parcelas,pagamentos);
     }catch{if(token===detalheVendaToken&&scopeVendas()?.key===scope.key&&dialog.isConnected)target.textContent='Não foi possível confirmar os registros. Feche e abra a venda novamente.';}
   };
+
+  // Histórico financeiro do cliente: consulta apenas os contratos vinculados ao
+  // cadastro visível, respeitando tenant, equipe e a identidade do vendedor.
+  function scopeHistoricoCliente(id){
+    const auth=window.firebase?.auth?.().currentUser,user=window.State?.getUsuario?.(),U=window.IntegroModuloUtils;
+    const access=window.IntegroAcesso?.acessoUsuario?.(user||{}),tenant=U?.tenant?.();
+    if(!auth?.uid||!tenant||String(access?.tenantId)!==String(tenant)||!["master_local","gerente","supervisor","vendedor","financeiro","administrativo","auditor"].includes(access?.perfil))return null;
+    const idsProprios=new Set([auth.uid,access.usuarioId].filter(Boolean).map(String));
+    const equipes=[...new Set((access.equipeIds||[]).map(String).filter(Boolean))].sort();
+    if(access.perfil==="supervisor"&&!equipes.length)return null;
+    const cliente=access.perfil==="vendedor"?(window.State?.getClientes?.()||[]).find(c=>String(c.id||c.clienteOperacionalId)===String(id)||String(c.clienteOperacionalId||"")===String(id)):window.obterClienteAcaoConsultaMaster?.(id);
+    if(!cliente||cliente.excluido===true||!pertence(cliente,tenant))return null;
+    const sellerOwn=row=>{
+      const canonical=row.vendedorAuthUid||row.vendedorUid||row.responsavelAuthUid;
+      return canonical?idsProprios.has(String(canonical)):[row.vendedorId,row.usuarioId,row.responsavelId,row.uid].some(v=>v&&idsProprios.has(String(v)));
+    };
+    if(access.perfil==="vendedor"&&!sellerOwn(cliente))return null;
+    const scoped=access.perfil==="supervisor"||access.perfil==="gerente"&&equipes.length>0;
+    const allowed=row=>pertence(row,tenant)&&row.excluido!==true&&(!scoped||equipes.includes(String(row.equipeId)))&&(access.perfil!=="vendedor"||sellerOwn(row));
+    const ids=[...new Set([cliente.id,cliente.clienteOperacionalId,cliente.clienteLegadoId].filter(v=>typeof v==="string"&&v&&!v.includes("/")))].sort();
+    if(!ids.length)return null;
+    return {cliente,ids,allowed,tenant,access,scoped,equipes,key:JSON.stringify([auth.uid,tenant,access.perfil,equipes,ids]),U};
+  }
+  async function queryHistorico(scope,collection,where){
+    const options={where,tenantId:scope.tenant,paginate:true,pageSize:200,source:"server"};
+    if(scope.access.perfil==="vendedor"||scope.access.perfil==="supervisor")return scope.U.queryScope(collection,options);
+    if(scope.scoped){
+      const chunks=[];for(let i=0;i<scope.equipes.length;i+=10){const block=scope.equipes.slice(i,i+10);chunks.push(scope.U.queryTenant(collection,{...options,where:[...where,["equipeId",block.length===1?"==":"in",block.length===1?block[0]:block]]}));}
+      return (await Promise.all(chunks)).flat();
+    }
+    return scope.U.queryTenant(collection,options);
+  }
+  function historicoVinculoCliente(venda,scope){
+    return [venda.clienteId,venda.clienteOperacionalId,venda.clienteLegadoId,venda.clienteRefId].some(id=>scope.ids.includes(String(id||"")));
+  }
+  window.renderizarHistoricoEmprestimosCliente=async function(host,id){
+    const scope=scopeHistoricoCliente(id);if(!scope||!host?.isConnected){if(host)host.textContent="Histórico indisponível para este acesso.";return;}
+    const token=Symbol("historicoCliente");host.__historyToken=token;
+    const live=()=>host.isConnected&&host.__historyToken===token&&scopeHistoricoCliente(id)?.key===scope.key;
+    host.setAttribute("aria-busy","true");host.textContent="Consultando empréstimos…";
+    try{
+      const fields=["clienteId","clienteOperacionalId","clienteLegadoId","clienteRefId"];
+      const matches=await Promise.all(fields.map(field=>queryHistorico(scope,"vendas",[[field,scope.ids.length===1?"==":"in",scope.ids.length===1?scope.ids[0]:scope.ids]])));
+      if(!live())return;
+      const vendas=[...new Map(matches.flat().filter(row=>row.id&&scope.allowed(row)&&historicoVinculoCliente(row,scope)).map(row=>[String(row.id),vendaView(row,[scope.cliente])])).values()].sort((a,b)=>(b._data||"").localeCompare(a._data||"")||(b._hora||"").localeCompare(a._hora||""));
+      host.innerHTML=vendas.length?`<div class="av-client-loans-list">${vendas.map(v=>`<button type="button" class="av-client-loan" data-loan-id="${esc(v._id)}" data-venda-tone="${corVenda(v)}"><span class="av-client-loan-head"><strong>${esc(v._tipo==="NOVA"?"Novo empréstimo":v._tipo.includes("RENOV")?"Renovação":v._tipo)}</strong><span class="av-sale-status-dot" data-status-tone="${corVenda(v)}">${esc(v._status)}</span></span><span class="av-client-loan-value">${dinheiro(v._valorEmprestado)}</span><span class="av-client-loan-meta">${esc(dataBR(v))}${v._hora?" · "+esc(v._hora):""} · ${esc(v._vendedorNome)}</span><span class="av-client-loan-meta">Contrato ${dinheiro(v._valorTotal)} · Saldo ${dinheiro(v._saldo)}</span></button>`).join("")}</div>`:'<p class="unified-empty">Nenhum empréstimo registrado para este cliente.</p>';
+      host.onclick=async event=>{
+        const button=event.target.closest?.("[data-loan-id]");if(!button||!live())return;
+        const venda=vendas.find(v=>v._id===button.dataset.loanId);if(!venda||!scope.allowed(venda))return;
+        document.getElementById("igClienteVendaDetalhe")?.remove();
+        const dialog=document.createElement("dialog");dialog.className="ig-sale-detail";dialog.id="igClienteVendaDetalhe";dialog.setAttribute("aria-labelledby","igClienteVendaTitulo");
+        dialog.innerHTML=`<header><div><h2 id="igClienteVendaTitulo">Histórico do empréstimo</h2><small>${esc(venda._clienteNome)}</small></div><form method="dialog"><button class="ghost-btn" aria-label="Voltar ao histórico">×</button></form></header><div class="ig-sale-detail-body">${htmlDadosVenda(venda)}<section data-customer-loan-records aria-live="polite">Consultando pagamentos e parcelas…</section></div>`;
+        document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+        const registros=dialog.querySelector("[data-customer-loan-records]");
+        try{
+          const [parcelas,pagamentos]=await Promise.all(["parcelas","pagamentos"].map(collection=>queryHistorico(scope,collection,[["vendaId","==",venda._id]])));
+          if(!dialog.isConnected||!live())return dialog.remove();
+          const valid=items=>items.filter(item=>scope.allowed(item)&&String(item.vendaId)===String(venda._id));
+          registros.innerHTML=htmlRegistrosVenda(venda,valid(parcelas),valid(pagamentos));
+        }catch(error){if(dialog.isConnected&&live())registros.textContent="Não foi possível confirmar os pagamentos e parcelas. Reabra o empréstimo para tentar novamente.";}
+      };
+    }catch(error){if(live())host.textContent="Não foi possível confirmar o histórico de empréstimos. Tente novamente.";}
+    finally{if(live())host.removeAttribute("aria-busy");}
+  };
+
 
   // Patch trocarTela: preserva original e garante que Vendas sempre renderize o padrão aprovado.
   const originalTrocarTela = window.trocarTela;
@@ -22267,10 +22377,10 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   }
 
   const PAISES_TELEFONE_INDICACAO = [
-    ["55","Brasil (+55)"],["54","Argentina (+54)"],["598","Uruguai (+598)"],
-    ["595","Paraguai (+595)"],["1","Estados Unidos/Canadá (+1)"],
-    ["351","Portugal (+351)"],["34","Espanha (+34)"],["56","Chile (+56)"],
-    ["591","Bolívia (+591)"],["51","Peru (+51)"],["57","Colômbia (+57)"]
+    ["55","BRA (+55)"],["54","ARG (+54)"],["598","URY (+598)"],
+    ["595","PRY (+595)"],["1","USA/CAN (+1)"],
+    ["351","PRT (+351)"],["34","ESP (+34)"],["56","CHL (+56)"],
+    ["591","BOL (+591)"],["51","PER (+51)"],["57","COL (+57)"]
   ];
 
   function opcoesPaisesIndicacao(){
@@ -27639,7 +27749,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   else boot();
 })();
 </script>
-  <script src="js/modules/unified-module-utils.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1&aprovacoes-ui=20261230-1"></script>
+  <script src="js/modules/unified-module-utils.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1&aprovacoes-ui=20261230-1&historico-emprestimos=20261230-1&ficha-abas=20261230-1"></script>
   <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261221-leads-1&mobile=20261224&vendas=5&consulta=exec01-20261228&rolagem=20261228-2&atlas-consolidado=20261229-3">
   <script src="js/modules/cliente-360.js?v=20261101-ui-october-safe2&atlas-layout=20261229-2"></script>
   <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2&fluxos=20261216-1&recolhido=20261226&dashboard=20261230-2&cortes=20261230-2"></script>
@@ -27656,7 +27766,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/integro-mobile-navigation.js?v=20260818-v272-perf1&build=20261101-ui-october-safe2&scroll=20261107-directional1&desktop=20261123-padrao2&notificacoes=20261126-topo&seller=20261126-rolagem&rail=20261221-estavel1&integracao=20261216-1&titulos=20261222&fechar=20261224&grupos=2"></script>
   <script src="js/vendedor-operacao.js?v=20261107-vendedor-icone-send2&fix=20261126-baixas-mobile&transferencia=20261222&renovacao=20261225&primeira-cobranca=20261225&filtro-baixas=20261228-2&atlas-vetor=20261229-1"></script>
   <script src="js/services/seller-box-dashboard.js?v=20261101-ui-october-safe2"></script>
-  <script src="js/vendedor-unificado.js?v=20261120-m06-global-header-fix5&revisao=20261226&fix=20261126-baixas-mobile&parcelas=20261213-pos-venda&ux=20261213-operacao1&buscaclientes=20261214&posvenda=20261221&baixa-transferida=20261221&caixa-sessao=20261222&dashboard-compacto=20261222&menu-vendedor=20261222&aprovacoes=20261224&sync=20261225&renovacao=20261225&cancelamento=20261225&vencimento-desempenho=20261225&dashboard-confirmado=20261226&cadastro-venda=20261226&recolhido=20261226&cliente-form=20261227-v2&primeira-cobranca=20261228&gavetas-baixa=20261228&atlas-layout=20261229-2&sessao-vendas=20261228&cabecalho=20261228-1&atlas-form=20261229-2&kpi-compacto=20261230-1&venda-status=20261230-1"></script>
+  <script src="js/vendedor-unificado.js?v=20261120-m06-global-header-fix5&revisao=20261226&fix=20261126-baixas-mobile&parcelas=20261213-pos-venda&ux=20261213-operacao1&buscaclientes=20261214&posvenda=20261221&baixa-transferida=20261221&caixa-sessao=20261222&dashboard-compacto=20261222&menu-vendedor=20261222&aprovacoes=20261224&sync=20261225&renovacao=20261225&cancelamento=20261225&vencimento-desempenho=20261225&dashboard-confirmado=20261226&cadastro-venda=20261226&recolhido=20261226&cliente-form=20261227-v2&primeira-cobranca=20261228&gavetas-baixa=20261228&atlas-layout=20261229-2&sessao-vendas=20261228&cabecalho=20261228-1&atlas-form=20261229-2&kpi-compacto=20261230-1&venda-status=20261230-1&historico-emprestimos=20261230-1&ficha-abas=20261230-1"></script>
 
 <script id="integro-financeiro-admin-unificado-router">
 (function(){

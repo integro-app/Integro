@@ -70,6 +70,19 @@
   }
   function closeDrawer() { global.fecharDrawer?.(); global.fecharDrawerMaster?.(); global.fecharDrawerOperacional?.(); }
 
+  function idadeCivil(nascimento,now=new Date()){
+    const raw=typeof nascimento==="string"?nascimento.trim():"";
+    const birth=/^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if(!birth)return null;
+    const d=new Date(raw+"T12:00:00Z");
+    if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==raw)return null;
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now).map(p=>[p.type,p.value]));
+    const hoje=parts.year+"-"+parts.month+"-"+parts.day;
+    if(raw>hoje)return null;
+    let age=Number(parts.year)-Number(birth[1]);
+    if(hoje.slice(5)<raw.slice(5))age--;
+    return age>=0&&age<=130?age:null;
+  }
   // Segunda confirmação do ÍNTEGRO: nenhuma operação é executada ao cancelar.
   function confirmDecision({action,message,reasonRequired=false,reason=""}={}){
     if(document.getElementById("igApprovalConfirmation"))return Promise.resolve(null);
@@ -104,7 +117,8 @@
       }
     }
     if (options.paginate !== true) {
-      const snap = await ref.limit(options.limit || 1000).get();
+      const query=ref.limit(options.limit || 1000);
+      const snap = await (options.source?query.get({source:options.source}):query.get());
       checkSession();
       return snap.docs.map(docData).filter(item => item.excluido !== true);
     }
@@ -117,7 +131,7 @@
       checkSession();
       let pageRef = ref.orderBy(documentId).limit(pageSize);
       if (last) pageRef = pageRef.startAfter(last);
-      const snap = await pageRef.get();
+      const snap = await (options.source?pageRef.get({source:options.source}):pageRef.get());
       checkSession();
       docs.push(...snap.docs);
       if (snap.size < pageSize) break;
@@ -168,5 +182,5 @@
 
   function detailsHtml(item = {}) { return `<div class="unified-drawer-grid">${Object.entries(item).filter(([, value]) => typeof value !== "function").map(([name, value]) => `<div class="unified-drawer-row"><b>${esc(name)}</b><span>${esc(typeof value === "object" && value !== null ? JSON.stringify(value) : value)}</span></div>`).join("")}</div>`; }
 
-  global.IntegroModuloUtils = Object.freeze({ text, key, upper, esc, db, user, access, tenant, today, addDays, moneyCents, money, docData, timestamp, dateValue, dateLabel, can, notify, openDrawer, closeDrawer, confirmDecision, queryTenant, queryScope, detailsHtml });
+  global.IntegroModuloUtils = Object.freeze({ text, key, upper, esc, db, user, access, tenant, today, addDays, moneyCents, money, docData, timestamp, dateValue, dateLabel, can, notify, openDrawer, closeDrawer, confirmDecision, idadeCivil, queryTenant, queryScope, detailsHtml });
 })(typeof window !== "undefined" ? window : globalThis);
