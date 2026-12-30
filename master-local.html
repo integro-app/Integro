@@ -19204,7 +19204,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     renderSparkCardsDashboard(serie);
     const visaoEquipe=byId("dashboard")?.dataset.dashboardView==="equipe";
     const dadosEquipes=visaoEquipe?dadosEquipesDashboard(periodo):undefined;
-    if(visaoEquipe){renderEquipesDashboard(periodo,dadosEquipes);renderEvolutionChartDashboard(serie,periodo);}
+    if(visaoEquipe){renderEquipesDashboard(periodo,dadosEquipes);renderEvolutionChartDashboard(dadosEquipes?.selecionadas?.size?dadosEquipes.serie:[],periodo);}
     renderRankingEquipesDashboard(periodo,dadosEquipes);
   }
 
@@ -19409,6 +19409,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     byId("realCarteiraAplicar")?.addEventListener("click", () => {
       const modo=seletor.value,de=inicioInput.value,ate=fimInput.value,hoje=todayISO();
       if((modo==="dia"&&(!de||de>hoje))||(modo==="custom"&&(!de||!ate||de>ate||ate>hoje))){text(byId("realCarteiraErro"),"Confira as datas selecionadas.");return;}
+      if(modo==="custom"&&datasPeriodo(modo,de,ate).at(-1)!==ate){text(byId("realCarteiraErro"),"Selecione um intervalo de até 370 dias.");return;}
       renderCarteira(modo,de,ate);
     });
     byId("dashboardInsightBody").querySelectorAll("[data-carteira-view]").forEach(btn=>btn.addEventListener("click",()=>{
@@ -19472,11 +19473,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const select=filter.querySelector("select"),de=filter.querySelector("[data-insight-de] input"),ate=filter.querySelector("[data-insight-ate] input"),apply=filter.querySelector("button"),feedback=filter.querySelector("[data-insight-feedback]");
     select.addEventListener("change",()=>{const custom=select.value==="custom",single=select.value==="dia";de.parentElement.hidden=!custom&&!single;ate.parentElement.hidden=!custom;});
     apply.addEventListener("click",async()=>{
-      const mode=select.value,datas=datasPeriodo(mode,de.value,ate.value);if(!datas.length||(mode==="dia"&&(!de.value||de.value>todayISO()))||(mode==="custom"&&(!de.value||!ate.value||de.value>ate.value||ate.value>todayISO()))){feedback.textContent="Confira as datas.";return;}
+      const mode=select.value,datas=datasPeriodo(mode,de.value,ate.value);if(!datas.length||(mode==="custom"&&datas.at(-1)!==ate)||(mode==="dia"&&(!de.value||de.value>todayISO()))||(mode==="custom"&&(!de.value||!ate.value||de.value>ate.value||ate.value>todayISO()))){feedback.textContent="Confira as datas.";return;}
       const p=normalizarPeriodo(datas[0],datas.at(-1));DASHBOARD_PERIODO.inicio=p.inicio;DASHBOARD_PERIODO.fim=p.fim;DASHBOARD_PERIODO.filtroManual=true;
       const a=byId("dashboardDataInicio"),b=byId("dashboardDataFim");if(a)a.value=p.inicio;if(b)b.value=p.fim;atualizarRotulosPeriodo(p);
       apply.disabled=true;feedback.textContent="Consultando período…";const auth=chaveCaixasLiveDashboard(),tone=drawer.dataset.avInsightTone;
-      try{await refreshRealDashboard();if(drawer.classList.contains("show")&&drawer.dataset.avInsightTone===tone&&auth===chaveCaixasLiveDashboard())rerender();}
+      try{await refreshRealDashboard();if(filter.isConnected&&drawer.classList.contains("show")&&drawer.dataset.avInsightTone===tone&&auth===chaveCaixasLiveDashboard())rerender();}
       catch(_){if(filter.isConnected)feedback.textContent="Consulta indisponível. Tente novamente.";}
       finally{if(filter.isConnected)apply.disabled=false;}
     });
