@@ -495,14 +495,16 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       const cases = db.collection(COL).where("clientePlataformaId","==",actor.tenant);
       if (data.acao === "RESUMO") {
         const { count, sum } = admin.firestore.AggregateField;
-        const [queue, agreements, proposals, caixasRecuperacao] = await Promise.all([
+        const [queue, agreements, proposals, caixasRecuperacao, recovered] = await Promise.all([
           cases.where("saldoDevedorCentavos",">",0).orderBy("saldoDevedorCentavos").aggregate({clientes:count(),saldoCentavos:sum("saldoDevedorCentavos")}).get(),
           cases.where("status","in",["ACORDO_FORMALIZADO","ACORDO_QUITADO"]).count().get(),
-          cases.where("propostaPendente","==",true).count().get(), recebimentos.accountBalances(actor.tenant)
+          cases.where("propostaPendente","==",true).count().get(), recebimentos.accountBalances(actor.tenant),
+          cases.orderBy("recebidoCentavos").aggregate({recuperadoCentavos:sum("recebidoCentavos")}).get().catch(()=>null)
         ]);
         const summary=queue.data();
         return { clientes:amount(summary.clientes,"Quantidade"), saldoCentavos:amount(summary.saldoCentavos,"Saldo da fila"),
-          propostas:amount(proposals.data().count,"Propostas em aberto"), efetivados:amount(agreements.data().count,"Acordos formalizados"),caixasRecuperacao };
+          propostas:amount(proposals.data().count,"Propostas em aberto"), efetivados:amount(agreements.data().count,"Acordos formalizados"),caixasRecuperacao,
+          recuperadoCentavos:recovered?amount(recovered.data().recuperadoCentavos,"Total recuperado"):null };
       }
       const after = data.cursor ? id(data.cursor) : "";
       const busca = data.busca ?? "";

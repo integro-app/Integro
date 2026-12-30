@@ -753,3 +753,53 @@ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard 
 }
 
 html body[data-integro-page="master-local"] #dashboard [data-dashboard-card="vendas-hoje"]:has(.kpi-workday-compare) .kpi-vendas-legacy-compare {display:none!important;}
+
+/* Carteira inadimplente e gavetas analíticas do Master Local. */
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-rc-autorizado] {background:#fbf1f2!important;background-image:none!important;border:0!important;box-shadow:inset 4px 0 #b96872!important;border-radius:10px!important;color:#11233d!important;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .kpi-icon {color:#b96872!important;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total {grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total small {font-size:11px;font-weight:500;color:#65758a;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .av-recovery-total strong {font-size:17px;font-weight:750;color:#17633d;}
+html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .dashboard-recuperacao-atalho {font-size:11px!important;grid-column:1/-1;}
+html body[data-integro-page="master-local"] #dashboard :is([data-dashboard-views],#dashboardEquipesExtras)[hidden] {display:none!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone] {--insight-color:#11233d;--insight-accent:#ff8a00;}
+html body #dashboardInsightDrawer[data-av-insight-tone="caixa"]{--insight-color:#35577c;--insight-accent:#5275a5;}
+html body #dashboardInsightDrawer[data-av-insight-tone="recolhido"]{--insight-color:#257153;--insight-accent:#4d9472;}
+html body #dashboardInsightDrawer[data-av-insight-tone="vendas"]{--insight-color:#59477d;--insight-accent:#8a78b5;}
+html body #dashboardInsightDrawer:is([data-av-insight-tone="saidas"],[data-av-insight-tone="inadimplencia"]){--insight-color:#883d4a;--insight-accent:#b96872;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-panel {background:#fff!important;top:0!important;right:0!important;bottom:0!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-head {display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px!important;align-items:center!important;gap:4px!important;padding:5px 9px!important;min-height:56px!important;background:var(--insight-color)!important;border:0!important;border-bottom:3px solid var(--insight-accent)!important;color:#fff!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-head>div {grid-column:2;text-align:center;min-width:0;}
+html body #dashboardInsightDrawer[data-av-insight-tone] #dashboardInsightTitle {color:#fff!important;font-size:17px!important;line-height:1.25!important;font-weight:700!important;margin:0!important;text-align:center!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone]:not([data-av-insight-tone="padrao"]) #dashboardInsightSubtitle {display:none!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-close {grid-column:3;width:44px!important;height:44px!important;min-height:44px!important;border:0!important;background:transparent!important;color:#fff!important;font-size:26px!important;box-shadow:none!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-body {background:#fff!important;padding:12px!important;min-height:0!important;}
+html body #dashboardInsightDrawer .av-insight-filter-card {border:1px solid #dce4ee;border-radius:8px;margin-bottom:10px;}
+html body #dashboardInsightDrawer .av-insight-filter-card>summary {display:grid;grid-template-columns:34px minmax(0,1fr) 24px;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:9px;}
+html body #dashboardInsightDrawer .av-insight-filter-card>summary::-webkit-details-marker {display:none;}
+html body #dashboardInsightDrawer .av-insight-filter-card>summary small {display:block;color:#65758a;font-size:10px;text-transform:uppercase;font-weight:700;}
+html body #dashboardInsightDrawer .av-insight-filter-card>summary strong {font-size:13px;font-weight:750;color:#11233d;}
+html body #dashboardInsightDrawer .av-insight-filter-card .av-insight-filters {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding:0 10px 10px;margin:0!important;}
+html body #dashboardInsightDrawer .av-insight-filters label {min-width:0;display:grid;font-size:11px;color:#65758a;gap:3px;}
+html body #dashboardInsightDrawer .av-insight-filters label:first-child,html body #dashboardInsightDrawer #realCarteiraAplicar,html body #dashboardInsightDrawer #realCarteiraErro {grid-column:1/-1;}
+html body #dashboardInsightDrawer .av-insight-filters label[hidden],html body #dashboardInsightDrawer #realCarteiraErro:empty {display:none!important;}
+html body #dashboardInsightDrawer .av-insight-filters :is(input,select) {width:100%;min-width:0;border:1px solid #dce4ee!important;border-radius:8px!important;font-size:16px!important;font-weight:500!important;padding:0 8px!important;}
+html body #dashboardInsightDrawer #realCarteiraAplicar {background:#ff8a00!important;color:#071428!important;border:0!important;border-radius:8px!important;min-height:44px!important;}
+html body #dashboardInsightDrawer .av-insight-date {font-size:11px;color:#65758a;margin:6px 0 8px;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .insight-summary-grid {gap:7px!important;margin-bottom:10px!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .insight-summary-item {border-radius:8px!important;padding:9px 12px!important;box-shadow:none!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone="carteira"] .insight-summary-item:first-child {background:#11233d!important;box-shadow:inset 4px 0 #b2873e!important;border:0!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone="carteira"] .insight-summary-item:first-child :is(small,strong) {color:#fff!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .insight-summary-item small {font-size:11px!important;text-transform:none!important;margin:0 0 3px!important;}
+html body #dashboardInsightDrawer[data-av-insight-tone] .insight-summary-item strong {font-size:21px!important;}
+html body #dashboardInsightDrawer .insight-chart-card {border-radius:9px!important;padding:10px!important;box-shadow:none!important;}
+html body #dashboardInsightDrawer .av-carteira-views {display:flex;gap:4px;padding:3px;border:1px solid #dce4ee;border-radius:8px;margin-bottom:10px;}
+html body #dashboardInsightDrawer .av-carteira-views button {flex:1;min-height:40px;border:0;border-radius:6px;background:#fff;color:#65758a;font-size:12px;font-weight:650;}
+html body #dashboardInsightDrawer .av-carteira-views button[aria-pressed="true"] {background:#ff8a00!important;color:#071428!important;font-weight:750;}
+html body #dashboardInsightDrawer .av-carteira-period-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px;}
+html body #dashboardInsightDrawer .av-carteira-period-metrics span {min-width:0;}
+html body #dashboardInsightDrawer .av-carteira-period-metrics small {display:block;font-size:10px;color:#65758a;}
+html body #dashboardInsightDrawer .av-carteira-period-metrics strong {display:block;font-size:13px;font-weight:750;overflow-wrap:anywhere;}
+html body #dashboardInsightDrawer .av-carteira-table {overflow:auto;max-height:60dvh;}
+html body #dashboardInsightDrawer .av-carteira-table table {width:100%;table-layout:auto;}
+@media(max-width:760px){html body #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-panel {width:100vw!important;max-width:100vw!important;}}

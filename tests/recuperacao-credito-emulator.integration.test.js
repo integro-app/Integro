@@ -134,8 +134,8 @@ test("painel: soma a fila inteira, filtra além da primeira página e não revel
  batch.set(col("usuarios","dash-vendedor-fora"),{clientePlataformaId:foreign,nome:"Não revelar"});
  await batch.commit();
  const summary=await recovery.executar({acao:"RESUMO"},scope);
- assert.deepEqual(summary,{clientes:80,saldoCentavos:814550,propostas:0,efetivados:0,caixasRecuperacao:{CAIXA_RECUPERACAO:0}});
- assert.deepEqual(await recovery.executar({acao:"RESUMO"},b),{clientes:0,saldoCentavos:0,propostas:0,efetivados:0,caixasRecuperacao:{CAIXA_RECUPERACAO:0}});
+ assert.deepEqual(summary,{clientes:80,saldoCentavos:814550,propostas:0,efetivados:0,caixasRecuperacao:{CAIXA_RECUPERACAO:0},recuperadoCentavos:0});
+ assert.deepEqual(await recovery.executar({acao:"RESUMO"},b),{clientes:0,saldoCentavos:0,propostas:0,efetivados:0,caixasRecuperacao:{CAIXA_RECUPERACAO:0},recuperadoCentavos:0});
  await assert.rejects(recovery.executar({acao:"RESUMO"},seller),denied("permission-denied"));
  const normal=await recovery.executar({acao:"LISTAR"},scope);
  assert.equal(normal.itens.length,24);

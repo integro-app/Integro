@@ -631,13 +631,13 @@
       cardDashboard.toggleAttribute("data-rc-autorizado",!!auth);
       const dataScope=!cardDashboard.hidden?dashboardSession(auth):"";
       const current=dashboard.classList.contains("active")?dataScope:"";
-      const saldo=by("dashboardRecuperacaoSaldo"), quantidade=by("dashboardRecuperacaoQuantidade");
-      const updateText=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+      const saldo=by("dashboardRecuperacaoSaldo"), quantidade=by("dashboardRecuperacaoQuantidade"),recuperado=by("dashboardRecuperacaoTotal");
+      const updateText=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value;};
       if(dataScope!==dashboardDataScope){
         dashboardDataScope=dataScope;
         dashboardHasValue=false;
         updateText(saldo,"—");
-        updateText(quantidade,"Saldo em recuperação");
+        updateText(quantidade,"Saldo em recuperação");updateText(recuperado,"—");
       }
       if(current===dashboardScope)return;
       dashboardScope=current;
@@ -653,6 +653,7 @@
         if(!Number.isSafeInteger(res?.clientes)||res.clientes<0||!Number.isSafeInteger(res.saldoCentavos)||res.saldoCentavos<0)throw Error("Resumo inválido");
         dashboardHasValue=true;
         updateText(saldo,money(res.saldoCentavos));
+        updateText(recuperado,Number.isSafeInteger(res.recuperadoCentavos)&&res.recuperadoCentavos>=0?money(res.recuperadoCentavos):"—");
         updateText(quantidade,integer(res.clientes)+(res.clientes===1?" cliente com saldo em aberto":" clientes com saldo em aberto"));
       }).catch(()=>{
         if(stillCurrent())updateText(quantidade,dashboardHasValue?"Último valor confirmado. Não foi possível atualizar.":"Total indisponível. Consulte em Acordos.");
