@@ -974,8 +974,8 @@ test("Visão geral confirma os dois conjuntos essenciais sem esperar cadastros, 
   assert.equal(loaded,true);app.selectOverviewCard("VENCE_HOJE");assert.match(node("cfeDashboard").innerHTML,/tenant-a conta/);
   assert.match(node("cfeDashboard").innerHTML,/R\$\s*100,00/);
   assert.equal(calls.filter(([,k])=>["listarAuditoria","listarRecorrencias","listarOrcamentos","listarLembretes"].includes(k)).length,0);
-  const filters=app.openOverviewFilters();assert.equal(drawers.length,0,"Não abrir filtro com categorias incompletas");
-  app.openTab("relatorios");releaseCatalog([{id:"cat",nome:"Cat QA"}]);await filters;assert.equal(drawers.length,0,"Não abrir gaveta atrasada em outra tela");
+  const filters=app.openOverviewFilters();assert.equal(drawers.length,1,"Abrir gaveta imediatamente, sem formulário de filtros incompleto");assert.match(drawers.at(-1)[2],/Carregando dados/);assert.doesNotMatch(drawers.at(-1)[2],/cfeOverviewFilterDrawer/);
+  app.openTab("relatorios");releaseCatalog([{id:"cat",nome:"Cat QA"}]);await filters;assert.equal(drawers.length,1,"Não abrir gaveta atrasada em outra tela");
   app.openTab("dashboard");await app.openOverviewFilters();assert.match(drawers.at(-1)[2],/Cat QA/);
   const audit=app.openTab("auditoria");assert.match(node("cfeAuditoria").innerHTML,/Carregando dados desta tela/);
   owner="tenant-b";ctx.usuarioLogado={tipoUsuario:"master_local",authUid:"u-b",clientePlataformaId:owner};

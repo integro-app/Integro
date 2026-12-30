@@ -25,6 +25,7 @@ function ambiente(options = {}) {
           operator === "in" ? value.includes(record[field]) : record[field] === value))
           .sort((a, b) => a.id.localeCompare(b.id)).slice(0, size)
           .map(record => ({ id: record.id, data: () => ({ ...record }) }));
+        if(options.waitForRead) await options.waitForRead();
         options.afterRead?.({ setTenant: value => { tenant = value; }, setUid: value => { uid = value; } });
         return { docs, size: docs.length };
       }
@@ -111,4 +112,17 @@ test("troca de empresa durante paginação rejeita o resultado e não busca outr
   });
   await assert.rejects(app.utils.queryTenant("logs", { paginate: true, pageSize: 1 }), /Sessão|empresa/);
   assert.equal(app.calls.length, 1);
+});
+
+
+test("aliases independentes avançam três por vez sem esperar cinco viagens de rede", async () => {
+  const pending=[];
+  const app=ambiente({waitForRead:()=>new Promise(resolve=>pending.push(resolve))});
+  const result=app.utils.queryScope("vendas");
+  assert.equal(app.calls.length,3);
+  pending.splice(0).forEach(resolve=>resolve());
+  await new Promise(setImmediate);
+  assert.equal(app.calls.length,5);
+  pending.splice(0).forEach(resolve=>resolve());
+  assert.equal((await result).length,0);
 });

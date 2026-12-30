@@ -16,7 +16,7 @@ function navigation(options = {}) {
     setTimeout: callback => tasks.push(callback),
     abrirModuloNavegacaoIntegro: () => options.routeResult ?? true,
     IntegroFinanceiroUnificado: { openTab: tab => tabs.push("operacional:" + tab) },
-    IntegroControleFinanceiroUI: { openEnterprise: () => options.enterpriseResult ?? true, openTab: tab => tabs.push("empresarial:" + tab) },
+    IntegroControleFinanceiroUI: { openEnterpriseOwnsTab:options.ownsTab===true, openEnterprise: tab => {if(options.ownsTab&&options.enterpriseResult!==false)tabs.push("empresarial:"+tab);return options.enterpriseResult ?? true;}, openTab: tab => tabs.push("empresarial:" + tab) },
     abrirPaginaConfiguracaoIntegro: page => settings.push(page)
   };
   const document = { addEventListener: (name, handler) => { events[name] = handler; }, querySelectorAll: () => [] };
@@ -251,4 +251,13 @@ test("menu não fecha quando o clique abre um grupo montado durante a propagaç�
   const event={target:{closest:selector=>selector===app.SELECTORS.menuItem?{textContent:"Operação"}:null},defaultPrevented:false};
   app.handlers.click(event);event.defaultPrevented=true;app.tasks();assert.equal(app.api.isOpen(),true);
   event.defaultPrevented=false;app.handlers.click(event);app.tasks();assert.equal(app.api.isOpen(),false);
+});
+
+
+test("abertura financeira dedicada não recria formulário na tarefa seguinte", () => {
+  const app=navigation({ownsTab:true});
+  app.api.abrirPorId("relatorios");
+  assert.deepEqual(app.tabs,["empresarial:relatorios"]);
+  app.flush();
+  assert.deepEqual(app.tabs,["empresarial:relatorios"]);
 });

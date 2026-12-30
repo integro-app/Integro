@@ -131,11 +131,6 @@
     if(!config.sources.every(source=>source.isConnected))return;close(false);
     const openingId=++opening;
     const masterSales=config.sources[0]?.id==='painelFiltrosVendas';
-    if(masterSales){
-      global.prepararDatasFiltroVendasMasterLocal?.();
-      await global.carregarEquipesFiltroVendasMasterLocal?.();
-      if(openingId!==opening||!config.sources.every(source=>source.isConnected)||!config.root.classList.contains('active'))return;
-    }
     const layer=document.createElement("div");layer.id="integroFilterDrawer";layer.className="ig-filter-layer";
     layer.innerHTML='<div class="ig-filter-backdrop" data-ig-filter-cancel></div><aside class="ig-filter-side" role="dialog" aria-modal="true" aria-labelledby="igFilterTitle"><header class="ig-filter-head"><div><small>REFINAR CONSULTA</small><h2 id="igFilterTitle"></h2></div><button type="button" class="ghost-btn ig-filter-close" data-ig-filter-cancel aria-label="Fechar filtros">×</button></header><div class="ig-filter-body"></div><p class="ig-filter-error" role="alert" hidden></p><footer class="ig-filter-footer"><button class="ghost-btn" type="button" data-ig-filter-cancel>Cancelar</button><button class="primary-btn" type="button" data-ig-filter-apply>Aplicar filtros</button></footer></aside>';
     const dashboard=config.sources.some(source=>source.id==="dashboardPeriodoPopover");
@@ -147,6 +142,23 @@
     if(masterSales)layer.classList.add("ig-filter-master-vendas");
     layer.querySelector("h2").textContent=dashboardEquipes||gestaoEquipes?"Filtros":dashboard?"Período":"Filtros · "+title(config);
     const body=layer.querySelector(".ig-filter-body"),pairs=[];
+    // Mostrar a gaveta sem aguardar a rede. O rascunho só é habilitado
+    // depois da confirmação dos filtros; fechar/trocar de tela cancela o retorno.
+    const previousOverflow=document.body.style.overflow;
+    if(masterSales){
+      const shell={config,trigger,layer,pairs,actions:new Map(),overflow:previousOverflow,pending:true};
+      current=shell;document.body.style.overflow="hidden";document.body.append(layer);
+      trigger?.setAttribute("aria-expanded","true");
+      const applyButton=layer.querySelector("[data-ig-filter-apply]");
+      applyButton.disabled=true;body.innerHTML='<p role="status">Consultando equipes…</p>';
+      layer.querySelectorAll("[data-ig-filter-cancel]").forEach(b=>b.onclick=()=>close());
+      layer.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();}};
+      layer.querySelector(".ig-filter-close")?.focus({preventScroll:true});
+      try{global.prepararDatasFiltroVendasMasterLocal?.();await global.carregarEquipesFiltroVendasMasterLocal?.();}
+      catch(error){if(current===shell)body.textContent="Não foi possível consultar as equipes. Feche e tente novamente.";return;}
+      if(current!==shell||openingId!==opening||!config.sources.every(source=>source.isConnected)||!config.root.classList.contains('active')){if(current===shell)close(false);return;}
+      body.replaceChildren();layer.onkeydown=null;applyButton.disabled=false;
+    }
     for(const source of config.sources){
       if(config.sources.some(s=>s.matches('.cfe-compact-filters'))&&(source.matches('.cfe-premium-filter-panel')||source.querySelector('#cfePremiumSearch')))continue;
       const clone=source.cloneNode(true);clone.hidden=false;clone.removeAttribute("data-ig-filter-source");clone.classList.add("ig-filter-section");clone.style.cssText="";if(clone.tagName==="DETAILS")clone.open=true;
@@ -233,7 +245,7 @@
       }
       body.append(secao);
     }
-    current={config,trigger,layer,pairs,actions:new Map(),equipeDraft,overflow:document.body.style.overflow};document.body.style.overflow="hidden";document.body.append(layer);
+    current={config,trigger,layer,pairs,actions:new Map(),equipeDraft,overflow:previousOverflow};document.body.style.overflow="hidden";if(!layer.isConnected)document.body.append(layer);
     if(masterSales){
       // A pesquisa fica na barra; o rascunho ainda transporta o termo sem exibir outro campo.
       const grid=layer.querySelector('[data-ig-original-id="vendaFiltroEquipes"]');
@@ -273,7 +285,7 @@
     else (layer.querySelector(controls)||layer.querySelector("[data-ig-filter-cancel]"))?.focus();
   }
   async function apply(){
-    if(!current||applying)return;const session=current,config=session.config;
+    if(!current||current.pending||applying)return;const session=current,config=session.config;
     const dates=session.pairs.filter(p=>p.draft.type==="date");const error=session.layer.querySelector(".ig-filter-error");
     if(dates.length>=2&&dates[0].draft.value&&dates[1].draft.value&&dates[0].draft.value>dates[1].draft.value){error.textContent="A data inicial deve ser anterior ou igual à data final.";error.hidden=false;return;}
     const invalid=session.pairs.find(p=>!p.draft.checkValidity());if(invalid){invalid.draft.reportValidity();return;}
@@ -493,7 +505,15 @@
     event.preventDefault();event.stopImmediatePropagation();open(config,button);
   },true);
   document.addEventListener('integro-tela-alterada',()=>{opening++;close(false);schedule();});
-  function start(){if(document.body?.dataset.integroPage==='login')return;scan();new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});}
+  const watchedFilters=SELECTORS.join(",")+",[data-ig-filter-source],[data-ig-native-period],.av-insight-filters,.clientes-periodo-filtro,.clientes-filtros-body,.vendedor-filtros-body,.vendedor-filtros-periodo,.indicacoes-filtros-body,.movu-filters,input[type=search],input[placeholder],input[id*=filtro i],select[aria-label],select[id*=filtro i],[data-cx-records],button[aria-label*=iltro],button[title*=iltro],button.vendas-filter-btn,button.indicacoes-filter-action,button.estrutura-filter-btn,button.mgui-filter-btn,button.mgdp-filter-btn,button[data-cx-filter],button.cfe-filter-btn";
+  function filterMutation(records){
+    if(records.some(record=>{
+      // O valor/label de opção de filtro existente pode ter mudado.
+      if(record.target.closest?.(watchedFilters))return true;
+      return [...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===1&&(node.matches(watchedFilters)||node.querySelector(watchedFilters)));
+    }))schedule();
+  }
+  function start(){if(document.body?.dataset.integroPage==='login')return;scan();new MutationObserver(filterMutation).observe(document.body,{childList:true,subtree:true});}
   global.IntegroFilterDrawer={scan,close,apply,padronizarPeriodo,get isOpen(){return !!current;}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })(window);

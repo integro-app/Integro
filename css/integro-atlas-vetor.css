@@ -1522,3 +1522,15 @@ html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8f
   html body[data-integro-page][data-av-fixed-mobile-shell][data-av-fixed-mobile-shell] [data-av-native-heading]:not([data-av-title-only]) :is(p,small){color:#65758a!important;}
  }
 }
+
+/* Abertura responsiva: a interface não espera animações longas antes de
+   receber entrada. Mantém os estados aberto/fechado e cores DS-02. */
+html body[data-integro-page] :is(.drawer,.drawer-side,.drawer-card,.ig-filter-drawer,.ig-filter-panel,.ig-filter-side,.vendedor-filtros-card,.vendedor-operacao-modal,.vendedor-operacao-modal-card,.cliente-modal,.cliente-modal-card,.vendedor-mov-drawer,.vendedor-mov-drawer-card,.integro-nc-panel) {
+  transition-duration: 80ms!important;
+  transition-delay: 0ms!important;
+  animation-duration: 80ms!important;
+  animation-delay: 0ms!important;
+}
+@media(prefers-reduced-motion:reduce){
+  html body[data-integro-page] :is(.drawer,.drawer-side,.drawer-card,.ig-filter-drawer,.ig-filter-panel,.ig-filter-side,.vendedor-filtros-card,.vendedor-operacao-modal,.vendedor-operacao-modal-card,.cliente-modal,.cliente-modal-card,.vendedor-mov-drawer,.vendedor-mov-drawer-card,.integro-nc-panel){transition-duration:0ms!important;animation-duration:0ms!important;}
+}
