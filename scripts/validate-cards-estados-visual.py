@@ -13,7 +13,7 @@ loader=html.tostring(dom.get_element_by_id("integroBootLoader"),encoding="unicod
 audit=(root/"js/modules/auditoria-unificada.js").read_text()
 empty=re.search(r"'<div class=\"unified-empty\" role=\"status\">.*?</div>'",audit).group(0)[1:-1]
 fixture='<!doctype html><html data-perfil-integro="master_local">'+head+'<body data-integro-page="master-local" class="integro-booting integro-shell-pending integro-topnav-pattern">'+loader+'<div class="layout"><main class="main"><section id="dashboard" class="screen active"><div class="section-card">'+grid+empty+'</div></section></main></div></body></html>'
-palette={"carteira":"178, 135, 62","caixa":"82, 117, 165","recebido":"77, 148, 114","vendas":"130, 112, 182","gastos":"185, 104, 114","inadimplencia":"217, 119, 6"}
+palette={"carteira":"23, 45, 76","caixa":"49, 86, 129","recebido":"38, 115, 79","vendas":"99, 82, 148","gastos":"169, 78, 94","inadimplencia":"189, 105, 14"}
 values=["R$ 27.388,00","R$ 730,00","R$ 1.240,00","R$ 3.400,00","R$ 125,00","R$ 98,00"]
 results=[]
 with sync_playwright() as pw:
@@ -44,15 +44,17 @@ with sync_playwright() as pw:
     # No phantom zero while the value is awaiting confirmation.
     assert all(t=="—" for t in cards.locator(".kpi-value").all_text_contents())
     page.evaluate("""v=>{document.querySelectorAll('#dashboard .dashboard-kpis-primary .kpi-value').forEach((e,i)=>e.textContent=v[i]);document.querySelector('#dashboardRecuperacaoCard').setAttribute('data-rc-autorizado','true');document.querySelector('#dashboardRecuperacaoCard').hidden=false}""",values)
-    stats=cards.evaluate_all("""els=>els.map(e=>{const r=e.getBoundingClientRect(),val=e.querySelector('.kpi-value'),v=val.getBoundingClientRect(),l=e.querySelector('.kpi-label').getBoundingClientRect(),s=getComputedStyle(e),vs=getComputedStyle(val);return {tone:e.dataset.ds01Finance,key:e.dataset.dashboardCard,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,valRight:v.right,valLeft:v.left,valBottom:v.bottom,valTop:v.top,labelRight:l.right,labelBottom:l.bottom,bg:s.backgroundColor,shadow:s.boxShadow,ink:vs.color,weight:vs.fontWeight,radius:s.borderTopLeftRadius,overflow:e.scrollWidth-e.clientWidth,text:val.textContent}})""")
+    page.evaluate("""()=>{document.querySelectorAll('#dashboard .dashboard-kpis-primary>[data-dashboard-card]').forEach((e,i)=>{let row=e.querySelector('.kpi-workday-compare');if(!row){row=document.createElement('div');e.querySelector('.kpi-content').append(row)}row.className='kpi-workday-compare '+['up','down','up','up','neutral','up'][i];row.innerHTML='<span class="av-kpi-change">Variação de teste</span><span class="av-kpi-reference">24/12 · R$ 123,45</span>';});}""")
+    stats=cards.evaluate_all("""els=>els.map(e=>{const r=e.getBoundingClientRect(),val=e.querySelector('.kpi-value'),v=val.getBoundingClientRect(),lab=e.querySelector('.kpi-label'),l=lab.getBoundingClientRect(),i=e.querySelector('.kpi-icon').getBoundingClientRect(),band=e.querySelector('.av-kpi-band'),b=band.getBoundingClientRect(),row=e.querySelector('.kpi-workday-compare'),s=getComputedStyle(e),vs=getComputedStyle(val);return {tone:e.dataset.ds01Finance,key:e.dataset.dashboardCard,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,valRight:v.right,valLeft:v.left,valTop:v.top,labelBottom:l.bottom,labelLeft:l.left,iconX:i.x,iconRight:i.right,iconW:i.width,titleFont:parseFloat(getComputedStyle(lab).fontSize),bandX:b.x,bandW:b.width,bandBottom:b.bottom,bandBg:getComputedStyle(band).backgroundImage,bg:s.backgroundColor,ink:vs.color,align:vs.textAlign,weight:vs.fontWeight,radius:s.borderTopLeftRadius,compareInk:getComputedStyle(row).color,compareTop:row.getBoundingClientRect().top,overflow:e.scrollWidth-e.clientWidth,text:val.textContent}})""")
     print(width,stats,flush=True)
     for i,s in enumerate(stats):
-      assert palette[s["tone"]] in s["shadow"],s
-      assert s["ink"] in ({"rgb(255, 255, 255)"} if s["tone"]=="carteira" else {"rgb(17, 35, 61)","rgb(7, 20, 40)"}) and int(s["weight"])>=650 and s["radius"]=="10px",s
-      if s["tone"]=="carteira":assert s["bg"]=="rgb(17, 35, 61)",s
+      assert palette[s["tone"]] in s["bandBg"],s
+      assert s["bg"]=="rgb(255, 255, 255)" and s["ink"]=="rgb(255, 255, 255)" and int(s["weight"])>=750 and s["radius"]=="13px",s
       assert s["text"]==values[i] and s["right"]<=width+1 and s["x"]>=-1 and s["valRight"]<=s["right"]+1 and s["overflow"]<=1,s
-      if width>=1100:assert s["valTop"]>=s["labelBottom"]-1,s
-      else:assert s["valLeft"]>=s["labelRight"]-1,s
+      assert s["align"]=="center" and abs((s["valLeft"]+s["valRight"])/2-(s["x"]+s["w"]/2))<=2 and s["valTop"]>=s["labelBottom"]-1,s
+      assert abs(s["iconW"]-s["titleFont"])<=1 and s["iconRight"]<=s["labelLeft"]+1,s
+      assert abs(s["bandW"]-(s["w"]-2))<=2 and s["compareTop"]>=s["bandBottom"]-1,s
+      assert s["compareInk"]==["rgb(20, 118, 71)","rgb(185, 46, 67)","rgb(20, 118, 71)","rgb(20, 118, 71)","rgb(105, 120, 140)","rgb(20, 118, 71)"][i],s
       if width<760 and i:assert abs(s["x"]-stats[0]["x"])<=1 and abs(s["w"]-stats[0]["w"])<=1 and s["y"]>=stats[i-1]["bottom"]-1,(width,s)
     empty_node=page.locator(".unified-empty")
     assert empty_node.get_attribute("role")=="status"
