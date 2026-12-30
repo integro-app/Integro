@@ -17312,6 +17312,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function atualizarDashboardFase3(){
+    if(typeof window.atualizarDashboardGerencialReal==="function")return;
     atualizarTrendCarteira();
     atualizarProgressoRecebido();
   }
@@ -17719,6 +17720,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function atualizarDashboardGerencial(){
+    if(typeof window.atualizarDashboardGerencialReal==="function")return;
     atualizarCarteiraCard();
     atualizarRecebidoCard();
     atualizarInadimplenciaCard();
@@ -18686,12 +18688,15 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
         }
         let snap;
         if(M.caixaAbertoOperacional(caixa)){
-          snap=await window.IntegroFinanceiroOperacional?.prepararSnapshotFechamentoCaixa?.({caixaId,clientePlataformaId:tenant});
+          // A callable de conferência é exportada por IntegroCaixa, não pelo serviço de ledger.
+          if(typeof window.IntegroCaixa?.prepararSnapshotFechamentoCaixa!=="function")throw new Error("Serviço de conferência do caixa indisponível.");
+          snap=await window.IntegroCaixa.prepararSnapshotFechamentoCaixa({caixaId,clientePlataformaId:tenant});
         }else if(M.caixaFechadoConfirmado(caixa)){
           const fechamentoId=String(caixa.fechamentoId||"fechamento_"+caixaId);
           const doc=await database.collection("fechamentos_caixa").doc(fechamentoId).get({source:"server"});
           if(doc.exists&&!doc.metadata?.fromCache&&!doc.metadata?.hasPendingWrites)snap=doc.data();
         }
+        if(vigente()&&!M.validarConferenciaDashboard(caixa,snap,tenant))console.warn(LOG_PREFIX,"Conferência operacional rejeitada pela validação de vínculo e totais",M.caixaAbertoOperacional(caixa)?"ABERTO":"FECHADO");
         if(vigente()&&M.validarConferenciaDashboard(caixa,snap,tenant)){
           consulta.porCaixa[caixaId]=snap;
           // Não guardar dados antigos depois de mudança de sessão/empresa.
@@ -19309,13 +19314,13 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       }
     }
 
-    text(byId("kpiRecebidoHoje"), money(recebido));
+    text(byId("kpiRecebidoHoje"), recebido===null?"—":money(recebido));
     const fill = byId("recebidoProgressFill"), pctEl = byId("recebidoProgressPct"), label = byId("recebidoProgressLabel"), sub = byId("recebidoProgressSub");
     if(fill && pctEl && label && sub){
       const p = previsto>0 ? recebido/previsto*100 : 0;
       fill.style.width = Math.min(100,p).toFixed(1)+"%";
       text(pctEl, previsto===null?"—":pct(p,0));
-      text(label, previsto===null?"Previsto: em conferência":`Previsto: ${money(previsto)}`);
+      text(label, previsto===null?"Recolhimento pretendido: aguardando conferência":`Recolhimento pretendido: ${money(previsto)}`);
       text(sub, previsto===null?"Aguardando confirmação dos caixas.":previsto ? "" : "Sem cobranças previstas.");
     }
 
