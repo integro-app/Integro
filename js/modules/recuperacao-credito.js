@@ -8,7 +8,7 @@
     const auth=global.firebase?.auth?.().currentUser;
     const access=global.IntegroAcesso?.acessoUsuario?.(user||{});
     const tenant=text(access?.tenantId);
-    return auth && tenant && access?.perfil==="master_local" ? auth.uid+":"+tenant : "";
+    return auth && tenant && access?.perfil==="master_local" ? JSON.stringify([auth.uid,tenant,global.IntegroV27Session?.sessionId?.()||""]) : "";
   };
   const call=async (acao,params={})=>(await global.firebase.app().functions("southamerica-east1")
     .httpsCallable("transferirResponsabilidadeV27")({...params,__integroRota:"RECUPERACAO_CREDITO_V27",acao})).data;
@@ -35,12 +35,13 @@
     positionSearch();
     narrow.addEventListener("change",positionSearch);
     let key="", generation=0,cursor="", candidateCursor="", fetchingCandidates=false, busy=false, loading=false, candidates=new Map(), sent=new Set();
-    let listRequest=0, summaryRequest=0, retrySummary=false, activeFilters={}, vendaSelecionada=null;
+    let listRequest=0, summaryRequest=0, summaryFlight="", summaryReady=false, listFlight="", candidatesLoaded=false, activeFilters={}, vendaSelecionada=null;
     const managePanel=find("rcManagePanel"),reportsPanel=find("rcReportsPanel"),tabs=find("rcViewTabs");
     function selectView(view,refresh=true){
-      const reports=view==="relatorios";managePanel.hidden=reports;reportsPanel.hidden=!reports;
+      const reports=view==="relatorios",changed=reportsPanel.hidden===reports;
+      managePanel.hidden=reports;reportsPanel.hidden=!reports;
       tabs.querySelectorAll("[data-rc-view]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.rcView===view)));
-      if(reports&&refresh&&key===scope()){void loadSummary();void loadReport();}
+      if(reports&&changed&&refresh&&key===scope()){summaryReady=false;void loadSummary();void loadReport();}
     }
     tabs.addEventListener("click",e=>{const btn=e.target.closest("[data-rc-view]");if(btn)selectView(btn.dataset.rcView);});
     const integer=n=>n.toLocaleString("pt-BR");
@@ -92,8 +93,10 @@
       return Number.isSafeInteger(result)?result:null;
     }
     async function loadSummary(){
-      const view=generation, request=++summaryRequest;
-      retrySummary=false;
+      if(summaryReady||reportsPanel.hidden||!key||key!==scope())return;
+      const view=generation,flight=JSON.stringify([view,key]);
+      if(summaryFlight===flight)return;
+      summaryFlight=flight;const request=++summaryRequest;
       total.textContent="—";count.textContent="Carregando total da fila…";
       find("rcRecoveryBalances").textContent="";
       for(const id of ["rcProposals","rcAgreements"]){
@@ -103,7 +106,7 @@
         const res=await call("RESUMO");
         if(view!==generation||request!==summaryRequest||key!==scope())return;
         total.textContent=money(res.saldoCentavos);
-        const cash=res.caixasRecuperacao;
+        summaryReady=true;const cash=res.caixasRecuperacao;
         find("rcRecoveryBalances").textContent=cash?money(cash.CAIXA_RECUPERACAO):"—";
         count.textContent=integer(res.clientes)+(res.clientes===1?" cliente encaminhado":" clientes encaminhados");
         for(const [element,field] of [["rcProposals","propostas"],["rcAgreements","efetivados"]]){
@@ -113,29 +116,38 @@
         }
       }catch(e){
         if(view===generation&&request===summaryRequest&&key===scope()){
-          retrySummary=true;
-          count.textContent="Total indisponível. Use Buscar para tentar novamente.";
+          count.textContent="Total indisponível. Use Buscar nos Relatórios para tentar novamente.";
           for(const id of ["rcProposals","rcAgreements"])find(id+"Hint").textContent="Indisponível";
         }
-      }
+      }finally{if(view===generation&&request===summaryRequest)summaryFlight="";}
     }
-    let reportRequest=0;
+    let reportRequest=0, reportFlight="";
+    // Uma decisão na gestão pode alterar o relatório. Não disputar a fila
+    // com consultas invisíveis: o próximo acesso aos relatórios consulta o servidor.
+    function invalidateReports(){summaryRequest++;reportRequest++;summaryFlight="";summaryReady=false;reportFlight="";}
     function dateToday(){
       const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
       return ["year","month","day"].map(k=>parts.find(p=>p.type===k).value).join("-");
     }
     function setupReport(){
       const hoje=dateToday();find("rcReportInicio").value=hoje;find("rcReportFim").value=hoje;
+      find("rcReportSearch").value="";find("rcReportDateRange").textContent="Período: "+brDate(hoje);
       find("rcReportStats").replaceChildren();find("rcProfileStats").replaceChildren();find("rcReportMessage").textContent="";
     }
     async function loadReport(){
-      const view=generation,request=++reportRequest,session=key;
-      const inicio=find("rcReportInicio").value,fim=find("rcReportFim").value;
+      if(reportsPanel.hidden||!key||key!==scope())return;
+      const view=generation,session=key;
+      const inicio=find("rcReportInicio").value,fim=find("rcReportFim").value,busca=text(find("rcReportSearch").value);
       const host=find("rcReportStats"),profiles=find("rcProfileStats"),message=find("rcReportMessage");
-      if(!inicio||!fim||inicio>fim){message.textContent="Confira as datas do período.";return;}
-      message.textContent="Consultando relatório…";
+      if(!inicio||!fim||inicio>fim||busca.length>100){message.textContent="Confira as datas do período e a pesquisa.";return;}
+      const flight=JSON.stringify([view,session,inicio,fim,busca]);
+      if(reportFlight===flight)return;
+      reportFlight=flight;const request=++reportRequest;
+      find("rcReportDateRange").textContent="Período: "+brDate(inicio)+(fim===inicio?"":" a "+brDate(fim));
+      // Ao mudar o recorte, números anteriores não podem parecer o resultado da nova pesquisa.
+      host.replaceChildren();profiles.replaceChildren();message.textContent="Consultando relatório…";
       try{
-        const data=await call("RELATORIOS",{inicio,fim});
+        const data=await call("RELATORIOS",{inicio,fim,...(busca?{busca}:{})});
         if(view!==generation||request!==reportRequest||session!==scope())return;
         const percent=v=>typeof v==="number"?v.toLocaleString("pt-BR")+"%":"Sem base";
         const metrics=[
@@ -146,7 +158,12 @@
           ["Média diária a recuperar",money(data.mediaPrevistoCentavos),"Saldo programado dividido pelos dias selecionados."],
           ["Inadimplência da coorte",percent(data.taxaInadimplencia),data.vendasInadimplentes+" de "+data.vendas+" vendas do período encaminhadas à Recuperação."]
         ];
-        host.replaceChildren(...metrics.map(([title,value,help])=>{const card=create("article","","rc-report-metric");card.append(create("small",title),create("strong",value),create("small",help));return card;}));
+        host.replaceChildren(...metrics.map(([title,value,help],index)=>{
+          const tones=["verde","verde","verde","azul","azul","laranja"];
+          const card=create("article","","rc-report-metric");card.dataset.rcReportTone=tones[index];
+          const head=create("div","","rc-report-metric-head");head.append(create("h4",title),create("strong",value));
+          card.append(head,create("small",help,"rc-report-metric-note"));return card;
+        }));
         profiles.replaceChildren(create("h4","Perfis da carteira"),create("small","Comparativo descritivo por contrato, somente situações comprovadas. Grupos com menos de 5 contratos não são exibidos."));
         if(data.perfis?.indisponivel)profiles.append(create("p","Reduza o período para consultar perfis de até 250 clientes."));
         else{
@@ -160,19 +177,23 @@
           }
           if(data.perfis?.semClassificacao)profiles.append(create("small",data.perfis.semClassificacao+" contratos sem classificação comprovada excluídos do comparativo."));
         }
-        message.textContent="";
+        message.textContent=busca?("Pesquisa aplicada a "+integer(data.clientesEncontrados??0)+" cliente(s) com registros no período. As taxas usam a mesma seleção."):"";
       }catch(error){if(view===generation&&request===reportRequest&&session===scope()){host.replaceChildren();profiles.replaceChildren();message.textContent=text(error.message)||"Não foi possível confirmar o relatório.";}}
+      finally{if(view===generation&&request===reportRequest)reportFlight="";}
     }
-    find("rcReportForm").addEventListener("submit",event=>{event.preventDefault();void loadReport();});
+    const submitReport=()=>{void loadReport();void loadSummary();};
+    find("rcReportApply").addEventListener("click",submitReport);
+    find("rcReportSearchButton").addEventListener("click",submitReport);
+    find("rcReportSearch").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();submitReport();}});
     function close(){
       if(panel.hidden)return;
-      reportRequest++;
+      invalidateReports();
       detailRequest++;if(dialog.open)dialog.close();
       panel.hidden=true;panel.remove();
       delete screen.dataset.rcActive;
-      generation++;key="";busy=false;loading=false;fetchingCandidates=false;cursor="";candidateCursor="";sent.clear();candidates.clear();
+      generation++;key="";busy=false;loading=false;fetchingCandidates=false;listFlight="";candidatesLoaded=false;cursor="";candidateCursor="";sent.clear();candidates.clear();
       list.replaceChildren();pick.replaceChildren();reason.value="";help.textContent="";tell("");
-      resetFilters();retrySummary=false;vendaSelecionada=null;forward.open=false;listMessage.textContent="";total.textContent="—";
+      resetFilters();vendaSelecionada=null;forward.open=false;listMessage.textContent="";total.textContent="—";
     }
     const refreshAccess=()=>{
       const current=scope();
@@ -201,9 +222,9 @@
       refreshForm();
     }
     async function loadCandidates(reset=false){
-      if(fetchingCandidates)return;
+      if(fetchingCandidates||panel.hidden||vendaSelecionada||key!==scope())return;
       const view=generation;
-      if(reset){candidateCursor="";candidates.clear();}
+      if(reset){candidateCursor="";candidates.clear();candidatesLoaded=false;}
       fetchingCandidates=true;candidateMore.disabled=true;
       if(reset){pick.disabled=true;pick.replaceChildren(option("","Carregando inadimplentes…"));}
       try{
@@ -211,6 +232,7 @@
         if(view!==generation||key!==scope())return;
         for(const item of res.itens||[])if(!sent.has(item.id))candidates.set(item.id,item);
         candidateCursor=res.cursor||"";
+        candidatesLoaded=true;
         candidateMore.hidden=!candidateCursor;
         hydrate();
       }catch(e){if(view===generation&&key===scope()){hydrate();tell(text(e.message)||"Não foi possível carregar inadimplentes.");}}
@@ -406,7 +428,7 @@
             await call("REGISTRAR_RECEBIMENTO",{...parameters,modo:"SALDO",modoDestino:modo.value==="RECUPERACAO"?"CONFIGURACAO":"VENDEDOR",
               destinoEsperado:modo.value==="RECUPERACAO"?"CAIXA_RECUPERACAO":"REPASSE_VENDEDOR",...(modo.value==="SELECIONADO"?{vendedorDestinoAuthUid:vendedor.value}:{})});
           await onSaved(result,"Recebimento confirmado. O lançamento de acordo consta no caixa selecionado.");
-          if(modo.value==="RATEIO")void load(true);
+          if(modo.value==="RATEIO")void load(true,null,true);
         }catch(error){if(current())feedback.textContent=text(error.message)||"Não foi possível registrar.";}
         finally{if(current()){saving=false;go.disabled=false;}}
       };
@@ -485,7 +507,7 @@
               const fresh=card({...item,...result.caso,equipeNome:item.equipeNome||old.dataset.rcTeam||"",vendedorNome:item.vendedorNome||old.dataset.rcSeller||""});
               fresh.open=false;old.replaceWith(fresh);nextOpener=fresh.querySelector("summary");
             }
-            void loadSummary();
+            invalidateReports();
             if(current()&&await openDetails(caseId,"acordo",nextOpener))feedback.textContent=message;
           });
           return true;
@@ -542,7 +564,7 @@
               updated.open=false;old.replaceWith(updated);
               if(current())opener=updated.querySelector("summary");
             }
-            if(terms||withdrawing){void loadSummary();if(activeFilters.etapa)void load(true);}
+            if(terms||withdrawing){invalidateReports();if(activeFilters.etapa)void load(true,null,true);}
             if(!current())return;
             editor.hidden=true;
             feedback.textContent=agreement?"Acordo formalizado. Nenhum pagamento foi registrado.":offer?"Proposta salva. Nenhum pagamento foi registrado.":withdrawing?"Proposta retirada.":"Promessa registrada para "+brDate(saved.promessa.dia)+".";
@@ -555,9 +577,11 @@
         return false;
       }
     }
-    async function load(reset=false, confirmed=null){
-      if(loading&&!reset)return;
-      const view=generation, request=++listRequest;
+    async function load(reset=false, confirmed=null, force=false){
+      if(panel.hidden||!key||key!==scope()||loading&&!reset)return;
+      const view=generation,flight=JSON.stringify([view,key,activeFilters,reset?"":cursor]);
+      if(!force&&!confirmed&&listFlight===flight)return;
+      listFlight=flight;const request=++listRequest;
       if(reset){cursor="";list.replaceChildren();more.hidden=true;}
       if(confirmed)list.append(card(confirmed));
       loading=true;more.disabled=true;list.setAttribute("aria-busy","true");
@@ -567,10 +591,12 @@
         if(view!==generation||request!==listRequest||key!==scope())return;
         cursor=res.cursor||"";
         const ids=new Set(Array.from(list.children,node=>node.dataset.rcCase));
+        const fragment=doc.createDocumentFragment();
         for(const item of res.itens||[]){
           if(ids.has(item.id))continue;
-          ids.add(item.id);list.append(card(item));
+          ids.add(item.id);fragment.append(card(item));
         }
+        list.append(fragment);
         const filtered=Object.values(activeFilters).some(Boolean);
         listMessage.textContent=list.children.length?"":cursor?"Nenhum resultado nesta página. Busque mais casos.":
           filtered?"Nenhum caso com essa busca ou filtros.":"Nenhum caso na fila de acordos.";
@@ -578,7 +604,7 @@
       }catch(e){
         if(view===generation&&request===listRequest&&key===scope())listMessage.textContent=text(e.message)||"Não foi possível abrir a fila.";
       }finally{
-        if(view===generation&&request===listRequest){loading=false;more.disabled=false;list.removeAttribute("aria-busy");}
+        if(view===generation&&request===listRequest){listFlight="";loading=false;more.disabled=false;list.removeAttribute("aria-busy");}
       }
     }
     function focusReferral(selected){
@@ -605,9 +631,13 @@
       if(selected){
         focusReferral(selected);
       }else{
-        find("rcTitle").focus();void loadCandidates(true);
+        find("rcTitle").focus();
       }
-      void loadSummary();void load(true);
+      // Gerenciar precisa somente da fila. A aba Relatórios e o painel de
+      // encaminhamento consultam sob demanda; não iniciam buscas no login da tela.
+      if(!selected)pick.replaceChildren(option("","Abra Encaminhar inadimplente para consultar clientes"));
+      void load(true);
+      global.IntegroFilterDrawer?.scan?.();
     }
     function abrirModulo(selected){
       const allowed=scope();
@@ -736,8 +766,10 @@
       }
       activeFilters={busca:text(search.value),minimoCentavos,minimoParcelas:Number(installments.value),etapa:stage.value};
       if(event.submitter?.id==="rcApplyFilters"){setFilters(false);toggle.focus();}
-      if(retrySummary)void loadSummary();
       void load(true);
+    });
+    forward.addEventListener("toggle",()=>{
+      if(forward.open&&!panel.hidden&&!vendaSelecionada&&!candidatesLoaded&&!fetchingCandidates)void loadCandidates(true);
     });
     candidateMore.addEventListener("click",()=>loadCandidates());
     find("rcForm").addEventListener("submit",async e=>{
@@ -753,9 +785,10 @@
         forward.open=false;
         tell("Encaminhado para Acordos. O caixa não foi alterado.");
         resetFilters();
-        const refreshed=load(true,confirmed);
+        invalidateReports();candidatesLoaded=false;
+        const refreshed=load(true,confirmed,true);
         listTitle.focus();
-        await Promise.allSettled([refreshed,loadSummary(),loadCandidates(),Promise.resolve().then(()=>global.buscarClientesEmpresaMaster?.(true))]);
+        await Promise.allSettled([refreshed,Promise.resolve().then(()=>global.buscarClientesEmpresaMaster?.(true))]);
       }catch(e){if(view===generation&&key===scope())tell(text(e.message)||"Não foi possível encaminhar.");}
       finally{if(view===generation){busy=false;refreshForm();}}
     });

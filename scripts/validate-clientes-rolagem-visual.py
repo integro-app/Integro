@@ -68,7 +68,7 @@ with sync_playwright() as pw:
                 last=page.locator("tr[data-cliente-status]").last
                 if w>=760:last.scroll_into_view_if_needed()
                 box=last.bounding_box();assert box and box["y"]+box["height"]>0 and box["y"]+box["height"]<=844,(w,box)
-                profile=last.get_by_role("button",name="Ver perfil")
+                profile=last.locator(".cliente-link-btn") if w<760 else last.get_by_role("button",name="Ver perfil")
                 profile.tap() if w<760 else profile.click()
                 assert page.evaluate("window.perfilAberto")=="f57"
         results.append({"width":w,"records":58,"footer":True,"last_card":True})

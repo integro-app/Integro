@@ -140,7 +140,7 @@ test("clientes do master local preservam consulta, gestao de leads e relatorios 
   assert.match(masterLocal, /id="indicacoesGerenciarML"[\s\S]*id="indicacoesConsultaML"[\s\S]*id="listaIndicacoesMasterLocal"[\s\S]*id="indicacoesRelatoriosViewML"[\s\S]*id="indicacoesDashboardMasterLocal"/);
   assert.match(masterLocal, /id="indicacoesRelatoriosViewML"[\s\S]*id="indicacoesGraficoMasterLocal"[\s\S]*id="indicacoesRelatoriosML"/);
   assert.match(masterLocal, /indicacoes-actions-menu[\s\S]*abrirImportacaoIndicacoesIntegro[\s\S]*exportarIndicacoesMasterLocal/);
-  assert.match(masterLocal, /if \(destino === "indicacoes"\)[\s\S]*carregarIndicacoesMasterLocal/);
+  assert.match(masterLocal, /if\(destino==="indicacoes"\)window\.abrirIndicacoesNaNavegacao/);
   assert.match(masterLocal, /data-label="Cliente"[\s\S]*data-label="Status"/);
   assert.match(masterLocal, /alterarGraficoIndicacoesML[\s\S]*aplicarFiltrosIndicacoes\(indicacoesMasterLocalCache\)/);
   assert.match(masterLocal, /async function consultarIndicacoesPorTenant[\s\S]*where\("clientePlataformaId","==",tenant\)/);
