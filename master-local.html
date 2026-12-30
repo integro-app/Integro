@@ -2690,7 +2690,7 @@ body.integro-data-refreshing .section-card{
 <link rel="stylesheet" href="css/caixa-date-ui.css?v=20261101-ui-october-safe2&abertura=20261228">
 <link rel="stylesheet" href="css/caixas-supervisao.css?v=20261122-caixas-admin-mobile-hierarchy-v3">
 <link rel="stylesheet" href="css/integro-visual.css?v=20261112-m22-correcoes-v1&submenu=20261213-desktop-v1&menu-padrao=20261222">
-<script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2&separacao=20261213-caixa-v1&cargos=20261214-menu1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&estrutura=20261224&grupos=2&mov-menu=20261224&cadastros-fin=20261228"></script>
+<script defer src="js/integro-menu-categorias.js?v=20261101-ui-october-safe2&separacao=20261213-caixa-v1&cargos=20261214-menu1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&estrutura=20261224&grupos=2&mov-menu=20261224&cadastros-fin=20261228&sem-conciliacao=20261230"></script>
 <link rel="stylesheet" href="css/integro-palette.css?v=20261101-ui-october-safe2">
 <link rel="stylesheet" href="css/integro-logo.css?v=20261101-ui-october-safe2">
 <style id="integro-venda-avancada">
@@ -3031,13 +3031,11 @@ body.integro-data-refreshing .section-card{
           <button type="button" data-mlc-shortcut="clientes"><span class="material-symbols-rounded" aria-hidden="true">groups</span><span>Clientes</span></button>
           <button type="button" data-mlc-shortcut="usuarios"><span class="material-symbols-rounded" aria-hidden="true">manage_accounts</span><span>Usuários</span></button>
           <button type="button" data-mlc-shortcut="financeiro"><span class="material-symbols-rounded" aria-hidden="true">payments</span><span>Financeiro</span></button>
-          <button type="button" data-mlc-shortcut="conciliacao"><span class="material-symbols-rounded" aria-hidden="true">fact_check</span><span>Conciliação</span></button>
         </nav>
-        <div id="masterLocalConciliacaoCarteira" class="ml-audit-card" hidden aria-label="Resumo de conciliação do Master Local"></div>
         </div>
       </section>
 
-      <section id="conciliacao" class="screen mlc-screen" data-modulo="conciliacao" aria-label="Central de conciliação de dados" data-av-page="conciliacao">
+      <section id="conciliacao" class="screen mlc-screen" data-modulo="conciliacao" aria-label="Central de conciliação de dados" data-av-page="conciliacao" hidden style="display:none!important">
         <div id="masterLocalConciliacaoWorkspace" class="mlc-workspace" aria-live="polite"></div>
       </section>
 
@@ -19172,7 +19170,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       <div class="av-team-attainment"><div><small>Recolhido</small><strong>${valorEquipeDashboard(r.recolhido)}</strong></div><div><small>Previsto</small><strong>${valorEquipeDashboard(r.previsto)}</strong></div><div><small>Falta recolher</small><strong>${valorEquipeDashboard(falta(r))}</strong></div>${atualRatio===null?"":`<progress max="100" value="${Math.min(100,Math.max(0,atualRatio))}" aria-label="Percentual do recolhimento previsto"></progress>`}<span>${esc(tendencia)}</span></div>
       <div class="dashboard-equipe-metricas">${cards(r)}</div>
       <div class="av-team-context-grid"><div><small>Vendas / dia operacional</small><strong>${valorEquipeDashboard(avg(r,"vendas"))}</strong></div><div><small>Recolhido / dia operacional</small><strong>${valorEquipeDashboard(avg(r,"recolhido"))}</strong></div><div><small>Caixas fechados</small><strong>${r.fechados} / ${r.sessoes}</strong></div><div><small>Caixas abertos</small><strong>${r.abertos}</strong></div></div>
-      <h4>Desempenho por vendedor</h4>${r.vendedores.length?r.vendedores.map(v=>`<div class="dashboard-equipe-vendedor av-team-seller"><strong>${esc(v.nome)}</strong><span>${percent(v)}<small>Recolhido / previsto</small></span><small>Vendas ${valorEquipeDashboard(v.vendas)} · Recolhido ${valorEquipeDashboard(v.recolhido)} · Previsto ${valorEquipeDashboard(v.previsto)}</small></div>`).join(""):"<p>Sem jornadas neste período.</p>"}</details>`;
+      <h4>Desempenho por vendedor</h4>${r.vendedores.length?r.vendedores.map(v=>`<details class="dashboard-equipe-vendedor av-team-seller"><summary><strong>${esc(v.nome)}</strong><span>${percent(v)}<small>Recolhido / previsto</small></span><small>Vendas ${valorEquipeDashboard(v.vendas)} · Recolhido ${valorEquipeDashboard(v.recolhido)} · Previsto ${valorEquipeDashboard(v.previsto)}</small></summary><div class="dashboard-equipe-metricas">${[["Novas vendas","novas"],["Renovações","renovadas"],["Gastos","gastos"],["Retiros","retiros"]].map(([label,key])=>`<div class="dashboard-equipe-metrica"><small>${label}</small><strong>${valorEquipeDashboard(v[key])}</strong></div>`).join("")}<div class="dashboard-equipe-metrica"><small>Jornadas fechadas</small><strong>${v.fechados} / ${v.sessoes}</strong></div><div class="dashboard-equipe-metrica"><small>Falta recolher</small><strong>${valorEquipeDashboard(falta(v))}</strong></div></div></details>`).join(""):"<p>Sem jornadas neste período.</p>"}</details>`;
     }).join("");
     if(host.__html!==html){host.innerHTML=html;host.__html=html;}
   }
