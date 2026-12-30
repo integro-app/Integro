@@ -48,6 +48,18 @@ with sync_playwright() as pw:
     header=page.locator('.av-desktop-header')
     assert header.count()==1 and header.locator('[data-av-title]').text_content().strip(),(role,name,w)
     if w==1440:assert header.is_visible(),(role,name,w)
+    else:
+     fixed=page.locator('.av-mobile-fixed-header')
+     assert fixed.count()==1 and fixed.is_visible(),(role,name,w)
+     geo=fixed.evaluate("""el=>{const r=el.getBoundingClientRect(), menu=el.querySelector('[data-av-mobile-menu]').getBoundingClientRect(), bell=el.querySelector('.av-mobile-bell').getBoundingClientRect(), title=el.querySelector('[data-av-mobile-title]').getBoundingClientRect();return {top:r.top,left:r.left,width:r.width,height:r.height,menuY:menu.y,bellY:bell.y,menuX:menu.x,bellRight:bell.right,titleCenter:title.x+title.width/2,position:getComputedStyle(el).position}}""")
+     assert geo['position']=='fixed' and abs(geo['top'])<=1 and abs(geo['left'])<=1 and abs(geo['width']-w)<=1,(role,name,geo)
+     assert abs(geo['menuY']-geo['bellY'])<=1 and abs(geo['titleCenter']-w/2)<=1 and geo['bellRight']<=w and geo['menuX']>=0,(role,name,geo)
+     assert page.locator('.av-mobile-bell').count()==1,(role,name)
+     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(role,name)
+     # Forçar rolagem tanto no documento como no contêiner, sem dados reais.
+     page.evaluate("()=>{document.querySelector('main').scrollTop=500;window.scrollTo(0,500)}")
+     assert abs(fixed.evaluate("e=>e.getBoundingClientRect().top"))<=1,(role,name)
+
     out.append({'role':role,'route':name,'viewport':w,'atlas_root':True,'header_bound':True})
    print(role,w,len(routes),'rotas PASS',flush=True);page.close()
  b.close()

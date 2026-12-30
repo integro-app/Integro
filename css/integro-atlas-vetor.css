@@ -708,7 +708,7 @@ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard 
 /* Revisão mobile orientada pelo uso real: o acesso de notificações é único.
    Mantém o sino do menu como fallback somente onde a faixa Atlas não existe. */
 @media(max-width:760px) {
-  html body[data-integro-page]:has(>.av-mobile-bell:not([hidden])) :is(#sidebar,[data-integro-sidebar]) button[data-integro-sidebar-bell] {display:none!important;}
+  html body[data-integro-page]:has(.av-mobile-bell:not([hidden])) :is(#sidebar,[data-integro-sidebar]) button[data-integro-sidebar-bell] {display:none!important;}
 }
 @media(min-width:761px) {
   html body[data-integro-page]:has(.av-desktop-header:not([hidden]) [data-av-bell]:not([hidden])) :is(#sidebar,[data-integro-sidebar]) button[data-integro-sidebar-bell] {display:none!important;}
@@ -1441,4 +1441,84 @@ html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8f
     html body[data-integro-page] #cfeRelatorios .cfe-report-layout .unified-panel{padding:11px!important;}
     html body[data-integro-page] #cfeRelatorios .cfe-report-toolbar .cfe-report-action-label{display:none!important;}
   }
+}
+
+/* DS-02: uma única faixa móvel persistente, fora da árvore que troca/rola
+   telas. Nenhum cabeçalho local determina a posição do sino. */
+@layer atlas-vetor-layout{
+  html body[data-integro-page] .av-mobile-fixed-header{display:none!important;}
+  @media(max-width:760px){
+    html body[data-integro-page][data-av-fixed-mobile-shell]:not(.integro-booting):not(.integro-shell-pending)>.av-mobile-fixed-header:not([hidden]){
+      position:fixed!important;inset:0 0 auto!important;z-index:9200!important;
+      display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px!important;
+      align-items:center!important;gap:6px!important;box-sizing:border-box!important;
+      height:calc(62px + env(safe-area-inset-top))!important;min-height:62px!important;
+      padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))!important;
+      margin:0!important;width:100%!important;background:linear-gradient(112deg,#11233d,#071428)!important;
+      color:#fff!important;border:0!important;border-bottom:3px solid #ff8a00!important;border-radius:0!important;
+    }
+    html body[data-integro-page][data-av-fixed-mobile-shell]>.av-mobile-fixed-header>[data-av-mobile-title]{
+      grid-column:2;min-width:0;text-align:center;font-size:17px;line-height:1.15;font-weight:700;color:#fff!important;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    }
+    html body[data-integro-page][data-av-fixed-mobile-shell]>.av-mobile-fixed-header>button{
+      position:relative!important;inset:auto!important;transform:none!important;width:44px!important;height:44px!important;
+      min-width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;
+      display:grid!important;place-items:center!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#fff!important;
+    }
+    html body[data-integro-page][data-av-fixed-mobile-shell]>.av-mobile-fixed-header>button[hidden]{display:none!important;}
+    html body[data-integro-page][data-av-fixed-mobile-shell]>.av-mobile-fixed-header>[data-av-mobile-menu]{grid-column:1;grid-row:1;}
+    html body[data-integro-page][data-av-fixed-mobile-shell]>.av-mobile-fixed-header>.av-mobile-bell{grid-column:3;grid-row:1;}
+    html body[data-integro-page][data-av-fixed-mobile-shell]>.av-mobile-fixed-header>[data-av-mobile-menu]::before{
+      content:"";position:absolute;inset:6px;width:32px;height:32px;box-sizing:border-box;border-radius:10px;
+      background:#233b54;border:1px solid rgba(255,255,255,.19);pointer-events:none;
+    }
+    html body[data-integro-page][data-av-fixed-mobile-shell]>.av-mobile-fixed-header>[data-av-mobile-menu]::after{
+      content:"";width:18px;height:2px;background:#fff;border-radius:999px;box-shadow:0 -6px #fff,0 6px #fff;z-index:1;pointer-events:none;
+    }
+    html body[data-integro-page][data-av-fixed-mobile-shell] :is(main.main,.layout>main,.shell>main){
+      padding-top:calc(62px + env(safe-area-inset-top))!important;
+    }
+    html body[data-integro-page][data-av-fixed-mobile-shell] .av-desktop-header{display:none!important;}
+    html body[data-integro-page][data-av-fixed-mobile-shell] [data-av-native-menu]{visibility:hidden!important;pointer-events:none!important;}
+    html body[data-integro-page][data-av-fixed-mobile-shell] [data-av-title-only]{display:none!important;}
+    html body[data-integro-page][data-av-fixed-mobile-shell] [data-av-duplicate-title]{
+      position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;min-width:0!important;
+      margin:0!important;padding:0!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;
+    }
+    html body[data-integro-page][data-av-fixed-mobile-shell]:is(.menu-mobile-open,.sidebar-open,.integro-equipe-menu-aberto):not(.integro-booting)>.av-mobile-fixed-header,
+    html body[data-integro-page][data-av-fixed-mobile-shell]:has(:is(.sidebar.show,.drawer.show,.cliente-modal.show,.cliente-modal.open,.vendedor-cliente-pagina,.vendedor-operacao-modal.show,#integroNotificationCenter:not([hidden]),dialog[open],.ig-filter-drawer.open))>.av-mobile-fixed-header{
+      visibility:hidden!important;pointer-events:none!important;
+    }
+  }
+}
+
+@layer atlas-vetor-layout{
+ @media(max-width:760px){
+  html body[data-integro-page][data-av-fixed-mobile-shell].integro-equipe-menu-aberto #integroEquipeMenuToggle{visibility:visible!important;pointer-events:auto!important;}
+  html body[data-integro-page="usuario-integro"][data-av-fixed-mobile-shell] #integroSidebarBell{display:none!important;}
+ }
+ @media(min-width:761px){
+  html body[data-integro-page="usuario-integro"]:has(.av-desktop-header:not([hidden]) [data-av-bell]:not([hidden])) #integroSidebarBell{display:none!important;}
+ }
+}
+
+/* No mobile o título global já está na faixa persistente. O bloco de
+   título legado não ocupa espaço; ações da topbar seguem disponíveis. */
+@layer atlas-vetor-layout{
+ @media(max-width:760px){
+  html body[data-integro-page][data-av-fixed-mobile-shell][data-av-fixed-mobile-shell] :is(main>.topbar>div:first-child,.shell>main>header:not(.av-desktop-header)>div:first-child):has(>h1,>h2,>div>h1):not(:has(button:not([data-av-native-menu]),a,input,select,textarea,[role=button])){
+   display:none!important;
+  }
+  html body[data-integro-page][data-av-fixed-mobile-shell][data-av-fixed-mobile-shell] main>.topbar{
+   position:relative!important;top:auto!important;z-index:auto!important;min-height:0!important;
+   background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;
+  }
+  html body[data-integro-page][data-av-fixed-mobile-shell][data-av-fixed-mobile-shell] [data-av-native-heading]:not([data-av-title-only]){
+   position:relative!important;min-height:0!important;min-width:0!important;
+   background:transparent!important;background-image:none!important;border:0!important;color:#11233d!important;
+   box-shadow:none!important;padding-block:4px!important;
+  }
+  html body[data-integro-page][data-av-fixed-mobile-shell][data-av-fixed-mobile-shell] [data-av-native-heading]:not([data-av-title-only]) :is(p,small){color:#65758a!important;}
+ }
 }
