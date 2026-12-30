@@ -166,21 +166,24 @@ function criarMetas({db,functions,diaAtual}){
         return{metaId,versao};
       });
     }
-    const ini=data.inicio||today,fim=data.fim||today;
+    const ini=data.inicio||today,fim=data.fim||today,asOf=fim<today?fim:today;
     if(!validPeriod(ini,fim,"PERSONALIZADA"))fail("invalid-argument","Selecione período de até 366 dias.");
     const teams=await getTeams(data.equipesIds);
     const metas=[];
-    for(const team of teams){
-      const rows=await read(root(team.id).collection("metas").where("fim",">=",ini),GOALS);
-      metas.push(...rows.filter(g=>g.ativo!==false&&tenantOf(g)===tenant&&g.equipeId===team.id&&g.inicio<=fim&&validPeriod(g.inicio,g.fim,g.cadencia)&&metrics.includes(g.indicador)&&cents(g.valorCentavos)&&g.valorCentavos>0).map(g=>goalDTO(g,team)));
+    for(let i=0;i<teams.length;i+=12){
+      const batch=await Promise.all(teams.slice(i,i+12).map(async team=>{
+        const rows=await read(root(team.id).collection("metas").where("fim",">=",ini),GOALS);
+        return rows.filter(g=>g.ativo!==false&&tenantOf(g)===tenant&&g.equipeId===team.id&&g.inicio<=fim&&validPeriod(g.inicio,g.fim,g.cadencia)&&metrics.includes(g.indicador)&&cents(g.valorCentavos)&&g.valorCentavos>0).map(g=>goalDTO(g,team));
+      }));
+      metas.push(...batch.flat());
       if(metas.length>GOALS)fail("resource-exhausted","Reduza as equipes ou o período.");
     }
     if(data.acao==="METAS_LISTAR")return{hoje:today,podeEditar:editar,equipes:teams.map(teamDTO),metas};
     for(const t of teams){
-      const rows=metas.filter(g=>g.equipeId===t.id&&g.inicio<=today);
+      const rows=metas.filter(g=>g.equipeId===t.id&&g.inicio<=asOf);
       if(!rows.length)continue;
       const start=rows.reduce((a,g)=>g.inicio<a?g.inicio:a,rows[0].inicio),end=rows.reduce((a,g)=>g.fim>a?g.fim:a,rows[0].fim);
-      const rangeEnd=end>today?today:end;
+      const rangeEnd=end>asOf?asOf:end;
       let boxes=null,ledger=null,cases=[],receipts=[],recoveryComplete=true;
       const ranged=(name)=>qt(name,tenant).where("equipeId","==",t.id).where("dataOperacional",">=",start).where("dataOperacional","<=",rangeEnd);
       if(rows.some(g=>g.indicador!=="recuperacao")){
@@ -196,10 +199,10 @@ function criarMetas({db,functions,diaAtual}){
           }
         }catch(error){if(error.code!=="resource-exhausted")throw error;recoveryComplete=false;}
       }
-      for(const g of rows)Object.assign(g,progress(g,actualFor(g,{tenant,team:t.id,boxes,ledger,cases,receipts,recoveryComplete,today}),today));
+      for(const g of rows)Object.assign(g,progress(g,actualFor(g,{tenant,team:t.id,boxes,ledger,cases,receipts,recoveryComplete,today:asOf}),asOf));
     }
-    for(const g of metas)if(g.inicio>today)Object.assign(g,progress(g,null,today));
-    return{hoje:today,podeEditar:editar,equipes:teams.map(teamDTO),metas};
+    for(const g of metas)if(g.inicio>asOf)Object.assign(g,progress(g,null,asOf));
+    return{hoje:today,dataReferencia:asOf,podeEditar:editar,equipes:teams.map(teamDTO),metas};
   };
 }
 module.exports={criarMetas,canEdit,validPeriod,progress,actualFor,overlap,sameSeries};
