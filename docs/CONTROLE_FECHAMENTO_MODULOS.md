@@ -1748,3 +1748,16 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Login mobile: cabeçalho compacto e formulário centralizado; rolagem preservada com teclado/telas baixas.
 - Acesso e bootstrap: composição minimalista sobre fundo azul, logo institucional, status e barra fina de progresso real; sem alteração em autenticação, dados ou permissões.
 - Estado: em homologação pelo proprietário.
+
+### 30/12/2026 — Caixa Operacional: movimentações individuais e em lote
+- Em homologação: lançamento individual existente preservado; lote seleciona caixas abertos/reabertos, revisa valor por caixa e total, confirma explicitamente e executa o mesmo serviço transacional por caixa. Resultado individual e aprovação pendente são diferenciados; reenvio apenas de não confirmados reutiliza identificadores. Nenhum dado real alterado ou nova regra financeira criada.
+- 30 regressões de financeiro-screen passaram; teste sintético de confirmação, falha parcial e reenvio sem duplicidade lógica. Pendente homologação do CI e aceite físico.
+
+### 30/12/2026 — Relatórios de Movimentações e localização da Conferência
+- Em homologação: relatório exclusivo de ingressos, gastos e retiros confirmados, filtro por período/caixa, grupo por caixa, detalhamento e CSV do recorte, registros não incluídos separados. Não confunde resultado líquido dessas movimentações com saldo global.
+- Conferência de caixas do Master Local passa ao submenu Operação; telas e regras preservadas. Registro de revisão auditável é subfluxo pendente independente.
+- 30 regressões de financeiro-screen passaram (dados fictícios); nenhuma gravação real, publicação ou aceite físico.
+
+### 30/12/2026 — Conferência auditável
+- Em homologação: revisão por período e caixas, responsável confirmado no servidor, campos de acertos/erros/ajustes/pontos/observações, trilha imutável de registro sem movimentar saldo. Master Local e gerente/supervisor com permissões de caixa, escopo de empresa/equipe revalidado pelo backend; notas coletivas restritas ao gestor com acesso a todas as equipes. Reenvio idempotente por operação.
+- Histórico somente via callable, leitura direta e escritas SDK negadas. Limite de 100 caixas por registro e 1.000 registros consultados (erro explícito se excedido). 31 regressões focadas passaram (mock, incluindo negação de tenant/equipe e saldo intacto). CI e validação física pendentes.

@@ -66,6 +66,9 @@ test("área Usuários e Permissões não expande o painel por causa da tabela ou
 test("cadastros e relatórios financeiros encolhem abaixo de 350px sem cortar os painéis",()=>{
  const code=fs.readFileSync(path.join(root,"js/modules/controle-financeiro-empresarial.js"),"utf8");
  assert.match(code,/minmax\(min\(100%,320px\),1fr\)/);
- assert.match(code,/minmax\(min\(100%,350px\),1fr\)/);
+ const atlas=fs.readFileSync(path.join(root,"css/integro-atlas-vetor.css"),"utf8");
+ assert.match(code,/cfe-report-chart-grid/);
+ assert.match(atlas,/\.cfe-report-chart-grid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(atlas,/@media\(max-width:760px\)\{[\s\S]*?\.cfe-report-chart-grid\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
  assert.doesNotMatch(code,/minmax\((?:320|350)px,1fr\)/);
 });

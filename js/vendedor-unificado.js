@@ -1992,6 +1992,7 @@
           ${novo?'<div class="integro-doc-consulta" data-doc-state="incompleto"><div id="statusConsultaDocumentoCliente" class="integro-doc-status" role="status" aria-live="polite">Preencha o documento completo para consultar e liberar o cadastro.</div><button class="ghost-btn" type="button" id="btnConsultarDocumentoCliente" onclick="consultarDocumentoClienteVendedor()" hidden>Consultar novamente</button></div>':""}
           <label>Nome completo<input id="clienteVendedorNome" value="${esc(cliente?.nomeCompleto || cliente?.nome || "")}" autocomplete="name" required></label>
           <label>Apelido<input id="clienteVendedorApelido" value="${esc(cliente?.apelido || "")}"></label>
+          <label id="clienteVendedorSexoWrap" ${tipoDocumento==="CNPJ"?"hidden":""}>Sexo declarado (opcional)<select id="clienteVendedorSexo"><option value="NAO_INFORMADO">Prefiro não informar</option>${[["FEMININO","Feminino"],["MASCULINO","Masculino"],["OUTRO","Outro"]].map(([id,nome])=>`<option value="${id}" ${cliente?.sexoDeclarado===id?"selected":""}>${nome}</option>`).join("")}</select></label>
           <label class="cliente-foto-field cliente-file-field">
             <span class="cliente-file-icon material-symbols-rounded" aria-hidden="true">add_a_photo</span><span class="cliente-file-info"><strong>Foto de perfil</strong><small id="clienteVendedorFotoNome">${esc(cliente?.fotoPerfilNome || (cliente?.fotoUrl ? "Foto cadastrada" : "Selecionar foto"))}</small></span><span class="material-symbols-rounded cliente-file-arrow" aria-hidden="true">chevron_right</span><input id="clienteVendedorFoto" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar foto de perfil"></label>
           <h3 class="av-form-section-title">Contato</h3>
@@ -2089,6 +2090,8 @@
     const antes=String(field.value||""),cursor=field.selectionStart,digitosAte=typeof cursor==="number"?antes.slice(0,cursor).replace(/\D/g,"").length:null;
     field.maxLength=tipo==="CNPJ"?18:tipo==="RG"?20:14;field.placeholder=tipo==="CNPJ"?"00.000.000/0000-00":tipo==="RG"?"Informe o RG":"000.000.000-00";
     if(tipoCliente&&tipo!=="RG")tipoCliente.value=tipo==="CNPJ"?"PJ":"PF";
+    const sexoWrap=document.getElementById("clienteVendedorSexoWrap");
+    if(sexoWrap)sexoWrap.hidden=tipo==="CNPJ";
     field.value=formatarDocumentoCadastro(antes,tipo);
     if(!alterouTipo&&tipo!=="RG"&&digitosAte!==null&&typeof field.setSelectionRange==="function"){let i=0,n=0;while(i<field.value.length&&n<digitosAte){if(/\d/.test(field.value[i]))n++;i++;}field.setSelectionRange(i,i);}
     invalidarConsultaDocumentoCliente();
@@ -2470,6 +2473,7 @@
         documento,
         tipoCliente: texto(document.getElementById("clienteVendedorTipoCliente")?.value || "PF"),
         tipoDocumento: texto(document.getElementById("clienteVendedorTipoDocumento")?.value || "CPF"),
+        sexoDeclarado:(texto(document.getElementById("clienteVendedorTipoDocumento")?.value || "CPF")==="CPF") ? (document.getElementById("clienteVendedorSexo")?.value || "NAO_INFORMADO") : "NAO_INFORMADO",
         telefonePrincipal: telefone,
         telefone,
         telefonePrincipalWhatsapp: document.getElementById("clienteVendedorTelefoneWhatsapp")?.checked === true,
@@ -3631,7 +3635,10 @@
     if (diaSeguinte && Number.isFinite(diaSeguinte.getTime())) diaSeguinte.setUTCDate(diaSeguinte.getUTCDate() + 1);
     const padrao = diaSeguinte && Number.isFinite(diaSeguinte.getTime()) ? diaSeguinte.toISOString().slice(0,10) : dataMinima;
     const primeiraData = padrao < dataMinima ? dataMinima : padrao;
-    modalBase(tipo === "RENOVACAO" ? "Renovação" : "Nova venda", `<div class="vendedor-nova-venda-form"><div class="integro-venda-etapa"><span>02</span><div><strong>Simulação da operação</strong><small>Confira as condições antes de confirmar no servidor</small></div></div><div class="vendedor-nova-venda-cliente"><strong>${esc(cliente.apelido || cliente.nome || cliente.nomeCompleto)}</strong><small>${esc(cliente.nomeCompleto || cliente.nome || "")}</small></div>${avisoSaldo}<label>Valor emprestado (R$)<input id="novaVendaValor" inputmode="decimal" placeholder="0,00" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Juros (%)<input id="novaVendaJuros" inputmode="decimal" value="0" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Quantidade de parcelas<input id="novaVendaParcelas" inputmode="numeric" value="1" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Frequência<select id="novaVendaFrequencia"><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal</option><option value="MENSAL">Mensal</option></select></label><label>Primeira cobrança<input id="novaVendaPrimeiraCobranca" type="date" min="${dataMinima}" value="${primeiraData}" required></label><div class="integro-venda-simulacao" aria-live="polite"><div><small>Principal</small><strong id="novaVendaSimulacaoPrincipal">—</strong></div><div><small>Juros previstos</small><strong id="novaVendaSimulacaoJuros">—</strong></div><div><small>Total da venda</small><strong id="novaVendaSimulacaoTotal">—</strong></div><div class="integro-venda-simulacao-destaque"><small>Parcela estimada</small><strong id="novaVendaSimulacaoParcela">—</strong></div></div><p class="integro-venda-nota">Simulação informativa. O Firebase valida caixa, cliente, limite e permissões antes de registrar a venda.</p></div>`, `<button class="ghost-btn" type="button" onclick="abrirListaNovaVendaVendedor()">Voltar</button><button id="confirmarNovaVendaVendedorBtn" class="primary-btn" type="button" onclick="confirmarNovaVendaVendedor()">Confirmar e registrar venda</button>`);
+    const config=window.configuracoesEmpresa||window.configEmpresa||{};
+    const produtos=(config.clientePlataformaId===texto(State.getTenantId?.()) && Array.isArray(config.clientes?.produtos) ? config.clientes.produtos : []).filter(p=>p?.ativo!==false&&p?.id&&p?.nome);
+    const opcoesProduto=produtos.map(p=>`<option value="${esc(p.id)}" ${cliente.produtoId===p.id?"selected":""}>${esc(p.nome)}</option>`).join("");
+    modalBase(tipo === "RENOVACAO" ? "Renovação" : "Nova venda", `<div class="vendedor-nova-venda-form"><div class="integro-venda-etapa"><span>02</span><div><strong>Simulação da operação</strong><small>Confira as condições antes de confirmar no servidor</small></div></div><div class="vendedor-nova-venda-cliente"><strong>${esc(cliente.apelido || cliente.nome || cliente.nomeCompleto)}</strong><small>${esc(cliente.nomeCompleto || cliente.nome || "")}</small></div>${avisoSaldo}<label>Produto<select id="novaVendaProduto"><option value="">Não definido</option>${opcoesProduto}</select></label><label>Valor emprestado (R$)<input id="novaVendaValor" inputmode="decimal" placeholder="0,00" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Juros (%)<input id="novaVendaJuros" inputmode="decimal" value="0" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Quantidade de parcelas<input id="novaVendaParcelas" inputmode="numeric" value="1" oninput="atualizarSimulacaoVendaVendedor()"></label><label>Frequência<select id="novaVendaFrequencia"><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="QUINZENAL">Quinzenal</option><option value="MENSAL">Mensal</option></select></label><label>Primeira cobrança<input id="novaVendaPrimeiraCobranca" type="date" min="${dataMinima}" value="${primeiraData}" required></label><div class="integro-venda-simulacao" aria-live="polite"><div><small>Principal</small><strong id="novaVendaSimulacaoPrincipal">—</strong></div><div><small>Juros previstos</small><strong id="novaVendaSimulacaoJuros">—</strong></div><div><small>Total da venda</small><strong id="novaVendaSimulacaoTotal">—</strong></div><div class="integro-venda-simulacao-destaque"><small>Parcela estimada</small><strong id="novaVendaSimulacaoParcela">—</strong></div></div><p class="integro-venda-nota">Simulação informativa. O Firebase valida caixa, cliente, limite e permissões antes de registrar a venda.</p></div>`, `<button class="ghost-btn" type="button" onclick="abrirListaNovaVendaVendedor()">Voltar</button><button id="confirmarNovaVendaVendedorBtn" class="primary-btn" type="button" onclick="confirmarNovaVendaVendedor()">Confirmar e registrar venda</button>`);
     atualizarSimulacaoVenda();
   }
 
@@ -3643,6 +3650,7 @@
     const juros = numero(texto(document.getElementById("novaVendaJuros")?.value).replace(",", "."));
     const parcelas = Number(document.getElementById("novaVendaParcelas")?.value);
     const frequencia = texto(document.getElementById("novaVendaFrequencia")?.value);
+    const produtoId=texto(document.getElementById("novaVendaProduto")?.value);
     const campoPrimeiraCobranca = document.getElementById("novaVendaPrimeiraCobranca");
     const primeiraCobranca = texto(campoPrimeiraCobranca?.value);
     const dataAtualSP = hoje();
@@ -3691,7 +3699,7 @@
         uid: texto(usuarioAtual?.authUid || State.getUsuario?.()?.authUid),
         tenant: texto(State.getTenantId?.()), caixaId: texto(caixa.id),
         clienteId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId),
-        principalCentavos, juros, parcelas, frequencia, primeiraCobranca
+        principalCentavos, juros, parcelas, frequencia, primeiraCobranca, produtoId
       });
       if (!vendaOperacaoPendente || vendaOperacaoPendente.assinatura !== assinatura) {
         const idSeguro = window.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2,12));
@@ -3708,7 +3716,7 @@
         textoProcessando: "Registrando venda",
         executar: async () => {
           if (!mesmoContexto()) throw new Error("Sessão alterada. Venda não enviada.");
-          const resposta = await window.IntegroVenda.registrarVendaTransacional({ usuario: usuarioAtual || State.getUsuario?.(), clientePlataformaId: State.getTenantId?.(), caixaId: caixa.id, clienteId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteOperacionalId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteLegadoId: texto(cliente.clienteLegadoId || (cliente.clienteOperacionalId ? cliente.id : '')), clienteNome: texto(cliente.nomeCompleto || cliente.nome || cliente.apelido), operacaoId, valorEmprestado: valor, valorTotalVenda: total, taxaJuros: juros, quantidadeParcelas: parcelas, frequencia, primeiraCobranca, tipoVenda, origem: "painel_unificado_vendedor" });
+          const resposta = await window.IntegroVenda.registrarVendaTransacional({ usuario: usuarioAtual || State.getUsuario?.(), clientePlataformaId: State.getTenantId?.(), caixaId: caixa.id, clienteId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteOperacionalId: texto(cliente.clienteOperacionalId || cliente.id || cliente.clienteId), clienteLegadoId: texto(cliente.clienteLegadoId || (cliente.clienteOperacionalId ? cliente.id : '')), clienteNome: texto(cliente.nomeCompleto || cliente.nome || cliente.apelido), operacaoId, valorEmprestado: valor, valorTotalVenda: total, taxaJuros: juros, quantidadeParcelas: parcelas, frequencia, primeiraCobranca, tipoVenda, produtoId, origem: "painel_unificado_vendedor" });
           // Não declarar venda registrada com resposta vazia ou sem ID.
           // Se a confirmação se perder, a mesma operação e o mesmo tipo
           // serão reutilizados ao repetir precisamente o mesmo formulário.

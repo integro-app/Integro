@@ -169,6 +169,7 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
       nome, nomeCompleto: nome, nomeBusca: nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(),
       apelido: limparCampo(entrada.apelido, 100),
       tipoCliente: tipo === "CPF" ? "PF" : "PJ", tipoDocumento: tipo,
+      sexoDeclarado: tipo === "CPF" && ["FEMININO","MASCULINO","OUTRO"].includes(entrada.sexoDeclarado) ? entrada.sexoDeclarado : "NAO_INFORMADO",
       documento, documentoNormalizado: documento,
       telefone, telefonePrincipal: telefone, telefoneNormalizado,
       telefonesNormalizados: [telefoneNormalizado],

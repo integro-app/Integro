@@ -32,6 +32,61 @@ const tenantOf = data => texto(data?.clientePlataformaId);
 const pending = d => d.ativo !== false && d.excluido !== true && !["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(normalizarStatus(d.statusParcela || d.status));
 const activeSale = d => d.ativo !== false && d.excluido !== true && !["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO","QUITADO","QUITADA","INATIVA","INATIVO",STATUS].includes(normalizarStatus(d.statusVenda || d.status));
 
+// Relatório descritivo por CONTRATO; a contagem de contratos permanece o
+// denominador. A publicação de cada grupo exige cinco clientes distintos,
+// inclusive quando um cliente possui vários contratos no período.
+function agregarPerfisRecuperacao(vendas, fichas) {
+  const perfis={dimensoes:[],indisponivel:false,semClassificacao:0};
+  const grupos={idade:new Map(),sexo:new Map(),regiao:new Map(),valor:new Map(),produto:new Map()};
+  const add=(map,rotulo,inadimplente,clienteDistinto)=>{
+    if(!rotulo||!clienteDistinto)return;
+    const g=map.get(rotulo)||{grupo:rotulo,total:0,inadimplentes:0,adimplentes:0,clientes:new Set()};
+    g.total++;
+    if(inadimplente)g.inadimplentes++;else g.adimplentes++;
+    g.clientes.add(clienteDistinto);
+    map.set(rotulo,g);
+  };
+  for(const venda of vendas){
+    const clienteUid=id(venda.clienteOperacionalId||venda.clienteId);
+    const ficha=fichas.get(clienteUid),c=ficha||{};
+    const estado=normalizarStatus(venda.statusVenda||venda.status),estadoCliente=normalizarStatus(c.statusCliente||c.status);
+    const inad=Boolean(venda.recuperacaoCreditoId)||[STATUS,"INADIMPLENTE"].includes(estado);
+    const adim=["QUITADO","QUITADA","EM_DIA","ADIANTADO"].includes(estado)||(["ATIVA","ATIVO"].includes(estado)&&["EM_DIA","ADIANTADO"].includes(estadoCliente));
+    if(!inad&&!adim){perfis.semClassificacao++;continue;}
+    // Só contar identidade confirmada no mesmo tenant. Cadastros distintos
+    // com o mesmo CPF/CNPJ representam um único cliente para a privacidade.
+    const doc=texto(c.documentoNormalizado).replace(/\D/g,"");
+    const clienteDistinto=ficha&&clienteUid?([11,14].includes(doc.length)?"doc:"+doc:"id:"+clienteUid):"";
+    const nascimento=texto(c.dataNascimento||c.nascimento).slice(0,10),diaVenda=texto(venda.dataVenda||venda.data).slice(0,10);
+    if(dayIsValid(nascimento)&&dayIsValid(diaVenda)&&nascimento<=diaVenda){
+      let idade=Number(diaVenda.slice(0,4))-Number(nascimento.slice(0,4))-(diaVenda.slice(5)<nascimento.slice(5)?1:0);
+      const faixa=idade>=18&&idade<=120?(idade<25?"18–24":idade<35?"25–34":idade<45?"35–44":idade<55?"45–54":idade<65?"55–64":"65 ou mais"):"";
+      add(grupos.idade,faixa,inad,clienteDistinto);
+    }
+    // Apenas declaração explícita do formulário; não inferir por nome, foto,
+    // gênero legado ou qualquer dado indireto. Não informar não é uma classe.
+    const sexo={FEMININO:"Feminino",MASCULINO:"Masculino",OUTRO:"Outro"};
+    if(c.tipoCliente!=="PJ"&&doc.length===11&&Object.hasOwn(sexo,c.sexoDeclarado))
+      add(grupos.sexo,sexo[c.sexoDeclarado],inad,clienteDistinto);
+    const cidade=texto(c.cidade||c.endereco?.cidade).slice(0,80),uf=texto(c.uf||c.estado||c.endereco?.uf||c.endereco?.estado).slice(0,30);
+    add(grupos.regiao,[cidade,uf].filter(Boolean).join(" / "),inad,clienteDistinto);
+    const valor=venda.valorEmprestadoCentavos;
+    if(Number.isSafeInteger(valor)&&valor>0)add(grupos.valor,valor<=50000?"Até R$ 500":valor<=100000?"R$ 501–1.000":valor<=200000?"R$ 1.001–2.000":"Acima de R$ 2.000",inad,clienteDistinto);
+    // Preferir o snapshot imutável do contrato. Só aproveitar segmentação
+    // legada que tenha sido vinculada explicitamente no cadastro.
+    const produto=texto(venda.produtoId)&&texto(venda.produtoNome)?venda.produtoNome:
+      texto(c.produtoId)&&texto(c.produtoNome)?c.produtoNome:"";
+    add(grupos.produto,texto(produto).slice(0,80),inad,clienteDistinto);
+  }
+  // Não serializar os conjuntos de identificadores, inclusive dos grupos
+  // suprimidos. Nenhum detalhe de grupo com menos de cinco clientes sai.
+  perfis.dimensoes=Object.entries(grupos).map(([chave,map])=>({chave,grupos:[...map.values()]
+    .filter(g=>g.clientes.size>=5)
+    .sort((a,b)=>b.inadimplentes/b.total-a.inadimplentes/a.total||b.total-a.total)
+    .map(({clientes,...g})=>({...g,taxaInadimplencia:Math.round(g.inadimplentes/g.total*10000)/100}))}));
+  return perfis;
+}
+
 function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
   const fail = (code, detail) => { throw new functions.https.HttpsError(code, detail); };
   const timestamp = () => admin.firestore.FieldValue.serverTimestamp();
@@ -518,33 +573,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
       if(ids.length>250)perfis.indisponivel=true;
       else{
         await carregarFichas(ids);
-        const grupos={idade:new Map(),sexo:new Map(),regiao:new Map(),valor:new Map(),produto:new Map()};
-        const add=(map,rotulo,inadimplente)=>{
-          if(!rotulo)return;
-          const g=map.get(rotulo)||{grupo:rotulo,total:0,inadimplentes:0,adimplentes:0};
-          g.total++;if(inadimplente)g.inadimplentes++;else g.adimplentes++;map.set(rotulo,g);
-        };
-        for(const venda of validas){
-          const c=fichas.get(id(venda.clienteOperacionalId||venda.clienteId))||{};
-          const estado=normalizarStatus(venda.statusVenda||venda.status),estadoCliente=normalizarStatus(c.statusCliente||c.status);
-          const inad=Boolean(venda.recuperacaoCreditoId)||[STATUS,"INADIMPLENTE"].includes(estado);
-          const adim=["QUITADO","QUITADA","EM_DIA","ADIANTADO"].includes(estado)||(["ATIVA","ATIVO"].includes(estado)&&["EM_DIA","ADIANTADO"].includes(estadoCliente));
-          if(!inad&&!adim){perfis.semClassificacao++;continue;}
-          const nascimento=texto(c.dataNascimento||c.nascimento).slice(0,10),diaVenda=texto(venda.dataVenda||venda.data).slice(0,10);
-          if(dayIsValid(nascimento)&&dayIsValid(diaVenda)&&nascimento<=diaVenda){
-            let idade=Number(diaVenda.slice(0,4))-Number(nascimento.slice(0,4))-(diaVenda.slice(5)<nascimento.slice(5)?1:0);
-            const faixa=idade>=18&&idade<=120?(idade<25?"18–24":idade<35?"25–34":idade<45?"35–44":idade<55?"45–54":idade<65?"55–64":"65 ou mais"):"";
-            add(grupos.idade,faixa,inad);
-          }
-          const sexo=texto(c.sexo||c.genero).slice(0,30);
-          add(grupos.sexo,sexo,inad);
-          const cidade=texto(c.cidade||c.endereco?.cidade).slice(0,80),uf=texto(c.uf||c.estado||c.endereco?.uf||c.endereco?.estado).slice(0,30);
-          add(grupos.regiao,[cidade,uf].filter(Boolean).join(" / "),inad);
-          const valor=venda.valorEmprestadoCentavos;
-          if(Number.isSafeInteger(valor)&&valor>0)add(grupos.valor,valor<=50000?"Até R$ 500":valor<=100000?"R$ 501–1.000":valor<=200000?"R$ 1.001–2.000":"Acima de R$ 2.000",inad);
-          add(grupos.produto,texto(c.produtoNome).slice(0,80),inad);
-        }
-        perfis.dimensoes=Object.entries(grupos).map(([chave,map])=>({chave,grupos:[...map.values()].filter(g=>g.total>=5).sort((a,b)=>b.inadimplentes/b.total-a.inadimplentes/a.total||b.total-a.total).map(g=>({...g,taxaInadimplencia:Math.round(g.inadimplentes/g.total*10000)/100}))}));
+        Object.assign(perfis,agregarPerfisRecuperacao(validas,fichas));
       }
       return {inicio,fim,dias,...(term?{clientesEncontrados}:{}),recuperadoCentavos:recuperado,recuperadoCoorteCentavos:recuperadoCoorte,encaminhadoCentavos:encaminhado,
         previstoCentavos:previsto,mediaRecuperadoCentavos:Math.round(recuperado/dias),mediaPrevistoCentavos:Math.round(previsto/dias),
@@ -733,4 +762,4 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
   }
   return { executar, processarLembretes };
 }
-module.exports = { criarRecuperacaoCredito };
+module.exports = { criarRecuperacaoCredito, agregarPerfisRecuperacao };

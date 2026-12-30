@@ -22,7 +22,7 @@ function bloqueio(cliente={},hoje=core.hojeSP()){
 function termos(condicoes={}){
   return {taxaJuros:Number(condicoes.taxaJuros),quantidadeParcelas:Number(condicoes.quantidadeParcelas),
     frequencia:core.normalizarStatus(condicoes.frequencia),primeiraCobranca:texto(condicoes.primeiraCobranca),
-    tipoVenda:core.normalizarStatus(condicoes.tipoVenda||"NOVA")};
+    tipoVenda:core.normalizarStatus(condicoes.tipoVenda||"NOVA"),produtoId:texto(condicoes.produtoId)};
 }
 function autorizacaoValida(cliente,{clienteId,tenantId,uid,valorEmprestadoCentavos,condicoes,config}){
   const a=cliente.autorizacaoVendaRecuperacao;

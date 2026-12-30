@@ -107,7 +107,7 @@
         <form id="formIndicacaoCaptador" class="grid" onsubmit="salvarIndicacaoCaptador(event)">
           <div><label>Nome do cliente</label><input id="capNomeCliente" required></div>
           <div><label>Telefone principal</label><input id="capTelefone" required inputmode="tel"></div>
-          <div><label>CPF/CNPJ</label><input id="capDocumento" inputmode="numeric"></div>
+          <div><label>CPF/CNPJ</label><input id="capDocumento" inputmode="numeric" oninput="document.getElementById('capSexoWrap').hidden=this.value.replace(/[^0-9]/g,'').length!==11"></div><div id="capSexoWrap" hidden><label for="capSexo">Sexo declarado (opcional)</label><select id="capSexo"><option value="NAO_INFORMADO">Prefiro não informar</option><option value="FEMININO">Feminino</option><option value="MASCULINO">Masculino</option><option value="OUTRO">Outro</option></select></div>
           <div><label>Origem</label><select id="capOrigem"><option value="CAPTACAO">Captação</option><option value="INDICACAO">Indicação</option><option value="WHATSAPP">WhatsApp</option><option value="RUA">Rua</option><option value="OUTRO">Outro</option></select></div>
           <div><label>Vendedor destino</label><select id="capVendedor"><option value="">Sem vendedor definido</option></select></div>
           <div><label>Equipe destino</label><select id="capEquipe"><option value="">Sem equipe definida</option></select></div>
@@ -381,6 +381,7 @@
         nome: document.getElementById("capNomeCliente").value.trim(),
         telefonePrincipal: document.getElementById("capTelefone").value.trim(),
         documento: document.getElementById("capDocumento").value.trim(),
+        sexoDeclarado:document.getElementById("capDocumento").value.replace(/[^0-9]/g,"").length===11?(document.getElementById("capSexo")?.value||"NAO_INFORMADO"):"NAO_INFORMADO",
         origemIndicacao: document.getElementById("capOrigem").value,
         vendedorDestinoId: vendedorId,
         vendedorDestinoNome: vendedor?.nome || vendedor?.email || "",

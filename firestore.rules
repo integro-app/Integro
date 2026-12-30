@@ -469,7 +469,7 @@ service cloud.firestore {
         data.get("saldoDevedor", 0) == 0 &&
         data.keys().hasOnly([
           "clientePlataformaId", "nome", "nomeBusca", "documento", "documentoNormalizado",
-          "tipoCliente", "telefonePrincipal", "telefoneNormalizado", "telefonesNormalizados",
+          "tipoCliente", "sexoDeclarado", "telefonePrincipal", "telefoneNormalizado", "telefonesNormalizados",
           "paisTelefone", "whatsappAtivo", "whatsappUrl", "enderecoResumo",
           "statusCliente", "status", "origem", "possuiVendaAtiva", "vendaAtivaId",
           "saldoDevedorCentavos", "saldoDevedor", "ativo",
@@ -480,7 +480,14 @@ service cloud.firestore {
     function canUpdateClienteOperacional(clienteId) {
       // Mesmo conjunto de permissões: autorizações simples primeiro.
       // Regras de conversão e o isolamento entre empresas continuam obrigatórios.
+      let data = request.resource.data;
       return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
+        (unchanged(["sexoDeclarado","tipoCliente","documentoNormalizado"]) ||
+          !data.keys().hasAny(["sexoDeclarado"]) ||
+          data.sexoDeclarado == "NAO_INFORMADO" ||
+          (data.sexoDeclarado in ["FEMININO","MASCULINO","OUTRO"] &&
+            data.get("tipoCliente","PF") == "PF" &&
+            data.get("documentoNormalizado","").matches("[0-9]{11}"))) &&
         resource.data.get("recuperacaoCreditoId", "") == "" &&
         unchanged(["recuperacaoCreditoId", "ultimaRecuperacaoCreditoId", "recuperacaoLiberada", "bloqueioVendaRecuperacaoAte", "autorizacaoVendaRecuperacao", "clientePlataformaId", "criadoEm"]) &&
         (
@@ -1011,6 +1018,14 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Registro e consulta de conferências somente via callable autorizada.
+    match /conferencias_caixa/{id} {
+      allow read, write: if false;
+    }
+    match /conferencias_caixa_operacoes/{id} {
+      allow read, write: if false;
+    }
+
     match /historico_estados_caixa/{id} {
       // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
       function canCreateHistorico(data) {
@@ -1087,7 +1102,7 @@ service cloud.firestore {
       // Helpers exclusivos desta coleção: mesmos predicados, escopo local.
       function canCreateVenda(data) {
         return isActiveUser() && isSameTenantWrite() &&
-          !data.keys().hasAny(["recuperacaoCreditoId"]) &&
+          !data.keys().hasAny(["recuperacaoCreditoId","produtoId","produtoNome"]) &&
           !politicaRecuperacaoAtiva(userTenantId()) &&
           data.caixaId is string &&
           data.get("clienteOperacionalId", data.get("clienteId", "")) is string &&
@@ -1110,7 +1125,7 @@ service cloud.firestore {
       function canUpdateVenda() {
         return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
           resource.data.get("recuperacaoCreditoId", "") == "" &&
-          unchanged(["recuperacaoCreditoId", "clientePlataformaId", "caixaId", "clienteId", "clienteOperacionalId", "vendedorId", "vendedorAuthUid", "operacaoId", "valorEmprestadoCentavos", "valorTotalVendaCentavos", "criadoEm"]) &&
+          unchanged(["recuperacaoCreditoId", "clientePlataformaId", "caixaId", "clienteId", "clienteOperacionalId", "vendedorId", "vendedorAuthUid", "operacaoId", "valorEmprestadoCentavos", "valorTotalVendaCentavos", "criadoEm","produtoId","produtoNome"]) &&
           (isMasterLocal() || (isVendedor() && isOwnSellerData(resource.data)));
       }
 
@@ -1368,11 +1383,16 @@ service cloud.firestore {
       return data.keys().hasAny(["recuperacaoCreditoId","ultimaRecuperacaoCreditoId","recuperacaoLiberada","bloqueioVendaRecuperacaoAte","autorizacaoVendaRecuperacao"]);
     }
     function approvalSafeNewClient(data) {
-      return !approvalPolicyActive(data.get("clientePlataformaId", "")) ||
+      return (!data.keys().hasAny(["sexoDeclarado"]) ||
+        data.sexoDeclarado == "NAO_INFORMADO" ||
+        (data.sexoDeclarado in ["FEMININO","MASCULINO","OUTRO"] &&
+          data.get("tipoCliente","PF") == "PF" &&
+          data.get("documentoNormalizado","").matches("[0-9]{11}"))) &&
+        (!approvalPolicyActive(data.get("clientePlataformaId", "")) ||
         (data.get("saldoDevedorCentavos", 0) == 0 && data.get("saldoDevedor", 0) == 0 &&
          data.get("saldoAtual", 0) == 0 && data.get("saldo", 0) == 0 &&
          data.get("valorEmAberto", 0) == 0 && data.get("totalPagoCentavos", 0) == 0 &&
-         data.get("possuiVendaAtiva", false) == false && data.get("vendaAtivaId", "") in ["", null]);
+         data.get("possuiVendaAtiva", false) == false && data.get("vendaAtivaId", "") in ["", null]));
     }
 
     match /clientes_operacionais/{id} {

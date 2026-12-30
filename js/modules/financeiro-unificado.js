@@ -22,6 +22,7 @@
     reportContext: "",
     reportPeriod: null,
     reportReady: false,
+    movementReportBox: "",
     page: 1,
     pageSize: 50,
     sort: "recentes",
@@ -173,19 +174,20 @@
   }
 
   function movementFormHtml(item = null, preset = {}) {
+    const bulk = preset.bulk === true && !item;
     const editing = Boolean(item);
     const boxId = String(item?.caixaId || preset.boxId || "");
     const type = U().upper(item?.tipoLancamento || preset.type || "");
     const categoryId = String(item?.categoriaId || item?.metadados?.categoriaId || "");
     const boxes = openBoxes();
     return `<div class="unified-filterbar" style="display:grid;grid-template-columns:1fr;gap:12px">
-      <label>Caixa<select id="finMovCaixa" ${editing ? "disabled" : ""}><option value="">Selecione o caixa</option>${boxes.map(box => `<option value="${U().esc(box.id)}"${String(box.id) === boxId ? " selected" : ""}>${U().esc(movementBoxLabel(box))}</option>`).join("")}</select></label>
+      ${bulk?`<label>Caixas selecionados<select id="finMovCaixa" multiple size="6" aria-label="Selecione os caixas">${boxes.map(box=>`<option value="${U().esc(box.id)}">${U().esc(movementBoxLabel(box))}</option>`).join("")}</select><small>Escolha um ou mais caixas. O valor informado será lançado integralmente em cada caixa.</small></label>`:`<label>Caixa<select id="finMovCaixa" ${editing ? "disabled" : ""}><option value="">Selecione o caixa</option>${boxes.map(box => `<option value="${U().esc(box.id)}"${String(box.id) === boxId ? " selected" : ""}>${U().esc(movementBoxLabel(box))}</option>`).join("")}</select></label>`}
       <label>Tipo<select id="finMovTipo" onchange="IntegroFinanceiroUnificado.updateMovementCategories()"><option value="">Selecione</option><option value="INGRESSO"${type === "INGRESSO" ? " selected" : ""}>Ingresso</option><option value="GASTO"${type === "GASTO" ? " selected" : ""}>Gasto</option><option value="RETIRADA"${type === "RETIRADA" ? " selected" : ""}>Retirada</option></select></label>
       <label>Categoria<select id="finMovCategoria" data-selected="${U().esc(categoryId)}"><option value="">Selecione primeiro o tipo</option></select></label>
-      <label>Valor<input id="finMovValor" inputmode="decimal" value="${item ? (Math.abs(Number(item.valorCentavos || 0)) / 100).toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></label>
+      <label>${bulk?"Valor por caixa":"Valor"}<input id="finMovValor" inputmode="decimal" value="${item ? (Math.abs(Number(item.valorCentavos || 0)) / 100).toFixed(2).replace(".", ",") : ""}" placeholder="0,00"></label>
       <label>Observação <small>(opcional)</small><textarea id="finMovObservacao" rows="4" placeholder="Informação complementar do lançamento">${U().esc(item?.observacao || item?.descricao || preset.observation || "")}</textarea></label>
       ${editing ? '<label>Motivo da edição<textarea id="finMovMotivoEdicao" rows="3" placeholder="Explique a correção"></textarea></label>' : ""}
-    </div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroModuloUtils.closeDrawer()">Cancelar</button><button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.saveMovement('${editing ? U().esc(item.id || item.lancamentoId) : ""}')">${editing ? "Salvar correção" : "Criar lançamento"}</button></div>`;
+    </div>${bulk?`<div id="finBulkPreview" aria-live="polite"></div><div id="finBulkResults" aria-live="polite"></div><div class="drawer-actions"><button id="finBulkClose" class="ghost-btn" type="button" onclick="IntegroModuloUtils.closeDrawer()">Fechar</button><button id="finBulkReview" class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.reviewBulkMovement()">Revisar lote</button><button id="finBulkConfirm" class="primary-btn" type="button" hidden onclick="IntegroFinanceiroUnificado.confirmBulkMovement()">Confirmar lote</button></div>`:`<div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroModuloUtils.closeDrawer()">Cancelar</button><button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.saveMovement('${editing ? U().esc(item.id || item.lancamentoId) : ""}')">${editing ? "Salvar correção" : "Criar lançamento"}</button></div>`}`;
   }
 
   function mount() {
@@ -198,6 +200,7 @@
           <div class="unified-profile-actions integro-shared-actions">
 
             <button id="finNovoLancamento" class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.openNewMovement()" hidden><span class="material-symbols-rounded">add</span>Novo lançamento</button>
+            <button id="finBulkLancamento" class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.openBulkMovement()" hidden>Em lote</button>
             <button id="finOperationalRefresh" class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.load()"><span class="material-symbols-rounded">refresh</span>Atualizar</button>
           </div>
         </header>
@@ -260,7 +263,7 @@
     if (state.reportContext !== scope) {
       state.entries = []; state.filtered = []; state.boxes = []; state.closings = [];
       state.users = []; state.teams = []; state.categories = []; state.requests = []; state.legacySales = [];
-      state.summary = null; state.reportPeriod = null;
+      state.summary = null; state.reportPeriod = null; state.movementReportBox = "";
       document.querySelectorAll("[data-fin-view]").forEach(view => { view.innerHTML = ""; });
     }
     if (!svc || !database || !tenant) { setStatus("Financeiro indisponível: tenant ou serviço não carregado.", "err"); return false; }
@@ -295,6 +298,7 @@
       state.reportReady = true;
       const newButton = document.getElementById("finNovoLancamento");
       if (newButton) newButton.hidden = state.activeTab==="aprovacoes" || !canManageMovements();
+      const bulkButton=document.getElementById("finBulkLancamento");if(bulkButton)bulkButton.hidden=state.activeTab!=="lancamentos"||!canManageMovements();
       state.page = 1;
       applyFilters();
       renderAll();
@@ -743,7 +747,7 @@
   function renderEntries() {
     const view = document.getElementById("finViewLancamentos"); if (!view) return;
     const pageItems = state.filtered.slice(0, state.page * state.pageSize);
-    view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Lançamentos financeiros</h3><p>Consulta real do ledger por tenant e período.</p></div><select aria-label="Ordenação" onchange="IntegroFinanceiroUnificado.setSort(this.value)"><option value="recentes"${state.sort === "recentes" ? " selected" : ""}>Mais recentes</option><option value="maior"${state.sort === "maior" ? " selected" : ""}>Maior valor</option><option value="menor"${state.sort === "menor" ? " selected" : ""}>Menor valor</option></select></div>${filtersHtml()}<div style="margin-top:14px">${entriesTable(pageItems, true)}</div><div class="unified-pagination"><span>${pageItems.length} de ${state.filtered.length} lançamento(s)</span>${pageItems.length < state.filtered.length ? '<button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.loadMore()">Carregar mais</button>' : ""}</div></div>`;
+    view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Movimentações do caixa</h3><p>Registre ingressos, gastos e retiradas por caixa. Abaixo, consulte o extrato confirmado.</p></div><select aria-label="Ordenação" onchange="IntegroFinanceiroUnificado.setSort(this.value)"><option value="recentes"${state.sort === "recentes" ? " selected" : ""}>Mais recentes</option><option value="maior"${state.sort === "maior" ? " selected" : ""}>Maior valor</option><option value="menor"${state.sort === "menor" ? " selected" : ""}>Menor valor</option></select></div>${filtersHtml()}<div style="margin-top:14px">${entriesTable(pageItems, true)}</div><div class="unified-pagination"><span>${pageItems.length} de ${state.filtered.length} lançamento(s)</span>${pageItems.length < state.filtered.length ? '<button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.loadMore()">Carregar mais</button>' : ""}</div></div>`;
   }
 
   function entriesTable(list, clickable = true) {
@@ -751,10 +755,59 @@
     return `<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Data</th><th>Tipo</th><th>Natureza</th><th>Origem</th><th>Caixa</th><th>Responsável</th><th>Valor</th><th>Status</th></tr></thead><tbody>${list.map(item => `<tr${clickable ? ` onclick="IntegroFinanceiroUnificado.openEntry('${U().esc(item.id || item.lancamentoId)}')"` : ""}><td data-label="Data">${U().esc(U().dateLabel(item, false) || "-")}</td><td data-label="Tipo">${U().esc(item.tipoLancamento || "-")}</td><td data-label="Natureza"><span class="unified-badge ${U().upper(item.natureza) === "CREDITO" ? "credito" : "debito"}">${U().esc(item.natureza || "-")}</span></td><td data-label="Origem">${U().esc(item.origem || item.origemId || "-")}</td><td data-label="Caixa">${U().esc(item.caixaId || "-")}</td><td data-label="Responsável">${U().esc(item.criadoPorNome || item.vendedorNome || item.criadoPorId || "-")}</td><td data-label="Valor"><strong>${U().moneyCents(item.valorCentavos)}</strong></td><td data-label="Status"><span class="unified-badge ${statusClass(item.statusLancamento)}">${U().esc(item.statusLancamento || "CONFIRMADO")}</span></td></tr>`).join("")}</tbody></table></div>`;
   }
 
+  function conferenceAllowed(write=false){
+    const p=U().access().perfil;
+    return p==="master_local"||["gerente","supervisor"].includes(p)&&U().can("caixas.ver")&&(!write||U().can("caixas.fechar"));
+  }
+  async function conferenceCall(payload){
+    const call=global.firebase?.app?.()?.functions?.("southamerica-east1")?.httpsCallable?.("registrarVendaOperacional");
+    if(typeof call!=="function")throw Error("Serviço de conferência indisponível.");
+    return (await call({entrada:payload}))?.data;
+  }
+  const conferenceDrafts=new WeakMap();
+  function openConference(){
+    if(!conferenceAllowed(true))return;
+    const {start,end}=currentPeriod(),user=U().user();
+    const boxes=state.boxes.filter(b=>b.excluido!==true&&String(b.dataOperacional||b.dataCaixa||b.data||"")>=start&&String(b.dataOperacional||b.dataCaixa||b.data||"")<=end);
+    if(!boxes.length)return U().notify("Nenhum caixa encontrado no período selecionado.","err");
+    U().openDrawer("Registrar conferência", "Registro de revisão, sem alterar saldo ou status do caixa.",`<div class="unified-filterbar" style="display:grid;gap:10px"><p>Período: ${U().esc(start)} a ${U().esc(end)} · Responsável: ${U().esc(user.nome||user.nomeCompleto||user.email||"Usuário atual")}</p><fieldset><legend>Caixas revisados</legend>${boxes.map(b=>`<label style="display:flex;gap:8px"><input type="checkbox" data-conference-box value="${U().esc(b.id)}">${U().esc(movementBoxLabel(b))}</label>`).join("")}</fieldset>${[["acertos","Acertos"],["erros","Erros"],["ajustes","Ajustes recomendados"],["pontosAtencao","Pontos de atenção"],["observacoes","Observações"]].map(([key,label])=>`<label>${label}<textarea id="finConference-${key}" maxlength="1200" rows="2"></textarea></label>`).join("")}<small>Não informe senhas, documentos pessoais ou dados bancários. Ajustes acima são observações, não movimentações.</small><label><input id="finConferenceConfirm" type="checkbox"> Confirmo a revisão dos caixas selecionados.</label></div><div class="drawer-actions"><button type="button" class="ghost-btn" onclick="IntegroModuloUtils.closeDrawer()">Cancelar</button><button id="finConferenceSave" type="button" class="primary-btn" onclick="IntegroFinanceiroUnificado.saveConference()">Registrar revisão</button></div><div id="finConferenceStatus" role="status"></div>`);
+    const field=document.getElementById("finConference-observacoes");
+    if(field)conferenceDrafts.set(field,{scope:context(),start,end,key:"conf_"+(global.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2)),signature:null,busy:false});
+  }
+  async function saveConference(){
+    const field=document.getElementById("finConference-observacoes"),draft=field&&conferenceDrafts.get(field),button=document.getElementById("finConferenceSave"),status=document.getElementById("finConferenceStatus");
+    if(!draft||draft.busy||draft.scope!==context()||!conferenceAllowed(true))return;
+    const ids=[...new Set(Array.from(document.querySelectorAll("[data-conference-box]:checked"),n=>n.value))].sort();
+    const notes=Object.fromEntries(["acertos","erros","ajustes","pontosAtencao","observacoes"].map(k=>[k,String(document.getElementById("finConference-"+k)?.value||"").trim()]));
+    if(!ids.length||!Object.values(notes).some(Boolean)||!document.getElementById("finConferenceConfirm")?.checked)return U().notify("Selecione caixas, informe observações e confirme a revisão.","err");
+    const signature=JSON.stringify([ids,notes]);
+    if(draft.signature&&draft.signature!==signature)return U().notify("Dados da tentativa anterior mudaram. Restaure os dados originais antes de reenviar.","err");
+    draft.signature=signature;draft.busy=true;if(button)button.disabled=true;
+    try{
+      const result=await conferenceCall({acaoConferenciaCaixa:"REGISTRAR",inicio:draft.start,fim:draft.end,caixasIds:ids,operacaoId:draft.key,...notes});
+      if(draft.scope!==context()||document.getElementById("finConference-observacoes")!==field)return;
+      if(result?.ok!==true||result.quantidade!==ids.length)throw Error("Registro não confirmado.");
+      if(status)status.textContent="Revisão registrada com auditoria. Nenhum saldo foi alterado.";draft.finished=true;
+    }catch(e){if(draft.scope===context()&&status)status.textContent=e.message||"Revisão não confirmada; tente novamente.";}
+    finally{draft.busy=false;if(button)button.disabled=draft.finished===true;}
+  }
+  async function openConferenceHistory(){
+    if(!conferenceAllowed())return;
+    const scope=context(),period=currentPeriod();
+    U().openDrawer("Histórico de conferências","Consulta em modo leitura.",'<div id="finConferenceHistory" role="status">Consultando revisões…</div>');
+    const target=document.getElementById("finConferenceHistory");
+    try{
+      const result=await conferenceCall({acaoConferenciaCaixa:"LISTAR",inicio:period.start,fim:period.end});
+      if(scope!==context()||target!==document.getElementById("finConferenceHistory"))return;
+      if(result?.ok!==true||!Array.isArray(result.rows))throw Error("Histórico não confirmado.");
+      target.innerHTML=result.rows.length?result.rows.map(r=>`<article class="unified-record-card" style="display:block"><h4>${U().esc([r.equipeNome,r.vendedorNome,r.dataCaixa].filter(Boolean).join(" · "))}</h4><p>${U().esc(r.responsavelNome)} · ${U().esc(r.criadoEmTexto)} · Período ${U().esc(r.periodoInicio)} a ${U().esc(r.periodoFim)}</p>${[["acertos","Acertos"],["erros","Erros"],["ajustes","Ajustes"],["pontosAtencao","Pontos de atenção"],["observacoes","Observações"]].filter(([k])=>r[k]).map(([k,label])=>`<p><strong>${label}:</strong> ${U().esc(r[k])}</p>`).join("")}</article>`).join(""):empty("Nenhuma revisão registrada no período.");
+    }catch(e){if(scope===context()&&target)target.textContent=e.message||"Não foi possível consultar as revisões.";}
+  }
+
   function renderBoxes() {
     const view = document.getElementById("finViewCaixas"); if (!view) return;
     const list = state.boxes.slice().sort((a,b) => U().dateValue(b).localeCompare(U().dateValue(a)));
-    view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Caixas e reconciliação</h3><p>Leitura oficial do caixa, fechamento e ledger.</p></div></div>${!list.length ? empty("Nenhum caixa real encontrado.") : `<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Data</th><th>Vendedor</th><th>Equipe</th><th>Status</th><th>Saldo</th><th>Ação</th></tr></thead><tbody>${list.map(box => `<tr onclick="IntegroFinanceiroUnificado.openBox('${U().esc(box.id)}')"><td data-label="Data">${U().esc(box.dataOperacional || box.data || "-")}</td><td data-label="Vendedor">${U().esc(box.vendedorNome || box.nomeVendedor || box.vendedorId || "-")}</td><td data-label="Equipe">${U().esc(box.equipeNome || box.equipeId || "-")}</td><td data-label="Status"><span class="unified-badge ${statusClass(box.status)}">${U().esc(box.status || "-")}</span></td><td data-label="Saldo">${U().moneyCents(box.saldoAtualCentavos || Math.round(Number(box.saldoAtual || 0) * 100))}</td><td data-label="Ação"><button class="ghost-btn" type="button">Diagnosticar</button></td></tr>`).join("")}</tbody></table></div>`}</div>`;
+    view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Conferência de caixas</h3><p>Leitura oficial e registro auditável de revisão.</p></div><div class="unified-profile-actions">${conferenceAllowed(true)?'<button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.openConference()">Registrar revisão</button>':""}${conferenceAllowed()?'<button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openConferenceHistory()">Histórico de revisões</button>':""}</div></div>${!list.length ? empty("Nenhum caixa real encontrado.") : `<div class="unified-table-wrap"><table class="unified-table"><thead><tr><th>Data</th><th>Vendedor</th><th>Equipe</th><th>Status</th><th>Saldo</th><th>Ação</th></tr></thead><tbody>${list.map(box => `<tr onclick="IntegroFinanceiroUnificado.openBox('${U().esc(box.id)}')"><td data-label="Data">${U().esc(box.dataOperacional || box.data || "-")}</td><td data-label="Vendedor">${U().esc(box.vendedorNome || box.nomeVendedor || box.vendedorId || "-")}</td><td data-label="Equipe">${U().esc(box.equipeNome || box.equipeId || "-")}</td><td data-label="Status"><span class="unified-badge ${statusClass(box.status)}">${U().esc(box.status || "-")}</span></td><td data-label="Saldo">${U().moneyCents(box.saldoAtualCentavos || Math.round(Number(box.saldoAtual || 0) * 100))}</td><td data-label="Ação"><button class="ghost-btn" type="button">Diagnosticar</button></td></tr>`).join("")}</tbody></table></div>`}</div>`;
   }
 
   function divergenceAccepted(box) {
@@ -777,10 +830,51 @@
     view.innerHTML = `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Divergências</h3><p>Caixas divergentes ou com regularização solicitada.</p></div></div>${!list.length ? empty("Nenhuma divergência real encontrada.") : `<div class="unified-card-list">${list.map(box => `<article class="unified-record-card"><div><h4>${U().esc(box.vendedorNome || box.id)}</h4><p>${U().esc(box.dataOperacional || "-")} • ${U().esc(box.equipeNome || box.equipeId || "Sem equipe")}</p><div class="unified-record-meta"><span class="unified-badge aviso">${U().esc(box.status || "DIVERGENTE")}</span>${box.regularizacaoSolicitada ? '<span class="unified-badge aviso">Regularização solicitada</span>' : ""}</div></div><div class="unified-profile-actions"><button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openBox('${U().esc(box.id)}')">Diagnosticar</button>${can("regularizar") ? `<button class="primary-btn" type="button" onclick="IntegroFinanceiroUnificado.regularize('${U().esc(box.id)}')">Regularizar</button>` : ""}${canAcceptBox(box)?`<button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.openAcceptDivergence('${U().esc(box.id)}')">Aceitar divergência</button>`:""}</div></article>`).join("")}</div>`}</div>`;
   }
 
+  const movementReportTypes = ["INGRESSO", "GASTO", "RETIRADA"];
+  function movementReportData() {
+    const period=currentPeriod();
+    if(!state.reportReady||state.reportContext!==context()||!canViewModule()||state.reportPeriod?.start!==period.start||state.reportPeriod?.end!==period.end)return null;
+    const selected=state.movementReportBox;
+    const byBox=new Map(),totals={INGRESSO:0,GASTO:0,RETIRADA:0},rows=[],excluded=[];
+    const seen=new Set();
+    for(const item of state.entries){
+      const type=U().upper(item.tipoLancamento),id=String(item.id||item.lancamentoId||""),box=String(item.caixaId||"");
+      if(!movementReportTypes.includes(type)||item.excluido===true||(selected&&box!==selected)||!id||seen.has(id))continue;
+      seen.add(id);
+      const status=U().upper(item.statusLancamento||""),nature=U().upper(item.natureza),value=item.valorCentavos;
+      if(status!=="CONFIRMADO"||!box||!Number.isSafeInteger(value)||value<0||nature!==(type==="INGRESSO"?"CREDITO":"DEBITO")||!Number.isSafeInteger(totals[type]+value)){excluded.push(item);continue;}
+      totals[type]+=value;rows.push(item);
+      const group=byBox.get(box)||{id:box,INGRESSO:0,GASTO:0,RETIRADA:0,count:0};
+      group[type]+=value;group.count++;byBox.set(box,group);
+    }
+    return {period,selected,totals,rows,excluded,groups:[...byBox.values()]};
+  }
+  function selectMovementReportBox(id) {
+    state.movementReportBox=String(id||"");renderReports();
+  }
   function renderReports() {
     const view = document.getElementById("finViewRelatorios"); if (!view) return;
-    const types = Object.entries(state.summary?.porTipo || {});
-    view.innerHTML = `<div class="unified-grid-2"><div class="unified-panel"><div class="unified-panel-head"><div><h3>Resumo financeiro</h3><p>Exportação textual e conferência por período.</p></div><button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.exportCsv()">Exportar CSV</button></div><div class="unified-card-list"><div class="unified-record-card"><div><h4>Entradas no período</h4><p>${U().moneyCents(state.summary?.totalCreditosCentavos)}</p></div></div><div class="unified-record-card"><div><h4>Saídas no período</h4><p>${U().moneyCents(state.summary?.totalDebitosCentavos)}</p></div></div><div class="unified-record-card"><div><h4>Saldo</h4><p>${U().moneyCents(state.summary?.saldoCentavos)}</p></div></div></div></div><div class="unified-panel"><div class="unified-panel-head"><div><h3>Tipos de lançamento</h3><p>Distribuição do ledger oficial.</p></div></div>${types.length ? typeSummaryHtml() : empty("Sem dados reais para relatório.")}</div></div>`;
+    const report=movementReportData();
+    if(!report){view.innerHTML=empty("Atualize a consulta para confirmar as movimentações do período.");return;}
+    const labels={INGRESSO:"Ingressos",GASTO:"Gastos",RETIRADA:"Retiros"};
+    const tone={INGRESSO:"#16a34a",GASTO:"#ef4444",RETIRADA:"#f59e0b"};
+    const {totals,rows,groups,excluded,selected}=report;
+    const boxLabels=new Map(state.boxes.map(b=>[String(b.id),movementBoxLabel(b)]));
+    for(const item of state.entries)if(movementReportTypes.includes(U().upper(item.tipoLancamento))&&item.caixaId&&!boxLabels.has(String(item.caixaId)))boxLabels.set(String(item.caixaId),String(item.caixaId));
+    if(selected&&!boxLabels.has(selected))boxLabels.set(selected,selected);
+    const total=totals.INGRESSO-totals.GASTO-totals.RETIRADA;
+    const cards=movementReportTypes.map(t=>`<article class="unified-record-card" style="border-left:4px solid ${tone[t]}"><div><h4>${labels[t]}</h4><strong>${U().moneyCents(totals[t])}</strong></div></article>`).join("");
+    const reportGroups=groups.map(g=>`<article class="unified-record-card"><div><h4>${U().esc(boxLabels.get(g.id)||g.id)}</h4><p>${g.count} movimentação(ões) confirmada(s)</p><div class="unified-record-meta">${movementReportTypes.map(t=>`<span>${labels[t]}: <strong>${U().moneyCents(g[t])}</strong></span>`).join("")}</div><p>Resultado líquido: <strong>${U().moneyCents(g.INGRESSO-g.GASTO-g.RETIRADA)}</strong></p></div></article>`).join("");
+    view.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Relatório de movimentações</h3><p>${U().esc(report.period.start)} a ${U().esc(report.period.end)} · somente ingressos, gastos e retiros confirmados.</p></div><button class="ghost-btn" type="button" onclick="IntegroFinanceiroUnificado.exportMovementCsv()">Exportar CSV</button></div><div class="unified-filterbar"><label>Caixa<select aria-label="Caixa do relatório" onchange="IntegroFinanceiroUnificado.selectMovementReportBox(this.value)"><option value="">Todos os caixas (consolidado)</option>${[...boxLabels].map(([id,label])=>`<option value="${U().esc(id)}"${selected===id?" selected":""}>${U().esc(label)}</option>`).join("")}</select></label></div><div class="unified-card-list">${cards}<article class="unified-record-card"><div><h4>Resultado líquido das movimentações</h4><strong>${U().moneyCents(total)}</strong><small>Não representa o saldo total de caixa.</small></div></article></div><h3>Totais por caixa</h3>${reportGroups||empty("Nenhuma movimentação confirmada neste recorte.")}<h3>Detalhamento confirmado</h3>${entriesTable(rows,true)}${excluded.length?`<details><summary>${excluded.length} registro(s) não incluído(s): pendentes, cancelados, estornados ou inconsistentes</summary>${entriesTable(excluded,true)}</details>`:""}</div>`;
+  }
+  function exportMovementCsv() {
+    const report=movementReportData();
+    if(!report)return false;
+    const escapeCsv=value=>`"${String(value??"").replace(/^[\s]*([=+@-])/u,"'$1").replace(/"/g,'""')}"`;
+    const header=["data","tipo","caixa","categoria","valorCentavos","status","incluidoNosTotais"];
+    const rows=[...report.rows.map(r=>[r,true]),...report.excluded.map(r=>[r,false])].map(([r,included])=>[r.dataOperacional||"",r.tipoLancamento,r.caixaId,r.categoriaNome||r.categoriaId,r.valorCentavos,r.statusLancamento,included?"SIM":"NAO"].map(escapeCsv).join(";"));
+    const blob=new Blob([[header.join(";"),...rows].join("\n")],{type:"text/csv;charset=utf-8"});
+    const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download=`integro-movimentacoes-${report.period.start}-${report.period.end}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return true;
   }
 
   function renderAudit() {
@@ -805,17 +899,18 @@
       button.hidden = master && !related.includes(button.dataset.finTab);
     });
     if (master && document.getElementById("financeiroOperacional")?.classList.contains("active")) {
-      global.IntegroNavegacaoUnificada?.ativarItem?.(tab === "aprovacoes" ? "operacao" : tab === "auditoria" ? "auditoria" : "movimentacoes");
+      global.IntegroNavegacaoUnificada?.ativarItem?.(tab === "aprovacoes" ? "operacao" : tab === "auditoria" ? "auditoria" : ["caixas","divergencias"].includes(tab) ? "operacao" : "movimentacoes");
     }
   }
 
   function openTab(tab) {
     state.activeTab = tab;
     const approvals=tab==="aprovacoes";
-    const heading=document.getElementById("finOperationalTitle");if(heading)heading.textContent=approvals?"Aprovações":"Caixa Operacional";
+    const heading=document.getElementById("finOperationalTitle");if(heading)heading.textContent=approvals?"Aprovações":tab==="lancamentos"?"Movimentações":"Caixa Operacional";
     const screen=document.getElementById("financeiroOperacional");if(screen?.dataset)screen.dataset.finActiveTab=tab;
     for(const id of ["finOperationalPeriod","finOperationalRefresh"]){const el=document.getElementById(id);if(el)el.hidden=approvals;}
     const novo=document.getElementById("finNovoLancamento");if(novo)novo.hidden=approvals||!canManageMovements();
+    const bulkButton=document.getElementById("finBulkLancamento");if(bulkButton)bulkButton.hidden=tab!=="lancamentos"||!canManageMovements();
     syncOperationalTabs(tab);
     if(typeof CustomEvent==="function")document.dispatchEvent?.(new CustomEvent("integro-financeiro-aba-alterada"));
     document.querySelectorAll("[data-fin-tab]").forEach(button => button.classList.toggle("active", button.dataset.finTab === tab));
@@ -823,6 +918,7 @@
     if (tab === "aprovacoes") renderApprovals();
     if (tab === "lancamentos") renderEntries();
     if (tab === "caixas") renderBoxes();
+    if (tab === "relatorios") renderReports();
   }
   function setPeriod(period) {
     state.period = period;
@@ -966,6 +1062,68 @@
     if (!openBoxes().length) return U().notify("Não existe caixa aberto ou reaberto para receber o lançamento.", "err");
     U().openDrawer("Novo lançamento", "O lançamento válido impactará automaticamente o caixa selecionado.", movementFormHtml(null, preset || {}));
     setTimeout(updateMovementCategories, 0);
+  }
+
+  const bulkDrafts = new WeakMap();
+  function openBulkMovement() {
+    if (!canManageMovements()) return U().notify("Usuário sem permissão para criar lançamentos.", "err");
+    if (!openBoxes().length) return U().notify("Não existe caixa aberto ou reaberto.", "err");
+    U().openDrawer("Movimentações em lote", "Mesmo valor integral em cada caixa; revise antes de confirmar.", movementFormHtml(null,{bulk:true}));
+    setTimeout(updateMovementCategories,0);
+  }
+  function bulkInput() {
+    const field=document.getElementById("finMovValor"),select=document.getElementById("finMovCaixa");
+    const ids=[...new Set(Array.from(select?.selectedOptions||[],o=>String(o.value)))];
+    const type=U().upper(document.getElementById("finMovTipo")?.value||"");
+    const categoryId=document.getElementById("finMovCategoria")?.value||"";
+    const category=categoriesForType(type).find(c=>String(c.id)===categoryId);
+    const valueCents=parseMoney(field?.value),observation=String(document.getElementById("finMovObservacao")?.value||"").trim();
+    if(!field||!ids.length||!["INGRESSO","GASTO","RETIRADA"].includes(type)||!category||valueCents<=0||!Number.isSafeInteger(valueCents*ids.length))throw Error("Selecione caixas, tipo, categoria e valor por caixa válidos.");
+    const boxes=ids.map(id=>openBoxes().find(b=>String(b.id)===id));
+    if(boxes.some(b=>!b||b.clientePlataformaId&&b.clientePlataformaId!==U().tenant()))throw Error("Selecione somente caixas abertos da empresa atual.");
+    const signature=JSON.stringify([context(),ids,type,categoryId,valueCents,observation]);
+    return {field,ids,boxes,type,categoryId,category,valueCents,observation,signature};
+  }
+  function reviewBulkMovement() {
+    if(!canManageMovements())return;
+    try{
+      const draft=bulkInput(),prior=bulkDrafts.get(draft.field);
+      if(prior?.started)return;
+      draft.scope=context();draft.results=new Map();draft.started=false;draft.busy=false;
+      draft.operations=new Map(draft.ids.map(id=>[id,movementOperation(draft.field,{clientePlataformaId:U().tenant(),caixaId:id,tipoLancamento:draft.type,categoriaId:draft.categoryId,valorCentavos:draft.valueCents,observacao:draft.observation})]));
+      bulkDrafts.set(draft.field,draft);
+      const preview=document.getElementById("finBulkPreview");
+      preview.innerHTML=`<div class="unified-panel"><h3>Confira antes de lançar</h3><p>${U().esc(draft.type)} · ${U().esc(categoryName(draft.category))} · ${U().moneyCents(draft.valueCents)} por caixa</p><ul>${draft.boxes.map(b=>`<li>${U().esc(movementBoxLabel(b))}</li>`).join("")}</ul><strong>${draft.ids.length} caixas · Total ${U().moneyCents(draft.valueCents*draft.ids.length)}</strong><label><input id="finBulkAccepted" type="checkbox"> Confirmo os caixas e valores acima.</label></div>`;
+      document.getElementById("finBulkConfirm").hidden=false;
+    }catch(e){U().notify(e.message,"err");}
+  }
+  async function confirmBulkMovement(){
+    const field=document.getElementById("finMovValor"),draft=field&&bulkDrafts.get(field),button=document.getElementById("finBulkConfirm");
+    if(!draft||draft.busy||state.locks.has("bulk-movement")||!canManageMovements()||draft.scope!==context())return;
+    if(!draft.started){
+      try{if(bulkInput().signature!==draft.signature||document.getElementById("finBulkAccepted")?.checked!==true)throw Error("Revise e confirme os dados atualizados do lote.");}catch(e){return U().notify(e.message,"err");}
+    }
+    draft.started=true;draft.busy=true;state.locks.add("bulk-movement");if(button)button.disabled=true;const close=document.getElementById("finBulkClose");if(close)close.disabled=true;
+    for(const id of ["finMovCaixa","finMovTipo","finMovCategoria","finMovValor","finMovObservacao","finBulkReview","finBulkAccepted"]){const el=document.getElementById(id);if(el)el.disabled=true;}
+    try{
+      for(const box of draft.boxes){
+        const id=String(box.id),prior=draft.results.get(id);
+        if(prior?.confirmed)continue;
+        if(context()!==draft.scope||!canManageMovements()||document.getElementById("finMovValor")!==field)break;
+        const operation=draft.operations.get(id);
+        try{
+          const result=await service().criarLancamentoFinanceiroTransacional({clientePlataformaId:U().tenant(),caixaId:id,vendedorId:box.vendedorId||box.usuarioId||"",vendedorAuthUid:box.vendedorAuthUid||box.vendedorUid||"",equipeId:box.equipeId||"",tipoLancamento:draft.type,natureza:draft.type==="INGRESSO"?"CREDITO":"DEBITO",valorCentavos:draft.valueCents,categoriaId:draft.categoryId,categoriaNome:categoryName(draft.category),categoriaTipo:categoryType(draft.category)||draft.type,observacao:draft.observation,descricao:draft.observation||draft.type+" administrativo",usuario:U().user(),permissaoAdministrativa:true,origem:"LANCAMENTO_ADMINISTRATIVO",origemId:operation,operacaoId:operation});
+          if(result?.ok!==true&&result?.modo!=="IDEMPOTENTE"&&!result?.lancamentoId&&result?.pendente!==true)throw Error("Resposta não confirmada.");
+          draft.results.set(id,{confirmed:true,status:result.pendente===true?"Pendente de aprovação · sem movimentação":"Lançamento confirmado"});
+        }catch(e){draft.results.set(id,{confirmed:false,status:"Não confirmado · "+(e.message||"confira e tente novamente")});}
+      }
+      if(context()!==draft.scope||document.getElementById("finMovValor")!==field)return;
+      const output=document.getElementById("finBulkResults");
+      const success=[...draft.results.values()].filter(r=>r.confirmed).length;
+      output.innerHTML=`<h3>Resultado por caixa</h3><ul>${draft.boxes.map(box=>`<li><strong>${U().esc(movementBoxLabel(box))}</strong> · ${U().esc(draft.results.get(String(box.id))?.status||"Não enviado")}</li>`).join("")}</ul><p>${success} de ${draft.ids.length} respostas confirmadas. ${success===draft.ids.length?"Confira o estado de cada lançamento.":"Lote incompleto; repita somente os não confirmados usando a mesma operação."}</p>`;
+      if(button){button.hidden=success===draft.ids.length;button.textContent="Tentar não confirmados";}
+      await load();
+    }finally{draft.busy=false;state.locks.delete("bulk-movement");if(button)button.disabled=false;if(close)close.disabled=false;}
   }
 
   function openEditMovement(id) {
@@ -1260,5 +1418,5 @@
   });
   document.addEventListener("DOMContentLoaded", () => setTimeout(() => activate(U()?.user?.()), 0));
 
-  global.IntegroFinanceiroUnificado = Object.freeze({ mount, load, applyRealtimeData, openTab, setPeriod, applyCustomPeriod, readFilters, clearFilters, setSort, loadMore, openEntry, openCorrectDestination, previewDestination, correctDestination, openNewMovement, openEditMovement, updateMovementCategories, saveMovement, deleteMovement, reverse, openBox, regularize, openAcceptDivergence, cancelAcceptDivergence, acceptDivergence, exportCsv, renderApprovals, readApprovalFilters, clearApprovalFilters, openApproval, openApproveRequest, approveRequest, openRejectRequest, rejectRequest, get state() { return state; } });
+  global.IntegroFinanceiroUnificado = Object.freeze({ mount, load, applyRealtimeData, openTab, setPeriod, applyCustomPeriod, readFilters, clearFilters, setSort, loadMore, openEntry, openCorrectDestination, previewDestination, correctDestination, openNewMovement, openBulkMovement, reviewBulkMovement, confirmBulkMovement, openEditMovement, updateMovementCategories, saveMovement, deleteMovement, reverse, openBox, openConference, saveConference, openConferenceHistory, regularize, openAcceptDivergence, cancelAcceptDivergence, acceptDivergence, exportCsv, exportMovementCsv, selectMovementReportBox, renderApprovals, readApprovalFilters, clearApprovalFilters, openApproval, openApproveRequest, approveRequest, openRejectRequest, rejectRequest, get state() { return state; } });
 })(window);
