@@ -11,7 +11,7 @@ const el=(extra={})=>({value:"",innerHTML:"",className:"",style:{},dataset:{},cl
 const sale=(id,more={})=>({id,clienteNome:id,clientePlataformaId:"empresa-a",equipeId:"norte",clienteId:"cliente-"+id,
  statusVenda:"ATIVA",ativo:true,saldoDevedorCentavos:12000,dataVenda:"2026-12-28",...more});
 function app(rows,related={},options={}){
- const selectors=new Map(),events=new Map(),teams=[],calls=[],redirects=[];
+ const selectors=new Map(),events=new Map(),teams=[],calls=[],redirects=[],dialogs=new Map();
  const list=el({querySelector:()=>null}),search=el(),status=el(),begin=el(),end=el(),vendedor=el(),tipo=el(),horaInicio=el(),horaFim=el(),documento=el(),telefone=el();
  for(const [key,value] of Object.entries({"#vendaBuscaTexto":search,"#vendaFiltroStatus":status,"#vendaFiltroTipo":tipo,
   "#vendaFiltroHoraInicio":horaInicio,"#vendaFiltroHoraFim":horaFim,"#vendaFiltroDocumento":documento,"#vendaFiltroTelefone":telefone,"#vendaFiltroDataInicio":begin,"#vendaFiltroDataFim":end,"#vendaFiltroVendedor":vendedor,"#listaVendas":list,
@@ -19,7 +19,10 @@ function app(rows,related={},options={}){
  const card=el({querySelector:key=>selectors.get(key)});
  selectors.set("#vendas",el({querySelector:()=>card}));
  const document={querySelector:key=>selectors.get(key),querySelectorAll:key=>key.includes('vendaEquipeFiltro')?teams:[],
-  addEventListener:(event,cb)=>events.set(event,cb)};
+  addEventListener:(event,cb)=>events.set(event,cb),
+  getElementById:id=>dialogs.get(id),
+  body:{append:dialog=>dialogs.set(dialog.id,dialog)},
+  createElement:tag=>el({tagName:tag,addEventListener(name,cb){this[name+'Callback']=cb;},showModal(){this.open=true;},close(){this.open=false;this.closeCallback?.();},remove(){dialogs.delete(this.id);}})};
  const api=()=>({collection(name){
   const trail={name},filters=[];return {where(field,op,value){filters.push([field,op,value]);Object.assign(trail,{field,op,value});return this;},
    orderBy(sort){trail.sort=sort;return this;},startAfter(cursor){trail.cursor=cursor;return this;},
@@ -38,8 +41,8 @@ function app(rows,related={},options={}){
  vm.runInNewContext(script,{window,document,Intl,Date:FixedDate,setTimeout(){},notificarIntegro(){}});
  window.prepararDatasFiltroVendasMasterLocal();
  if(!options.defaultToday){begin.value="2000-01-01";end.value="2100-12-31";}
- function click(dataset,hasAttribute=()=>false){return events.get("click")({target:{closest:()=>({dataset,hasAttribute})}});}
- return {window,list,search,status,begin,end,teams,calls,redirects,click,horaInicio,horaFim,documento,telefone};
+ function click(dataset,hasAttribute=()=>false,dialog=null){const btn={dataset,hasAttribute,closest:selector=>selector==="#igVendaOpcoes"?dialog:null};return events.get("click")({target:{closest:()=>btn}});}
+ return {window,list,search,status,begin,end,teams,calls,redirects,click,horaInicio,horaFim,documento,telefone,dialogs};
 }
 test("Vendas do Master Local combina equipe, faixa de dias de São Paulo e status",async()=>{
  const x=app([
@@ -78,9 +81,22 @@ test("período histórico explicitamente selecionado pagina além de 80 registro
 test("ação de venda ativa prepara o encaminhamento da venda exata, sem dar baixa",async()=>{
  const x=app([sale("venda-norte"),sale("venda-inativa",{ativo:false})]);
  await x.window.buscarVendasMasterLocal();
- assert.match(x.list.innerHTML,/data-vendas-inadimplente="venda-norte"/);
- assert.doesNotMatch(x.list.innerHTML,/data-vendas-inadimplente="venda-inativa"/);
- x.click({vendasInadimplente:"venda-norte"});
+ assert.match(x.list.innerHTML,/data-vendas-opcoes="venda-norte"/);
+ assert.doesNotMatch(x.list.innerHTML,/data-vendas-inadimplente=/);
+ x.click({vendasOpcoes:"venda-inativa"});
+ const inativa=x.dialogs.get("igVendaOpcoes");
+ assert.ok(inativa.open);
+ assert.doesNotMatch(inativa.innerHTML,/data-vendas-inadimplente=/);
+ inativa.close();
+ const reads=x.calls.length;
+ x.click({vendasOpcoes:"venda-norte"});
+ const opcoes=x.dialogs.get("igVendaOpcoes");
+ assert.ok(opcoes.open);
+ assert.match(opcoes.innerHTML,/data-vendas-inadimplente="venda-norte"/);
+ assert.doesNotMatch(opcoes.innerHTML,/data-vendas-inadimplente="venda-inativa"/);
+ assert.equal(x.calls.length,reads);
+ x.click({vendasInadimplente:"venda-norte"},()=>false,opcoes);
+ assert.equal(opcoes.open,false);
  assert.equal(x.redirects[0].clienteId,"cliente-venda-norte");
  assert.equal(x.redirects[0].vendaId,"venda-norte");
  assert.equal(x.redirects[0].saldoDevedorCentavos,12000);
