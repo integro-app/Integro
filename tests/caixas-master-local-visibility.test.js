@@ -1701,7 +1701,8 @@ test("M12: leitura de detalhe antecipada, deduplicada e protegida por sessão", 
       return new Promise(resolve=>{docResolver=()=>resolve({id:key,exists:true,data:()=>documentData});});
     }})};
   }};
-  const ctx={global:{db},ui:{context:scope},estrutura:{},contextoCaixas:()=>scope,allowed:()=>true,
+  let conferencias=0;
+  const ctx={global:{db,IntegroCaixa:{prepararSnapshotFechamentoCaixa:async input=>{assert.equal(input.caixaId,"c1");assert.equal(input.clientePlataformaId,"t1");conferencias++;return {conferenciaId:"oficial"};}}},ui:{context:scope},estrutura:{},contextoCaixas:()=>scope,allowed:()=>true,podeGerir:()=>true,console,
     access:()=>({perfil}),tenant:()=>"t1",tenantOf:v=>v.clientePlataformaId,
     id:v=>v.id,text:v=>String(v??""),openBox:v=>v.status==="ABERTO",
     unique:ls=>[...new Map(ls.map(x=>[x.id,x])).values()],verifiedBoxes,leiturasCaixaEmCurso,
@@ -1720,6 +1721,8 @@ test("M12: leitura de detalhe antecipada, deduplicada e protegida por sessão", 
   assert.equal(a,b);
   assert.equal(a.data.sales[0].id,"s1");
   assert.equal(a.data.registrosCompletos,true);
+  assert.equal(conferencias,1,"Resumo e detalhe compartilham a mesma conferência autorizada.");
+  assert.equal(a.data.conferencia.conferenciaId,"oficial");
   assert.equal(leiturasCaixaEmCurso.size,0);
   reads.length=0;
   // Fechamento durante a leitura: não reutilizar a carteira aberta.
