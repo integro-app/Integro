@@ -82,6 +82,18 @@
   }
   const unique = list => [...new Map(list.map((v,i) => [id(v) || 'item:'+i,v])).values()];
   const kind = v => global.IntegroMovimentacoesView?.type?.(v) || upper(v.tipo || v.tipoSolicitacao || v.tipoMovimentacao).replace('DESPESA','GASTO').replace('RETIRO','RETIRADA').replace('RECOLHIDO','RECOLHIMENTO');
+  // Caixa aberto e Dashboard compartilham a conferência do backend. A
+  // projeção antiga ou a soma bruta de vendas pode incluir crédito já encaminhado.
+  function conferenciaAbertaValida(box,snap){
+    if(!openBox(box)||!snap?.conferenciaId||snap.versaoCalculo!=="fechamento_backend_v1")return null;
+    const source=snap.caixa||{},boxId=text(snap.caixaId||source.id||source.caixaId),empresa=text(snap.clientePlataformaId||source.clientePlataformaId);
+    const owner=text(snap.vendedorAuthUid||source.vendedorAuthUid||snap.vendedorId||source.vendedorId);
+    if(boxId!==id(box)||empresa!==tenantOf(box)||!identities(box).has(owner)||day(snap.dataOperacional)!==boxDay(box))return null;
+    const campos=["carteiraInicialCentavos","carteiraFinalCentavos","totalPagamentosCentavos","totalVendasCentavos","totalVendasNovasCentavos","totalVendasRenovadasCentavos","totalIngressosCentavos","totalGastosCentavos","totalRetiradasCentavos","totalRecolhimentosCentavos","totalPrevistoCentavos","totalCobrancas","totalVisitadas","totalPagas","totalNaoPagas"];
+    if(campos.some(k=>!Number.isSafeInteger(snap[k])||snap[k]<0)||snap.totalVendasNovasCentavos+snap.totalVendasRenovadasCentavos!==snap.totalVendasCentavos)return null;
+    if(global.IntegroMasterLocalMetrics?.validarConferenciaDashboard&&!global.IntegroMasterLocalMetrics.validarConferenciaDashboard(box,snap,tenantOf(box)))return null;
+    return snap;
+  }
   function model(box, data = {}) {
     const sameTenant = v => tenantOf(v) === tenantOf(box);
     const linked = list => unique((list || []).filter(v => sameTenant(v) && boxRef(v) === id(box) && owned(v,box) && effective(v)));
@@ -90,26 +102,33 @@
     const sumType = type => sum(moves.filter(v => kind(v) === type),['valor','valorTotal','valorPago']);
     const closure = data.closure && owned(data.closure,box) && sameTenant(data.closure) && boxRef(data.closure) === id(box) ? data.closure : null;
     const frozen = !openBox(box) ? closure : null;
-    const pick = (key,value) => frozen?.[key] != null ? num(frozen[key]) : value;
+    const oficial=conferenciaAbertaValida(box,data.conferencia);
+    const fonte=frozen||oficial;
+    const pick = (key,value) => fonte?.[key] != null ? num(fonte[key]) : value;
     const received = pick('totalPagamentosCentavos',sum(payments,['valorRecebido','valorPago','valor']));
     const loans = pick('totalVendasCentavos',sum(sales,['valorEmprestado','valorLiberado','valorPrincipal','valor']));
-    const initial = frozen?.caixaInicialCentavos ?? amount(box,['saldoInicial','valorInicial','caixaInicial'],null);
+    const initial = fonte?.caixaInicialCentavos ?? amount(box,['saldoInicial','valorInicial','caixaInicial'],null);
     const income = pick('totalIngressosCentavos',sumType('INGRESSO'));
     const expenses = pick('totalGastosCentavos',sumType('GASTO'));
     const withdrawals = pick('totalRetiradasCentavos',sumType('RETIRADA'));
     const collected = pick('totalRecolhimentosCentavos',sumType('RECOLHIMENTO'));
     const adjustments = pick('totalAjustesCentavos',sumType('AJUSTE'));
-    const calculated = frozen?.caixaFinalEsperadoCentavos ?? (initial === null ? null : initial + received + income - loans - expenses - withdrawals - collected + adjustments);
+    const calculated = fonte?.caixaFinalEsperadoCentavos ?? (initial === null ? null : initial + received + income - loans - expenses - withdrawals - collected + adjustments);
     // Não transformar cache incompleto em saldo oficial; somente o documento do caixa
     // ou o fechamento confirmado podem fornecer valor atual persistido.
     const current = !openBox(box) ? amount(box,['valorRealFechamento','valorFisicoFechamento','saldoAtual','valorAtual'],frozen?.caixaFinalInformadoCentavos ?? null) : amount(box,['saldoAtual','valorAtual','caixaAtual'],null);
     const final = openBox(box) ? null : amount(box,['valorRealFechamento','valorFisicoFechamento'],
       frozen?.caixaFinalInformadoCentavos ?? current);
-    const portfolio = unique((data.portfolio || []).filter(v => sameTenant(v) && owned(v,box) && effective(v)));
-    const walletInitial = frozen?.carteiraInicialCentavos ?? amount(box,['carteiraInicial'],null);
-    const wallet = frozen?.carteiraFinalCentavos ?? (!openBox(box) ? amount(box,['carteiraFinal'],null) : portfolio.length ? sum(portfolio,['saldoDevedor','saldoAtual','valorAberto']) : amount(box,['carteiraFinal'],null));
+    const portfolio = unique((data.portfolio || []).filter(v => sameTenant(v) && owned(v,box) && effective(v) &&
+      !(v.recuperacaoCreditoId&&upper(v.statusVenda||v.status)==="EM_RECUPERACAO") &&
+      !["QUITADO","QUITADA","CANCELADO","CANCELADA","FINALIZADO","FINALIZADA","ENCERRADO","ENCERRADA","EM_RECUPERACAO","INADIMPLENTE"].includes(upper(v.statusVenda||v.status))));
+    const pendente=!!data.conferenciaSolicitada&&!oficial&&openBox(box);
+    const walletInitial = fonte?.carteiraInicialCentavos ?? (pendente?null:amount(box,['carteiraInicial'],null));
+    const wallet = fonte?.carteiraFinalCentavos ?? (pendente?null:!openBox(box) ? amount(box,['carteiraFinal'],null) : data.portfolioReady ? sum(portfolio,['saldoDevedor','saldoAtual','valorAberto']) : amount(box,['carteiraFinal'],null));
     let expected = null, clients = null, visited = null, paid = null, unpaid = null;
-    if (openBox(box) && data.portfolioReady && global.IntegroVendedorOperacao?.montarCarteira) {
+    if(oficial){
+      clients=oficial.totalCobrancas;visited=oficial.totalVisitadas;paid=oficial.totalPagas;unpaid=oficial.totalNaoPagas;expected=oficial.totalPrevistoCentavos;
+    }else if (!pendente && openBox(box) && data.portfolioReady && global.IntegroVendedorOperacao?.montarCarteira) {
       const seller = {id:box.vendedorId,authUid:box.vendedorAuthUid || box.vendedorUid,clientePlataformaId:tenantOf(box)};
       const route = global.IntegroVendedorOperacao.montarCarteira({vendas:portfolio.map(v=>({...v,saldoDevedor:amount(v,["saldoDevedor","saldoAtual","valorAberto"])/100,valorParcela:amount(v,["valorParcela"])/100})),parcelas:(data.installments || []).map(v=>({...v,valorParcela:amount(v,["valorParcela","valor"])/100,valorPago:amount(v,["valorPago"])/100})),pagamentosHoje:payments.map(v=>({...v,valorPago:amount(v,["valorPago","valorRecebido","valor"])/100})),historico:visits,usuario:seller,caixaId:id(box),hoje:boxDay(box)}).filter(v => v.comCobrancaHoje || v.pagoHoje || v.naoPagoHoje);
       expected = route.reduce((total,v) => total + Math.round(num(v.valorParcela)*100),0);
@@ -1649,16 +1668,19 @@
       const consultar=(colecao,campo,valor,equipe)=>query(colecao,campo,valor,equipe,pool);
       const buscarDados=async fresh=>{
         const ownQuery=async collection=>unique((await Promise.all([fresh.vendedorAuthUid?consultar(collection,'vendedorAuthUid',text(fresh.vendedorAuthUid),text(fresh.equipeId)):[],fresh.vendedorId?consultar(collection,'vendedorId',text(fresh.vendedorId),text(fresh.equipeId)):[]])).flat());
-        const [sales,payments,moves,visits,closureSnap,portfolio,installments]=await Promise.all([
+        const conferenciaSolicitada=openBox(fresh)&&podeGerir("fechar")&&typeof global.IntegroCaixa?.prepararSnapshotFechamentoCaixa==="function";
+        const [sales,payments,moves,visits,closureSnap,portfolio,installments,conferencia]=await Promise.all([
           overviewOnly&&!openBox(fresh)?[]:consultar('vendas','caixaId',id(fresh),text(fresh.equipeId)),
           overviewOnly&&!openBox(fresh)?[]:consultar('pagamentos','caixaId',id(fresh),text(fresh.equipeId)),
           overviewOnly&&!openBox(fresh)?[]:consultar('solicitacoes','caixaId',id(fresh),text(fresh.equipeId)),
           overviewOnly&&!openBox(fresh)?[]:consultar('historicoCobrancas','caixaId',id(fresh),text(fresh.equipeId)),
           openBox(fresh)?Promise.resolve({exists:false}):consultar('fechamentos_caixa','caixaId',id(fresh),text(fresh.equipeId)).then(list=>({exists:!!list.length,data:()=>list[0]})),
           openBox(fresh)?ownQuery('vendas'):[],
-          openBox(fresh)?ownQuery('parcelas'):[]
+          openBox(fresh)?ownQuery('parcelas'):[],
+          conferenciaSolicitada?global.IntegroCaixa.prepararSnapshotFechamentoCaixa({caixaId:id(fresh),clientePlataformaId:empresa})
+            .catch(error=>{console.warn("Conferência de indicadores do caixa indisponível",error?.code||"indisponível");return null;}):null
         ]);
-        return {sales,payments,moves,visits,closure:closureSnap.exists?closureSnap.data():null,portfolio,installments,portfolioReady:openBox(fresh),registrosCompletos:!overviewOnly||openBox(fresh)};
+        return {sales,payments,moves,visits,closure:closureSnap.exists?closureSnap.data():null,portfolio,installments,conferencia,conferenciaSolicitada,portfolioReady:openBox(fresh),registrosCompletos:!overviewOnly||openBox(fresh)};
       };
       // Apenas caixas já confirmados no mesmo escopo podem antecipar as
       // consultas. A resposta ainda depende da conferência do documento.
