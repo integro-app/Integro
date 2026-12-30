@@ -519,7 +519,7 @@ test("Indicadores financeiros não confundem cache ou histórico incompleto com 
   assert.match(source,/class="cx-approved-metric cx-approved-current cx-approved-balance"/);
   assert.match(source,/class="cx-approved-metric cx-approved-current cx-approved-balance cx-approved-wallet"/);
   assert.match(source,/cx-approved-sales-total/);
-  assert.match(source,/\['saidas','Gastos e retiros','receipt_long','cx-approved-expenses cx-approved-saidas'\]/);
+  assert.match(source,/\['saidas','Saídas','receipt_long','cx-approved-expenses cx-approved-saidas'\]/);
   assert.match(source,/valorIndicador\(jornadaFechada\?'final':'current'\)/);
   assert.match(source,/valorIndicador\(key\)/);
   assert.match(source,/valorIndicador\('wallet'\)/);
@@ -1010,12 +1010,12 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   assert.match(cards,/cx-approved-expenses/);
   assert.match(cards,/cx-approved-saidas/);
   assert.doesNotMatch(cards,/class="cx-approved-metric cx-approved-withdrawals"/);
-  assert.match(cards,/<small>Gastos e retiros<\/small>\s*<strong>T634500<\/strong>/);
+  assert.match(cards,/<small>Saídas<\/small>\s*<strong>T634500<\/strong>/);
   assert.match(cards,/<small>Pretendido<\/small><strong>T68000<\/strong>/);
   const semPrevisto=renderCards([{...entry,models:[{...caixa,expected:null}]}],()=>true);
   assert.match(semPrevisto,/<small>Pretendido<\/small><strong class="cx-metric-state">Não registrado<\/strong>/);
   const semRetiro=renderCards([{...entry,models:[{...caixa,withdrawals:null}]}],()=>true);
-  assert.match(semRetiro,/<small>Gastos e retiros<\/small>\s*<strong class="cx-metric-state">Não registrado<\/strong>/);
+  assert.match(semRetiro,/<small>Saídas<\/small>\s*<strong class="cx-metric-state">Não registrado<\/strong>/);
   assert.match(cards,/cx-approved-income/);
   const legado=renderCards([{...entry,latest:antigo,history:[antigo],
     models:[{...caixa,box:antigo,fechamento:{totalVendasCentavos:1850000}}]}],()=>true);
