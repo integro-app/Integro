@@ -1860,3 +1860,23 @@ test("Abertura de equipes consulta em lotes independentes, cancela sem mutar e c
   contexto=ui.context;modo="sim";semConfirmar=true;await assert.rejects(abrir(),/não encontrado/);assert.equal(caixas.size,1);assert.equal(incorporados.length,0);
   semConfirmar=false;assert.equal((await abrir()).abertos,6);assert.equal(caixas.size,6);assert.equal(incorporados.length,6);assert.equal(maxWrite,1);
 });
+
+test("Caixas abertos usam a mesma conferência de carteira do Dashboard, sem contar recuperação",()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const fim=source.indexOf("  const overview = new Map()");
+  const runtime={window:{},console};
+  vm.runInNewContext(source.slice(0,fim)+"\n global.modeloEmTeste = model;\n})(window);",runtime);
+  const box={id:"cx",clientePlataformaId:"empresa",vendedorId:"vendedor",vendedorAuthUid:"uid",status:"ABERTO",ativo:true,dataOperacional:"2026-12-30",saldoInicialCentavos:17700,saldoAtualCentavos:17700,carteiraInicialCentavos:0,carteiraFinalCentavos:0};
+  const portfolio=[
+    {id:"venda-ativa",clientePlataformaId:"empresa",vendedorAuthUid:"uid",statusVenda:"ATIVA",saldoDevedorCentavos:370300},
+    {id:"recuperacao",clientePlataformaId:"empresa",vendedorAuthUid:"uid",statusVenda:"EM_RECUPERACAO",recuperacaoCreditoId:"rc",saldoDevedorCentavos:56000}
+  ];
+  const conf={caixa:{...box},dataOperacional:box.dataOperacional,versaoCalculo:"fechamento_backend_v1",conferenciaId:"hash",carteiraInicialCentavos:370300,carteiraFinalCentavos:370300,totalPagamentosCentavos:0,totalVendasCentavos:0,totalVendasNovasCentavos:0,totalVendasRenovadasCentavos:0,totalIngressosCentavos:0,totalGastosCentavos:0,totalRetiradasCentavos:0,totalRecolhimentosCentavos:0,totalPrevistoCentavos:25400,totalCobrancas:7,totalVisitadas:0,totalPagas:0,totalNaoPagas:0,caixaInicialCentavos:17700,caixaFinalEsperadoCentavos:17700};
+  const model=runtime.window.modeloEmTeste;
+  const result=model(box,{portfolio,portfolioReady:true,conferenciaSolicitada:true,conferencia:conf});
+  assert.equal(result.walletInitial,370300);assert.equal(result.wallet,370300);assert.equal(result.expected,25400);assert.equal(result.clients,7);assert.equal(result.current,17700);
+  assert.equal(model(box,{portfolio,portfolioReady:true}).wallet,370300);
+  const awaiting=model(box,{portfolio,portfolioReady:true,conferenciaSolicitada:true,conferencia:{...conf,caixa:{...box,clientePlataformaId:"outra"}}});
+  assert.equal(awaiting.wallet,null);assert.equal(awaiting.walletInitial,null);assert.equal(awaiting.expected,null);
+});
