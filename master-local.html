@@ -3000,7 +3000,7 @@ body.integro-data-refreshing .section-card{
             <div class="panel-head" data-integro-ui-component="panel-header">
               <div>
                 <h3>Ranking de equipes</h3>
-                <label class="av-ranking-filter">Indicador<select id="dashboardRankingIndicador"><option value="recolhido">Recolhido (R$)</option><option value="eficiencia">Recolhido / previsto (%)</option><option value="vendas">Vendas (R$)</option><option value="novas">Novas vendas (R$)</option><option value="renovadas">Renovações (R$)</option><option value="gastos">Gastos (R$)</option><option value="retiros">Retiros (R$)</option></select></label>
+                <label class="av-ranking-filter">Indicador<select id="dashboardRankingIndicador"><option value="recolhido">Recolhido (R$)</option><option value="eficiencia">Recolhido / previsto (%)</option><option value="vendas">Vendas (R$)</option><option value="novas">Novas vendas (R$)</option><option value="renovadas">Renovações (R$)</option><option value="gastos">Gastos (R$)</option><option value="retiros">Retiros (R$)</option><option value="caixa">Caixa (R$)</option><option value="carteira">Carteira (R$)</option><option value="previsto">Previsto (R$)</option></select></label><label class="av-ranking-filter">Ordenar<select id="dashboardRankingOrdem"><option value="desc">Maior para menor</option><option value="asc">Menor para maior</option></select></label>
               </div>
             </div>
             <div id="dashboardTeamRanking" class="dashboard-team-ranking">
@@ -19186,11 +19186,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const host=byId("dashboardTeamRanking"); if(!host) return;
     if(!isVendedor()&&window.IntegroRuntime?.permiteConsultaAmpla?.()){
       if(!dados){host.innerHTML='<div class="dashboard-empty-state">Aguardando conferência das equipes.</div>';return;}
-      const select=byId("dashboardRankingIndicador"),metric=select?.value||"recolhido";
-      if(select&&!select.dataset.bound){select.dataset.bound="true";select.addEventListener("change",()=>renderRankingEquipesDashboard(periodoAtual()));}
+      const select=byId("dashboardRankingIndicador"),ordem=byId("dashboardRankingOrdem"),metric=select?.value||"recolhido",asc=ordem?.value==="asc";
+      [select,ordem].filter(Boolean).forEach(el=>{if(!el.dataset.bound){el.dataset.bound="true";el.addEventListener("change",()=>renderRankingEquipesDashboard(periodoAtual()));}});
       const valor=g=>metric==="eficiencia"?(Number.isFinite(g.recolhido)&&Number.isFinite(g.previsto)&&g.previsto>0?g.recolhido/g.previsto*100:null):g[metric];
       // Ranking objetivo por volume/percentual; não é nota de desempenho.
-      const lista=dados.grupos.filter(g=>g.sessoes>0&&Number.isFinite(valor(g))).sort((a,b)=>valor(b)-valor(a)||a.nome.localeCompare(b.nome,"pt-BR"));
+      const lista=dados.grupos.filter(g=>g.sessoes>0&&Number.isFinite(valor(g))).sort((a,b)=>(asc?valor(a)-valor(b):valor(b)-valor(a))||a.nome.localeCompare(b.nome,"pt-BR"));
       if(!lista.length){host.innerHTML='<div class="dashboard-empty-state">Sem jornadas confirmadas para este indicador.</div>';return;}
       const max=Math.max(1,...lista.map(valor)),label=select?.selectedOptions?.[0]?.textContent||"Recolhido";
       const format=v=>metric==="eficiencia"?v.toLocaleString("pt-BR",{maximumFractionDigits:1})+"%":valorEquipeDashboard(v);
