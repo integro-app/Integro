@@ -920,3 +920,81 @@ html body #dashboardEquipesDetalhes .av-team-seller>span small{display:block;fon
 html body #dashboardEquipesDetalhes .av-team-seller>small{grid-column:1/-1;}
 html body #dashboard .av-ranking-filter {display:grid;gap:3px;margin-top:8px;color:#65758a;font-size:11px;}
 html body #dashboard .av-ranking-filter select {height:44px;max-width:100%;border:1px solid #dce4ee;border-radius:8px;padding:0 8px;background:#fff;color:#11233d;font-size:16px;}
+
+/* DS-02 | Card de faixa aprovado: ícone e título pequenos na parte superior,
+   valor centralizado, indicadores e variação no fundo branco. Escopo apenas
+   nos cards do Dashboard que adotaram a estrutura, sem afetar cálculos. */
+@layer atlas-vetor-layout {
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card])[data-ds01-finance] {
+    display:block!important;position:relative!important;overflow:hidden!important;
+    border:1px solid #dbe2ec!important;border-radius:13px!important;
+    background:#fff!important;background-image:none!important;color:#11233d!important;
+    padding:0!important;min-height:0!important;height:auto!important;
+    box-shadow:0 2px 6px #12243e0a!important;text-align:left!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] > [data-ds01-finance="caixa"]{--band-start:#315681;--band-end:#456a96}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] > [data-ds01-finance="recebido"]{--band-start:#26734f;--band-end:#378965}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] > [data-ds01-finance="vendas"]{--band-start:#635294;--band-end:#7965ad}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] > [data-ds01-finance="gastos"]{--band-start:#a94e5e;--band-end:#bf6874}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] > [data-ds01-finance="inadimplencia"]{--band-start:#bd690e;--band-end:#d88321}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) > .kpi-content {
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;
+    padding:0 0 9px!important;margin:0!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band {
+    display:flex!important;flex-direction:column!important;justify-content:center!important;gap:3px!important;min-height:65px!important;
+    padding:8px 13px 9px!important;width:100%!important;margin:0!important;box-sizing:border-box!important;
+    background:linear-gradient(110deg,var(--band-start,#172d4c),var(--band-end,#264765))!important;color:#fff!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] .av-kpi-band-top{
+    display:flex!important;align-items:center!important;gap:6px!important;min-width:0!important;color:#fff!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band-top .kpi-label {
+    color:#fff!important;font-size:13px!important;font-weight:650!important;line-height:1.15!important;padding:0!important;margin:0!important;
+    flex:1!important;text-align:left!important;text-transform:none!important;letter-spacing:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band-top .kpi-icon {
+    display:inline-grid!important;place-items:center!important;position:static!important;inset:auto!important;transform:none!important;
+    width:13px!important;height:13px!important;min-width:13px!important;min-height:13px!important;flex:0 0 13px!important;
+    margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#fff!important;border-radius:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band-top .kpi-icon :is(svg,.material-symbols-rounded) {
+    width:13px!important;height:13px!important;min-width:0!important;min-height:0!important;font-size:13px!important;color:#fff!important;display:block!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] .av-kpi-chevron{width:14px!important;height:14px!important;flex:none;color:#ffffffbd!important;}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band .kpi-value {
+    width:100%!important;display:block!important;text-align:center!important;padding:0!important;margin:0!important;font-size:clamp(23px,6.4vw,28px)!important;
+    line-height:1.18!important;font-weight:800!important;font-variant-numeric:tabular-nums;letter-spacing:-.5px!important;color:#fff!important;overflow-wrap:anywhere!important;white-space:normal!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-content > :not(.av-kpi-band):not(.kpi-workday-compare):not([hidden]){
+    margin:0 13px!important;width:auto!important;min-width:0!important;text-align:left!important;color:#65758a!important;background:none!important;box-shadow:none!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-content > :is(.kpi-sub,.kpi-breakdown,.kpi-progress,.av-recovery-total):not([hidden]){
+    padding:0!important;line-height:1.25!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-content :is(.kpi-breakdown,.kpi-progress,.av-recovery-total) small{
+    color:#68788e!important;font-size:11px!important;font-weight:550!important;text-transform:none!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-content :is(.kpi-breakdown,.kpi-progress,.av-recovery-total) strong{
+    color:#11233d!important;font-size:14px!important;font-weight:750!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-content .kpi-workday-compare{
+    display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;
+    padding:5px 0 0!important;margin: auto 13px 0!important;font-size:11px!important;font-weight:750!important;
+    color:#69788c!important;line-height:1.25!important;white-space:normal!important;flex-wrap:wrap!important;
+  }
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-workday-compare.up{color:#147647!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .kpi-workday-compare.down{color:#b92e43!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] .av-kpi-change{display:inline-flex!important;align-items:center!important;gap:4px!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] .av-kpi-reference{display:flex!important;flex-direction:column!important;font-size:10.5px!important;font-weight:600!important;color:#63758a!important;text-align:right!important;margin-left:auto!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary[data-av-kpi-band] .av-kpi-reference small{color:#63758a!important;font-size:10px!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) :is(.kpi-sparkline,#kpiCarteiraTrend,.dashboard-recuperacao-atalho){display:none!important}
+  html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card])[hidden]{display:none!important}
+  @media(min-width:1100px){
+    html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band{min-height:77px!important;padding:10px 15px 12px!important}
+    html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band .kpi-value{font-size:29px!important;}
+    html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band-top .kpi-label{font-size:14px!important}
+    html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band-top .kpi-icon,
+    html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard .dashboard-kpis-primary.dashboard-kpis-clean[data-av-kpi-band] > :is(#dashboardRecuperacaoCard,[data-dashboard-card]) .av-kpi-band-top .kpi-icon svg{width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important}
+  }
+}

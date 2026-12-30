@@ -658,11 +658,34 @@
         if(stillCurrent())updateText(quantidade,dashboardHasValue?"Último valor confirmado. Não foi possível atualizar.":historico?"Saldo histórico indisponível nesta data.":"Total indisponível. Consulte em Acordos.");
       });
     }
+    let dashboardComparacaoChave="",dashboardComparacaoReq=0;
+    function atualizarComparacaoRecuperacao(){
+      const row=by("dashboardRecuperacaoCompare");if(!row)return;
+      const dados=global.obterDatasComparacaoDashboard?.(),auth=dashboardSession(scope());
+      const ativo=!!auth&&dashboard.classList.contains("active")&&!cardDashboard.hidden;
+      const valid=ativo&&dados?.inicio&&dados?.fim;
+      const chave=valid?JSON.stringify([auth,dados.inicio,dados.fim]):"";
+      if(chave===dashboardComparacaoChave)return;
+      dashboardComparacaoChave=chave;const req=++dashboardComparacaoReq;
+      const change=row.querySelector(".av-kpi-change"),ref=row.querySelector(".av-kpi-reference");
+      row.className="kpi-workday-compare neutral";change.textContent=chave?"Consultando comparação…":"Sem comparação confirmada";ref.textContent="";
+      if(!chave)return;
+      const vigente=()=>req===dashboardComparacaoReq&&dashboardComparacaoChave===chave&&dashboardSession(scope())===auth&&dashboard.classList.contains("active")&&!cardDashboard.hidden;
+      void call("DASHBOARD_CORTES",{inicio:dados.inicio,fim:dados.fim}).then(r=>{
+        if(!vigente())return;const a=r?.serie?.find(x=>x.dia===dados.inicio),b=r?.serie?.find(x=>x.dia===dados.fim);
+        if(!Number.isSafeInteger(a?.saldoCentavos)||a.saldoCentavos<0||!Number.isSafeInteger(b?.saldoCentavos)||b.saldoCentavos<0)throw Error("Histórico indisponível");
+        const delta=b.saldoCentavos-a.saldoCentavos,pct=a.saldoCentavos>0?Math.abs(delta/a.saldoCentavos*100):null;
+        row.className="kpi-workday-compare "+(delta===0?"neutral":delta<0?"up":"down");
+        change.textContent=delta===0?"— Manteve 0,0%":(delta<0?"↘ Desceu ":"↗ Subiu ")+(pct===null?money(Math.abs(delta)):pct.toLocaleString("pt-BR",{maximumFractionDigits:1,minimumFractionDigits:1})+"%");
+        ref.textContent=dados.inicio.split("-").reverse().join("/").slice(0,5)+" · "+money(a.saldoCentavos);
+        const atual=global.document.createElement("small");atual.textContent=dados.fim.split("-").reverse().join("/").slice(0,5)+" · "+money(b.saldoCentavos);ref.appendChild(atual);
+      }).catch(()=>{if(vigente())change.textContent="Comparação não confirmada";});
+    }
     if(dashboard&&cardDashboard){
-      global.document?.addEventListener("integro-dashboard-periodo-aplicado",e=>{
+      global.document?.addEventListener("integro-dashboard-periodo-aplicado",e=>{atualizarComparacaoRecuperacao();
         const fim=String(e.detail?.fim||"");if(fim===dashboardFim)return;dashboardFim=fim;atualizarCardDashboard();
       });
-      const observer=new global.MutationObserver(atualizarCardDashboard);
+      const observer=new global.MutationObserver(()=>{atualizarCardDashboard();atualizarComparacaoRecuperacao();});
       observer.observe(dashboard,{attributes:true,attributeFilter:["class"]});
       observer.observe(cardDashboard,{attributes:true,attributeFilter:["hidden"]});
       cardDashboard.addEventListener("click",()=>{
