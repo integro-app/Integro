@@ -206,8 +206,7 @@ test("botao vender respeita saldo ativo e navega para vendas", () => {
   assert.match(unificado, /Data cadastro/);
   assert.match(unificado, /Última atualização/);
   assert.match(unificado, /situacaoFinanceiraCliente/);
-  assert.match(unificado, /data-cliente-drawer-tab="vendas"/);
-  assert.match(unificado, /data-cliente-drawer-tab="pagamentos"/);
+  assert.match(unificado, /\["dados","Dados"\],\["telefones","Telefones"\],\["historico","Histórico"\],\["anexos","Anexos"\]/);
   assert.match(unificado, /scoreCliente\(cliente\)/);
   assert.doesNotMatch(unificado, /<span>Saldo devedor<\/span>/);
   assert.match(unificado, /saldo devedor acima de R\$ 1/);

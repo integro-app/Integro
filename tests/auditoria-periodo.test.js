@@ -6,7 +6,7 @@ const vm=require("node:vm");
 const path=require("node:path");
 
 function panel(annotations,options={}){
-  const elements=Object.fromEntries(["auditoriaUnificadaRoot","audTitle","audContent","audType","audStart","audEnd","audSearch","audStatus","audKpiLogs","audKpiUsuarios","audKpiFinanceiro","audKpiCaixas"].map(id=>[id,{value:"",innerHTML:""}]));
+  const elements=Object.fromEntries(["auditoriaUnificadaRoot","audTitle","audContent","audType","audStart","audEnd","audSearch","audApprovalStatus","audStatus","audKpiLogs","audKpiUsuarios","audKpiFinanceiro","audKpiCaixas"].map(id=>[id,{value:"",innerHTML:""}]));
   const session={tenant:"tenant-a",uid:"auditor-a",allowed:true},downloads=[],drawers=[];
   const document={getElementById:id=>elements[id],querySelectorAll:()=>[],addEventListener(){},
     body:{appendChild(){}},createElement:()=>({click(){downloads.push(this.download);},remove(){}})};
@@ -107,4 +107,22 @@ test("Auditoria limpa os dois limites do período sem recarregar o painel", asyn
   const aberto=await app.period("","");
   assert.match(aberto,/primeiro-evento/);
   assert.match(aberto,/segundo-evento/);
+});
+
+
+test("Histórico de aprovações usa apenas decisões auditadas com autor e referência, sem ações",async()=>{
+  const app=panel([],{query:async name=>name==="logs"?[
+    {id:"log-pendente",tipoAcao:"OPERACAO_AGUARDANDO_APROVACAO",solicitacaoId:"pendente",criadoEmTexto:"2026-12-30T17:00:00Z"},
+    {id:"log-aprovada",tipoAcao:"OPERACAO_APROVADA_EXECUTADA",tipoOperacao:"VENDA",solicitacaoId:"req-aprovada",usuarioAuthUid:"uid-gestor",criadoEmTexto:"2026-12-30T17:10:00Z"},
+    {id:"log-recusada",tipoAcao:"SOLICITACAO_FINANCEIRA_RECUSADA",tipoSolicitacao:"GASTO",solicitacaoId:"req-recusada",usuarioNome:"Gestor B",motivo:"Conferência",criadoEmTexto:"2026-12-30T17:20:00Z"},
+    {id:"log-ingresso",tipoAcao:"SOLICITACAO_FINANCEIRA_LANCADA",tipoLancamento:"INGRESSO",lancamentoId:"lanc-1",usuarioAuthUid:"uid-gestor",criadoEmTexto:"2026-12-30T17:30:00Z"}
+  ]:name==="usuarios"?[{id:"u1",authUid:"uid-gestor",nome:"Gestor A"}]:name==="lancamentos_financeiros"?[{id:"lanc-1",metadados:{solicitacaoId:"req-ingresso"}}]:[]});
+  await app.api.load();
+  app.api.openTab("aprovacoes");
+  let html=app.elements.audContent.innerHTML;
+  assert.match(html,/req-aprovada/);assert.match(html,/req-recusada/);assert.match(html,/req-ingresso/);assert.match(html,/Gestor A/);assert.match(html,/Gestor B/);
+  assert.doesNotMatch(html,/pendente|Aprovar e|Recusar<\/button>/);
+  app.elements.audApprovalStatus.value="RECUSADA";app.api.readFilters();
+  html=app.elements.audContent.innerHTML;assert.match(html,/req-recusada/);assert.doesNotMatch(html,/req-aprovada|req-ingresso/);
+  app.api.openDetail(0);assert.match(app.drawers[0][2],/Conferência/);
 });

@@ -433,8 +433,8 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
     }
     if(data?.acao==="RELATORIOS"){
       const actor=authorized((await profile.get()).data()||{},uid);
-      const inicio=data.inicio,fim=data.fim;
-      if(!dayIsValid(inicio)||!dayIsValid(fim)||inicio>fim)fail("invalid-argument","Selecione o período do relatório.");
+      const inicio=data.inicio,fim=data.fim,busca=data.busca??"";
+      if(!dayIsValid(inicio)||!dayIsValid(fim)||inicio>fim||typeof busca!=="string"||busca.length>100)fail("invalid-argument","Selecione o período do relatório e confira a busca.");
       const dias=atrasoDesde(inicio,fim)+1;
       if(dias>366)fail("invalid-argument","Selecione um intervalo de até 366 dias.");
       const casos=db.collection(COL).where("clientePlataformaId","==",actor.tenant),MAX=5000;
@@ -445,37 +445,79 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         db.collection("vendas").where("clientePlataformaId","==",actor.tenant).where("dataVenda",">=",inicio).where("dataVenda","<=",fim).limit(MAX+1).get()
       ]);
       if([receipts,coorte,acordos,vendas].some(s=>s.docs.length>MAX))fail("failed-precondition","O relatório excede o limite de registros. Selecione um período menor.");
-      const idsCoorte=new Set(coorte.docs.map(doc=>doc.id));
-      let recuperado=0,recuperadoCoorte=0,encaminhado=0,previsto=0;
-      for(const doc of receipts.docs){
+      // O recorte é comum a todos os indicadores. Buscar por cliente não
+      // pode alterar apenas o numerador e manter o denominador global.
+      let recebimentosPeriodo=receipts.docs.filter(doc=>{
         const d=doc.data(),parent=doc.ref.parent.parent;
-        if(!parent||parent.parent.id!==COL||parent.id!==d.casoId||tenantOf(d)!==actor.tenant||d.estornado===true)continue;
-        const valor=amount(d.valorCentavos,"Recebimento");
+        return parent&&parent.parent.id===COL&&parent.id===d.casoId&&tenantOf(d)===actor.tenant&&d.estornado!==true;
+      });
+      let casosCoorte=coorte.docs.filter(doc=>tenantOf(doc.data())===actor.tenant);
+      let acordosPeriodo=acordos.docs.filter(doc=>tenantOf(doc.data())===actor.tenant&&
+        (Array.isArray(doc.data().parcelasAcordo)?doc.data().parcelasAcordo:[]).some(p=>dayIsValid(p.dia)&&p.dia>=inicio&&p.dia<=fim));
+      let validas=vendas.docs.map(d=>d.data()).filter(v=>tenantOf(v)===actor.tenant&&v.excluido!==true&&!["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(normalizarStatus(v.statusVenda||v.status)));
+      const clienteId=v=>id(v.clienteOperacionalId||v.clienteId);
+      const fichas=new Map();
+      async function carregarFichas(ids){
+        for(let start=0;start<ids.length;start+=20){
+          await Promise.all(ids.slice(start,start+20).filter(key=>!fichas.has(key)).map(async key=>{
+            const cliente=(await db.collection("clientes_operacionais").doc(key).get()).data();
+            fichas.set(key,cliente&&tenantOf(cliente)===actor.tenant&&cliente.excluido!==true?cliente:null);
+          }));
+        }
+      }
+      let clientesEncontrados=null;
+      const term=normalizedSearch(busca);
+      if(term){
+        // Somente IDs que já aparecem nas quatro consultas do período. Não
+        // baixar o cadastro inteiro. Se o recorte exceder 250 clientes,
+        // recusar a busca em vez de apresentar resultado parcial.
+        const registros=[...recebimentosPeriodo.map(d=>d.data()),...casosCoorte.map(d=>d.data()),
+          ...acordosPeriodo.map(d=>d.data()),...validas];
+        const ids=[...new Set(registros.map(clienteId))];
+        if(ids.includes(""))fail("failed-precondition","Há registros históricos sem vínculo de cliente comprovado. Reduza o período para pesquisar.");
+        if(ids.length>250)fail("failed-precondition","A pesquisa abrange mais de 250 clientes. Reduza o período.");
+        await carregarFichas(ids);
+        const digits=busca.replace(/\D/g,""),numerica=digits.length>0&&!/[a-z]/i.test(term);
+        const snapshots=new Map();
+        for(const row of registros){
+          const uid=clienteId(row);
+          if(!snapshots.has(uid))snapshots.set(uid,[]);
+          snapshots.get(uid).push(row.clienteNome,row.nomeCliente);
+        }
+        const matches=new Set();
+        for(const uid of ids){
+          const client=fichas.get(uid),identidade=identidadeCliente(client||{});
+          const names=[...snapshots.get(uid),client?.nome,client?.nomeCompleto,client?.apelido,client?.razaoSocial].filter(Boolean);
+          if(!client&&(numerica||!names.length))fail("failed-precondition","Há registros históricos sem ficha de cliente verificável para esta pesquisa. Reduza o período.");
+          if(names.some(n=>normalizedSearch(n).includes(term))||numerica&&[identidade.documento,identidade.telefone].some(v=>v.replace(/\D/g,"").includes(digits)))matches.add(uid);
+        }
+        clientesEncontrados=matches.size;
+        const included=doc=>matches.has(clienteId(doc.data()));
+        recebimentosPeriodo=recebimentosPeriodo.filter(included);casosCoorte=casosCoorte.filter(included);
+        acordosPeriodo=acordosPeriodo.filter(included);validas=validas.filter(v=>matches.has(clienteId(v)));
+      }
+      const idsCoorte=new Set(casosCoorte.map(doc=>doc.id));
+      let recuperado=0,recuperadoCoorte=0,encaminhado=0,previsto=0;
+      for(const doc of recebimentosPeriodo){
+        const d=doc.data(),valor=amount(d.valorCentavos,"Recebimento");
         recuperado+=valor;if(idsCoorte.has(d.casoId))recuperadoCoorte+=valor;
       }
-      for(const doc of coorte.docs){const d=doc.data();encaminhado+=amount(d.saldoOriginalCentavos??d.saldoDevedorCentavos,"Dívida encaminhada");}
-      for(const doc of acordos.docs){const d=doc.data();for(const parcela of (Array.isArray(d.parcelasAcordo)?d.parcelasAcordo:[])){
+      for(const doc of casosCoorte){const d=doc.data();encaminhado+=amount(d.saldoOriginalCentavos??d.saldoDevedorCentavos,"Dívida encaminhada");}
+      for(const doc of acordosPeriodo){const d=doc.data();for(const parcela of (Array.isArray(d.parcelasAcordo)?d.parcelasAcordo:[])){
         if(!dayIsValid(parcela.dia)||parcela.dia<inicio||parcela.dia>fim)continue;
         const total=amount(parcela.valorCentavos,"Parcela"),pago=amount(parcela.pagoCentavos,"Baixa");
         if(pago>total)fail("failed-precondition","Cronograma inconsistente; revise o acordo.");
         previsto+=total-pago;
       }}
-      const validas=vendas.docs.map(d=>d.data()).filter(v=>v.excluido!==true&&!["CANCELADA","CANCELADO","ESTORNADA","ESTORNADO"].includes(normalizarStatus(v.statusVenda||v.status)));
       const inadimplentes=validas.filter(v=>Boolean(v.recuperacaoCreditoId)||normalizarStatus(v.statusVenda||v.status)===STATUS).length;
       if([recuperado,recuperadoCoorte,encaminhado,previsto].some(n=>!Number.isSafeInteger(n)||n<0))fail("failed-precondition","Total do relatório fora do limite seguro.");
       // Análise descritiva por contrato: somente atributos registrados, sem
       // classificação individual ou inferência de sexo/idade, e sem grupos pequenos.
       const perfis={dimensoes:[],indisponivel:false,semClassificacao:0};
-      const ids=[...new Set(validas.map(v=>id(v.clienteOperacionalId||v.clienteId)).filter(Boolean))];
+      const ids=[...new Set(validas.map(clienteId).filter(Boolean))];
       if(ids.length>250)perfis.indisponivel=true;
       else{
-        const fichas=new Map();
-        for(let start=0;start<ids.length;start+=20){
-          await Promise.all(ids.slice(start,start+20).map(async key=>{
-            const cliente=(await db.collection("clientes_operacionais").doc(key).get()).data();
-            if(cliente&&tenantOf(cliente)===actor.tenant&&cliente.excluido!==true)fichas.set(key,cliente);
-          }));
-        }
+        await carregarFichas(ids);
         const grupos={idade:new Map(),sexo:new Map(),regiao:new Map(),valor:new Map(),produto:new Map()};
         const add=(map,rotulo,inadimplente)=>{
           if(!rotulo)return;
@@ -504,7 +546,7 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         }
         perfis.dimensoes=Object.entries(grupos).map(([chave,map])=>({chave,grupos:[...map.values()].filter(g=>g.total>=5).sort((a,b)=>b.inadimplentes/b.total-a.inadimplentes/a.total||b.total-a.total).map(g=>({...g,taxaInadimplencia:Math.round(g.inadimplentes/g.total*10000)/100}))}));
       }
-      return {inicio,fim,dias,recuperadoCentavos:recuperado,recuperadoCoorteCentavos:recuperadoCoorte,encaminhadoCentavos:encaminhado,
+      return {inicio,fim,dias,...(term?{clientesEncontrados}:{}),recuperadoCentavos:recuperado,recuperadoCoorteCentavos:recuperadoCoorte,encaminhadoCentavos:encaminhado,
         previstoCentavos:previsto,mediaRecuperadoCentavos:Math.round(recuperado/dias),mediaPrevistoCentavos:Math.round(previsto/dias),
         taxaRecuperacao:encaminhado?Math.round(recuperadoCoorte/encaminhado*10000)/100:null,
         vendas:validas.length,vendasInadimplentes:inadimplentes,taxaInadimplencia:validas.length?Math.round(inadimplentes/validas.length*10000)/100:null,perfis};
@@ -580,13 +622,17 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
         return names.get(memo);
       };
       const itens=await Promise.all(items.map(async ({entry,item})=>{
-        const [equipeNome,vendedorNome]=await Promise.all([
+        // Não serializar leituras independentes do mesmo card. O vínculo
+        // de documento depende apenas da ficha, não da leitura de equipe,
+        // vendedor ou vencimento. A memoização continua por requisição.
+        const clientPromise=ficha(entry,item);
+        const relacionadosPromise=clientPromise.then(client=>client?casosMesmoDocumento(client,item,entry.id,actor,read):{casos:[]});
+        const [equipeNome,vendedorNome,client,diasAtraso,relacionados]=await Promise.all([
           item.equipeNome || lookup("equipes",item.equipeOrigemId),
-          item.vendedorNome || lookup("usuarios",item.vendedorOrigemAuthUid)
+          item.vendedorNome || lookup("usuarios",item.vendedorOrigemAuthUid),
+          clientPromise,atrasoCaso(item,actor,read),relacionadosPromise
         ]);
-        const client=await ficha(entry,item);
         const identidade=identidadeCliente(client||{});
-        const [diasAtraso,relacionados]=await Promise.all([atrasoCaso(item,actor,read),client?casosMesmoDocumento(client,{...item,vendedorNome},entry.id,actor,read):Promise.resolve({casos:[]})]);
         const vendedores=[...new Set([vendedorNome,...relacionados.casos.map(c=>c.vendedorNome)].filter(Boolean))];
         return publicCase(entry.id,{...item,equipeNome,vendedorNome,...identidade,diasAtraso,vendedores});
       }));

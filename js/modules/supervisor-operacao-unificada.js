@@ -43,7 +43,7 @@
   "use strict";
   const U=()=>global.IntegroModuloUtils;
   const metrics=[["vendas","Vendas"],["recebido","Recolhido"],["recolhimentos","Recolhimentos do caixa"],["retiradas","Retiradas"],["gastos","Gastos"],["ingressos","Ingressos"],["inadimplencia","Inadimplência encaminhada"],["recuperacao","Recuperação recebida"]];
-  const state={request:0,result:null,scope:"",metric:"vendas",direction:"desc"};
+  const state={request:0,result:null,scope:"",metric:"vendas",direction:"desc",equipes:null,catalog:[]};
   const el=id=>document.getElementById(id);
   const escape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const money=v=>Number.isSafeInteger(v)?new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(v/100):"Não disponível";
@@ -60,11 +60,23 @@
     const base=el("supervisaoUnificadaRoot");if(!base)return null;
     let host=el("gestaoDesempenhoRoot");if(host)return host;
     host=document.createElement("section");host.id="gestaoDesempenhoRoot";host.className="unified-profile-module";
+    // Um único cabeçalho da rota, persistente também na aba Metas.
+    if(!el("gestaoHeader")){
+      const header=document.createElement("header");header.id="gestaoHeader";header.className="unified-profile-head integro-shared-header";
+      header.innerHTML='<div><h2>Gestão de Equipes</h2></div>';
+      base.before(header);
+    }
     base.before(host);
     host.innerHTML=`<style>
       #gestaoDesempenhoRoot{min-width:0;color:#13263E}
-      #gestaoDesempenhoRoot .gestao-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
-      #gestaoDesempenhoRoot #gestaoConsultar{grid-column:1/-1;min-height:42px}
+      #gestaoDesempenhoRoot .gestao-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;min-width:0}
+      #gestaoDesempenhoRoot .gestao-toolbar strong,#gestaoDesempenhoRoot .gestao-toolbar span{display:block;overflow-wrap:anywhere}
+      #gestaoDesempenhoRoot .gestao-toolbar strong{font-size:14px;color:#11233d}
+      #gestaoDesempenhoRoot .gestao-toolbar span{font-size:11px;color:#65758a}
+      #gestaoDesempenhoRoot .gestao-actions{display:flex;align-items:center;gap:8px}
+      #gestaoDesempenhoRoot .gestao-total{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:10px;margin:10px 0;border:1px solid #dce4ee;border-radius:10px}
+      #gestaoDesempenhoRoot .gestao-total small,#gestaoDesempenhoRoot .gestao-total span{color:#50647A;font-size:11px}
+      #gestaoDesempenhoRoot .gestao-total strong{font-size:17px;color:#11233d;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
       #gestaoDesempenhoRoot .gestao-resumo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
       #gestaoDesempenhoRoot .gestao-resumo>div{display:grid;gap:3px;background:#fff;border:1px solid #dbe5f1;border-radius:12px;padding:9px;min-width:0}
       #gestaoDesempenhoRoot .gestao-resumo strong{font-size:1.2rem;line-height:1}
@@ -90,37 +102,70 @@
       #gestaoDesempenhoRoot details[open]>summary{background:#fff1e0;box-shadow:inset 0 -2px #ff8a00}
       #gestaoDesempenhoRoot .gestao-feedback{font-size:12px;line-height:1.5;padding:8px;background:#fff8ec;border-radius:10px}
       #gestaoDesempenhoRoot .gestao-feedback ul{margin:6px 0;padding-left:18px}
+      #gestaoDesempenhoRoot .gestao-evidence{font-size:11px;color:#825207;background:#fff8ec;border-left:3px solid #ff8a00;border-radius:5px;padding:7px 9px;margin:6px 0 8px;line-height:1.4}
       #gestaoDesempenhoRoot label{display:grid;gap:4px;font-size:12px;font-weight:600;min-width:0}
       #gestaoDesempenhoRoot label input,#gestaoDesempenhoRoot label select{width:100%;min-width:0;min-height:42px;border:1px solid #dbe5f1;background:#fff;padding:6px 8px;border-radius:9px;box-sizing:border-box;font:inherit}
       #gestaoDesempenhoRoot label input:focus,#gestaoDesempenhoRoot label select:focus{outline:2px solid #ff8a00;outline-offset:1px}
-      @media(min-width:850px){#gestaoDesempenhoRoot .gestao-controls{grid-template-columns:repeat(4,minmax(0,1fr))}#gestaoDesempenhoRoot #gestaoConsultar{grid-column:auto;grid-row:2;grid-column:1/-1}}
-      </style><header class="unified-profile-head"><div><h2>Gestão de Equipes</h2><p>Desempenho e comparativo por dia operacional</p></div></header>
-      <div class="unified-panel" data-ig-native-query>
-        <div class="gestao-controls">
-          <label>Data analisada<input type="date" id="gestaoDia"></label>
-          <label>Comparar com<input type="date" id="gestaoComparar"></label>
-          <button type="button" class="primary-btn" id="gestaoConsultar">Consultar</button>
-          <label>Indicador do ranking<select id="gestaoIndicador">${metrics.map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select></label>
-          <label>Ordenar por<select id="gestaoOrdem"><option value="desc">Maior valor</option><option value="asc">Menor valor</option></select></label>
+      </style>
+      <div class="unified-panel gestao-workspace">
+        <div class="gestao-toolbar">
+          <div><strong id="gestaoPeriodoResumo">Comparativo diário</strong><span id="gestaoEquipesResumo">Todas as equipes permitidas</span></div>
+          <div class="gestao-actions">
+            <button type="button" class="ghost-btn" id="gestaoFiltroTrigger" aria-label="Filtros" title="Filtros">Filtros</button>
+          </div>
+          <div class="unified-filterbar" id="gestaoFiltros">
+            <label>Comparar com<input type="date" id="gestaoComparar" required></label>
+            <label>Data analisada<input type="date" id="gestaoDia" required></label>
+            <p class="gestao-filter-caption">Compara os dois dias, sem somar o intervalo. Uma data compara com o dia anterior.</p>
+            <label>Indicador do ranking<select id="gestaoIndicador">${metrics.map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select></label>
+            <label>Ordenar por<select id="gestaoOrdem"><option value="desc">Maior valor</option><option value="asc">Menor valor</option></select></label>
+            <button type="button" class="primary-btn" id="gestaoConsultar">Aplicar</button>
+          </div>
         </div>
         <p class="unified-status" id="gestaoStatus" role="status" aria-live="polite"></p>
         <div id="gestaoResultado"></div>
       </div>`;
-    el("gestaoConsultar").addEventListener("click",load);
-    el("gestaoDia").addEventListener("change",()=>{
-      const d=el("gestaoDia").value;
-      if(d&&Number.isFinite(Date.parse(d+"T00:00:00Z")))el("gestaoComparar").value=new Date(Date.parse(d+"T00:00:00Z")-86400000).toISOString().slice(0,10);
+    el("gestaoConsultar").addEventListener("click",()=>{
+      state.metric=metrics.some(([key])=>key===el("gestaoIndicador").value)?el("gestaoIndicador").value:"vendas";
+      state.direction=el("gestaoOrdem").value==="asc"?"asc":"desc";
+      load();
     });
-    el("gestaoIndicador").addEventListener("change",()=>{state.metric=el("gestaoIndicador").value;render();});
-    el("gestaoOrdem").addEventListener("change",()=>{state.direction=el("gestaoOrdem").value;render();});
+    // O DOM original é apenas a fonte dos filtros: nenhuma consulta enquanto
+    // a gaveta estiver aberta. A gaveta compartilhada clona os valores e aplica uma vez.
+    global.IntegroFilterDrawer?.scan?.();
     return host;
   }
   function reset(){
-    state.request++;state.result=null;state.scope="";state.metric="vendas";state.direction="desc";
-    el("gestaoDesempenhoRoot")?.remove();
+    state.request++;state.result=null;state.scope="";state.metric="vendas";state.direction="desc";state.equipes=null;state.catalog=[];
+    el("gestaoDesempenhoRoot")?.remove();el("gestaoHeader")?.remove();
   }
   function status(message,error=false){
     const node=el("gestaoStatus");if(node){node.textContent=message;node.className="unified-status"+(message?" show "+(error?"err":"info"):"");}
+  }
+  function filterSnapshot(){
+    if(!active()||!state.scope||scope()!==state.scope)return null;
+    return {acesso:state.scope,opcoes:state.catalog.map(t=>({id:t.id,nome:t.nome})),ids:state.equipes===null?null:[...state.equipes]};
+  }
+  function applyTeamDraft(draft){
+    const snapshot=filterSnapshot();
+    if(!snapshot||draft?.acesso!==snapshot.acesso||!Array.isArray(draft.ids)||!draft.ids.length)return false;
+    const valid=new Set(snapshot.opcoes.map(t=>t.id));
+    const picked=[...new Set(draft.ids)];
+    if(picked.some(id=>!valid.has(id)))return false;
+    state.equipes=picked.length===valid.size?null:picked;
+    return true;
+  }
+  const selectedRows=rows=>state.equipes===null?rows:rows.filter(row=>state.equipes.includes(row.id));
+  function updateFilterSummary(result,rows){
+    const period=el("gestaoPeriodoResumo"),team=el("gestaoEquipesResumo");
+    if(period)period.textContent=displayDay(result.dia)+" × "+displayDay(result.compararCom);
+    if(team)team.textContent=state.equipes===null?"Todas as equipes permitidas":rows.length+" equipe(s) selecionada(s)";
+  }
+  function sumMetric(rows,day,key){
+    const values=rows.map(t=>t.dias?.[day]?.[key]);
+    if(!values.length||!values.every(Number.isSafeInteger))return null;
+    const sum=values.reduce((acc,value)=>acc+value,0);
+    return Number.isSafeInteger(sum)?sum:null;
   }
   function delta(value,before){
     if(!Number.isSafeInteger(value)||!Number.isSafeInteger(before))return "Sem comparação";
@@ -156,18 +201,21 @@
     const container=el("gestaoResultado"),result=state.result;
     if(!container||!result||scope()!==state.scope)return;
     const current=result.dia,ref=result.compararCom,partial=result.hoje===current;
-    const rows=[...result.equipes].sort((a,b)=>{
+    const rows=[...selectedRows(result.equipes)].sort((a,b)=>{
       const x=a.dias[current],y=b.dias[current],kx=eligible(x,partial,state.metric),ky=eligible(y,partial,state.metric);
       if(kx!==ky)return kx?-1:1;
       return (kx?(state.direction==="asc"?x[state.metric]-y[state.metric]:y[state.metric]-x[state.metric]):0)||a.nome.localeCompare(b.nome,"pt-BR");
     });
     const ranked=rows.filter(t=>eligible(t.dias[current],partial,state.metric)).length;
     const comparable=rows.filter(t=>compare(t.dias[current],t.dias[ref],partial,state.metric)).length;
+    updateFilterSummary(result,rows);
+    const totalAtual=sumMetric(rows,current,state.metric),totalAnterior=sumMetric(rows,ref,state.metric);
     let rank=0,previousRanking=null,position=0;
     const dayLabel=(r)=>!r||!Number.isSafeInteger(r.caixas)?"Caixas não confirmados":!r.caixas?"Sem caixa registrado":closedDay(r)?r.caixas+" caixa(s) fechado(s)":r.caixas+" caixa(s) · fechamento pendente";
     const trend=(a,b,k)=>compare(a,b,partial,k)?delta(a[k],b[k]):"Não comparável";
-    container.innerHTML=`<div class="gestao-resumo"><div><strong>${rows.length}</strong><span>Equipes no escopo</span></div><div><strong>${ranked}</strong><span>Com posição</span></div><div><strong>${comparable}</strong><span>Comparáveis</span></div></div>
+    container.innerHTML=`<div class="gestao-resumo"><div><strong>${rows.length}</strong><span>Equipes exibidas</span></div><div><strong>${ranked}</strong><span>Com posição</span></div><div><strong>${comparable}</strong><span>Comparáveis</span></div></div>
     <div class="gestao-context"><strong>${escape(displayDay(current))}</strong> × ${escape(displayDay(ref))}${partial?" · Dia em andamento; sem ranking definitivo.":""}</div>
+    <div class="gestao-total"><small>${escape(metrics.find(([key])=>key===state.metric)?.[1]||"")} · total das equipes exibidas</small><strong>${money(totalAtual)}</strong><span>Anterior: ${money(totalAnterior)}</span><span style="text-align:right">${escape(rows.length&&comparable===rows.length?delta(totalAtual,totalAnterior):"Não comparável")}</span></div>
     <details class="gestao-metodo"><summary>Como interpretar os indicadores</summary><p>Valores confirmados no período. Vendas pelo principal, sem dedução de estornos separados. Recolhido de clientes, recolhimentos e retiradas de caixa são distintos. Inadimplência é o valor encaminhado, não o estoque. Recuperação liquida estornos e atribui à equipe original. Ranking por volume entre caixas fechados, não produtividade; dias em andamento, sem caixa ou fechamento não confirmado não recebem posição. A tendência compara somente dias encerrados, com dados confirmados.</p></details>
     ${result.recuperacaoCompleta===false?'<p class="unified-status show info">Recuperações excedem o limite da consulta. Indicador indisponível para evitar valores parciais.</p>':''}
     <div class="gestao-equipes-list">${rows.length?rows.map(team=>{
@@ -178,31 +226,38 @@
         <div class="gestao-equipe-head"><div><h3>${escape(team.nome)} ${team.ativa===false?'<small>· Inativa</small>':""}</h3><p>${escape(dayLabel(a))}</p></div><strong class="gestao-ranking">${known?"#"+rank:"Sem posição"}</strong></div>
         <div class="gestao-primary"><small>${escape(metrics.find(([k])=>k===state.metric)?.[1]||"")}</small><strong>${money(metric)}</strong><span>${escape(trend(a,b,state.metric))}</span></div>
         <div class="gestao-ref">Anterior: ${money(b?.[state.metric])} · ${escape(dayLabel(b))}</div>
+        ${!partial&&notes.length?`<p class="gestao-evidence">Acompanhar: ${escape(notes[0])}</p>`:""}
         <details class="gestao-expand"><summary>Indicadores e recomendações</summary>
           <div class="gestao-metric-grid">${metrics.map(([k,label])=>`<div class="gestao-metric"><small>${label}</small><strong>${money(a?.[k])}</strong><span>Anterior: ${money(b?.[k])}</span><small>${escape(trend(a,b,k))}</small></div>`).join("")}</div>
           <div class="gestao-metric-grid"><div class="gestao-metric"><small>Vendas por caixa</small><strong>${confirmed&&Number.isSafeInteger(a?.vendas)?money(Math.round(a.vendas/total)):"Não disponível"}</strong></div><div class="gestao-metric"><small>Recolhido por caixa</small><strong>${confirmed&&Number.isSafeInteger(a?.recebido)?money(Math.round(a.recebido/total)):"Não disponível"}</strong></div><div class="gestao-metric"><small>Encaminhados no dia</small><strong>${Number.isSafeInteger(a?.inadimplentes)?a.inadimplentes:"Não disponível"}</strong></div></div>
           <div class="gestao-feedback"><strong>Próximos passos</strong>${notes.length?`<ul>${notes.map(note=>`<li>${escape(note)}</li>`).join("")}</ul>`:'<p>Sem alerta pelos critérios comparáveis. Confirme o contexto antes de avaliar a equipe.</p>'}</div>
         </details>
       </article>`;
-    }).join(""):'<p class="unified-empty">Nenhuma equipe disponível no seu escopo.</p>'}</div>`;
+    }).join(""):'<p class="unified-empty">Nenhuma equipe selecionada ou disponível no seu escopo. Revise os filtros.</p>'}</div>`;
   }
   async function load(){
     if(!active()||!scope())return;
     const current=scope();if(state.scope&&state.scope!==current)reset();
     if(!mount())return;
     const seq=++state.request;state.scope=current;state.result=null;el("gestaoResultado").textContent="";
-    const button=el("gestaoConsultar");button.disabled=true;status("Consultando indicadores no servidor...");
+    const button=el("gestaoConsultar"),trigger=el("gestaoFiltroTrigger");button.disabled=true;if(trigger)trigger.disabled=true;status("Consultando indicadores no servidor...");
     try{
       const params={__integroRota:"GESTAO_EQUIPE_V27",acao:"CONSULTAR"};
       if(el("gestaoDia").value)params.dia=el("gestaoDia").value;
-      if(el("gestaoComparar").value)params.compararCom=el("gestaoComparar").value;
+      if(el("gestaoComparar").value&&el("gestaoComparar").value!==params.dia)params.compararCom=el("gestaoComparar").value;
+      // As opções de data única (Hoje/Ontem) deixam a comparação nas mãos do
+      // backend; ele continua exigindo e retornando um dia anterior válido.
       const response=await global.firebase.app().functions("southamerica-east1").httpsCallable("transferirResponsabilidadeV27")(params);
       if(seq!==state.request||scope()!==current||!active())return;
       const result=response.data;
       if(!result||!Array.isArray(result.equipes))throw Error("Resposta de indicadores inválida.");
-      state.result=result;el("gestaoDia").value=result.dia;el("gestaoDia").max=result.hoje;el("gestaoComparar").value=result.compararCom;render();status("");
+      state.result=result;
+      state.catalog=result.equipes.map(t=>({id:String(t.id),nome:String(t.nome)}));
+      el("gestaoDia").value=result.dia;el("gestaoDia").max=result.hoje;
+      el("gestaoComparar").value=result.compararCom;el("gestaoComparar").max=result.hoje;
+      render();status("");
     }catch(e){if(seq===state.request&&scope()===current&&active())status(e?.message||"Não foi possível consultar os indicadores.",true);}
-    finally{if(seq===state.request&&button.isConnected)button.disabled=false;}
+    finally{if(seq===state.request&&button.isConnected){button.disabled=false;if(trigger)trigger.disabled=false;}}
   }
   function update(){if(state.scope&&state.scope!==scope())reset();if(active()&&scope())load();}
   document.addEventListener("integro-tela-alterada",e=>{
@@ -210,5 +265,5 @@
     else if(state.scope){state.request++;state.result=null;const host=el("gestaoResultado");if(host)host.textContent="";}
   });
   document.addEventListener("usuario-validado",()=>{reset();if(active())update();});
-  global.IntegroGestaoEquipes=Object.freeze({load,render,attention,delta,eligible,compare});
+  global.IntegroGestaoEquipes=Object.freeze({load,render,attention,delta,eligible,compare,filterSnapshot,applyTeamDraft});
 })(window);

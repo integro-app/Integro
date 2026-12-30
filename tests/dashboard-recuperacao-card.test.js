@@ -68,7 +68,7 @@ test("Recuperação reabre o filtro inválido no reenvio e não recarrega os tot
   assert.match(html,/<form id="rcSearchForm" novalidate>/);
   assert.match(html,/<button[^>]+id="rcApplyFilters" type="submit">Aplicar filtros/);
   const js=read("js/modules/recuperacao-credito.js");
-  const snippet=js.slice(js.indexOf('    searchForm.addEventListener("submit"'),js.indexOf('    candidateMore.addEventListener("click"'));
+  const snippet=js.slice(js.indexOf('    searchForm.addEventListener("submit"'),js.indexOf('    forward.addEventListener("toggle"'));
   let submit,summary=0,loads=0,focus=0,validation=0;
   const expanded=[],min={value:"inválido",setCustomValidity(v){assert.match(v,/Informe um valor/);},reportValidity(){validation++;}};
   const context={searchForm:{addEventListener(_,fn){submit=fn;}},min,cents:v=>v==="inválido"?null:20000,
@@ -87,7 +87,7 @@ test("Recuperação reabre o filtro inválido no reenvio e não recarrega os tot
   assert.equal(context.activeFilters.etapa,"ACORDO");
   context.retrySummary=true;
   submit({preventDefault(){}});
-  assert.equal(summary,1);assert.equal(loads,2);
+  assert.equal(summary,0,"relatórios não consultam na busca da gestão");assert.equal(loads,2);
 });
 
 test("Dashboard mantém o último saldo na mesma sessão enquanto atualiza e limpa ao trocar de sessão", async()=>{

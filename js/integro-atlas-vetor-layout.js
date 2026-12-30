@@ -12,7 +12,7 @@
     equipes:"Equipes",usuarios:"Usuários e permissões",chatInterno:"Chat",chat:"Chat",auditoria:"Auditoria",
     relatorios:"Relatórios",minhaConta:"Minha conta",aprovacoesFinanceiro:"Aprovações financeiras",
     aprovacoesComercial:"Aprovações comerciais",notificacoes:"Notificações",
-    conciliacao:"Conciliação",cargos:"Cargos",unidades:"Unidades",supervisao:"Supervisão",
+    conciliacao:"Conciliação",cargos:"Cargos",unidades:"Unidades",supervisao:"Gestão de Equipes",
     solicitacoes:"Solicitações",indicadores:"Indicadores",documentacao:"Documentação",
     monitoramento:"Monitoramento",contratosDigitais:"Contratos digitais",contas:"Contas",
     fornecedores:"Fornecedores",departamentos:"Departamentos",planos:"Planos",logs:"Auditoria",
@@ -42,7 +42,7 @@
       if(active)routeObserver.observe(active,{childList:true,subtree:true});
     }
     const actual=active?.querySelector(".section-header h2,.page-header h2,.unified-profile-head h2,.vendedor-operacao-header h2,.vendedor-clientes-header h2,h1,h2");
-    const title=names[active?.id] || actual?.textContent?.trim() || main.querySelector(".topbar h1,.topbar h2,header h1,header h2,h1,h2")?.textContent?.trim();
+    const title=(active?.id==="adicionarCliente"&&active?.dataset.origemCriacaoCliente?"Leads e Captação":active?.id==="financeiroOperacional"&&active?.dataset.finActiveTab==="aprovacoes"?"Aprovações":names[active?.id]) || actual?.textContent?.trim() || main.querySelector(".topbar h1,.topbar h2,header h1,header h2,h1,h2")?.textContent?.trim();
     if (!title) return;
     if (!bar || !bar.isConnected) {
       bar=doc.createElement("header");
@@ -72,15 +72,25 @@
     }
     if (mobileBell) {
       mobileBell.hidden=!global.IntegroNotificationCenter?.toggle;
-      const dashboardTitle=active?.id==="dashboard"&&doc.body.dataset.integroPage==="master-local"&&global.matchMedia?.("(max-width: 760px)")?.matches?active.querySelector(".dashboard-page-title"):null;
-      const parent=dashboardTitle||doc.body;
+      const mobile=global.matchMedia?.("(max-width: 760px)")?.matches;
+      const titleSelectors=".dashboard-page-title,.av-leads-page-header,.clientes-page-header,.vendas-master-header,#gestaoHeader,.unified-profile-head,.vendedor-operacao-header,.vendedor-clientes-header,.cx-head,.integro-shared-header,.section-header,.page-header";
+      let mobileHeader=mobile?[...(active?.querySelectorAll(titleSelectors)||[])].find(el=>!el.classList.contains("av-mobile-fallback-title")&&el.getBoundingClientRect().height>0&&global.getComputedStyle(el).display!=="none"):null;
+      const oldFallback=active?.querySelector(":scope > .av-mobile-fallback-title");
+      if(mobileHeader&&oldFallback)oldFallback.remove();
+      if(mobile&&!mobileHeader&&active){
+        mobileHeader=oldFallback||doc.createElement("header");
+        if(!oldFallback){mobileHeader.className="av-mobile-fallback-title";const caption=doc.createElement("strong");caption.dataset.avMobileTitle="";mobileHeader.append(caption);active.prepend(mobileHeader);}
+        mobileHeader.querySelector("[data-av-mobile-title]").textContent=title;
+      }
+      const parent=mobileHeader||doc.body;
       if(mobileBell.parentNode!==parent)parent.appendChild(mobileBell);
-      mobileBell.toggleAttribute("data-av-anchored",!!dashboardTitle);
+      mobileBell.toggleAttribute("data-av-anchored",!!mobileHeader);
+      mobileBell.toggleAttribute("data-av-no-header",Boolean(mobile&&!mobileHeader));
     }
     if(!bar.dataset.avInitialized){bar.dataset.avInitialized="true";global.atualizarBadgeNotificacoes?.();}
   }
   function schedule(){if(!raf)raf=global.requestAnimationFrame(refresh);}
-  ["DOMContentLoaded","usuario-validado","integro-tela-alterada","integro-menu-unificado-renderizado","integro-painel-permissoes-aplicadas"].forEach(e=>doc.addEventListener(e,schedule));
+  ["DOMContentLoaded","usuario-validado","integro-tela-alterada","integro-financeiro-aba-alterada","integro-menu-unificado-renderizado","integro-painel-permissoes-aplicadas"].forEach(e=>doc.addEventListener(e,schedule));
   global.addEventListener("load",schedule,{once:true});
   global.addEventListener("resize",schedule,{passive:true});
   schedule();

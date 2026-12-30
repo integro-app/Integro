@@ -267,3 +267,26 @@ test("Ficha de venda consolida baixas por data real, mantém parcelas e estornos
  assert.match(script,/if\(acoes\)\{montarEstornoGerencialVenda/);
  assert.match(script,/data-venda-id=/);
 });
+
+test("histórico do cliente consulta somente empréstimos vinculados no tenant e na carteira própria",async()=>{
+ const inicio=html.indexOf("  // Histórico financeiro do cliente: consulta apenas"),fim=html.indexOf("  // Patch trocarTela:",inicio);
+ const cliente={id:"cliente-a",clientePlataformaId:"empresa-a",vendedorAuthUid:"uid-a",nome:"Cliente A"};
+ const rows=[
+  {id:"venda-a",clientePlataformaId:"empresa-a",clienteId:"cliente-a",vendedorAuthUid:"uid-a"},
+  {id:"venda-b",clientePlataformaId:"empresa-a",clienteOperacionalId:"cliente-a",vendedorAuthUid:"uid-b"},
+  {id:"venda-fora",clientePlataformaId:"empresa-b",clienteId:"cliente-a",vendedorAuthUid:"uid-a"},
+  {id:"venda-sem-vinculo",clientePlataformaId:"empresa-a",clienteId:"cliente-b",vendedorAuthUid:"uid-a"}
+ ];
+ let perfil="master_local";const reads=[];
+ const query=async(collection,options)=>{reads.push({collection,options});return rows;};
+ const window={firebase:{auth:()=>({currentUser:{uid:"uid-a"}})},State:{getUsuario:()=>({}),getClientes:()=>[cliente]},IntegroAcesso:{acessoUsuario:()=>({perfil,tenantId:"empresa-a",authUid:"uid-a"})},obterClienteAcaoConsultaMaster:id=>id===cliente.id?cliente:null,IntegroModuloUtils:{tenant:()=>"empresa-a",queryTenant:query,queryScope:query}};
+ const ctx={window,pertence:(v,t)=>v.clientePlataformaId===t,vendaView:v=>({...v,_id:v.id,_data:"2026-12-30",_hora:"15:42",_tipo:"NOVA",_status:"ATIVA",_clienteNome:"Cliente A",_vendedorNome:"Vendedor A",_valorEmprestado:100,_valorTotal:120,_saldo:80}),corVenda:()=>"green",dinheiro:v=>"R$ "+v,dataBR:v=>v._data,esc:v=>String(v??"")};
+ vm.runInNewContext(html.slice(inicio,fim),ctx);
+ const host={isConnected:true,innerHTML:"",setAttribute(){},removeAttribute(){}};
+ await window.renderizarHistoricoEmprestimosCliente(host,"cliente-a");
+ assert.match(host.innerHTML,/data-loan-id="venda-a"/);assert.match(host.innerHTML,/data-loan-id="venda-b"/);
+ assert.doesNotMatch(host.innerHTML,/venda-fora|venda-sem-vinculo|CLIENTE_EDITADO/);
+ assert.ok(reads.every(r=>r.collection==="vendas"&&r.options.tenantId==="empresa-a"&&r.options.source==="server"&&r.options.where.length===1&&r.options.where[0][2]==="cliente-a"));
+ perfil="vendedor";await window.renderizarHistoricoEmprestimosCliente(host,"cliente-a");
+ assert.match(host.innerHTML,/venda-a/);assert.doesNotMatch(host.innerHTML,/venda-b|venda-fora|venda-sem-vinculo/);
+});

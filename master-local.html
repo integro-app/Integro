@@ -2514,6 +2514,30 @@ body.integro-data-refreshing .section-card{
   html body #recuperacaoCredito #rcPanel .rc-report-metric{padding:14px;border:1px solid #dbe4ef;border-left:4px solid #f59e0b;border-radius:14px;display:grid;gap:5px;min-width:0}
   html body #recuperacaoCredito #rcPanel .rc-report-metric strong{font-size:clamp(19px,5vw,26px);color:#10243d}
   html body #recuperacaoCredito #rcPanel .rc-report-metric small{color:#64748b;line-height:1.35;}
+  html body #recuperacaoCredito #rcPanel #rcReportForm[hidden]{display:none!important}
+  html body #recuperacaoCredito #rcPanel .rc-report-toolbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;align-items:stretch;gap:6px}
+  html body #recuperacaoCredito #rcPanel .rc-report-toolbar label{grid-column:auto!important;min-width:0!important}
+  html body #recuperacaoCredito #rcPanel .rc-report-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px}
+  html body #recuperacaoCredito #rcPanel .rc-report-search-wrap>small{display:block;margin:6px 0;color:#65758a;font-size:11px}
+  html body #recuperacaoCredito #rcPanel .rc-general-caption{display:grid;gap:3px;font-size:15px;margin:16px 0 8px}
+  html body #recuperacaoCredito #rcPanel .rc-general-caption small{font-size:11px;color:#65758a;font-weight:400}
+  html body #recuperacaoCredito #rcPanel .rc-report-metric{--rc-report-color:#536dcc;--rc-report-bg:#eef2ff;border-left:4px solid var(--rc-report-color)!important;border-radius:10px!important;padding:0!important;overflow:hidden;gap:0!important;background:#fff!important}
+  html body #recuperacaoCredito #rcPanel .rc-report-metric[data-rc-report-tone="verde"]{--rc-report-color:#16835d;--rc-report-bg:#eaf7f0}
+  html body #recuperacaoCredito #rcPanel .rc-report-metric[data-rc-report-tone="laranja"]{--rc-report-color:#d27a0d;--rc-report-bg:#fff4e4}
+  html body #recuperacaoCredito #rcPanel .rc-report-metric-head{padding:10px 12px;background:var(--rc-report-bg);display:grid;gap:4px}
+  html body #recuperacaoCredito #rcPanel .rc-report-metric-head h4{font-size:13px;font-weight:750;margin:0;color:#11233d}
+  html body #recuperacaoCredito #rcPanel .rc-report-metric-head strong{font-size:clamp(20px,4vw,28px);font-weight:800;font-variant-numeric:tabular-nums;color:#11233d;overflow-wrap:anywhere}
+  html body #recuperacaoCredito #rcPanel .rc-report-metric-note{display:block;padding:8px 12px;font-size:11px;line-height:1.35}
+  @media(max-width:700px){
+    html body #recuperacaoCredito #rcPanel .rc-report-toolbar{grid-template-columns:minmax(0,1fr) 44px 44px!important}
+    html body #recuperacaoCredito #rcPanel .rc-report-toolbar button{width:44px!important;min-width:0!important;padding:0!important}
+    html body #recuperacaoCredito #rcPanel .rc-report-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+    html body #recuperacaoCredito #rcPanel .rc-report-metric-head{padding:8px!important}
+    html body #recuperacaoCredito #rcPanel .rc-report-metric-head h4{font-size:11px!important}
+    html body #recuperacaoCredito #rcPanel .rc-report-metric-head strong{font-size:18px!important}
+    html body #recuperacaoCredito #rcPanel .rc-report-metric-note{padding:6px 8px!important;font-size:10px!important}
+  }
+
   html body #recuperacaoCredito #rcPanel .rc-profile-grid{display:grid;gap:10px;margin:16px 0}
   html body #recuperacaoCredito #rcPanel .rc-profile-group{padding:12px;border-radius:12px;border:1px solid #dbe4ef;display:grid;gap:8px}
   html body #recuperacaoCredito #rcPanel .rc-profile-row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #eef2f7;padding:6px 0}
@@ -2732,7 +2756,7 @@ body.integro-data-refreshing .section-card{
 }
 </style>
 <link rel="stylesheet" href="css/integro-filter-drawer.css?v=20261101-ui-october-safe2&mobile=20261224&vendas=5&busca-unica=20261228-1&filtro-ui=20261230-2">
-<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=6&busca-unica=20261228-1&periodo=20261228-2&filtro-ui=20261230-2&periodo-titulo=20261230-1&equipes-gaveta=20261230-2"></script>
+<script defer src="js/integro-filter-drawer.js?v=20261121-caixas-mobile-v2&busca=20261124&lancamentos=20261214&cobrancas-dinamicas=20261222&mobile=20261224&leads=2&vendas=6&busca-unica=20261228-1&periodo=20261228-2&filtro-ui=20261230-2&periodo-titulo=20261230-1&equipes-gaveta=20261230-2&gestao-gaveta=20261230-1"></script>
 <link rel="stylesheet" href="css/integro-chat-mobile.css?v=20261101-ui-october-safe2&fix=20261104-chat-func-v1&viewport=20261224&retorno=2&atlas-consolidado=20261229-3">
 
 
@@ -2781,7 +2805,7 @@ body.integro-data-refreshing .section-card{
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
   <link rel="stylesheet" href="css/logout-flow.css?v=20261230-av-access2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2&venda-status=20261230-1&aprovacoes-ui=20261230-1&gestao-gaveta=20261230-1&clientes-compacto=20261230-1&historico-emprestimos=20261230-1&ficha-abas=20261230-1&telefone-linha=20261230-1&periodo-limpo=20261230-1&leads-estavel=20261230-1">
 <script src="js/logout-flow.js?v=20261230-av-access1"></script>
 </head>
 
@@ -3061,14 +3085,23 @@ body.integro-data-refreshing .section-card{
               <button type="button" data-rc-view="relatorios" aria-pressed="false">Relatórios</button>
             </nav>
             <section id="rcReportsPanel" hidden>
-            <form id="rcReportForm" class="rc-report-filter">
-              <label>Data inicial<input type="date" id="rcReportInicio" required></label>
-              <label>Data final<input type="date" id="rcReportFim" required></label>
-              <button class="primary-btn" type="submit">Consultar período</button>
-            </form>
+            <div class="rc-report-search-wrap">
+              <div class="rc-toolbar rc-report-toolbar" data-ig-native-query>
+                <label><input id="rcReportSearch" type="search" maxlength="100" autocomplete="off" placeholder="Nome, documento ou telefone" aria-label="Pesquisar relatórios"></label>
+                <button class="ghost-btn" id="rcReportFilterToggle" type="button" aria-label="Filtros" title="Filtros"><span class="material-symbols-outlined" aria-hidden="true">tune</span><span class="rc-toolbar-label">Filtros</span></button>
+                <button class="primary-btn" id="rcReportSearchButton" type="button" aria-label="Pesquisar" title="Pesquisar"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="rc-toolbar-label">Pesquisar</span></button>
+              </div>
+              <div id="rcReportForm" class="unified-filterbar rc-report-filter" hidden>
+                <label>Data inicial<input type="date" id="rcReportInicio" required></label>
+                <label>Data final<input type="date" id="rcReportFim" required></label>
+                <button class="primary-btn" id="rcReportApply" type="button">Aplicar filtros</button>
+              </div>
+              <small id="rcReportDateRange" class="rc-case-meta"></small>
+            </div>
             <p id="rcReportMessage" role="status" aria-live="polite"></p>
             <div id="rcReportStats" class="rc-report-grid"></div>
             <div id="rcProfileStats" class="rc-profile-grid"></div>
+            <h4 class="rc-general-caption">Posição atual da Recuperação <small>Totais gerais da empresa, sem filtros de período ou pesquisa.</small></h4>
             <div class="rc-kpis" aria-label="Indicadores da fila de Recuperação" aria-live="polite">
               <article class="clientes-kpi-card integro-tone-orange">
                 <div class="clientes-kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-3m-6 0a3 3 0 0 1 6 0v2H9V4zm3 5v4m0 3h.01"/></svg></div>
@@ -3092,7 +3125,7 @@ body.integro-data-refreshing .section-card{
               <h4 id="rcListTitle" tabindex="-1" class="rc-list-title-compact">Fila de acordos</h4>
               <form id="rcSearchForm" novalidate>
                 <div class="rc-toolbar">
-                  <label for="rcSearch"><input id="rcSearch" type="search" maxlength="100" autocomplete="off" placeholder="Nome, CPF ou telefone" aria-label="Buscar cliente"></label>
+                  <label for="rcSearch"><input id="rcSearch" type="search" maxlength="100" autocomplete="off" placeholder="Nome, documento ou telefone" aria-label="Buscar cliente"></label>
                   <button class="ghost-btn" id="rcFilterToggle" type="button" aria-label="Filtros" title="Filtros" aria-controls="rcFilters" aria-expanded="false"><span class="material-symbols-outlined" aria-hidden="true">tune</span><span class="rc-toolbar-label">Filtros</span></button>
                   <button class="primary-btn" type="submit" aria-label="Buscar" title="Buscar"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="rc-toolbar-label">Buscar</span></button>
                 </div>
@@ -3504,7 +3537,7 @@ body.integro-data-refreshing .section-card{
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
 
-  <script src="js/firebase-config.js?v=20261104-caixa-retry-pagamento-v2&chat=20261104-permissoes-v1&seller=20261126-baixas-mobile&caixa=20261112-rota-real-v1&emp=20261213-comparativo1&aprov=20261214-confirmacao3&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222&layout-20261224&aprovacoes=20261224-v2&sync=20261225&dashboard-confirmado=20261226&recolhido=20261226&revisao=20261226"></script>
+  <script src="js/firebase-config.js?v=20261104-caixa-retry-pagamento-v2&chat=20261104-permissoes-v1&seller=20261126-baixas-mobile&caixa=20261112-rota-real-v1&emp=20261213-comparativo1&aprov=20261214-confirmacao3&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222&layout-20261224&aprovacoes=20261224-v2&sync=20261225&dashboard-confirmado=20261226&recolhido=20261226&revisao=20261226&aprovacoes-ui=20261230-1"></script>
   <script src="js/config.js"></script>
   <script src="js/utils/operational.js?v=20260803-console1"></script>
   <script src="js/services/access-control.js?v=20261122-caixas-admin-mobile-hierarchy-v3&acessos=20261216-1"></script>
@@ -11850,7 +11883,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <p id="clientesConsultaPeriodoAtual" class="clientes-consulta-periodo-atual" role="status" aria-live="polite"></p>
       <div id="filtrosClientesMaster" class="clientes-master-toolbar" data-ig-native-query data-ig-native-period hidden>
         <div class="clientes-periodo-filtro">
-          <strong>Período de cadastro</strong>
+          <strong>Período de cadastro</strong><small class="clientes-periodo-nota">Todos os períodos inclui cadastros sem data registrada.</small>
           <div class="clientes-periodo-atalhos">
             <button type="button" data-clientes-periodo="hoje" aria-pressed="false" onclick="definirPeriodoClientesMaster('hoje',this)">Hoje</button>
             <button type="button" data-clientes-periodo="ontem" aria-pressed="false" onclick="definirPeriodoClientesMaster('ontem',this)">Ontem</button>
@@ -12138,7 +12171,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     }
     const tons = {total:"neutral",ativos:"positive",inativos:"negative",saldoEmAberto:"warning",emAtendimento:"neutral",convertidos:"positive",conversao:"commercial"};
     const tom = tons[chave] || "neutral";
-    return `<div class="clientes-kpi-card integro-tone-${tom}" data-integro-kpi data-integro-tone="${tom}" data-cliente-kpi="${chave}"><div class="clientes-kpi-icon"><span class="material-symbols-outlined">${esc(icone)}</span></div><div class="clientes-kpi-content"><small>${esc(titulo)}</small><strong>${esc(valorExibido ?? Number(valorNumerico || 0).toLocaleString("pt-BR"))}</strong><span class="clientes-kpi-trend ${tendencia}" data-kpi-live="${legenda==="Atualização em tempo real"}"><span class="material-symbols-outlined">${iconeTendencia}</span>${esc(legenda)}</span></div></div>`;
+    return `<div class="clientes-kpi-card integro-tone-${tom}" data-integro-kpi data-integro-tone="${tom}" data-cliente-kpi="${chave}" data-cliente-meta="${possuiMeta}"><div class="clientes-kpi-icon"><span class="material-symbols-outlined">${esc(icone)}</span></div><div class="clientes-kpi-content"><small>${esc(titulo)}</small><strong>${esc(valorExibido ?? Number(valorNumerico || 0).toLocaleString("pt-BR"))}</strong><span class="clientes-kpi-trend ${tendencia}" data-kpi-live="${legenda==="Atualização em tempo real"}"><span class="material-symbols-outlined">${iconeTendencia}</span>${esc(legenda)}</span></div></div>`;
   }
 
   function renderListaClientesMaster(lista){
@@ -12163,15 +12196,20 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       const v = masterLocal ? c._vendaAtivaRecuperacao : null;
       const eid = v?.equipeId || c.equipeId || c.unidadeId || c.equipe || "";
       const vid = v?.vendedorAuthUid || c.vendedorAuthUid || c.vendedorId || c.usuarioId || c.responsavelId || "";
+      const podeRemover=podeExcluir&&!possuiHistorico(c);
+      const doc=String(documentoCliente(c)||""),digitosDoc=doc.replace(/\D/g,"");
+      const docExibido=digitosDoc.length===11?digitosDoc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4"):digitosDoc.length===14?digitosDoc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,"$1.$2.$3/$4-$5"):doc;
+      const atendimento=c.statusAtendimento?String(c.statusAtendimento).replace(/_/g," "):"";
+      const statusInline=`<span class="av-client-status av-sale-status-dot" data-status-tone="${status==="ATIVO"?"green":status==="INADIMPLENTE"?"red":"neutral"}">${esc(status)}</span>`;
       return `
-        <tr class="av-entity-row" data-cliente-status="${esc(status)}">
-          <td data-label="Cliente"><div class="av-entity-identity"><span class="av-entity-avatar" aria-hidden="true">${esc(String(nomeCliente(c)||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase())}</span><div><button class="cliente-link-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')">${esc(nomeCliente(c))}</button><small>${esc(documentoCliente(c))}</small></div></div></td>
+        <tr class="av-entity-row" data-cliente-id="${esc(c.id)}" data-cliente-status="${esc(status)}" data-cliente-remover="${podeRemover}">
+          <td data-label="Cliente"><div class="av-entity-identity av-client-identity"><span class="av-entity-avatar" aria-hidden="true">${esc(String(nomeCliente(c)||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase())}</span><div class="av-client-title"><button class="cliente-link-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')">${esc(nomeCliente(c))}</button><small class="av-client-meta"><span>${esc(docExibido)}</span><span class="av-client-status-inline">${statusInline}</span></small></div><button type="button" class="av-sale-menu-btn av-client-menu" data-client-options="${esc(c.id)}" aria-label="Opções do cliente" aria-haspopup="dialog"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></button></div></td>
           <td data-label="Telefone">${esc(telefoneCliente(c))}</td>
           <td data-label="Vendedor">${esc(v?.vendedorNome || ((v?.vendedorAuthUid && v.vendedorAuthUid!==c.vendedorAuthUid)?nomeUsuarioPorId(vid):c.vendedorNome) || nomeUsuarioPorId(vid))}</td>
           <td data-label="Equipe">${esc(v?.equipeNome || ((v?.equipeId && v.equipeId!==c.equipeId)?nomeEquipePorId(eid):c.equipeNome) || c.unidadeNome || nomeEquipePorId(eid))}</td>
           <td data-label="Score"><span class="score-pill">${scoreCliente(c)}</span></td>
           <td data-label="Saldo devedor">${masterLocal && saldoConsultaClienteCentavos(c) == null ? "—" : v ? `<button class="ghost-btn clientes-saldo-acao" type="button" data-cliente-saldo="${esc(c.id)}" aria-label="Opções do saldo de ${esc(nomeCliente(c))}">${moeda(saldoConsultaClienteCentavos(c)/100)}</button>` : moeda(masterLocal ? saldoConsultaClienteCentavos(c)/100 : saldoCliente(c))}</td>
-          <td data-label="Status"><span class="status-badge ${cls}">${esc(status)}</span><small>${esc(String(c.statusAtendimento || "AGUARDANDO_ATENDIMENTO").replace(/_/g," "))}</small></td>
+          <td data-label="Status">${statusInline}${atendimento?`<small>${esc(atendimento)}</small>`:""}</td>
           <td data-label="Ações"><div class="cliente-operacional-acoes"><button class="ghost-btn" type="button" onclick="abrirPerfilClienteMaster('${esc(c.id)}')"><span class="material-symbols-outlined">visibility</span> Ver perfil</button>${podeExcluir && !possuiHistorico(c) ? `<button class="danger-btn" type="button" onclick="solicitarExclusaoClienteMaster('${esc(c.id)}')" title="Excluir cliente sem histórico de venda"><span class="material-symbols-outlined">delete</span></button>` : ""}</div></td>
         </tr>
       `;
@@ -12189,6 +12227,33 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         ${exibidos<ordenados.length?'<button type="button" class="ghost-btn" data-clientes-mais>Ver mais clientes</button>':""}
       </footer>
     `;
+    const escopoLista=escopoPerfilClientesMaster();
+    box.onclick=evento=>{
+      const row=evento.target.closest?.("[data-cliente-id]");
+      if(!row||escopoPerfilClientesMaster()!==escopoLista)return;
+      const c=ordenados.find(item=>String(item.id)===row.dataset.clienteId);
+      if(!c||!clienteVisivelParaUsuario(c))return;
+      const btn=evento.target.closest?.("[data-client-options]");
+      if(btn){
+        const anterior=document.getElementById("igClienteOpcoes");anterior?.remove();
+        const dialog=document.createElement("dialog");dialog.id="igClienteOpcoes";dialog.className="ig-sale-detail av-sale-options";
+        dialog.setAttribute("aria-labelledby","igClienteOpcoesTitulo");
+        const podeSaldo=Boolean(c._vendaAtivaRecuperacao&&masterLocal);
+        dialog.innerHTML=`<header><h2 id="igClienteOpcoesTitulo">Opções do cliente</h2><form method="dialog"><button type="submit" class="ghost-btn" aria-label="Fechar opções">×</button></form></header><div class="ig-sale-detail-body"><p class="av-sale-options-name">${esc(nomeCliente(c))}</p><div class="av-sale-option-list"><button class="ghost-btn" type="button" data-menu-cliente="perfil">Ver ficha completa</button>${podeSaldo?'<button class="ghost-btn" type="button" data-menu-cliente="saldo">Opções do saldo</button>':""}${row.dataset.clienteRemover==="true"?'<button class="danger-btn" type="button" data-menu-cliente="excluir">Excluir cliente</button>':""}</div></div>`;
+        document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+        dialog.addEventListener("click",e=>{
+          const action=e.target.closest?.("[data-menu-cliente]");if(!action)return;
+          const atual=(window.clientesEmpresaMasterResultado||[]).find(item=>String(item.id)===String(c.id));
+          if(escopoPerfilClientesMaster()!==escopoLista||!atual||!clienteVisivelParaUsuario(atual)){dialog.close();return;}
+          dialog.close();
+          if(action.dataset.menuCliente==="perfil")window.abrirPerfilClienteMaster(c.id);
+          if(action.dataset.menuCliente==="saldo"&&podeSaldo)row.querySelector("[data-cliente-saldo]")?.click();
+          if(action.dataset.menuCliente==="excluir"&&row.dataset.clienteRemover==="true")window.solicitarExclusaoClienteMaster(c.id);
+        });
+        return;
+      }
+      if(!evento.target.closest?.("button,a,input,select,textarea")&&window.matchMedia?.("(max-width:760px)")?.matches)window.abrirPerfilClienteMaster(c.id);
+    };
     const mais=box.querySelector("[data-clientes-mais]");
     mais?.addEventListener("click",()=>{
       const inicio=exibidos;
@@ -12324,9 +12389,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
         estadoPerfilClientesMaster()===estadoPerfil&&estadoPerfil.revisao===revisaoPerfil&&
         (!master || (String(document.getElementById("filtroClienteDataInicioMaster")?.value||"")===periodo.inicio&&
         String(document.getElementById("filtroClienteDataFimMaster")?.value||"")===periodo.fim));
-      const rotulo=periodo?.todos?"Todos os períodos (inclui cadastros históricos sem data canônica)":periodo?
-        `Cadastro: ${periodo.inicio||"sem início"} até ${periodo.fim||"sem fim"} · Horário de São Paulo`:"";
-      if(aviso&&master)aviso.textContent="Consultando "+rotulo+"…";
+      const dataBR=d=>d?d.split("-").reverse().join("/"):"—";
+      const rotulo=periodo?.todos?"Cadastro: todos os períodos":periodo?
+        `Cadastro: ${dataBR(periodo.inicio)}${periodo.fim===periodo.inicio?"":" a "+dataBR(periodo.fim)} · Horário de São Paulo`:"";
+      if(aviso&&master){aviso.classList?.remove("av-periodo-apenas-leitor");aviso.textContent="Consultando clientes…";}
       const [lista]=await Promise.all([master?carregarClientesPeriodoMaster(periodo,vigente):carregarClientesEmpresa(force),window.carregarConfiguracoesIndicadoresEmpresa?.()]);
       if(!vigente())return;
       preencherFiltrosClientes(lista);
@@ -12336,12 +12402,12 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       if(!registrarClientesPerfilMaster(filtrados,escopo,revisaoPerfil))return;
       window.clientesEmpresaMasterResultado=filtrados.slice();
       renderListaClientesMaster(filtrados);
-      if(aviso&&master)aviso.textContent=rotulo+(periodo.todos?"":" · Registros sem data de cadastro canônica estão em Todos os períodos.");
+      if(aviso&&master){aviso.textContent=rotulo;aviso.classList?.add("av-periodo-apenas-leitor");aviso.removeAttribute?.("title");}
     }catch(erro){
       if(geracao!==geracaoConsultaPeriodoClientes||escopoPerfilClientesMaster()!==escopo||
          estadoPerfilClientesMaster()!==estadoPerfil||estadoPerfil.revisao!==revisaoPerfil)return;
       window.clientesConsultaInicialV14=false;
-      if(aviso)aviso.textContent="Consulta não confirmada. Tente novamente.";
+      if(aviso){aviso.classList?.remove("av-periodo-apenas-leitor");aviso.textContent="Consulta não confirmada. Tente novamente.";}
       if(master){
         if(!registrarClientesPerfilMaster([],escopo,revisaoPerfil))return;
         window.clientesEmpresaMasterResultado=[];
@@ -12367,6 +12433,39 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     else window.consultarClientesMasterAcao();
   };
 
+  function configurarAbasFichaClienteMaster(drawer,cliente){
+    const body=drawer.querySelector(".drawer-side-body"),form=body?.querySelector("form.cliente-op-form");
+    if(!form)return;
+    const tabs=document.createElement("nav");tabs.className="av-client-profile-tabs";tabs.setAttribute("aria-label","Ficha do cliente");
+    const sections=[...form.querySelectorAll(".cliente-form-section")];
+    for(const section of sections)section.dataset.fichaClientePainel=section.querySelector("#opClienteTelefone")?"telefones":section.querySelector("#opClienteArquivos")?"anexos":"dados";
+    const history=document.createElement("section");history.id="historicoFichaCliente";history.dataset.fichaClientePainel="historico";history.className="av-client-loans";history.hidden=true;
+    const actions=form.querySelector(".cliente-op-form-actions");
+    actions.before(history);
+    actions.querySelector('button[onclick*="abrirHistoricoClienteOperacional"]')?.remove();
+    // WhatsApp principal e referências já estão disponíveis na aba Telefones.
+    actions.querySelector('button[onclick*="abrirWhatsAppClienteOperacional"]')?.remove();
+    for(const [id,label] of [["dados","Dados"],["telefones","Telefones"],["historico","Histórico"],["anexos","Anexos"]]){
+      const button=document.createElement("button");button.type="button";button.dataset.fichaClienteTab=id;button.textContent=label;tabs.append(button);
+    }
+    const switchTab=async(id)=>{
+      for(const el of [...sections,history])el.hidden=el.dataset.fichaClientePainel!==id;
+      actions.hidden=id==="historico";
+      for(const button of tabs.querySelectorAll("button")){const active=button.dataset.fichaClienteTab===id;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));}
+      body.scrollTop=0;
+      if(id==="historico")await window.renderizarHistoricoEmprestimosCliente?.(history,cliente.id);
+    };
+    tabs.addEventListener("click",ev=>{const button=ev.target.closest("[data-ficha-cliente-tab]");if(button)void switchTab(button.dataset.fichaClienteTab);});
+    body.prepend(tabs);
+    // Os valores e arquivos permanecem no mesmo formulário. Se outro campo
+    // obrigatório estiver inválido, abra sua aba antes de o navegador focá-lo.
+    let firstInvalid=false;form.addEventListener("invalid",event=>{
+      if(firstInvalid)return;firstInvalid=true;queueMicrotask(()=>{firstInvalid=false;});
+      const panel=event.target.closest("[data-ficha-cliente-painel]");if(panel)void switchTab(panel.dataset.fichaClientePainel);
+    },true);
+    void switchTab("dados");
+  }
+
   window.abrirPerfilClienteMaster = function(id){
     const c = clientePerfilRenderizado(id);
     if(!c){ notificarIntegro("Cliente não encontrado."); return; }
@@ -12377,13 +12476,14 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       <div class="drawer-overlay" onclick="fecharDrawerClienteMaster()"></div>
       <div class="drawer-side cliente-cadastro-drawer">
         <div class="drawer-side-header">
-          <div><h2>${esc(nomeCliente(c))}</h2><p>Cadastro completo do cliente</p></div>
+          <div><h2>${esc(nomeCliente(c))}</h2></div>
           <button class="drawer-close" type="button" aria-label="Fechar" onclick="fecharDrawerClienteMaster()">&times;</button>
         </div>
         <div class="drawer-side-body">${formularioCadastroClienteOperacional(false,c)}</div>
       </div>
     `;
     preencherFormularioClienteOperacional(c);
+    configurarAbasFichaClienteMaster(drawer,c);
     aplicarCaixaAltaFormularioCliente(drawer.querySelector("form"));
     formularioPerfilClienteMaster={id:String(c.id),escopo:escopoPerfilClientesMaster(),form:drawer.querySelector("form"),base:coletarDadosEdicaoClienteMaster()};
   };
@@ -12415,9 +12515,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   }
 
   const PAISES_TELEFONE_CLIENTE = [
-    ["55","Brasil (+55)"],["351","Portugal (+351)"],["1","Estados Unidos/Canadá (+1)"],
-    ["54","Argentina (+54)"],["595","Paraguai (+595)"],["598","Uruguai (+598)"],
-    ["56","Chile (+56)"],["591","Bolívia (+591)"],["51","Peru (+51)"],["57","Colômbia (+57)"]
+    ["55","BRA (+55)"],["351","PRT (+351)"],["1","USA/CAN (+1)"],
+    ["54","ARG (+54)"],["595","PRY (+595)"],["598","URY (+598)"],
+    ["56","CHL (+56)"],["591","BOL (+591)"],["51","PER (+51)"],["57","COL (+57)"]
   ];
 
   function opcoesPaisesTelefoneCliente(selecionado="55"){
@@ -12448,12 +12548,29 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(inicio != null && fim != null) campo.setSelectionRange(inicio,fim);
   });
 
+  function formatarNumeroNacionalCliente(pais,valor){
+    const code=String(pais||"55").replace(/\D/g,"")||"55";
+    const max=code==="55"?11:code==="1"?10:15-code.length;
+    const d=String(valor||"").replace(/\D/g,"").slice(0,max);
+    if(code==="55"){
+      if(d.length<=2)return d?"("+d:"";
+      const corte=d.length===10?6:7;
+      return `(${d.slice(0,2)}) ${d.slice(2,corte)}${d.length>corte?"-"+d.slice(corte):""}`;
+    }
+    if(code==="1"){
+      if(d.length<=3)return d?"("+d:"";
+      return `(${d.slice(0,3)}) ${d.slice(3,6)}${d.length>6?"-"+d.slice(6):""}`;
+    }
+    return d.replace(/(\d{3})(?=\d)/g,"$1 ");
+  }
+
   window.formatarTelefoneClienteCadastro = function(input){
-    const d = digitosTelefoneCliente(input?.value);
-    let valor = d;
-    if(d.length > 2){const corte=d.length===10?6:7;valor=`(${d.slice(0,2)}) ${d.slice(2,corte)}${d.length>corte?`-${d.slice(corte,11)}`:""}`;}
-    else if(d.length) valor = `(${d}`;
-    if(input) input.value = valor;
+    if(!input)return;
+    const seletor=input.closest?.(".cliente-telefone-adicional")?.querySelector(".telefone-ref-pais")||document.getElementById("opClientePais");
+    const pais=seletor?.value||"55";
+    input.maxLength=22;
+    input.placeholder=pais==="55"?"(11) 99999-9999":pais==="1"?"(555) 123-4567":"Número local";
+    input.value=formatarNumeroNacionalCliente(pais,input.value);
   };
 
   window.formatarCepClienteCadastro = function(input){
@@ -12462,8 +12579,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   };
 
   function numeroE164Cliente(pais,telefone){
-    const numero = digitosTelefoneCliente(telefone);
-    return numero ? `${String(pais || "55").replace(/\D/g,"")}${numero}` : "";
+    const code=String(pais||"55").replace(/\D/g,"")||"55";
+    const numero=String(telefone||"").replace(/\D/g,"").slice(0,code==="55"?11:code==="1"?10:15-code.length);
+    return numero ? code+numero : "";
   }
 
   window.atualizarWhatsAppClienteCadastro = function(){
@@ -12486,7 +12604,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const card = document.createElement("div");
     card.className = "cliente-telefone-adicional";
     card.dataset.telefoneId = String(id);
-    card.innerHTML = `<div class="cliente-form-title-row"><strong>Referência</strong><button class="icon-btn" type="button" title="Remover telefone" onclick="this.closest('.cliente-telefone-adicional').remove()"><span class="material-symbols-outlined">delete</span></button></div><div><label>Nome da referência</label><input class="telefone-ref-nome" placeholder="EX.: MARIA, MÃE"></div><div class="cliente-telefone-principal cliente-telefone-adicional-grid"><div><label>País</label><select class="telefone-ref-pais" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))">${opcoesPaisesTelefoneCliente()}</select></div><div><label>Telefone</label><input class="telefone-ref-numero" inputmode="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"></div><label class="cliente-whatsapp-check"><input class="telefone-ref-whatsapp" type="checkbox" role="switch" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"><span>Possui WhatsApp</span></label><a class="cliente-whatsapp-link telefone-ref-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div>`;
+    card.innerHTML = `<div class="cliente-form-title-row"><strong>Referência</strong><button class="icon-btn" type="button" title="Remover telefone" onclick="this.closest('.cliente-telefone-adicional').remove()"><span class="material-symbols-outlined">delete</span></button></div><div><label>Nome da referência</label><input class="telefone-ref-nome" placeholder="EX.: MARIA, MÃE"></div><div class="av-client-phone-heading"><label>Telefone da referência</label><small>WhatsApp</small></div><div class="cliente-telefone-principal cliente-telefone-adicional-grid av-client-phone-row"><div><select aria-label="País da referência" class="telefone-ref-pais" onchange="formatarTelefoneClienteCadastro(this.closest('.cliente-telefone-adicional').querySelector('.telefone-ref-numero'));atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))">${opcoesPaisesTelefoneCliente()}</select></div><div><input aria-label="Telefone da referência" class="telefone-ref-numero" inputmode="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"></div><label class="cliente-whatsapp-check av-client-phone-switch"><input class="telefone-ref-whatsapp" aria-label="Referência possui WhatsApp" type="checkbox" role="switch" onchange="atualizarWhatsappTelefoneAdicional(this.closest('.cliente-telefone-adicional'))"><span class="av-phone-sr-only">Possui WhatsApp</span></label></div><a class="cliente-whatsapp-link telefone-ref-link av-client-whatsapp-compact" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> Abrir WhatsApp</a>`;
     box.appendChild(card);
   };
 
@@ -12609,15 +12727,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
   window.calcularIdadeClienteCadastro = function(){
     const valor=document.getElementById("opClienteNascimento")?.value;
     const output=document.getElementById("opClienteIdade");
-    if(!output) return;
-    if(!valor){output.textContent="";output.hidden=true;return;}
+    if(!output)return;
+    const idade=window.IntegroModuloUtils?.idadeCivil?.(valor);
     output.hidden=false;
-    const nascimento=new Date(`${valor}T12:00:00`);
-    const hoje=new Date();
-    let idade=hoje.getFullYear()-nascimento.getFullYear();
-    const aniversarioPendente=hoje.getMonth()<nascimento.getMonth() || (hoje.getMonth()===nascimento.getMonth() && hoje.getDate()<nascimento.getDate());
-    if(aniversarioPendente) idade--;
-    output.textContent=idade>=0 && idade<=130 ? `${idade} ANO${idade===1?"":"S"}` : "DATA INVÁLIDA";
+    output.textContent=idade==null?(valor?"Data inválida":"—"):`${idade} ano${idade===1?"":"s"}`;
   };
 
   window.previewFotoClienteCadastro = function(input){
@@ -12708,9 +12821,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const submit = cliente ? `salvarCadastroCompletoClienteOperacional(event,'${esc(cliente.id)}')` : "salvarCadastroClienteOperacional(event)";
     return `<form class="cliente-op-form integro-form-caixa-alta ${emPagina?"cliente-op-form-pagina":""}" data-novo-cliente="${!cliente}" data-documento-estado="${cliente?"edicao":"pendente"}" onsubmit="${submit}">
       <div class="cliente-form-section cliente-documento-primeiro"><h3>Identificação</h3><div class="cliente-op-grid cliente-doc-row"><div><label for="opClienteTipo">Tipo de documento *</label><select id="opClienteTipo" required onchange="ajustarTipoClienteCadastro();invalidarDocumentoCadastroMaster(this)"><option value="PF">CPF</option><option value="PJ">CNPJ</option></select></div><div><label id="opClienteDocumentoLabel" for="opClienteDocumento">CPF *</label><div class="cliente-doc-input"><input id="opClienteDocumento" required inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" oninput="formatarDocumentoClienteCadastro(this);invalidarDocumentoCadastroMaster(this)" onblur="if(this.value.replace(/[^0-9]/g,'').length===(document.getElementById('opClienteTipo').value==='PJ'?14:11))consultarDocumentoCadastroMaster(this)" onkeydown="if(event.key==='Enter'&&this.closest('form')?.dataset.novoCliente==='true'){event.preventDefault();consultarDocumentoCadastroMaster(this)}">${cliente?"":'<button type="button" class="primary-btn" id="btnConsultarDocumentoCadastroMaster" onclick="consultarDocumentoCadastroMaster(this)" aria-label="Consultar documento"><span class="material-symbols-outlined">search</span></button>'}</div></div></div>${cliente?"":'<p id="opClienteConsultaStatus" class="cliente-doc-status" role="status" aria-live="polite">Consulte o documento para continuar.</p>'}</div>
-      <fieldset data-cliente-dados-liberados class="cliente-dados-liberados" ${cliente?"":"hidden disabled"}><div class="cliente-form-section"><div class="cliente-identificacao-sem-foto"><div class="cliente-identificacao-campos"><div><label id="opClienteNomeLabel">Nome completo *</label><input id="opClienteNome" required autocomplete="name"></div><div><label>Apelido</label><input id="opClienteApelido" autocomplete="nickname" placeholder="COMO O CLIENTE É CONHECIDO"></div><div id="opClienteNascimentoWrap" class="cliente-nascimento-row"><div><label>Data de nascimento</label><input id="opClienteNascimento" type="date" onchange="calcularIdadeClienteCadastro()"></div><output id="opClienteIdade" class="cliente-idade-output">IDADE NÃO INFORMADA</output></div></div></div></div>
+      <fieldset data-cliente-dados-liberados class="cliente-dados-liberados" ${cliente?"":"hidden disabled"}><div class="cliente-form-section"><div class="cliente-identificacao-sem-foto"><div class="cliente-identificacao-campos"><div><label id="opClienteNomeLabel">Nome completo *</label><input id="opClienteNome" required autocomplete="name"></div><div><label>Apelido</label><input id="opClienteApelido" autocomplete="nickname" placeholder="COMO O CLIENTE É CONHECIDO"></div><div id="opClienteNascimentoWrap" class="cliente-nascimento-row"><div><label>Data de nascimento</label><input id="opClienteNascimento" type="date" onchange="calcularIdadeClienteCadastro()"></div><div class="av-client-age"><label>Idade</label><output id="opClienteIdade" class="cliente-idade-output">—</output></div></div></div></div></div>
       <div class="cliente-form-section"><h3>Endereço</h3><div class="cliente-cep-row"><div><label>CEP</label><input id="opClienteCep" inputmode="numeric" maxlength="9" placeholder="00000-000" oninput="formatarCepClienteCadastro(this)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();buscarCepClienteCadastro()}"></div><button id="btnBuscarCepCliente" class="ghost-btn" type="button" onclick="buscarCepClienteCadastro()"><span class="material-symbols-outlined">location_searching</span> Buscar CEP</button></div><div class="cliente-op-grid"><div><label>Logradouro</label><input id="opClienteLogradouro"></div><div><label>Número</label><input id="opClienteNumero"></div></div><div class="cliente-op-grid"><div><label>Complemento</label><input id="opClienteComplemento"></div><div><label>Bairro</label><input id="opClienteBairro"></div></div><div class="cliente-op-grid"><div><label>Cidade</label><input id="opClienteCidade"></div><div><label>Estado</label><input id="opClienteEstado" maxlength="2" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')"></div></div></div>
-      <div class="cliente-form-section"><div class="cliente-form-title-row"><h3>Contatos</h3></div><div class="cliente-telefone-principal"><div class="cliente-pais-telefone"><label for="opClientePais">País</label><div class="cliente-pais-select"><span class="material-symbols-outlined" aria-hidden="true">public</span><select id="opClientePais" onchange="formatarTelefoneClienteCadastro(document.getElementById(\'opClienteTelefone\'));atualizarWhatsAppClienteCadastro()">${opcoesPaisesTelefoneCliente()}</select></div></div><div><label>Telefone principal *</label><input id="opClienteTelefone" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsAppClienteCadastro()"></div><label class="cliente-whatsapp-check cliente-wa-switch"><input id="opClienteWhatsapp" type="checkbox" role="switch" onchange="atualizarWhatsAppClienteCadastro()"><span>Possui WhatsApp</span></label><a id="opClienteWhatsappLink" class="cliente-whatsapp-link" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> WhatsApp</a></div><div id="opClienteTelefonesAdicionais" class="cliente-telefones-adicionais"></div><button class="ghost-btn cliente-ref-add" type="button" onclick="adicionarTelefoneClienteCadastro()"><span class="material-symbols-outlined">add_call</span> Adicionar referência</button></div>
+      <div class="cliente-form-section"><div class="cliente-form-title-row"><h3>Contatos</h3></div><div class="av-client-phone-heading"><label for="opClienteTelefone">Telefone principal *</label><small>WhatsApp</small></div><div class="cliente-telefone-principal av-client-phone-row"><div class="cliente-pais-telefone"><label for="opClientePais" class="av-phone-sr-only">País</label><div class="cliente-pais-select"><span class="material-symbols-outlined" aria-hidden="true">public</span><select id="opClientePais" onchange="formatarTelefoneClienteCadastro(document.getElementById(\'opClienteTelefone\'));atualizarWhatsAppClienteCadastro()">${opcoesPaisesTelefoneCliente()}</select></div></div><div><input id="opClienteTelefone" aria-label="Telefone principal" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="(11) 99999-9999" oninput="formatarTelefoneClienteCadastro(this);atualizarWhatsAppClienteCadastro()"></div><label class="cliente-whatsapp-check cliente-wa-switch av-client-phone-switch"><input id="opClienteWhatsapp" aria-label="Possui WhatsApp" type="checkbox" role="switch" onchange="atualizarWhatsAppClienteCadastro()"><span class="av-phone-sr-only">Possui WhatsApp</span></label></div><a id="opClienteWhatsappLink" class="cliente-whatsapp-link av-client-whatsapp-compact" target="_blank" rel="noopener" aria-disabled="true"><span class="material-symbols-outlined">chat</span> Abrir WhatsApp</a><div id="opClienteTelefonesAdicionais" class="cliente-telefones-adicionais"></div><button class="ghost-btn cliente-ref-add" type="button" onclick="adicionarTelefoneClienteCadastro()"><span class="material-symbols-outlined">add_call</span> Adicionar referência</button></div>
       <div class="cliente-form-section"><h3>Captação</h3><label>Origem do cliente *</label><select id="opClienteOrigem" required onchange="document.getElementById('opClienteOrigemOutro').hidden=this.value!=='OUTRO'"><option value="CADASTRO_DIRETO">Cadastro direto</option><option value="INDICACAO_CLIENTE">Indicação de cliente</option><option value="CAPTACAO_VENDEDOR">Captação de vendedor</option><option value="CAMPANHA">Campanha</option><option value="PARCEIRO">Parceiro</option><option value="LIGACAO">Ligação</option><option value="REDES_SOCIAIS">Redes sociais</option><option value="OUTRO">Outro</option></select><input id="opClienteOrigemOutro" hidden placeholder="Descreva a origem"><label>Observações</label><textarea id="opClienteObservacoes" rows="4"></textarea></div>
       <div class="cliente-form-section"><h3>Documentos anexos</h3><label class="cliente-arquivos-drop"><span class="material-symbols-outlined">upload_file</span><strong>Selecionar documentos</strong><small>PDF, imagens, Word, Excel ou texto. Máximo de 10 MB por arquivo.</small><input id="opClienteArquivos" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" onchange="listarArquivosClienteCadastro()"></label><div id="opClienteArquivosLista" class="cliente-arquivos-lista"></div><label class="cliente-foto-upload"><input id="opClienteFoto" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewFotoClienteCadastro(this)"><span id="opClienteFotoPreview" class="cliente-foto-preview"><span class="material-symbols-outlined">person</span></span><strong>Foto de perfil</strong><small>JPG, PNG ou WEBP</small></label></div>
       </fieldset>
@@ -13099,12 +13212,10 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
 
   window.abrirHistoricoClienteOperacional = async function(id){
     const c=clienteAcaoConsultaMaster(id);
-    abrirDrawerOperacional("Histórico do cliente",nomeCliente(c || {}),`<div id="historicoClienteOp" class="placeholder-dev">Carregando histórico...</div>`);
-    try{
-      const eventos=await ClientesService.obterHistorico(id,usuarioAtual(),{db:db()});
-      const box=document.getElementById("historicoClienteOp");
-      if(box) box.innerHTML=eventos.length?eventos.map(item=>`<div class="detail-card"><strong>${esc(item.tipo || item.tipoAcao || item.statusNovo || "EVENTO")}</strong><small>${esc(item.dataHoraTexto || item.criadoEmTexto || "Data registrada no servidor")}</small><small>${esc(item.usuarioNome || item.usuarioId || "Sistema")}</small>${item.motivo?`<small>${esc(item.motivo)}</small>`:""}</div>`).join(""):`<div class="placeholder-dev">Nenhuma movimentação registrada.</div>`;
-    }catch(erro){const box=document.getElementById("historicoClienteOp");if(box) box.innerHTML=`<div class="placeholder-dev">${esc(erro.message || "Erro ao carregar histórico.")}</div>`;}
+    if(!c){notificarIntegro("Cliente não encontrado ou fora do seu acesso.");return;}
+    abrirDrawerOperacional("Histórico de empréstimos",nomeCliente(c),`<div id="historicoClienteOp" class="av-client-loans" role="status">Consultando empréstimos…</div>`);
+    const host=document.getElementById("historicoClienteOp");
+    if(host)await window.renderizarHistoricoEmprestimosCliente?.(host,id);
   };
 
   const css = document.createElement("style");
@@ -13126,8 +13237,8 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     .clientes-master-toolbar input,.clientes-master-toolbar select{height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:#fff;color:var(--text);font-weight:800;outline:none;}
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;width:100%!important}
     html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{min-width:0!important;min-height:44px!important;white-space:normal!important;line-height:1.15!important;padding:8px 5px!important;font-size:clamp(12px,3.1vw,14px)!important}
-    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease!important}
-    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button[data-leads-selecionada="true"]{background:linear-gradient(135deg,#ffc344,#ff9500)!important;border-color:#d97d00!important;color:#10243d!important;box-shadow:inset 0 -3px 0 #d97900!important}
+    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button{transition:background-color .12s ease,color .12s ease!important}
+    html body :is(#indicacoes,#captacao,#adicionarCliente) [data-integro-leads-tabs] > button[data-leads-selecionada="true"]{background:#ffedcf!important;border-color:#ff8a00!important;color:#704000!important;box-shadow:none!important}
     html body #indicacoes .indicacoes-master-shell{margin-top:0!important;padding-top:4px}
     @media(max-width:760px){
       html body #indicacoes #listaIndicacoesMasterLocal{max-height:none!important;overflow:visible!important}
@@ -13189,7 +13300,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     /* Cadastro: página plana, sem cartões envolvendo os grupos de campos. */
     #adicionarCliente>.cliente-cadastro-pagina{border:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;padding:0!important}
     #adicionarCliente .cliente-op-form-pagina{margin:10px auto 0;gap:14px}
-    #adicionarCliente[data-origem-criacao-cliente] .cliente-cadastro-pagina > .section-header{display:none!important}
+    #adicionarCliente[data-origem-criacao-cliente] .cliente-cadastro-pagina > .section-header{display:flex!important}#adicionarCliente[data-origem-criacao-cliente] .cliente-cadastro-pagina > .section-header :is(p,.ghost-btn){display:none!important}
     #adicionarCliente:not([data-origem-criacao-cliente]) .cliente-cadastro-pagina > .section-header p{display:none}
     .cliente-op-form .cliente-nascimento-row[hidden]{display:none!important}
     @media(max-width:700px){.cliente-op-form .cliente-telefone-principal{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)!important}.cliente-op-form .cliente-whatsapp-check,.cliente-op-form .cliente-whatsapp-link{min-width:0;width:100%;white-space:normal}}
@@ -13254,7 +13365,7 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     if(tela === "clientes") abrirConsultaClientesMasterNaEntrada();
     setTimeout(()=>{
       ajustarMenuOperacaoClientesEquipes();
-      if(tela === "adicionarCliente") window.renderTelaAdicionarCliente?.();
+      if(tela === "adicionarCliente"&&!document.getElementById("adicionarClienteFormArea")?.querySelector("#opClienteNome")) window.renderTelaAdicionarCliente?.();
       if(tela === "unidades" || tela === "equipes"){
         if(typeof window.renderTelaEquipesGestao === "function") window.renderTelaEquipesGestao();
       }
@@ -16054,7 +16165,9 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
     const situacao=situacaoVenda(v);
     const status=emRecuperacao(v)?'Inadimplente · recuperação':situacao==='INATIVA'&&STATUS_ATIVOS.has(normalStatus(v._status))?'Inativa':v._status;
     const cls=norm(status).replace(/\s+/g,'-');
-    return `<tr class="av-entity-row" role="row" data-venda-id="${esc(v._id)}" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><div class="av-entity-identity"><span class="av-entity-avatar" aria-hidden="true">${esc(String(v._clienteNome||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase())}</span><div><strong>${esc(v._clienteNome)}</strong><small>${esc(v._tipo)} · ${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</small></div><button class="av-sale-menu-btn av-sale-menu-mobile" type="button" data-vendas-opcoes="${esc(v._id)}" aria-label="Opções da venda" aria-haspopup="dialog"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></button></div></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status"><span class="venda-status ${esc(cls)}">${esc(status)}</span></td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="av-sale-menu-btn av-sale-menu-desktop" type="button" data-vendas-opcoes="${esc(v._id)}" aria-label="Opções da venda" aria-haspopup="dialog"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></button></td></tr>`;
+    const tone=/^quitad[ao]$/.test(cls)?"blue":/^(cancelad|estornad)[ao]$/.test(cls)?"red":/analise|pendente|aprova/.test(cls)?"orange":corVenda(v);
+    const indicador=`<span class="venda-status av-sale-status-dot ${esc(cls)}" data-status-tone="${tone}">${esc(status)}</span>`;
+    return `<tr class="av-entity-row" role="row" data-venda-id="${esc(v._id)}" data-venda-tone="${corVenda(v)}"><td role="cell" data-label="Cliente"><div class="av-entity-identity"><span class="av-entity-avatar" aria-hidden="true">${esc(String(v._clienteNome||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase())}</span><div class="av-sale-card-title"><strong>${esc(v._clienteNome)}</strong><small class="av-sale-meta"><span class="av-sale-type-date">${esc(v._tipo)} · ${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</span><span class="av-sale-status-inline">${indicador}</span></small></div><button class="av-sale-menu-btn av-sale-menu-mobile" type="button" data-vendas-opcoes="${esc(v._id)}" aria-label="Opções da venda" aria-haspopup="dialog"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></button></div></td><td role="cell" data-label="Documento">${esc(v._documento)}</td><td role="cell" data-label="Vendedor">${esc(v._vendedorNome)}</td><td role="cell" data-label="Equipe">${esc(v._equipeNome)}</td><td role="cell" data-label="Tipo">${esc(v._tipo)}</td><td role="cell" data-label="Status">${indicador}</td><td role="cell" data-label="Valor emprestado">${dinheiro(v._valorEmprestado)}</td><td role="cell" data-label="Valor total">${dinheiro(v._valorTotal)}</td><td role="cell" data-label="Saldo">${dinheiro(v._saldo)}</td><td role="cell" data-label="Data">${dataBR(v)}${v._hora?' · '+esc(v._hora):''}</td><td role="cell" data-label="Ações"><button class="av-sale-menu-btn av-sale-menu-desktop" type="button" data-vendas-opcoes="${esc(v._id)}" aria-label="Opções da venda" aria-haspopup="dialog"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></button></td></tr>`;
   }
   function ordenarResultadosVendas(lista,modo='DATA_DESC'){
     const tie=(a,b)=>String(a._id||'').localeCompare(String(b._id||''));
@@ -16362,6 +16475,71 @@ setTimeout(()=>{atualizarBadgeNotificacoes(); renderCaixasPremium(); renderUnida
       target.innerHTML=htmlRegistrosVenda(venda,parcelas,pagamentos);
     }catch{if(token===detalheVendaToken&&scopeVendas()?.key===scope.key&&dialog.isConnected)target.textContent='Não foi possível confirmar os registros. Feche e abra a venda novamente.';}
   };
+
+  // Histórico financeiro do cliente: consulta apenas os contratos vinculados ao
+  // cadastro visível, respeitando tenant, equipe e a identidade do vendedor.
+  function scopeHistoricoCliente(id){
+    const auth=window.firebase?.auth?.().currentUser,user=window.State?.getUsuario?.(),U=window.IntegroModuloUtils;
+    const access=window.IntegroAcesso?.acessoUsuario?.(user||{}),tenant=U?.tenant?.();
+    if(!auth?.uid||!tenant||String(access?.tenantId)!==String(tenant)||!["master_local","gerente","supervisor","vendedor","financeiro","administrativo","auditor"].includes(access?.perfil))return null;
+    const idsProprios=new Set([auth.uid,access.usuarioId].filter(Boolean).map(String));
+    const equipes=[...new Set((access.equipeIds||[]).map(String).filter(Boolean))].sort();
+    if(access.perfil==="supervisor"&&!equipes.length)return null;
+    const cliente=access.perfil==="vendedor"?(window.State?.getClientes?.()||[]).find(c=>String(c.id||c.clienteOperacionalId)===String(id)||String(c.clienteOperacionalId||"")===String(id)):window.obterClienteAcaoConsultaMaster?.(id);
+    if(!cliente||cliente.excluido===true||!pertence(cliente,tenant))return null;
+    const sellerOwn=row=>{
+      const canonical=row.vendedorAuthUid||row.vendedorUid||row.responsavelAuthUid;
+      return canonical?idsProprios.has(String(canonical)):[row.vendedorId,row.usuarioId,row.responsavelId,row.uid].some(v=>v&&idsProprios.has(String(v)));
+    };
+    if(access.perfil==="vendedor"&&!sellerOwn(cliente))return null;
+    const scoped=access.perfil==="supervisor"||access.perfil==="gerente"&&equipes.length>0;
+    const allowed=row=>pertence(row,tenant)&&row.excluido!==true&&(!scoped||equipes.includes(String(row.equipeId)))&&(access.perfil!=="vendedor"||sellerOwn(row));
+    const ids=[...new Set([cliente.id,cliente.clienteOperacionalId,cliente.clienteLegadoId].filter(v=>typeof v==="string"&&v&&!v.includes("/")))].sort();
+    if(!ids.length)return null;
+    return {cliente,ids,allowed,tenant,access,scoped,equipes,key:JSON.stringify([auth.uid,tenant,access.perfil,equipes,ids]),U};
+  }
+  async function queryHistorico(scope,collection,where){
+    const options={where,tenantId:scope.tenant,paginate:true,pageSize:200,source:"server"};
+    if(scope.access.perfil==="vendedor"||scope.access.perfil==="supervisor")return scope.U.queryScope(collection,options);
+    if(scope.scoped){
+      const chunks=[];for(let i=0;i<scope.equipes.length;i+=10){const block=scope.equipes.slice(i,i+10);chunks.push(scope.U.queryTenant(collection,{...options,where:[...where,["equipeId",block.length===1?"==":"in",block.length===1?block[0]:block]]}));}
+      return (await Promise.all(chunks)).flat();
+    }
+    return scope.U.queryTenant(collection,options);
+  }
+  function historicoVinculoCliente(venda,scope){
+    return [venda.clienteId,venda.clienteOperacionalId,venda.clienteLegadoId,venda.clienteRefId].some(id=>scope.ids.includes(String(id||"")));
+  }
+  window.renderizarHistoricoEmprestimosCliente=async function(host,id){
+    const scope=scopeHistoricoCliente(id);if(!scope||!host?.isConnected){if(host)host.textContent="Histórico indisponível para este acesso.";return;}
+    const token=Symbol("historicoCliente");host.__historyToken=token;
+    const live=()=>host.isConnected&&host.__historyToken===token&&scopeHistoricoCliente(id)?.key===scope.key;
+    host.setAttribute("aria-busy","true");host.textContent="Consultando empréstimos…";
+    try{
+      const fields=["clienteId","clienteOperacionalId","clienteLegadoId","clienteRefId"];
+      const matches=await Promise.all(fields.map(field=>queryHistorico(scope,"vendas",[[field,scope.ids.length===1?"==":"in",scope.ids.length===1?scope.ids[0]:scope.ids]])));
+      if(!live())return;
+      const vendas=[...new Map(matches.flat().filter(row=>row.id&&scope.allowed(row)&&historicoVinculoCliente(row,scope)).map(row=>[String(row.id),vendaView(row,[scope.cliente])])).values()].sort((a,b)=>(b._data||"").localeCompare(a._data||"")||(b._hora||"").localeCompare(a._hora||""));
+      host.innerHTML=vendas.length?`<div class="av-client-loans-list">${vendas.map(v=>`<button type="button" class="av-client-loan" data-loan-id="${esc(v._id)}" data-venda-tone="${corVenda(v)}"><span class="av-client-loan-head"><strong>${esc(v._tipo==="NOVA"?"Novo empréstimo":v._tipo.includes("RENOV")?"Renovação":v._tipo)}</strong><span class="av-sale-status-dot" data-status-tone="${corVenda(v)}">${esc(v._status)}</span></span><span class="av-client-loan-value">${dinheiro(v._valorEmprestado)}</span><span class="av-client-loan-meta">${esc(dataBR(v))}${v._hora?" · "+esc(v._hora):""} · ${esc(v._vendedorNome)}</span><span class="av-client-loan-meta">Contrato ${dinheiro(v._valorTotal)} · Saldo ${dinheiro(v._saldo)}</span></button>`).join("")}</div>`:'<p class="unified-empty">Nenhum empréstimo registrado para este cliente.</p>';
+      host.onclick=async event=>{
+        const button=event.target.closest?.("[data-loan-id]");if(!button||!live())return;
+        const venda=vendas.find(v=>v._id===button.dataset.loanId);if(!venda||!scope.allowed(venda))return;
+        document.getElementById("igClienteVendaDetalhe")?.remove();
+        const dialog=document.createElement("dialog");dialog.className="ig-sale-detail";dialog.id="igClienteVendaDetalhe";dialog.setAttribute("aria-labelledby","igClienteVendaTitulo");
+        dialog.innerHTML=`<header><div><h2 id="igClienteVendaTitulo">Histórico do empréstimo</h2><small>${esc(venda._clienteNome)}</small></div><form method="dialog"><button class="ghost-btn" aria-label="Voltar ao histórico">×</button></form></header><div class="ig-sale-detail-body">${htmlDadosVenda(venda)}<section data-customer-loan-records aria-live="polite">Consultando pagamentos e parcelas…</section></div>`;
+        document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+        const registros=dialog.querySelector("[data-customer-loan-records]");
+        try{
+          const [parcelas,pagamentos]=await Promise.all(["parcelas","pagamentos"].map(collection=>queryHistorico(scope,collection,[["vendaId","==",venda._id]])));
+          if(!dialog.isConnected||!live())return dialog.remove();
+          const valid=items=>items.filter(item=>scope.allowed(item)&&String(item.vendaId)===String(venda._id));
+          registros.innerHTML=htmlRegistrosVenda(venda,valid(parcelas),valid(pagamentos));
+        }catch(error){if(dialog.isConnected&&live())registros.textContent="Não foi possível confirmar os pagamentos e parcelas. Reabra o empréstimo para tentar novamente.";}
+      };
+    }catch(error){if(live())host.textContent="Não foi possível confirmar o histórico de empréstimos. Tente novamente.";}
+    finally{if(live())host.removeAttribute("aria-busy");}
+  };
+
 
   // Patch trocarTela: preserva original e garante que Vendas sempre renderize o padrão aprovado.
   const originalTrocarTela = window.trocarTela;
@@ -22027,7 +22205,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
             <div class="indicacoes-filtros-busca"><div class="clientes-search-field"><span class="material-symbols-outlined">search</span><input id="indicacaoFiltroTextoML" type="search" placeholder="Nome, telefone ou CPF" aria-label="Buscar nome, telefone ou documento" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();buscarIndicacoesMasterLocal()}"></div></div>
 
             <button class="indicacoes-filter-action" type="button" aria-label="Filtros" title="Filtros" onclick="toggleFiltrosIndicacoesMasterLocal()"><span class="material-symbols-outlined">tune</span><span>Filtros<small id="indicacoesResumoFiltroML">Todos os registros</small></span><span id="indicacoesFiltroBadgeML" class="indicacoes-filter-badge"></span></button>
-            <button class="ghost-btn indicacoes-refresh-action indicacoes-search-action" type="button" aria-label="Buscar" title="Buscar" onclick="buscarIndicacoesMasterLocal()"><span class="material-symbols-outlined">search</span> Buscar</button>
+            <button class="primary-btn indicacoes-refresh-action indicacoes-search-action" type="button" aria-label="Buscar" title="Buscar" onclick="buscarIndicacoesMasterLocal()"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="indicacoes-buscar-rotulo">Buscar</span></button>
 
           </div>
           <div class="integro-table-frame"><div id="listaIndicacoesMasterLocal" class="indicacoes-table table-wrap"></div><footer id="contadorIndicacoesMasterLocal" class="integro-table-footer" aria-live="polite">0 leads exibidos</footer></div>
@@ -22141,17 +22319,13 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     abaIndicacoesMasterLocal = aba === "relatorios" ? "relatorios" : "gerenciar";
     window.__abaIndicacoesClientesAtiva = abaIndicacoesMasterLocal;
     document.querySelectorAll("#indicacoes [data-integro-leads-tabs]").forEach(nav=>window.marcarAbaVisualLeadsMasterLocal?.(nav,abaIndicacoesMasterLocal));
+    prepararTelaIndicacoesMasterLocal();
     const gerenciar = document.getElementById("indicacoesGerenciarML");
     const relatorios = document.getElementById("indicacoesRelatoriosViewML");
     if(gerenciar) gerenciar.hidden = abaIndicacoesMasterLocal !== "gerenciar";
     if(relatorios) relatorios.hidden = abaIndicacoesMasterLocal !== "relatorios";
     atualizarResumoFiltroIndicacoesML();
-    if(!indicacoesMasterLocalCache.length && !window.__carregandoIndicacoesMasterLocal){
-      window.__carregandoIndicacoesMasterLocal = true;
-      Promise.resolve(carregarIndicacoesMasterLocal()).finally(()=>{ window.__carregandoIndicacoesMasterLocal = false; });
-    }else{
-      renderIndicacoesMasterLocal();
-    }
+    void window.abrirIndicacoesNaNavegacao?.();
   };
 
   function dataIndicacaoML(item){
@@ -22232,10 +22406,10 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   }
 
   const PAISES_TELEFONE_INDICACAO = [
-    ["55","Brasil (+55)"],["54","Argentina (+54)"],["598","Uruguai (+598)"],
-    ["595","Paraguai (+595)"],["1","Estados Unidos/Canadá (+1)"],
-    ["351","Portugal (+351)"],["34","Espanha (+34)"],["56","Chile (+56)"],
-    ["591","Bolívia (+591)"],["51","Peru (+51)"],["57","Colômbia (+57)"]
+    ["55","BRA (+55)"],["54","ARG (+54)"],["598","URY (+598)"],
+    ["595","PRY (+595)"],["1","USA/CAN (+1)"],
+    ["351","PRT (+351)"],["34","ESP (+34)"],["56","CHL (+56)"],
+    ["591","BOL (+591)"],["51","PER (+51)"],["57","COL (+57)"]
   ];
 
   function opcoesPaisesIndicacao(){
@@ -22466,9 +22640,9 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       else card.appendChild(bloco);
     }
     if(bloco) bloco.style.display = "grid";
+    const montado=bloco?.dataset.layoutIntegro==="premium";
     montarLayoutIndicacoesMasterLocal(bloco);
-    preencherFiltrosAnaliseIndicacoesML();
-    atualizarBadgeFiltrosIndicacoesML();
+    if(!montado)preencherFiltrosAnaliseIndicacoesML();
     const placeholder = secao?.querySelector(".placeholder-dev");
     if(placeholder) placeholder.style.display = "none";
     atualizarBadgeFiltrosIndicacoesML();
@@ -22476,6 +22650,21 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
 
   let sequenciaCargaIndicacoesML = 0;
   let promiseCargaIndicacoesML = null;
+  let escopoCargaIndicacoesML="",confirmacaoCargaIndicacoesML=false,ultimaAbaIndicacoesRenderizada="";
+  function escopoIndicacoesML(){
+    const user=usuarioAtualIndicacoes(),a=window.IntegroRuntime?.acessoAtual?.()||window.IntegroAcesso?.acessoUsuario?.(user)||{};
+    return JSON.stringify([String(tenantIndicacoes()),String(window.firebase?.auth?.()?.currentUser?.uid||user.authUid||user.uid||user.id||""),a.perfil||"",[...(a.equipeIds||[])].map(String).sort()]);
+  }
+  function prepararEscopoIndicacoesML(){
+    const scope=escopoIndicacoesML();
+    if(escopoCargaIndicacoesML!==scope){escopoCargaIndicacoesML=scope;indicacoesMasterLocalCache=[];confirmacaoCargaIndicacoesML=false;ultimaAbaIndicacoesRenderizada="";promiseCargaIndicacoesML=null;sequenciaCargaIndicacoesML++;}
+    return scope;
+  }
+  window.abrirIndicacoesNaNavegacao=function(){
+    prepararEscopoIndicacoesML();
+    if(confirmacaoCargaIndicacoesML){if(ultimaAbaIndicacoesRenderizada!==abaIndicacoesMasterLocal)window.renderIndicacoesMasterLocal();return Promise.resolve(indicacoesMasterLocalCache);}
+    return carregarIndicacoesMasterLocal();
+  };
 
   async function consultarIndicacoesPorTenant(firestore,tenant){
     const acesso = window.IntegroRuntime?.acessoAtual?.() || {};
@@ -22507,8 +22696,10 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   }
 
   async function carregarIndicacoesMasterLocal(forcar=false){
+    const scope=prepararEscopoIndicacoesML();
     if(promiseCargaIndicacoesML && !forcar) return promiseCargaIndicacoesML;
     const sequencia = ++sequenciaCargaIndicacoesML;
+    const vigente=()=>sequencia===sequenciaCargaIndicacoesML&&scope===escopoIndicacoesML();
     const executar = async()=>{
     prepararTelaIndicacoesMasterLocal();
     window.__erroIndicacoesMasterLocal = "";
@@ -22519,6 +22710,7 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     }catch(erroConfiguracao){
       console.warn("Não foi possível carregar as metas de indicações; os leads continuarão disponíveis.",erroConfiguracao);
     }
+    if(!vigente())return [];
     const firestore = dbIndicacoes();
     const tenant = tenantIndicacoes();
     if(!firestore || !tenant){
@@ -22529,11 +22721,13 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
 
     try{
       const documentos = await consultarIndicacoesPorTenant(firestore,tenant);
-      if(sequencia !== sequenciaCargaIndicacoesML) return indicacoesMasterLocalCache;
+      if(!vigente())return [];
       indicacoesMasterLocalCache = documentos;
+      confirmacaoCargaIndicacoesML=true;
     }catch(e){
       console.warn("Falha ao carregar indicações:", e);
-      if(sequencia !== sequenciaCargaIndicacoesML) return indicacoesMasterLocalCache;
+      if(!vigente())return [];
+      confirmacaoCargaIndicacoesML=false;
       window.__erroIndicacoesMasterLocal = e?.message || "Não foi possível carregar as indicações.";
     }
     preencherFiltrosAnaliseIndicacoesML();
@@ -22893,12 +23087,15 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   };
 
   window.renderIndicacoesMasterLocal = function(){
+    prepararEscopoIndicacoesML();
     prepararTelaIndicacoesMasterLocal();
     const listaConsulta = aplicarFiltrosIndicacoes(indicacoesMasterLocalCache);
-    renderDashboardIndicacoes(listaConsulta);
-    renderGraficoIndicacoesML(listaConsulta);
-    renderTabelaIndicacoes(listaConsulta);
-    renderRelatorioIndicacoes(listaConsulta);
+    if(abaIndicacoesMasterLocal==="relatorios"){
+      renderDashboardIndicacoes(listaConsulta);
+      renderGraficoIndicacoesML(listaConsulta);
+      renderRelatorioIndicacoes(listaConsulta);
+    }else renderTabelaIndicacoes(listaConsulta);
+    ultimaAbaIndicacoesRenderizada=abaIndicacoesMasterLocal;
   };
 
   window.exportarIndicacoesMasterLocal = function(){
@@ -23154,12 +23351,12 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   const trocarTelaAnteriorIndicacoes = window.trocarTela;
   window.trocarTela = function(tela, el){
     if(typeof trocarTelaAnteriorIndicacoes === "function") trocarTelaAnteriorIndicacoes(tela, el);
-    if(tela === "indicacoes") setTimeout(carregarIndicacoesMasterLocal, 80);
+    if(tela === "indicacoes") window.abrirIndicacoesNaNavegacao?.();
   };
 
   document.addEventListener("DOMContentLoaded", prepararTelaIndicacoesMasterLocal);
   document.addEventListener("integro-tela-alterada", evento => {
-    if (["indicacoes", "captacao"].includes(evento.detail?.tela)) setTimeout(carregarIndicacoesMasterLocal, 40);
+    if (["indicacoes", "captacao"].includes(evento.detail?.tela)) window.abrirIndicacoesNaNavegacao?.();
   });
 })();
 </script>
@@ -23548,10 +23745,13 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
     const destino = aba === "relatorios" ? "relatorios" : "gerenciar";
     window.__abaIndicacoesClientesAtiva = destino;
     fecharSubmenuIndicacoesClientes();
+    if(document.getElementById("indicacoes")?.classList.contains("active")){
+      window.selecionarAbaIndicacoesMasterLocal?.(destino);
+      return;
+    }
+    // Selecione a subárea antes da troca, sem temporizadores de navegação.
+    window.selecionarAbaIndicacoesMasterLocal?.(destino);
     window.navegarModuloClientesMasterLocal("indicacoes");
-    setTimeout(() => {
-      if (document.getElementById("indicacoes")?.classList.contains("active")) window.selecionarAbaIndicacoesMasterLocal?.(destino);
-    }, 100);
   };
 
   window.abrirCriacaoClienteLeadsMasterLocal = function(){
@@ -23578,17 +23778,8 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
       btn.classList.toggle("active",selected);
       btn.dataset.leadsSelecionada=String(selected);
       btn.setAttribute("aria-pressed",String(selected));
-      // A camada geral de botões usa estilos importantes para uniformizar
-      // a tela. A seleção destas abas deve continuar inequívoca.
-      const props=["background","background-image","background-color","color","border-color","box-shadow"];
-      if(selected){
-        btn.style.setProperty("background","linear-gradient(135deg,#ffc344,#ff9500)","important");
-        btn.style.setProperty("background-image","linear-gradient(135deg,#ffc344,#ff9500)","important");
-        btn.style.setProperty("background-color","#ff9500","important");
-        btn.style.setProperty("color","#10243d","important");
-        btn.style.setProperty("border-color","#d97d00","important");
-        btn.style.setProperty("box-shadow","inset 0 -3px 0 #d97900","important");
-      }else props.forEach(prop=>btn.style.removeProperty(prop));
+      // Limpa a antiga pintura inline 3D. O estado visual pertence ao estilo compartilhado.
+      ["background","background-image","background-color","color","border-color","box-shadow"].forEach(prop=>btn.style.removeProperty(prop));
     });
   };
   function garantirAbasLeadsMasterLocal(){
@@ -23609,15 +23800,16 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
           <button type="button" data-leads-view="gerenciar" onclick="abrirSubareaIndicacoesClientes('gerenciar')">Gerenciar leads</button>
           <button type="button" data-leads-view="relatorios" onclick="abrirSubareaIndicacoesClientes('relatorios')">Relatórios</button>
         `;
-        const reference=card.querySelector(":scope > .section-header, :scope > .clientes-module-nav");
-        if(reference)reference.insertAdjacentElement("afterend",nav);
-        else card.prepend(nav);
+        card.append(nav);
       }
+      const header=card.querySelector(":scope > .section-header");
+      if(header){
+        header.classList.add("av-leads-page-header","integro-shared-header");
+        const title=header.querySelector("h2");if(title&&title.textContent!=="Leads e Captação")title.textContent="Leads e Captação";
+        if(card.firstElementChild!==header)card.prepend(header);
+        if(header.nextElementSibling!==nav)header.after(nav);
+      }else if(card.firstElementChild!==nav)card.prepend(nav);
       window.marcarAbaVisualLeadsMasterLocal(nav,ativa);
-      if(screen==="indicacoes"){
-        const title=card.querySelector(":scope > .section-header h2");
-        if(title)title.textContent="Leads e Captação";
-      }
     }
   }
 
@@ -23696,15 +23888,11 @@ body.integro-dashboard-atualizando #dashboard .kpi-trend{
   window.navegarModuloClientesMasterLocal = function(tela){
     const destino = ["adicionarCliente", "clientes", "indicacoes"].includes(tela) ? tela : "clientes";
     window.garantirNavegacaoClientesMasterLocal(destino);
-    if (typeof window.trocarTela === "function") window.trocarTela(destino);
+    if(destino==="adicionarCliente")window.renderTelaAdicionarCliente?.();
+    if (!document.getElementById(destino)?.classList.contains("active")&&typeof window.trocarTela === "function")window.trocarTela(destino);
     sincronizarNavegacaoClientes(destino);
 
-    if (destino === "adicionarCliente") {
-      setTimeout(() => window.renderTelaAdicionarCliente?.(), 40);
-    }
-    if (destino === "indicacoes") {
-      setTimeout(() => window.carregarIndicacoesMasterLocal?.(), 40);
-    }
+    if(destino==="indicacoes")window.abrirIndicacoesNaNavegacao?.();
     if (destino !== "indicacoes") fecharSubmenuIndicacoesClientes();
   };
 
@@ -27604,15 +27792,15 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   else boot();
 })();
 </script>
-  <script src="js/modules/unified-module-utils.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1"></script>
+  <script src="js/modules/unified-module-utils.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1&aprovacoes-ui=20261230-1&historico-emprestimos=20261230-1&ficha-abas=20261230-1"></script>
   <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261221-leads-1&mobile=20261224&vendas=5&consulta=exec01-20261228&rolagem=20261228-2&atlas-consolidado=20261229-3">
   <script src="js/modules/cliente-360.js?v=20261101-ui-october-safe2&atlas-layout=20261229-2"></script>
   <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2&fluxos=20261216-1&recolhido=20261226&dashboard=20261230-2&cortes=20261230-2"></script>
-  <script src="js/modules/financeiro-unificado.js?v=20260805-producao-otimizada1&separacao=20261213-caixa-v1&fix=20261213-caixa-v2&adm=20261214-carteira1&relatorio=20261214-m18-2&detalhe=20261214&reconciliacao=20261214-historico2&fluxos=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&correcao-destino=20261223&diagnostico-visual=20261224&aprovacoes=20261224&mov-menu=20261224&aceite=20261225b&filtro-ui=20261230-2"></script>
+  <script src="js/modules/financeiro-unificado.js?v=20260805-producao-otimizada1&separacao=20261213-caixa-v1&fix=20261213-caixa-v2&adm=20261214-carteira1&relatorio=20261214-m18-2&detalhe=20261214&reconciliacao=20261214-historico2&fluxos=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&correcao-destino=20261223&diagnostico-visual=20261224&aprovacoes=20261224&mov-menu=20261224&aceite=20261225b&filtro-ui=20261230-2&aprovacoes-ui=20261230-1"></script>
   <script src="js/modules/movimentacoes-unificadas.js?v=20261105-sync-v3&separacao=20261213-caixa-v1&correcao-ingresso=20261223&aprovacoes=20261224"></script>
-  <script src="js/modules/auditoria-unificada.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1&abas=20261224"></script>
+  <script src="js/modules/auditoria-unificada.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1&abas=20261224&aprovacoes-ui=20261230-1"></script>
   <script src="js/modules/captador-unificado.js?v=20260803-migracao2&payload=20261224"></script>
-  <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2&desempenho=20261228&recolhido=20261226&metas=20261230"></script>
+  <script src="js/modules/supervisor-operacao-unificada.js?v=20260803-migracao2&desempenho=20261228&recolhido=20261226&metas=20261230&gestao-gaveta=20261230-1"></script>
   <script src="js/modules/team-goals.js?v=20261230"></script>
   <script src="js/minha-conta.js?v=20261105-perfil-seguro-v1&session30=20261216&avatar=20261224"></script>
   <script src="js/unified-navigation.js?v=20261107-vendedor-dashboard-primeiro&conciliacao=20261121-v2&abas=20261124&separacao=20261213-caixa-v1&cargos=20261214-menu1&cxsupervisor=20261216-1&integracao=20261216-1&prioridades=20261221-1&leads=20261221-1&menu-vendedor=20261222&captacao=20261224&grupos=2&mov-menu=20261224&cadastros-fin=20261228"></script>
@@ -27621,7 +27809,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/integro-mobile-navigation.js?v=20260818-v272-perf1&build=20261101-ui-october-safe2&scroll=20261107-directional1&desktop=20261123-padrao2&notificacoes=20261126-topo&seller=20261126-rolagem&rail=20261221-estavel1&integracao=20261216-1&titulos=20261222&fechar=20261224&grupos=2"></script>
   <script src="js/vendedor-operacao.js?v=20261107-vendedor-icone-send2&fix=20261126-baixas-mobile&transferencia=20261222&renovacao=20261225&primeira-cobranca=20261225&filtro-baixas=20261228-2&atlas-vetor=20261229-1"></script>
   <script src="js/services/seller-box-dashboard.js?v=20261101-ui-october-safe2"></script>
-  <script src="js/vendedor-unificado.js?v=20261120-m06-global-header-fix5&revisao=20261226&fix=20261126-baixas-mobile&parcelas=20261213-pos-venda&ux=20261213-operacao1&buscaclientes=20261214&posvenda=20261221&baixa-transferida=20261221&caixa-sessao=20261222&dashboard-compacto=20261222&menu-vendedor=20261222&aprovacoes=20261224&sync=20261225&renovacao=20261225&cancelamento=20261225&vencimento-desempenho=20261225&dashboard-confirmado=20261226&cadastro-venda=20261226&recolhido=20261226&cliente-form=20261227-v2&primeira-cobranca=20261228&gavetas-baixa=20261228&atlas-layout=20261229-2&sessao-vendas=20261228&cabecalho=20261228-1&atlas-form=20261229-2&kpi-compacto=20261230-1"></script>
+  <script src="js/vendedor-unificado.js?v=20261120-m06-global-header-fix5&revisao=20261226&fix=20261126-baixas-mobile&parcelas=20261213-pos-venda&ux=20261213-operacao1&buscaclientes=20261214&posvenda=20261221&baixa-transferida=20261221&caixa-sessao=20261222&dashboard-compacto=20261222&menu-vendedor=20261222&aprovacoes=20261224&sync=20261225&renovacao=20261225&cancelamento=20261225&vencimento-desempenho=20261225&dashboard-confirmado=20261226&cadastro-venda=20261226&recolhido=20261226&cliente-form=20261227-v2&primeira-cobranca=20261228&gavetas-baixa=20261228&atlas-layout=20261229-2&sessao-vendas=20261228&cabecalho=20261228-1&atlas-form=20261229-2&kpi-compacto=20261230-1&venda-status=20261230-1&historico-emprestimos=20261230-1&ficha-abas=20261230-1"></script>
 
 <script id="integro-financeiro-admin-unificado-router">
 (function(){
@@ -27702,7 +27890,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126&notificacoes=20261228-v1&lixeira=20261228"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2&abertura=20261228"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse&recolhido=20261226&abas=20261228&atlas=20261230-4&dashboard=20261230-2&cortes=20261230-2&faixa=20261230-1&altura=20261230-1"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse&recolhido=20261226&abas=20261228&atlas=20261230-4&dashboard=20261230-2&cortes=20261230-2&faixa=20261230-1&altura=20261230-1&performance-relatorios=20261230-1"></script>
   <script src="js/modules/cliente-gaveta-recebimento.js?v=20261221-1&aprovacoes=20261224"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&card-expandido=20261226&carregamento-equipes=20261226&detalhe-performance=20261226&detalhe-individual=20261226&opcao-revisao=20261226&nome-livre=2&revisao=20261226&fechamento=20261217&equipes=20261221&conta-ativa=20261222&compacto=2&barra=3&jornada=4&status=20261225b&recolhido=20261226&reabertura=20261226&abertura=20261228&alinhamento=20261230"></script>
   <script id="integro-caixas-premium-bridge">
@@ -27736,6 +27924,6 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   })();
   </script>
 <script src="js/services/caixa-revisao-ui.js?v=20261226"></script>
-<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4&bell=20261230-1"></script>
+<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4&bell=20261230-1&aprovacoes-ui=20261230-1&clientes-compacto=20261230-1&leads-estavel=20261230-1"></script>
 </body>
 </html>

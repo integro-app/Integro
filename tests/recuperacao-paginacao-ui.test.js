@@ -52,3 +52,46 @@ test("UI permite tentar novamente e descarta resposta após mudança de caso",as
   await second;
   assert.equal(f.list.children.length,40);
 });
+
+test("abrir Gestão inicia somente LISTAR; candidatos e relatórios ficam sob demanda",()=>{
+  const calls=[],hooks={},noop=()=>{};
+  const panel={hidden:true},forward={open:false,addEventListener:(name,cb)=>hooks[name]=cb};
+  const screen={classList:{contains:()=>true},querySelector:()=>({append:noop}),dataset:{}};
+  const context={screen,panel,forward,key:"",scope:()=>"sessao-a",find:()=>({focus:noop}),tell:noop,
+    more:{},candidateMore:{},pick:{replaceChildren:noop},option:()=>({}),setupReport:noop,selectView:noop,focusReferral:noop,
+    load:reset=>calls.push(["LISTAR",reset]),loadCandidates:reset=>calls.push(["CANDIDATOS",reset]),loadSummary:()=>calls.push(["RESUMO"]),
+    global:{},vendaSelecionada:null,candidatesLoaded:false,fetchingCandidates:false};
+  const snippet=source.slice(source.indexOf("    function abrir(selected)"),source.indexOf("    function abrirModulo("));
+  const listener=source.slice(source.indexOf('    forward.addEventListener("toggle"'),source.indexOf('    candidateMore.addEventListener("click"'));
+  vm.runInNewContext(snippet+listener+"\nthis.open=abrir;",context);
+  context.open();context.open();
+  assert.deepEqual(calls,[["LISTAR",true]]);
+  forward.open=true;hooks.toggle();
+  assert.deepEqual(calls,[["LISTAR",true],["CANDIDATOS",true]]);
+  context.candidatesLoaded=true;hooks.toggle();
+  assert.equal(calls.length,2);
+});
+
+test("relatórios são consultados ao trocar de aba, não ao clicar repetidamente na aba atual",()=>{
+  const calls=[];
+  const managePanel={hidden:false},reportsPanel={hidden:true};
+  const context={managePanel,reportsPanel,tabs:{querySelectorAll:()=>[]},key:"sessao",scope:()=>"sessao",
+    summaryReady:false,loadSummary:()=>calls.push("RESUMO"),loadReport:()=>calls.push("RELATORIOS")};
+  const snippet=source.slice(source.indexOf("    function selectView("),source.indexOf('    tabs.addEventListener("click"'));
+  vm.runInNewContext(snippet+"\nthis.select=selectView;",context);
+  context.select("gerenciar");assert.equal(calls.length,0);
+  context.select("relatorios");context.select("relatorios");
+  assert.deepEqual(calls,["RESUMO","RELATORIOS"]);
+  context.select("gerenciar");context.select("relatorios");
+  assert.deepEqual(calls,["RESUMO","RELATORIOS","RESUMO","RELATORIOS"]);
+});
+
+test("Relatórios reutilizam a gaveta de filtro padrão: período e pesquisa passam uma vez ao servidor",()=>{
+  const html=fs.readFileSync(path.join(__dirname,"../master-local.html"),"utf8");
+  assert.match(html,/<div id="rcReportForm" class="unified-filterbar rc-report-filter" hidden>/);
+  assert.match(html,/id="rcReportFilterToggle"/);
+  assert.match(html,/id="rcReportSearchButton"/);
+  assert.match(source,/call\("RELATORIOS",\{inicio,fim,\.\.\.\(busca\?\{busca\}:\{\}\)\}\)/);
+  assert.match(source,/if\(reportFlight===flight\)return/);
+  assert.match(source,/if\(summaryReady\|\|reportsPanel\.hidden/);
+});
