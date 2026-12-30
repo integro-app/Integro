@@ -162,6 +162,31 @@ function criarCicloCaixa({ db, functions }) {
         (action==="reabrir"&&(box?.podeReabrirCaixa===false || permissions.financeiro?.podeReabrirCaixa===false)) || (action==="fechar"&&box?.podeFecharCaixa===false)) fail("permission-denied","Permissão de caixa revogada.");
     }
   }
+  // O fechamento confirmado é a fonte canônica da carteira, não a projeção
+  // dos caixas. Projeções antigas podem ter permanecido com zero após fechar.
+  async function carteiraFechamentoAnterior(reader, tenant, previous) {
+    const ref=db.collection("fechamentos_caixa").doc(id(previous.fechamentoId || "fechamento_"+previous.id));
+    const snap=await reader.get(ref);
+    if(!snap.exists) {
+      // Compatibilidade limitada a históricos legados sem fechamento oficial.
+      // Se o caixa aponta para um fechamento, a ausência é impeditiva.
+      if(previous.fechamentoId) fail("failed-precondition","Fechamento anterior não encontrado. Regularize a carteira antes da abertura.");
+      const value=previous.carteiraFinalCentavos ?? (typeof previous.carteiraFinal==="number" ? Math.round(previous.carteiraFinal*100) : null);
+      if(!Number.isSafeInteger(value)||value<0) fail("failed-precondition","Carteira anterior sem valor confirmado.");
+      return value;
+    }
+    const closure=snap.data(), audit=closure.snapshotAuditoria;
+    const owner=previous.vendedorAuthUid || previous.vendedorId;
+    const closureOwner=closure.vendedorAuthUid || closure.vendedorId;
+    const value=closure.carteiraFinalCentavos ?? audit?.carteiraFinalCentavos;
+    if(closure.clientePlataformaId!==tenant || closure.caixaId!==previous.id ||
+      !owner || closureOwner!==owner || boxDay(closure)!==boxDay(previous) ||
+      !["FECHADO","DIVERGENTE"].includes(core.normalizarStatus(closure.statusFechamento||closure.status)) ||
+      closure.reaberto===true || !Number.isSafeInteger(value) || value<0 ||
+      (audit?.carteiraFinalCentavos!=null && audit.carteiraFinalCentavos!==value))
+      fail("failed-precondition","Fechamento anterior com carteira ou vínculo inconsistente. Regularize antes de continuar.");
+    return value;
+  }
   async function abrir(data, context) {
     const who = await actor(context), input = data?.entrada || data || {};
     exigirPermissao(who, "abrir");
@@ -259,7 +284,7 @@ function criarCicloCaixa({ db, functions }) {
         if(!approval.exists || approval.data().clientePlataformaId!==who.tenant || approval.data().caixaId!==last.id || approval.data().decisao!=="ACEITAR_DIVERGENCIA" || approval.data().statusTratamento!=="ACEITA" || previousClosure.data().divergenciaAceita!==true) fail("failed-precondition","Aprovação da divergência inválida.");
       }
       const initial = last ? (Number.isInteger(last.saldoAposMovimentacoesCentavos) ? last.saldoAposMovimentacoesCentavos : Number.isInteger(last.valorRealFechamentoCentavos) ? last.valorRealFechamentoCentavos : core.centavosDe(last,"saldoAtualCentavos",["valorRealFechamento","valorCalculadoFechamento","caixaFinal","saldoAtual","valorAtual"])) : core.inteiro(input.valorInicialCentavos ?? core.inteiro(Number(input.valorInicial || 0)*100));
-      const wallet = last ? core.centavosDe(last,"carteiraFinalCentavos",["carteiraFinal"]) : core.inteiro(input.carteiraInicialCentavos);
+      const wallet = last ? await carteiraFechamentoAnterior(transaction,who.tenant,last) : core.inteiro(input.carteiraInicialCentavos);
       // O saldo de um fechamento pode ser negativo e deve ser carregado sem
       // alterar o histórico. Valores manuais negativos continuam proibidos.
       if ((!last && initial < 0) || wallet < 0) fail("invalid-argument","Saldo inicial inválido.");
@@ -364,6 +389,22 @@ function criarCicloCaixa({ db, functions }) {
     scope(who,seller.data());
     if (box.vendedorAuthUid && box.vendedorAuthUid!==seller.data().authUid) fail("failed-precondition","Identidade do caixa conflitante.");
     const uid=id(box.vendedorAuthUid || seller.data().authUid);
+    // Corrige a base da conferência também para caixas já abertos antes do
+    // reparo. Nenhum pagamento, caixa corrente ou fechamento histórico é editado.
+    if(isOpen(box) && box.ultimoCaixaFechadoId) {
+      const previousId=id(box.ultimoCaixaFechadoId);
+      const previousSnap=await transaction.get(db.collection("caixas").doc(previousId));
+      if(!previousSnap.exists) fail("failed-precondition","Caixa anterior não encontrado para conferência.");
+      const previous={...previousSnap.data(),id:previousId};
+      if(previous.clientePlataformaId!==who.tenant ||
+        (previous.vendedorAuthUid ? previous.vendedorAuthUid!==uid : ![box.vendedorId,seller.id,uid].includes(previous.vendedorId)) ||
+        boxDay(previous)>=boxDay(box) || !["FECHADO","FECHADA","DIVERGENTE"].includes(core.normalizarStatus(previous.status)) ||
+        (core.normalizarStatus(previous.status)==="DIVERGENTE"&&previous.divergenciaAceita!==true))
+        fail("failed-precondition","Caixa anterior inválido para conferência.");
+      const wallet=await carteiraFechamentoAnterior(transaction,who.tenant,previous);
+      box.carteiraInicialCentavos=wallet;
+      box.carteiraInicial=wallet/100;
+    }
     const query=async(collection,field,value)=>{
       const result=await transaction.get(db.collection(collection).where("clientePlataformaId","==",who.tenant).where(field,"==",value).limit(1001));
       if(result.docs.length>1000) fail("resource-exhausted","Volume do caixa exige conferência assistida; nenhum fechamento foi gravado.");
@@ -523,7 +564,7 @@ function criarCicloCaixa({ db, functions }) {
       // Substitui a projeção atual; todos os ciclos são preservados em documentos imutáveis.
       tx.set(closeRef,payload);
       tx.set(immutableRef,{...payload,fechamentoAnterior:previous.exists?previous.data():null,statusAnterior:box.status,statusNovo:status,autorId:who.uid,criadoEm:stamp});
-      tx.update(boxRef,{status,ativo:false,fechado:true,reaberto:false,fechamentoId:closeRef.id,valorCalculadoFechamentoCentavos:confirmedSnapshot.caixaFinalEsperadoCentavos,valorCalculadoFechamento:confirmedSnapshot.caixaFinalEsperadoCentavos/100,valorFisicoFechamentoCentavos:value,valorFisicoFechamento:value/100,valorRealFechamentoCentavos:value,valorRealFechamento:value/100,divergenciaFechamentoCentavos:difference,divergenciaFechamento:difference/100,fechamentoDivergente:!!difference,observacaoFechamento:reason,fechadoPorId:who.uid,fechadoPorNome:payload.fechadoPorNome,fechadoEm:stamp,atualizadoEm:stamp});
+      tx.update(boxRef,{status,ativo:false,fechado:true,reaberto:false,fechamentoId:closeRef.id,carteiraInicialCentavos:confirmedSnapshot.carteiraInicialCentavos,carteiraInicial:confirmedSnapshot.carteiraInicialCentavos/100,carteiraFinalCentavos:confirmedSnapshot.carteiraFinalCentavos,carteiraFinal:confirmedSnapshot.carteiraFinalCentavos/100,valorCalculadoFechamentoCentavos:confirmedSnapshot.caixaFinalEsperadoCentavos,valorCalculadoFechamento:confirmedSnapshot.caixaFinalEsperadoCentavos/100,valorFisicoFechamentoCentavos:value,valorFisicoFechamento:value/100,valorRealFechamentoCentavos:value,valorRealFechamento:value/100,divergenciaFechamentoCentavos:difference,divergenciaFechamento:difference/100,fechamentoDivergente:!!difference,observacaoFechamento:reason,fechadoPorId:who.uid,fechadoPorNome:payload.fechadoPorNome,fechadoEm:stamp,atualizadoEm:stamp});
       tx.set(control,{atualizadoEm:stamp},{merge:true});
       tx.set(db.collection("historico_estados_caixa").doc(historyId),{caixaId:boxId,clientePlataformaId:who.tenant,statusAnterior:box.status,statusNovo:status,fechamentoId:closeRef.id,autorId:who.uid,criadoEm:stamp});
       tx.set(db.collection("logs").doc(historyId),{tipoAcao:status==="FECHADO"?"CAIXA_FECHADO":"CAIXA_FECHAMENTO_DIVERGENTE",caixaId:boxId,clientePlataformaId:who.tenant,usuarioAuthUid:who.uid,valorEsperadoCentavos:snapshot.caixaFinalEsperadoCentavos,valorInformadoCentavos:value,diferencaCentavos:difference,criadoEm:stamp});
