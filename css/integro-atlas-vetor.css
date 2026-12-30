@@ -803,3 +803,11 @@ html body #dashboardInsightDrawer .av-carteira-period-metrics strong {display:bl
 html body #dashboardInsightDrawer .av-carteira-table {overflow:auto;max-height:60dvh;}
 html body #dashboardInsightDrawer .av-carteira-table table {width:100%;table-layout:auto;}
 @media(max-width:760px){html body #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-panel {width:100vw!important;max-width:100vw!important;}}
+
+html body #dashboardInsightDrawer [data-insight-apply]{grid-column:1/-1;background:#ff8a00!important;color:#071428!important;border-radius:8px!important;min-height:44px!important;}
+html body #dashboardInsightDrawer [data-insight-feedback]{grid-column:1/-1;font-size:11px;}
+html body #dashboardInsightDrawer [data-insight-feedback]:empty,html body #dashboardInsightDrawer [data-insight-view][hidden]{display:none!important;}
+html body #dashboardInsightDrawer [data-insight-series] svg{width:100%;height:auto;display:block;}
+html body #dashboardInsightDrawer .av-insight-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;font-weight:600;color:#65758a;}
+html body #dashboardInsightDrawer .av-insight-legend span{display:inline-flex;align-items:center;gap:4px;}
+html body #dashboardInsightDrawer .av-insight-legend i{width:12px;height:5px;border-radius:3px;}
