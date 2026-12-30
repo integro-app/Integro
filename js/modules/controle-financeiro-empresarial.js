@@ -60,16 +60,16 @@
     const current=()=>auxiliary.get(group)===job&&loadContext()===context&&loadScope===context&&access().canView;
     job.promise=(async()=>{
       try{
-        if(group==="people"&&canManageLaunches())await ensureWorkflow();
         if(!current())return false;
-        const pairs=await Promise.all(auxMethods[group].map(async ([key,method])=>{
+        const workflow=group==="people"&&canManageLaunches()?ensureWorkflow():Promise.resolve(true);
+        const [pairs]=await Promise.all([Promise.all(auxMethods[group].map(async ([key,method])=>{
           const svc=S(),fn=svc?.[method];
           const optional=["listarOrcamentos","listarSolicitacoes","listarResponsaveis"].includes(method);
           if(typeof fn!=="function"&&!optional)throw Error("Consulta financeira indisponível.");
           const rows=group==="people"&&!canManageLaunches()?[]:typeof fn==="function"?await fn.call(svc,...(group==="requests"?[{todas:access().canApprove}]:[])):[];
           if(!Array.isArray(rows))throw Error("Resposta incompleta do Controle Financeiro.");
           return [key,rows];
-        }));
+        })),workflow]);
         if(!current())return false;
         Object.assign(state,Object.fromEntries(pairs));job.ready=true;
         if(group==="requests")updateApprovalBadge();
@@ -79,13 +79,14 @@
     })();
     return job.promise;
   }
-  function withAux(groups,run){
+  function creationContextReady(){const context=loadContext();return Boolean(context&&context===loadScope&&canManageLaunches()&&!isOperationalMode());}
+  function withAux(groups,run,ready=financeConfirmed){
     const sequence=++actionSequence,context=loadContext(),tab=state.tab;
-    if(!financeConfirmed())return false;
+    if(!ready())return false;
     if(auxReady(groups))return run();
     notify("Carregando os dados desta ação…");
     return Promise.all(groups.map(ensureAux)).then(results=>{
-      if(sequence!==actionSequence||context!==loadContext()||tab!==state.tab||!financeConfirmed())return false;
+      if(sequence!==actionSequence||context!==loadContext()||tab!==state.tab||!ready())return false;
       if(results.some(ok=>!ok)){notify("Não foi possível confirmar os dados desta ação. Tente novamente.","err");return false;}
       return run();
     });
@@ -107,6 +108,13 @@
     for(const key of Object.keys(state.filters))state.filters[key]="";
     state.overview=newOverview();state.tab="dashboard";state.calendarOffset=0;state.calendarZoom=false;state.mounted=false;pendingApproval=null;generationDrafts.clear();auxiliary.clear();loadGeneration++;actionSequence++;
     const host=root();if(host)host.innerHTML="";
+  }
+  function prepareLaunches(){
+    const context=loadContext();
+    if(!context||!canManageLaunches()||isOperationalMode()||!S())return false;
+    if(context!==loadScope){loadScope=context;currentLoad=null;reportConfirmation=null;clearLoadedContext();}
+    if((!state.mounted||(root()?.querySelector&&!root().querySelector("[data-controle-financeiro-empresarial]")))&&!mount())return false;
+    return creationContextReady();
   }
   async function load(force=false,{afterPayment=false,retroactive=false}={}){
     const context=loadContext();
@@ -337,7 +345,7 @@
     if(state.overview.view==="cards"&&state.overview.search.trim()){const matching=overviewCardGroups(overviewData()).filter(g=>g[3].length);if(matching.length===1)state.overview.section=matching[0][0];}
     renderDashboard(true);
   }
-  function openOverviewNew(){if(canManageLaunches()&&financeConfirmed()){openTab("lancamentos");openAccount();}}
+  function openOverviewNew(){if(canManageLaunches()&&financeConfirmed())openTab("lancamentos");}
   function overviewSelection(d=overviewData(),section=state.overview.section){
     const groups={TODOS:d.all,PAGAR:d.payable,RECEBER:d.receivable,VENCIDO:d.late,PAGO:d.paid,PAGO_HOJE:d.paidToday,VENCE_HOJE:d.dueToday,PROXIMOS_7:d.nextSeven};
     return [...(groups[section]||d.all)].sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)));
@@ -379,7 +387,10 @@
   function renderLaunches(){
     const h=document.getElementById("cfeLancamentos");if(!h)return;
     if(!canManageLaunches()){h.innerHTML="";return;}
-    h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Lançamentos</h3><p>${requestOnlyCreation()?"Solicite contas únicas ou parceladas. A conta somente será efetivada após aprovação.":"Cadastre contas a pagar ou a receber, inclusive lançamentos parcelados e recorrentes."}</p></div><button type="button" id="cfeNovaConta" class="primary-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openAccount()" ${financeConfirmed()?"":"disabled"}><span class="material-symbols-rounded" aria-hidden="true">add</span>${requestOnlyCreation()?"Solicitar lançamento":"Novo lançamento"}</button></div>${financeConfirmed()?"":unavailableFinance()}</div>`;
+    // Cadastro novo não depende de carregar toda a carteira de contas e pagamentos.
+    const ready=creationContextReady();
+    if(ready)for(const group of ["catalogs","banks","people"])void ensureAux(group);
+    h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Lançamentos</h3><p>${requestOnlyCreation()?"Solicite contas únicas ou parceladas. A conta somente será efetivada após aprovação.":"Cadastre contas a pagar ou a receber, inclusive lançamentos parcelados e recorrentes."}</p></div><button type="button" id="cfeNovaConta" class="primary-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openAccount()" ${ready?"":"disabled"}><span class="material-symbols-rounded" aria-hidden="true">add</span>${requestOnlyCreation()?"Solicitar lançamento":"Novo lançamento"}</button></div>${ready?"":unavailableFinance()}</div>`;
   }
   function filteredAccounts(options={}){const f=state.filters,term=String(f.search||"").toLowerCase(),ignorePeriod=options.ignorePeriod===true;return state.accounts.filter(a=>{const st=statusOf(a),type=a.tipoMovimento||"PAGAR";return(!f.status||st===f.status)&&(!f.type||type===f.type)&&(!f.company||a.empresaId===f.company)&&(!f.supplier||a.fornecedorId===f.supplier)&&(!f.category||a.categoriaId===f.category)&&(!f.costCenter||a.centroCustoId===f.costCenter)&&(!f.responsible||a.responsavelAuthUid===f.responsible)&&(ignorePeriod||!f.start||a.vencimento>=f.start)&&(ignorePeriod||!f.end||a.vencimento<=f.end)&&(!term||JSON.stringify([a.descricao,a.fornecedorNome,a.categoriaNome,a.empresaNome,a.centroCustoNome,a.responsavelNome,a.linhaDigitavel,a.chavePix]).toLowerCase().includes(term));});}
   function readFilters(){
@@ -545,7 +556,7 @@
       draft.busy=false;if(current())renderCatalogs();
     }
   }
-  function renderCatalogs(){const h=document.getElementById("cfeCadastros");if(!h)return;h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Fornecedores</h3><p>${state.suppliers.length} registro(s)</p></div><div class="drawer-actions" style="flex-wrap:wrap;gap:8px"><button class="ghost-btn" type="button" onclick="IntegroControleFinanceiroUI.openTab('fornecedores')">Gerenciar</button>${access().canEdit?'<button class="primary-btn" type="button" onclick="IntegroControleFinanceiroUI.openSupplier()">Novo fornecedor</button>':""}</div></div></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px">${catalogCard("Empresas",state.companies,"empresa")}${catalogCard("Categorias",state.categories,"categoria")}${catalogCard("Centros de custo",state.costCenters,"centro")}${catalogCard("Contas e bancos",state.bankAccounts,"banco")}</div>${renderRecurrencePanel()}${renderBudgetPanel()}`;h.querySelectorAll?.("[data-cfe-generate]").forEach(btn=>btn.onclick=()=>generateRecurrence(btn.dataset.cfeGenerate));bindReferences(h);}
+  function renderCatalogs(){const h=document.getElementById("cfeCadastros");if(!h)return;h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Fornecedores</h3><p>${state.suppliers.length} registro(s)</p></div><div class="drawer-actions" style="flex-wrap:wrap;gap:8px"><button class="ghost-btn" type="button" onclick="IntegroControleFinanceiroUI.openTab('fornecedores')">Gerenciar</button>${access().canEdit?'<button class="primary-btn" type="button" onclick="IntegroControleFinanceiroUI.openSupplier()">Novo fornecedor</button>':""}</div></div></div><div class="cfe-report-chart-grid">${catalogCard("Empresas",state.companies,"empresa")}${catalogCard("Categorias",state.categories,"categoria")}${catalogCard("Centros de custo",state.costCenters,"centro")}${catalogCard("Contas e bancos",state.bankAccounts,"banco")}</div>${renderRecurrencePanel()}${renderBudgetPanel()}`;h.querySelectorAll?.("[data-cfe-generate]").forEach(btn=>btn.onclick=()=>generateRecurrence(btn.dataset.cfeGenerate));bindReferences(h);}
   function budgetUsage(b){const rows=state.accounts.filter(a=>(a.tipoMovimento||"PAGAR")!=="RECEBER"&&statusOf(a)!=="CANCELADA"&&(!b.categoriaId||a.categoriaId===b.categoriaId)&&(!b.centroCustoId||a.centroCustoId===b.centroCustoId)&&(!b.periodoInicio||a.vencimento>=b.periodoInicio)&&(!b.periodoFim||a.vencimento<=b.periodoFim));const usado=rows.reduce((n,a)=>n+Number(a.valorCentavos||0),0),limite=Math.max(0,Number(b.limiteCentavos||0)),pct=limite?Math.round(usado/limite*100):0;return{usado,limite,pct};}
   function renderBudgetPanel(){
     const conf=config().financeiro?.orcamento;
@@ -603,17 +614,17 @@
   function flowChart(flow){
     if(!flow.days.size)return '<div class="unified-empty"><strong>Sem baixas neste período.</strong></div>';
     const entries=[...flow.days].sort(([a],[b])=>a.localeCompare(b)),max=Math.max(1,...entries.flatMap(([,v])=>[v.PAGAR,v.RECEBER]));
-    return `<div style="overflow:auto;max-height:24rem"><table class="unified-table"><thead><tr><th>Data</th><th>Entradas</th><th>Saídas</th></tr></thead><tbody>${entries.map(([d,v])=>`<tr><td>${dateLabel(d)}</td>${["RECEBER","PAGAR"].map(k=>`<td><strong>${money(v[k])}</strong><div class="cfe-compare-track"><div class="cfe-compare-${k==="RECEBER"?"receive":"pay"}" style="width:${v[k]/max*100}%"></div></div></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return `<div class="cfe-flow-series"><div class="cfe-flow-legend"><span><i class="cfe-compare-receive"></i> Entradas</span><span><i class="cfe-compare-pay"></i> Saídas</span></div>${entries.map(([d,v])=>`<article class="cfe-flow-day"><strong>${dateLabel(d)}</strong><div class="cfe-flow-values">${["RECEBER","PAGAR"].map(k=>`<div class="cfe-flow-value"><span>${k==="RECEBER"?"Entradas":"Saídas"}</span><b>${money(v[k])}</b><div class="cfe-compare-track"><div class="cfe-compare-${k==="RECEBER"?"receive":"pay"}" style="width:${v[k]/max*100}%"></div></div></div>`).join("")}</div></article>`).join("")}</div>`;
   }
   function realizedRanking(title,map,type){
     const entries=Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8),max=Math.max(1,...entries.map(x=>x[1]));
-    return `<div class="unified-panel"><h3>${esc(title)}</h3>${entries.length?entries.map(([name,v],i)=>`<div class="cfe-compare-row"><span>${i+1}. ${esc(name)}</span><strong>${money(v)}</strong><div class="cfe-compare-track"><div class="cfe-compare-${type}" style="width:${v/max*100}%"></div></div></div>`).join(""):'<div class="unified-empty">Sem baixas neste período.</div>'}</div>`;
+    return `<div class="unified-panel cfe-report-chart"><h3>${esc(title)}</h3>${entries.length?entries.map(([name,v],i)=>`<div class="cfe-compare-row"><span>${i+1}. ${esc(name)}</span><strong>${money(v)}</strong><div class="cfe-compare-track"><div class="cfe-compare-${type}" style="width:${v/max*100}%"></div></div></div>`).join(""):'<div class="unified-empty">Sem baixas neste período.</div>'}</div>`;
   }
   function realizedPanel(flow,cmp){
     const incoming=flow.groups.RECEBER,outgoing=flow.groups.PAGAR,previous=cmp?.previousFlow;
     const delta=(a,b)=>b?Math.round((a-b)/b*100):a?null:0;
     if(flow.incomplete)return '<div class="unified-panel"><h3>Fluxo realizado</h3><div role="status">Há baixas sem data ou valor confirmado. Consulte os registros para reconciliar antes de exibir o total realizado.</div></div>';
-    return `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Fluxo realizado</h3><p>Baixas não estornadas pela data efetiva de pagamento, mesmo de contas que venceram em outro período.</p></div></div><div class="unified-kpi-grid">${kpi("Recebimentos realizados",incoming.total,incoming.count+" recebimentos")}${kpi("Pagamentos realizados",outgoing.total,outgoing.count+" pagamentos")}${kpi("Resultado líquido",incoming.total-outgoing.total,"Entradas menos saídas")}</div><h3>Entradas × saídas por dia</h3>${flowChart(flow)}${previous&&!previous.incomplete?`<h3>Comparativo realizado</h3><div class="unified-kpi-grid">${kpi("Entradas",incoming.total,comparisonHint(delta(incoming.total,previous.groups.RECEBER.total)))}${kpi("Saídas",outgoing.total,comparisonHint(delta(outgoing.total,previous.groups.PAGAR.total)))}</div><p>Período anterior: entradas ${money(previous.groups.RECEBER.total)} · saídas ${money(previous.groups.PAGAR.total)}</p>`:cmp?'<p>Comparativo realizado indisponível: dados anteriores incompletos.</p>':""}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px">${realizedRanking("Maiores gastos por categoria",outgoing.category,"pay")}${realizedRanking("Melhores entradas por categoria",incoming.category,"receive")}${realizedRanking("Maiores gastos por fornecedor",outgoing.source,"pay")}${realizedRanking("Melhores entradas por fonte",incoming.source,"receive")}</div>`;
+    return `<div class="unified-panel"><div class="unified-panel-head"><div><h3>Fluxo realizado</h3><p>Baixas confirmadas pela data do pagamento.</p></div></div><div class="unified-kpi-grid">${kpi("Recebimentos realizados",incoming.total,incoming.count+" recebimentos")}${kpi("Pagamentos realizados",outgoing.total,outgoing.count+" pagamentos")}${kpi("Resultado líquido",incoming.total-outgoing.total,"Entradas menos saídas")}</div><h3>Entradas × saídas por dia</h3>${flowChart(flow)}${previous&&!previous.incomplete?`<h3>Comparativo realizado</h3><div class="unified-kpi-grid">${kpi("Entradas",incoming.total,comparisonHint(delta(incoming.total,previous.groups.RECEBER.total)))}${kpi("Saídas",outgoing.total,comparisonHint(delta(outgoing.total,previous.groups.PAGAR.total)))}</div><p>Período anterior: entradas ${money(previous.groups.RECEBER.total)} · saídas ${money(previous.groups.PAGAR.total)}</p>`:cmp?'<p>Comparativo realizado indisponível: dados anteriores incompletos.</p>':""}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px">${realizedRanking("Maiores gastos por categoria",outgoing.category,"pay")}${realizedRanking("Melhores entradas por categoria",incoming.category,"receive")}${realizedRanking("Maiores gastos por fornecedor",outgoing.source,"pay")}${realizedRanking("Melhores entradas por fonte",incoming.source,"receive")}</div>`;
   }
   function chartSvg(map,type){const entries=Object.entries(map||{}).sort((a,b)=>b[1]-a[1]).slice(0,8);if(!entries.length)return'<div class="unified-empty"><strong>Sem dados para o gráfico.</strong></div>';const max=Math.max(...entries.map(x=>x[1]),1);if(type==="table")return`<div class="unified-table-wrap"><table class="unified-table"><tbody>${entries.map(([k,v])=>`<tr><td>${esc(k)}</td><td><strong>${money(v)}</strong></td></tr>`).join("")}</tbody></table></div>`;if(type==="line"){const pts=entries.map(([,v],i)=>`${30+i*(520/Math.max(1,entries.length-1))},${180-(v/max)*140}`).join(" ");return`<svg viewBox="0 0 580 220" width="100%" height="220"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="3"/>${entries.map(([k,v],i)=>`<circle cx="${30+i*(520/Math.max(1,entries.length-1))}" cy="${180-(v/max)*140}" r="4" fill="currentColor"><title>${esc(k)}: ${money(v)}</title></circle>`).join("")}</svg>`;}if(type==="pie"){let start=0,total=entries.reduce((n,x)=>n+x[1],0);const slices=entries.map(([k,v],i)=>{const pct=v/total,end=start+pct*360,large=pct>.5?1:0,r=80,cx=110,cy=105,a1=(start-90)*Math.PI/180,a2=(end-90)*Math.PI/180,x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1),x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2),hue=(i*47)%360;start=end;return`<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z" fill="hsl(${hue} 65% 55%)"><title>${esc(k)}: ${money(v)}</title></path>`;}).join("");return`<svg viewBox="0 0 500 220" width="100%" height="220">${slices}${entries.map(([k,v],i)=>`<text x="220" y="${30+i*22}" font-size="12">${esc(k)} — ${money(v)}</text>`).join("")}</svg>`;}return`<div style="display:grid;gap:10px">${entries.map(([k,v])=>`<div><small>${esc(k)} • ${money(v)}</small><div style="height:12px;background:#e5e7eb;border-radius:8px"><div style="height:100%;width:${Math.max(2,(v/max)*100)}%;background:currentColor;border-radius:8px"></div></div></div>`).join("")}</div>`;}
   function setReportPeriod(mode){const end=today(),d=new Date(`${end}T12:00:00-03:00`);if(mode==="HOJE")state.filters.start=end;else if(mode==="SEMANA"){d.setDate(d.getDate()-6);state.filters.start=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo"}).format(d);}else if(mode==="MES")state.filters.start=end.slice(0,8)+"01";else if(mode==="LIMPAR")state.filters.start="";state.filters.end=mode==="LIMPAR"?"":end;renderReports();}
@@ -657,7 +668,7 @@
       h.innerHTML='<div class="unified-panel"><div role="status">Dados financeiros ainda não confirmados. Atualize a consulta para exibir totais e exportações.</div><button type="button" class="ghost-btn" onclick="IntegroControleFinanceiroUI.load(true)">Atualizar dados</button></div>';
       return;
     }
-    const {r}=reportData(),cmp=comparisonReport(),flow=realizedReport();h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Relatórios financeiros</h3><p>Previsto pelo vencimento; realizado pela data efetiva das baixas.</p></div><div>${access().canExport?'<button class="ghost-btn" onclick="IntegroControleFinanceiroUI.openExport()">Exportar PDF/Excel</button>':""}</div></div><div class="unified-filterbar"><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('HOJE')">Hoje</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('SEMANA')">7 dias</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('MES')">Este mês</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('LIMPAR')">Todas as datas</button><input id="cfeReportInicio" type="date" value="${esc(state.filters.start)}" onchange="IntegroControleFinanceiroUI.readFilters()"><input id="cfeReportFim" type="date" value="${esc(state.filters.end)}" onchange="IntegroControleFinanceiroUI.readFilters()"><select id="cfeChartType" onchange="IntegroControleFinanceiroUI.changeChart(this.value)"><option value="bars">Barras</option><option value="line">Linha</option><option value="pie">Pizza</option><option value="table">Tabela</option></select></div><h3>Previsto · saldos atuais das contas com vencimento no período</h3><div class="unified-kpi-grid">${kpi("Total em aberto",r.totalAbertoCentavos,"Saldo empresarial")}${kpi("A pagar",r.aPagarCentavos,"Obrigações")}${kpi("A receber",r.aReceberCentavos,"Receitas")}</div>${payReceiveChart(r)}${realizedPanel(flow,cmp)}${cmp?`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Comparativo por vencimento</h3><p>${cmp.period} versus ${cmp.previousPeriod}</p><p>Saldo atual e baixas do subconjunto de contas com vencimento em cada período; não representa fotografia histórica.</p></div></div><div class="unified-kpi-grid">${kpi("Em aberto",cmp.current.totalAbertoCentavos,comparisonHint(cmp.deltaOpen))}${kpi("Pago",cmp.current.totalPagoCentavos,comparisonHint(cmp.deltaPaid))}</div></div>`:""}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px"><div class="unified-panel"><h3>Valor nominal por categoria (vencimentos)</h3><div id="cfeChartCategory">${chartSvg(r.porCategoria,state.report.chart)}</div></div><div class="unified-panel"><h3>Baixas por forma de pagamento (contas do recorte)</h3><div id="cfeChartPayment">${chartSvg(r.porFormaPagamento,state.report.chart)}</div></div><div class="unified-panel"><h3>Valor nominal por fornecedor (vencimentos)</h3>${chartSvg(r.porFornecedor,state.report.chart)}</div><div class="unified-panel"><h3>Valor nominal por centro de custo (vencimentos)</h3>${chartSvg(r.porCentroCusto,state.report.chart)}</div></div></div>`;document.getElementById("cfeChartType").value=state.report.chart;}
+    const {r}=reportData(),cmp=comparisonReport(),flow=realizedReport();h.innerHTML=`<div class="cfe-report-layout"><div class="cfe-report-heading"><div><h3>Relatórios financeiros</h3><p>Previsto × realizado</p></div><div class="cfe-report-toolbar">${access().canExport?'<button type="button" class="ghost-btn cfe-report-export" aria-label="Exportar PDF ou Excel" title="Exportar PDF/Excel" onclick="IntegroControleFinanceiroUI.openExport()"><span class="material-symbols-rounded" aria-hidden="true">download</span><span class="cfe-report-action-label">Exportar</span></button>':""}<div class="unified-filterbar cfe-report-filter-source"><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('HOJE')">Hoje</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('SEMANA')">7 dias</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('MES')">Este mês</button><button class="ghost-btn" onclick="IntegroControleFinanceiroUI.setReportPeriod('LIMPAR')">Todas as datas</button><input id="cfeReportInicio" type="date" value="${esc(state.filters.start)}" onchange="IntegroControleFinanceiroUI.readFilters()"><input id="cfeReportFim" type="date" value="${esc(state.filters.end)}" onchange="IntegroControleFinanceiroUI.readFilters()"><select id="cfeChartType" onchange="IntegroControleFinanceiroUI.changeChart(this.value)"><option value="bars">Barras</option><option value="line">Linha</option><option value="pie">Pizza</option><option value="table">Tabela</option></select></div></div></div><section class="cfe-report-section"><h3>Previsto</h3><p>Saldo atual das contas com vencimento no período</p><div class="unified-kpi-grid">${kpi("Total em aberto",r.totalAbertoCentavos,"Saldo empresarial")}${kpi("A pagar",r.aPagarCentavos,"Obrigações")}${kpi("A receber",r.aReceberCentavos,"Receitas")}</div>${payReceiveChart(r)}</section>${realizedPanel(flow,cmp)}${cmp?`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Comparativo por vencimento</h3><p>${cmp.period} versus ${cmp.previousPeriod}</p><p>Saldo atual e baixas do subconjunto de contas com vencimento em cada período; não representa fotografia histórica.</p></div></div><div class="unified-kpi-grid">${kpi("Em aberto",cmp.current.totalAbertoCentavos,comparisonHint(cmp.deltaOpen))}${kpi("Pago",cmp.current.totalPagoCentavos,comparisonHint(cmp.deltaPaid))}</div></div>`:""}<div class="cfe-report-chart-grid"><div class="unified-panel"><h3>Valor nominal por categoria</h3><div id="cfeChartCategory">${chartSvg(r.porCategoria,state.report.chart)}</div></div><div class="unified-panel"><h3>Baixas por forma de pagamento</h3><div id="cfeChartPayment">${chartSvg(r.porFormaPagamento,state.report.chart)}</div></div><div class="unified-panel"><h3>Valor nominal por fornecedor</h3>${chartSvg(r.porFornecedor,state.report.chart)}</div><div class="unified-panel"><h3>Valor nominal por centro de custo</h3>${chartSvg(r.porCentroCusto,state.report.chart)}</div></div></div>`;document.getElementById("cfeChartType").value=state.report.chart;}
   function changeChart(type){state.report.chart=type;renderReports();}
 
   function renderApprovals(){
@@ -690,7 +701,11 @@
     });
   }
   function syncCatalogHeading(){const h=root(),active=settingsCatalog()&&isCatalogTab(state.tab);const title=h?.querySelector?.("[data-cfe-heading]"),sub=h?.querySelector?.("[data-cfe-subtitle]"),tabs=h?.querySelector?.(".unified-profile-tabs");if(title)title.textContent=active?"Configurações": "Controle Financeiro";if(sub)sub.textContent=active?"Cadastros financeiros":"Financeiro empresarial independente dos caixas, vendas e movimentações operacionais.";if(tabs)tabs.hidden=active;}
-  function openTab(tab,rerender=true){if(!access().canView)return false;if(tab==="lancamentos"&&!canManageLaunches())return false;if(["contas","calendario"].includes(tab)){state.overview.view=tab==="contas"?"lista":"calendario";syncOverviewCalendar();tab="dashboard";}actionSequence++;state.tab=tab;syncCatalogHeading();if(!isOperationalMode())global.IntegroNavegacaoUnificada?.ativarItem?.("financeiro");const newEntry=document.getElementById("cfeNovaConta");if(newEntry)newEntry.hidden=!canManageLaunches()||financeGroup(tab)!=="lancamentos";document.querySelectorAll("[data-cfe-view]").forEach(x=>x.hidden=x.dataset.cfeView!==tab);document.querySelectorAll("[data-cfe-tab]").forEach(x=>x.classList.toggle("active",x.dataset.cfeTab===financeGroup(tab)));if(rerender)return renderActiveTab();}
+  function openTab(tab,rerender=true){const previousTab=state.tab;if(!access().canView)return false;if(tab==="lancamentos"&&!prepareLaunches())return false;if(["contas","calendario"].includes(tab)){state.overview.view=tab==="contas"?"lista":"calendario";syncOverviewCalendar();tab="dashboard";}actionSequence++;state.tab=tab;syncCatalogHeading();if(!isOperationalMode())global.IntegroNavegacaoUnificada?.ativarItem?.("financeiro");const newEntry=document.getElementById("cfeNovaConta");if(newEntry)newEntry.hidden=!canManageLaunches()||financeGroup(tab)!=="lancamentos";document.querySelectorAll("[data-cfe-view]").forEach(x=>x.hidden=x.dataset.cfeView!==tab);document.querySelectorAll("[data-cfe-tab]").forEach(x=>x.classList.toggle("active",x.dataset.cfeTab===financeGroup(tab)));if(rerender){
+    if(tab==="lancamentos"){renderLaunches();return openAccount();}
+    if(previousTab==="lancamentos"&&!financeConfirmed()&&!currentLoad){void load(true);}
+    return renderActiveTab();
+  }}
 
 
   function reminderOffset(due,date){
@@ -765,7 +780,25 @@
     </div>`;
   }
   function payloadFromForm(){const company=selected(state.companies,document.getElementById("cfeFormEmpresa")?.value),supplier=selected(state.suppliers,document.getElementById("cfeFormFornecedor")?.value),category=selected(state.categories,document.getElementById("cfeFormCategoria")?.value),center=selected(state.costCenters,document.getElementById("cfeFormCentro")?.value),resp=state.responsibles.find(u=>String(u.authUid||u.id)===String(document.getElementById("cfeFormResponsavel")?.value));return{tipoMovimento:document.querySelector('input[name="cfeTipo"]:checked')?.value||"PAGAR",descricao:document.getElementById("cfeFormDescricao")?.value,valor:document.getElementById("cfeFormValor")?.value,vencimento:document.getElementById("cfeFormVencimento")?.value,competencia:document.getElementById("cfeFormCompetencia")?.value,empresaId:company?.id,empresaNome:company?.nome,fornecedorId:supplier?.id,fornecedorNome:supplier?.nome,categoriaId:category?.id,categoriaNome:category?.nome,centroCustoId:center?.id,centroCustoNome:center?.nome,responsavelAuthUid:resp?.authUid||resp?.id||authUid(),responsavelNome:resp?.nome||resp?.nomeCompleto||resp?.email||currentUser().nome,formaPagamentoPrevista:document.getElementById("cfeFormForma")?.value,bancoContaId:document.getElementById("cfeFormBanco")?.value,linhaDigitavel:document.getElementById("cfeFormLinha")?.value,chavePix:document.getElementById("cfeFormPix")?.value,observacao:document.getElementById("cfeFormObs")?.value};}
-  function openAccount(id="",day=""){if(id?!access().canEdit:!canManageLaunches())return;return withAux(["catalogs","banks","people"],()=>renderAccountForm(id,day));}
+  function openAccount(id="",day=""){
+    if(id?!access().canEdit:!canManageLaunches())return;
+    const groups=["catalogs","banks","people"];
+    if(id)return withAux(groups,()=>renderAccountForm(id,day));
+    if(!creationContextReady())return false;
+    if(auxReady(groups))return renderAccountForm(id,day);
+    const sequence=++actionSequence,context=loadContext(),tab=state.tab;
+    const title=requestOnlyCreation()?"Solicitar lançamento":"Novo lançamento";
+    U().openDrawer(title,"",'<div class="unified-empty cfe-launch-loading" role="status"><strong>Preparando formulário…</strong></div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroControleFinanceiroUI.closeAccount()">Cancelar</button></div>');
+    const close=document.querySelector?.("#drawer:has(.cfe-launch-loading) .drawer-close");
+    if(close)close.onclick=closeAccount;
+    const overlay=document.querySelector?.("#drawer:has(.cfe-launch-loading) .drawer-overlay");
+    if(overlay)overlay.onclick=closeAccount;
+    return Promise.all(groups.map(ensureAux)).then(results=>{
+      if(sequence!==actionSequence||context!==loadContext()||tab!==state.tab||!creationContextReady())return false;
+      if(results.some(ok=>!ok)){U().openDrawer(title,"",'<div class="unified-empty" role="alert">Não foi possível confirmar os cadastros.</div><div class="drawer-actions"><button class="ghost-btn" type="button" onclick="IntegroControleFinanceiroUI.closeAccount()">Cancelar</button><button class="primary-btn" type="button" onclick="IntegroControleFinanceiroUI.openAccount()">Tentar novamente</button></div>');return false;}
+      return renderAccountForm(id,day);
+    });
+  }
   function renderAccountForm(id="",day=""){
     if(id?!access().canEdit:!canManageLaunches())return;
     const a=state.accounts.find(x=>x.id===id)||(!id&&/^\d{4}-\d{2}-\d{2}$/.test(day)?{vencimento:day}:{});
@@ -777,7 +810,7 @@
   function closeAccount(){
     const field=document.getElementById("cfeFormDescricao"),draft=field&&accountDrafts.get(field);
     if(draft?.busy||inlineCategoryDrafts.get(document.getElementById("cfeInlineCategoryName"))?.busy){notify("Aguarde a confirmação do lançamento antes de fechar.","err");return;}
-    U().closeDrawer();
+    actionSequence++;U().closeDrawer();
   }
   function recurrenceForm(){
     const val=id=>document.getElementById(id)?.value,unit=val("cfeRecUnidade")||"MES",rule=unit==="MES"?(val("cfeRecRegra")||"FIXO"):"FIXO";
@@ -926,7 +959,10 @@
       }
       if(stillCurrent()){
         if(document.getElementById("cfeFormDescricao")===field)U().closeDrawer();
-        await load(state.forceAccess);
+        if(!id&&state.tab==="lancamentos"){
+          reportConfirmation=null;currentLoad=null;loadGeneration++;auxiliary.delete("requests");auxiliary.delete("history");setStatus("");
+          renderLaunches();
+        }else await load(state.forceAccess);
       }
     }catch(e){if(id&&draft&&!draft.attempted)accountDrafts.delete(field);if(!draft?.context||loadContext()===draft.context)notify(draft?.created?"Lançamento confirmado. Falta confirmar a atribuição. "+(e.message||""):e.message||"Não foi possível salvar.","err");}
     finally{if(draft)draft.busy=false;if(button)button.disabled=draft?.finished===true;}
@@ -1537,8 +1573,21 @@
   }
   function exportCsv(){openExport();}
 
-  function activate(){if(!access().canView){clearLoadedContext();return false;}if(!global.__integroFinanceiroModo)global.__integroFinanceiroModo="empresarial";if(isOperationalMode())return false;if(document.getElementById("financeiro")?.classList.contains("active"))return load();return mount();}
-  function openEnterprise(tab="dashboard"){if(!access().canView)return false;const alreadyHere=financeConfirmed();global.__integroFinanceiroModo="empresarial";const navigate=global.abrirModuloNavegacaoIntegro||global.trocarTela;if(navigate?.("financeiro")===false)return false;const context=loadContext();if(context&&!isOperationalMode()){if(alreadyHere&&financeConfirmed()){openTab(tab);return true;}const pending=load(true);openTab(tab);void pending;}else setTimeout(()=>{if(loadContext()===context&&!isOperationalMode()){const pending=load(true);openTab(tab);void pending;}},0);return true;}
-  document.addEventListener("usuario-validado",()=>setTimeout(activate,0));document.addEventListener("integro-painel-permissoes-aplicadas",()=>setTimeout(activate,0));document.addEventListener("integro-tela-alterada",e=>{if(e.detail?.tela==="financeiro"&&!isOperationalMode()){if(!financeConfirmed())setTimeout(()=>{if(!financeConfirmed()&&!isOperationalMode())load();},0);}else if(e.detail?.tela&&e.detail.tela!=="financeiro"){reportConfirmation=null;currentLoad=null;actionSequence++;}});
+  function activate(){if(!access().canView){clearLoadedContext();return false;}if(!global.__integroFinanceiroModo)global.__integroFinanceiroModo="empresarial";if(isOperationalMode())return false;if(document.getElementById("financeiro")?.classList.contains("active"))return state.tab==="lancamentos"?prepareLaunches():load();return mount();}
+  function openEnterprise(tab="dashboard"){if(!access().canView)return false;const alreadyHere=financeConfirmed();global.__integroFinanceiroModo="empresarial";const navigate=global.abrirModuloNavegacaoIntegro||global.trocarTela;if(navigate?.("financeiro")===false)return false;const context=loadContext();if(tab==="lancamentos"&&context&&!isOperationalMode()){openTab(tab);return true;}if(context&&!isOperationalMode()){if(alreadyHere&&financeConfirmed()){openTab(tab);return true;}const pending=load(true);openTab(tab);void pending;}else setTimeout(()=>{if(loadContext()===context&&!isOperationalMode()){if(tab==="lancamentos")openTab(tab);else{const pending=load(true);openTab(tab);void pending;}}},0);return true;}
+  // O menu de visualização é um popover: toque/clique externo fecha sem alterar filtros.
+  document.addEventListener("click",event=>{
+    const menu=document.querySelector("#cfeDashboard .cfe-display-menu[open]");
+    if(menu&&!menu.contains(event.target))menu.removeAttribute("open");
+  },true);
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Escape")return;
+    const menu=document.querySelector("#cfeDashboard .cfe-display-menu[open]");
+    if(!menu)return;
+    menu.removeAttribute("open");
+    menu.querySelector("summary")?.focus();
+    event.preventDefault();
+  });
+  document.addEventListener("usuario-validado",()=>setTimeout(activate,0));document.addEventListener("integro-painel-permissoes-aplicadas",()=>setTimeout(activate,0));document.addEventListener("integro-tela-alterada",e=>{if(e.detail?.tela==="financeiro"&&!isOperationalMode()){if(!financeConfirmed()&&state.tab!=="lancamentos")setTimeout(()=>{if(!financeConfirmed()&&!isOperationalMode()&&state.tab!=="lancamentos")load();},0);}else if(e.detail?.tela&&e.detail.tela!=="financeiro"){reportConfirmation=null;currentLoad=null;actionSequence++;}});
   global.IntegroControleFinanceiroUI=Object.freeze({mount,load,openEnterprise,openTab,readFilters,quickStatus,setOverviewPeriod,openOverviewFilters,prepareOverviewPeriod,selectOverviewQuickDate,markOverviewCustomDate,updateOverviewMovement,openOverviewNew,setOverviewSearch,applyOverviewFilters,clearOverviewFilters,selectOverviewCard,moveCalendar,toggleCalendarZoom,selectFinanceView,canManageLaunches,openCalendarDay,openAccount,saveInlineCategory,closeAccount,toggleAccountMode,toggleRecurrenceOptions,toggleInitialReminder,saveAccount,openDetail,openPayment,backToAccount,togglePaymentMode,savePayment,askCancel,confirmCancel,openBatchEdit,previewBatchEdit,confirmBatchEdit,openAttachment,uploadAttachment,openRecurrence,saveRecurrence,generateRecurrence,configureReminders,backFromReminders,saveReminders,openSupplier,saveSupplier,openCatalog,saveCatalog,closeReferenceForm,openBudget,saveBudget,openAudit,openApprove,openReject,decideRequest,openReversePayment,reversePayment,openExport,exportPdf,exportExcel,exportCsv,changeChart,setReportPeriod,get state(){return state;}});
 })(window);

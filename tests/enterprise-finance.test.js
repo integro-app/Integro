@@ -851,14 +851,14 @@ test("criação de categoria dentro do lançamento preserva campos, confirma ID 
   context.window=context;vm.runInContext(service,context);
   let reject=true;
   context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,salvarCategoria:async(input,id,opts)=>{calls.push({input,id,opts});if(reject)throw Error("rede");return {id:opts.id,clientePlataformaId:"tenant",...input};}},{get:(o,k)=>String(k).startsWith("listar")?async()=>[]:o[k]});
-  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;assert.equal(await app.load(),true);app.openTab("lancamentos");await app.openAccount();
+  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;assert.equal(await app.load(),true);await app.openTab("lancamentos");
   assert.match(drawers.at(-1)[2],/Nova categoria/);
   node("cfeFormDescricao").value="Internet residencial";node("cfeFormValor").value="100,00";node("cfeFormModo").value="RECORRENTE";node("cfeInlineCategoryName").value="Internet";
   await app.saveInlineCategory();assert.equal(calls.length,1);assert.equal(node("cfeFormCategoria").value,undefined);assert.match(notices.at(-1)[0],/rede/);
   reject=false;await app.saveInlineCategory();assert.equal(calls.length,2);assert.equal(calls[0].opts.id,calls[1].opts.id);assert.equal(node("cfeFormCategoria").value,calls[1].opts.id);assert.match(node("cfeFormCategoria").innerHTML,/Internet/);
-  assert.equal(node("cfeFormDescricao").value,"Internet residencial");assert.equal(node("cfeFormValor").value,"100,00");assert.equal(node("cfeFormModo").value,"RECORRENTE");assert.equal(drawers.length,1);
+  assert.equal(node("cfeFormDescricao").value,"Internet residencial");assert.equal(node("cfeFormValor").value,"100,00");assert.equal(node("cfeFormModo").value,"RECORRENTE");assert.match(drawers.at(-1)[2],/Nova categoria/);
   node("cfeInlineCategoryName").value="internet";await app.saveInlineCategory();assert.equal(calls.length,2);
-  context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:true,configurar:false}}};await app.load();app.openTab("lancamentos");await app.openAccount();assert.doesNotMatch(drawers.at(-1)[2],/Nova categoria/);node("cfeInlineCategoryName").value="Outra";await app.saveInlineCategory();assert.equal(calls.length,2);
+  context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true,editar:true,configurar:false}}};await app.load();await app.openTab("lancamentos");assert.doesNotMatch(drawers.at(-1)[2],/Nova categoria/);node("cfeInlineCategoryName").value="Outra";await app.saveInlineCategory();assert.equal(calls.length,2);
   context.usuarioLogado={...user,tipoUsuario:"financeiro",usarPermissoesPersonalizadas:true,permissoesUsuario:{controleFinanceiro:{ver:true}}};await app.load();assert.equal(app.canManageLaunches(),false);assert.equal(app.openTab("lancamentos"),false);assert.equal(app.state.tab,"dashboard");
 });
 
@@ -1152,4 +1152,19 @@ test("solicitação de criação não materializa conta; aprovação por outro o
   put("usuarios/externo",{...user("externo",{}),clientePlataformaId:"tenant-b"});
   await assert.rejects(flow.solicitarAlteracao({...request,operacaoId:"operation004",patch:{...request.patch,lembreteDestinatariosAuthUid:["externo"]}},ctx("requester")),/fora da empresa/);
   await assert.rejects(flow.solicitarAlteracao({...request,operacaoId:"operation003",patch:{...request.patch,modo:"RECORRENTE"}},ctx("requester")),/Solicitações aceitam/);
+});
+
+test("Lançamentos abre diretamente e não aguarda leitura de contas ou pagamentos",async()=>{
+  const vm=require("node:vm"),nodes=new Map(),drawers=[],calls=[];
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
+  const context=vm.createContext({document:{getElementById:node,querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(...args)=>drawers.push(args),notify(){}},trocarTela:()=>true});
+  context.window=context;vm.runInContext(service,context);
+  context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro},{get(o,k){return String(k).startsWith("listar")?async()=>{calls.push(k);return [];}:o[k];}});
+  vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
+  assert.equal(app.openEnterprise("lancamentos"),true);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(app.state.tab,"lancamentos");
+  assert.match(drawers.at(-1)[2],/cfeFormDescricao/);
+  assert.ok(!calls.includes("listarContas")&&!calls.includes("listarPagamentos"));
+  assert.ok(calls.includes("listarCategorias"));
 });
