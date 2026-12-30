@@ -19098,14 +19098,14 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       const ids=new Set([grupo.id]);grupo.anterior=comparar(ids);
       grupo.serie=plano.dias.map(d=>{
         const sessoes=d.caixas.filter(c=>ids.has(chaveEquipeCaixaDashboard(c)));
-        const t=d.ambiguos?null:somar(sessoes);
-        return {iso:d.iso,vendas:t?.totalVendasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,carteira:carteiraEquipeDia(d.iso,ids)};
+        const t=d.ambiguos||!sessoes.length?null:somar(sessoes);
+        return {iso:d.iso,vendas:t?.totalVendasCentavos??null,novas:t?.totalVendasNovasCentavos??null,renovadas:t?.totalVendasRenovadasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,previsto:t?.totalPrevistoCentavos??null,gastos:t?.totalGastosCentavos??null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos):null,caixa:t?saldoPorEquipe(sessoes):null,carteira:carteiraEquipeDia(d.iso,ids)};
       });
     }
     return resultado;
   }
   const valorEquipeDashboard=v=>v===null||v===undefined?"—":money(v/100);
-  const equipeMetricasGrafico=[["Vendas","vendas","#ef8b00"],["Recolhido","recolhido","#16865e"],["Carteira","carteira","#24578c"]];
+  const equipeMetricasGrafico=[["Carteira","carteira","#24578c"],["Caixa","caixa","#64748b"],["Recolhido","recolhido","#16865e"],["Previsto","previsto","#38a4a5"],["Vendas","vendas","#ef8b00"],["Novas vendas","novas","#af802b"],["Renovações","renovadas","#7654b4"],["Gastos","gastos","#dc4960"],["Retiros","retiros","#916329"]];
   const coresEquipesDashboard=["#173b5c","#ef8b00","#16865e","#7654b4","#dc4960","#168ba4","#916329","#64748b","#9d3b81","#5267c9"];
   function graficoEquipesDashboard(titulo,linhas,datas){
     const valores=linhas.flatMap(l=>l.valores).filter(Number.isFinite);
@@ -19141,7 +19141,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     if(graficos.__html!==html||!graficos.children.length){graficos.innerHTML=html;graficos.__html=html;}
     const referencia=dados.referencia?.length?dados.referencia.map(brData).join(", "):"Sem jornada anterior";
     const linhas=dados.grupos;
-    const comps=`<h3>Comparativo operacional</h3><small>Referência: ${esc(referencia)}</small>${linhas.map(g=>`<article><strong>${esc(g.nome)}</strong><div class="dashboard-equipe-comparativo-grid">${[...equipeMetricasGrafico,["Gastos","gastos"],["Retiros","retiros"]].map(([nome,chave])=>{const d=deltaEquipeDashboard(g[chave],g.anterior?.[chave]);return `<div><small>${nome}</small><strong>${valorEquipeDashboard(g[chave])}</strong><span class="${d.cls}">${d.txt}</span></div>`;}).join("")}</div></article>`).join("")}`;
+    const comps=`<h3>Comparativo operacional</h3><small>Referência: ${esc(referencia)}</small>${linhas.map(g=>`<article><strong>${esc(g.nome)}</strong><div class="dashboard-equipe-comparativo-grid">${equipeMetricasGrafico.filter(([,chave])=>chave!=="caixa").map(([nome,chave])=>{const d=deltaEquipeDashboard(g[chave],g.anterior?.[chave]);return `<div><small>${nome}</small><strong>${valorEquipeDashboard(g[chave])}</strong><span class="${d.cls}">${d.txt}</span></div>`;}).join("")}</div></article>`).join("")}`;
     if(comparativos.__html!==comps||!comparativos.children.length){comparativos.innerHTML=comps;comparativos.__html=comps;}
   }
   function renderEquipesDashboard(periodo,dados=dadosEquipesDashboard(periodo)){
