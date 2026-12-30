@@ -143,6 +143,10 @@ with sync_playwright() as pw:
             loaded=dlg.locator(".integro-logout-loading-card")
             loaded.wait_for(state="visible")
             centered(dlg,loaded)
+            # Não basta centralizar relativamente a um diálogo incorretamente
+            # limitado à largura da confirmação: loading deve ocupar viewport.
+            bounds=dlg.evaluate("""e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,vw:innerWidth,vh:innerHeight}}""")
+            assert abs(bounds["x"])<=1 and abs(bounds["y"])<=1 and abs(bounds["w"]-bounds["vw"])<=1 and abs(bounds["h"]-bounds["vh"])<=1,(role,w,bounds)
             assert dlg.get_attribute("aria-busy")=="true" and style(dlg)["gradient"].find("rgb(7, 20, 40)")>=0
             assert style(loaded.locator(".integro-logout-track span"))["background"]=="rgb(255, 138, 0)"
             page.wait_for_function("window.__runs===1&&typeof window.__finish==='function'")

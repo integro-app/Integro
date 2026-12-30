@@ -28,7 +28,7 @@ function fixture() {
 test('Todos os oito painéis carregam o mesmo diálogo e CSS antes do menu',()=>{
   for (const profile of profiles) {
     const html=src(profile+'.html');
-    assert.match(html,/<link rel="stylesheet" href="css\/logout-flow\.css\?v=20261230-av-access1">/);
+    assert.match(html,/<link rel="stylesheet" href="css\/logout-flow\.css\?v=20261230-av-access2">/);
     assert.match(html,/<script src="js\/logout-flow\.js\?v=20261230-av-access1"><\/script>\s*<\/head>/);
   }
   for(const f of ['master-global.html','usuario-integro.html','vendedor.html','js/auth.js','financeiro.html'])

@@ -35,14 +35,23 @@ html body .integro-logout-dialog .integro-logout-actions [data-logout-retry]{
 html body .integro-logout-dialog :is(.integro-logout-close,.integro-logout-actions button):focus-visible{
   outline:3px solid #ff8a0070;outline-offset:2px
 }
-html body .integro-logout-dialog.is-loading[open]{
-  width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;
-  padding:18px;border:0;border-top:3px solid #ff8a00;border-radius:0;
-  background:linear-gradient(112deg,#11233d,#071428);display:flex;align-items:center;justify-content:center;
-  box-shadow:none;overflow:auto;
+/* O diálogo modal permanece no top layer do navegador. Quando passa da
+ * confirmação ao loading, sua largura deixa de depender da caixa anterior
+ * e dos limites nativos de dialog:modal (distintos entre navegadores).
+ */
+html body dialog.integro-logout-dialog.is-loading[open]{
+  position:fixed!important;inset:0!important;box-sizing:border-box!important;
+  width:100vw!important;min-width:100vw!important;max-width:100vw!important;
+  height:100vh!important;height:100dvh!important;min-height:0!important;
+  max-height:100vh!important;max-height:100dvh!important;
+  margin:0!important;padding:18px!important;border:0!important;border-top:3px solid #ff8a00!important;border-radius:0!important;
+  transform:none!important;transition:none!important;animation:none!important;
+  background:linear-gradient(112deg,#11233d,#071428);display:flex!important;
+  align-items:center!important;justify-content:center!important;
+  box-shadow:none;overflow:auto!important;
 }
 .integro-logout-loading-card{
-  box-sizing:border-box;width:min(364px,100%);margin:auto;padding:25px;
+  box-sizing:border-box;width:min(364px,100%);min-width:0;max-width:100%;flex:0 1 auto;margin:auto;padding:25px;
   background:#fff;border:1px solid #dce4ee;border-radius:10px;box-shadow:0 12px 40px #07142824;
   text-align:center;
 }
