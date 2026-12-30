@@ -1155,7 +1155,7 @@
 
           <button type="button" class="cx-team-detail-action" data-cx-open="${esc(row.id)}"
             aria-label="Ver detalhes da equipe ${esc(row.nome)}" title="Ver detalhes da equipe">
-            <span class="material-symbols-rounded" aria-hidden="true">visibility</span>Ver detalhes
+            <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
           </button>
           <details class="cx-team-card-menu" data-cx-card-menu>
             <summary aria-label="Mais ações da equipe ${esc(row.nome)}"
