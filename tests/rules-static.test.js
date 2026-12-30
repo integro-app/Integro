@@ -96,6 +96,16 @@ test("M02: helpers especificos ficam nos matches para reduzir custo de compilaca
   const funcoesGlobais = (rules.match(/^    function [A-Za-z_]+\(/gm) || []).length;
   const funcoesTotais = (rules.match(/^\s+function [A-Za-z_]+\(/gm) || []).length;
   assert.equal(funcoesTotais, 142, "Dois helpers de recuperação protegem os campos e a política de venda; as demais travas permanecem.");
+  // A validação de sexo reutiliza helpers existentes de cadastro e edição,
+  // evitando acrescentar outro helper global ao orçamento de compilação.
+  for(const assinatura of [/function approvalSafeNewClient\(data\) \{[\s\S]*?\n    \}/,/function canUpdateClienteOperacional\(clienteId\) \{[\s\S]*?\n    \}/]){
+    const sexo=rules.match(assinatura)?.[0]||"";
+    assert.match(sexo, /!data\.keys\(\)\.hasAny\(\["sexoDeclarado"\]\)/);
+    assert.match(sexo, /data\.sexoDeclarado == "NAO_INFORMADO"/);
+    assert.match(sexo, /data\.sexoDeclarado in \["FEMININO","MASCULINO","OUTRO"\]/);
+    assert.match(sexo, /data\.get\("tipoCliente","PF"\) == "PF"/);
+    assert.match(sexo, /data\.get\("documentoNormalizado",""\)\.matches\("\[0-9\]\{11\}"\)/);
+  }
   assert.match(rules, /function possuiCamposPrivadosRecuperacao\(data\)/);
   assert.match(rules, /function politicaRecuperacaoAtiva\(tenantId\)/);
   assert.match(rules, /function validTenantProfile\(user\)/);

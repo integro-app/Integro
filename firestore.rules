@@ -477,18 +477,17 @@ service cloud.firestore {
         ]);
     }
 
-    function sexoDeclaradoValido(data) {
-      return !data.keys().hasAny(["sexoDeclarado"]) ||
-        data.sexoDeclarado == "NAO_INFORMADO" ||
-        (data.sexoDeclarado in ["FEMININO","MASCULINO","OUTRO"] &&
-          data.get("tipoCliente","PF") == "PF" &&
-          data.get("documentoNormalizado","").matches("[0-9]{11}"));
-    }
-
     function canUpdateClienteOperacional(clienteId) {
       // Mesmo conjunto de permissões: autorizações simples primeiro.
       // Regras de conversão e o isolamento entre empresas continuam obrigatórios.
+      let data = request.resource.data;
       return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
+        (unchanged(["sexoDeclarado","tipoCliente","documentoNormalizado"]) ||
+          !data.keys().hasAny(["sexoDeclarado"]) ||
+          data.sexoDeclarado == "NAO_INFORMADO" ||
+          (data.sexoDeclarado in ["FEMININO","MASCULINO","OUTRO"] &&
+            data.get("tipoCliente","PF") == "PF" &&
+            data.get("documentoNormalizado","").matches("[0-9]{11}"))) &&
         resource.data.get("recuperacaoCreditoId", "") == "" &&
         unchanged(["recuperacaoCreditoId", "ultimaRecuperacaoCreditoId", "recuperacaoLiberada", "bloqueioVendaRecuperacaoAte", "autorizacaoVendaRecuperacao", "clientePlataformaId", "criadoEm"]) &&
         (
@@ -1384,31 +1383,36 @@ service cloud.firestore {
       return data.keys().hasAny(["recuperacaoCreditoId","ultimaRecuperacaoCreditoId","recuperacaoLiberada","bloqueioVendaRecuperacaoAte","autorizacaoVendaRecuperacao"]);
     }
     function approvalSafeNewClient(data) {
-      return !approvalPolicyActive(data.get("clientePlataformaId", "")) ||
+      return (!data.keys().hasAny(["sexoDeclarado"]) ||
+        data.sexoDeclarado == "NAO_INFORMADO" ||
+        (data.sexoDeclarado in ["FEMININO","MASCULINO","OUTRO"] &&
+          data.get("tipoCliente","PF") == "PF" &&
+          data.get("documentoNormalizado","").matches("[0-9]{11}"))) &&
+        (!approvalPolicyActive(data.get("clientePlataformaId", "")) ||
         (data.get("saldoDevedorCentavos", 0) == 0 && data.get("saldoDevedor", 0) == 0 &&
          data.get("saldoAtual", 0) == 0 && data.get("saldo", 0) == 0 &&
          data.get("valorEmAberto", 0) == 0 && data.get("totalPagoCentavos", 0) == 0 &&
-         data.get("possuiVendaAtiva", false) == false && data.get("vendaAtivaId", "") in ["", null]);
+         data.get("possuiVendaAtiva", false) == false && data.get("vendaAtivaId", "") in ["", null]));
     }
 
     match /clientes_operacionais/{id} {
       allow read: if isOperationalReader(resource.data) ||
         (isActiveUser() && isCaptador() && isSameTenantRead());
-      allow create: if revisaoPermiteEscrita() && (sexoDeclaradoValido(request.resource.data) && approvalSafeNewClient(request.resource.data) && !possuiCamposPrivadosRecuperacao(request.resource.data) &&
+      allow create: if revisaoPermiteEscrita() && (approvalSafeNewClient(request.resource.data) && !possuiCamposPrivadosRecuperacao(request.resource.data) &&
         (canCreateClienteLead(request.resource.data) ||
         (isActiveUser() && isSameTenantWrite() &&
           (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data))))));
-      allow update: if revisaoPermiteEscrita() && (canUpdateClienteOperacional(id) && (unchanged(["sexoDeclarado","tipoCliente","documentoNormalizado"]) || sexoDeclaradoValido(request.resource.data)) && (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || unchanged(["saldoDevedor","saldoDevedorCentavos","saldoAtual","saldo","valorEmAberto","totalPago","totalPagoCentavos","possuiVendaAtiva","vendaAtivaId"])));
+      allow update: if revisaoPermiteEscrita() && (canUpdateClienteOperacional(id) && (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || unchanged(["saldoDevedor","saldoDevedorCentavos","saldoAtual","saldo","valorEmAberto","totalPago","totalPagoCentavos","possuiVendaAtiva","vendaAtivaId"])));
       allow delete: if false;
     }
 
     match /clientes/{id} {
       allow read: if isOperationalReader(resource.data) ||
         (isActiveUser() && isCaptador() && isSameTenantRead());
-      allow create: if revisaoPermiteEscrita() && (sexoDeclaradoValido(request.resource.data) && approvalSafeNewClient(request.resource.data) && !possuiCamposPrivadosRecuperacao(request.resource.data) && (canCreateClienteLead(request.resource.data) ||
+      allow create: if revisaoPermiteEscrita() && (approvalSafeNewClient(request.resource.data) && !possuiCamposPrivadosRecuperacao(request.resource.data) && (canCreateClienteLead(request.resource.data) ||
         (isActiveUser() && isSameTenantWrite() &&
           (isMasterLocal() || isGerente() || isCaptador() || (isVendedor() && isOwnSellerData(request.resource.data))))));
-      allow update: if revisaoPermiteEscrita() && (canUpdateClienteOperacional(id) && (unchanged(["sexoDeclarado","tipoCliente","documentoNormalizado"]) || sexoDeclaradoValido(request.resource.data)) && (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || unchanged(["saldoDevedor","saldoDevedorCentavos","saldoAtual","saldo","valorEmAberto","totalPago","totalPagoCentavos","possuiVendaAtiva","vendaAtivaId"])));
+      allow update: if revisaoPermiteEscrita() && (canUpdateClienteOperacional(id) && (!approvalPolicyActive(request.resource.data.get("clientePlataformaId", "")) || unchanged(["saldoDevedor","saldoDevedorCentavos","saldoAtual","saldo","valorEmAberto","totalPago","totalPagoCentavos","possuiVendaAtiva","vendaAtivaId"])));
       allow delete: if false;
     }
 

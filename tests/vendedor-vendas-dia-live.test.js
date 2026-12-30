@@ -461,17 +461,22 @@ test("venda anterior quitada troca a ação para Renovar crédito, mesmo sem mar
 
 test("nova venda e renovação diárias começam no dia seguinte do caixa sem data retroativa",()=>{
   const {hojeSP}=require("../functions/financial-core");
-  const cliente={id:"c",nome:"Cliente fictício"};
+  const cliente={id:"c",nome:"Cliente fictício",produtoId:"ativo"};
+  const config={clientePlataformaId:"tenant-a",clientes:{produtos:[{id:"ativo",nome:"Produto fictício",ativo:true},{id:"inativo",nome:"Produto inativo",ativo:false}]}};
   let janela,renovacao=true,operacional="2026-12-26";
-  const contexto={clienteNovaVendaId:null,State:{getClientes:()=>[cliente]},texto:v=>String(v??"").trim(),
+  const contexto={clienteNovaVendaId:null,window:{configuracoesEmpresa:config},State:{getClientes:()=>[cliente],getTenantId:()=>"tenant-a"},texto:v=>String(v??"").trim(),
     saldoCliente:()=>0,clienteTemHistoricoVenda:()=>renovacao,esc:v=>String(v??""),
     hoje:()=>hojeSP(new Date("2026-12-28T01:18:00Z")),dataCaixa:()=>operacional,
     modalBase:(titulo,html)=>{janela={titulo,html};},atualizarSimulacaoVenda(){}};
   const api=vm.runInNewContext(bloco("  function selecionarClienteNovaVenda(","  async function confirmarNovaVenda(")+";selecionarClienteNovaVenda",contexto);
   api("c");
   assert.equal(janela.titulo,"Renovação");
+  assert.match(janela.html,/id="novaVendaProduto"/);
+  assert.match(janela.html,/value="ativo" selected>Produto fictício/);
+  assert.doesNotMatch(janela.html,/Produto inativo/);
   assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-27" required/);
-  renovacao=false;operacional="2026-12-27";api("c");assert.equal(janela.titulo,"Nova venda");
+  renovacao=false;operacional="2026-12-27";config.clientePlataformaId="tenant-b";api("c");
+  assert.doesNotMatch(janela.html,/Produto fictício/);assert.equal(janela.titulo,"Nova venda");
   assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-28" required/);
   operacional="2026-12-24";api("c");
   assert.match(janela.html,/id="novaVendaPrimeiraCobranca" type="date" min="2026-12-27" value="2026-12-27" required/);

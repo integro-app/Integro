@@ -2473,7 +2473,7 @@
         documento,
         tipoCliente: texto(document.getElementById("clienteVendedorTipoCliente")?.value || "PF"),
         tipoDocumento: texto(document.getElementById("clienteVendedorTipoDocumento")?.value || "CPF"),
-        sexoDeclarado:tipoDocumentoCadastro()==="CPF" ? (document.getElementById("clienteVendedorSexo")?.value || "NAO_INFORMADO") : "NAO_INFORMADO",
+        sexoDeclarado:(texto(document.getElementById("clienteVendedorTipoDocumento")?.value || "CPF")==="CPF") ? (document.getElementById("clienteVendedorSexo")?.value || "NAO_INFORMADO") : "NAO_INFORMADO",
         telefonePrincipal: telefone,
         telefone,
         telefonePrincipalWhatsapp: document.getElementById("clienteVendedorTelefoneWhatsapp")?.checked === true,

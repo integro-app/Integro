@@ -771,12 +771,12 @@ test("Master Local delega fechamento legado ao controlador mobile e fecha após 
   assert.match(mobile,/document\.addEventListener\("integro-tela-alterada", \(event\) => \{[\s\S]*?!isMobile\(\)[\s\S]*?closeSidebar\(\{ restoreFocus: false \}\)/);
 });
 
-test("Master Local: Movimentações tem três destinos, mantém abas internas e centraliza aprovações/auditoria", () => {
+test("Master Local: Movimentações tem lançamento e relatório, conferência está em Operação", () => {
   const menu = read("js/integro-menu-categorias.js");
   const source = menu.slice(menu.indexOf("if(parent==='movimentacoes')"), menu.indexOf("return mirrored(parent);", menu.indexOf("if(parent==='movimentacoes')")));
   const master = source.slice(source.indexOf("if(perfil()==='master_local')"), source.indexOf("      return [['lancamentos'"));
-  assert.deepEqual([...master.matchAll(/\['(\w+)','([^']+)','\w+',\[/g)].map(m=>m[1]), ["lancamentos","caixas","relatorios"]);
-  assert.match(master,/\['caixas','divergencias'\]/);
+  assert.deepEqual([...master.matchAll(/\['(\w+)','([^']+)','\w+',\[/g)].map(m=>m[1]), ["lancamentos","relatorios"]);
+  assert.match(menu,/label:'Conferência de caixas'[\s\S]*?abrirFinanceiroOperacional\('caixas',null,'operacao'\)/);
   assert.match(master,/\['relatorios','resumo'\]/);
   assert.match(menu,/key:'auditoria:operacional'[\s\S]*?abrirFinanceiroOperacional\('auditoria',null,'auditoria'\)/);
   assert.match(menu,/id==='aprovacoesFinanceiro'&&active==='financeiroOperacional'/);
