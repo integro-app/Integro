@@ -927,6 +927,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "recuperacao_credito",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "clientePlataformaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "recebidoCentavos",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

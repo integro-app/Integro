@@ -2781,7 +2781,7 @@ body.integro-data-refreshing .section-card{
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
   <link rel="stylesheet" href="css/logout-flow.css?v=20261230-av-access2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-3">
 <script src="js/logout-flow.js?v=20261230-av-access1"></script>
 </head>
 
@@ -2955,6 +2955,7 @@ body.integro-data-refreshing .section-card{
               <span class="kpi-label">Inadimplência</span>
               <span class="kpi-value" id="dashboardRecuperacaoSaldo">—</span>
               <span class="kpi-sub" id="dashboardRecuperacaoQuantidade" role="status">Saldo em recuperação</span>
+              <span class="av-recovery-total"><small>Recuperado até agora</small><strong id="dashboardRecuperacaoTotal">—</strong></span>
               <span class="dashboard-recuperacao-atalho">Ver fila de Acordos <span aria-hidden="true">›</span></span>
               <span class="kpi-sparkline" aria-hidden="true"></span>
             </span>
@@ -2975,8 +2976,8 @@ body.integro-data-refreshing .section-card{
           <div id="dashboardEquipesComparativos" class="dashboard-equipes-comparativos"></div>
           <div id="dashboardEquipesDetalhes" class="dashboard-equipes-detalhes"></div>
         </section>
-        <div class="dashboard-analytics-grid" data-dashboard-container data-dashboard-views="visao-geral,comercial,operacao,equipe">
-          <section class="panel dashboard-evolution-panel" data-dashboard-views="visao-geral,comercial,operacao" data-integro-ui-component="surface">
+        <div class="dashboard-analytics-grid" data-dashboard-container data-dashboard-views="equipe" hidden>
+          <section class="panel dashboard-evolution-panel" data-dashboard-views="equipe" hidden data-integro-ui-component="surface">
             <div class="panel-head dashboard-evolution-head" data-integro-ui-component="panel-header">
               <div>
                 <h3>Evolução do período</h3>
@@ -2995,7 +2996,7 @@ body.integro-data-refreshing .section-card{
             
       </section>
 
-          <aside class="panel dashboard-team-ranking-panel" data-dashboard-views="visao-geral,comercial,operacao,equipe">
+          <aside class="panel dashboard-team-ranking-panel" data-dashboard-views="equipe" hidden>
             <div class="panel-head" data-integro-ui-component="panel-header">
               <div>
                 <h3>Ranking de equipes</h3>
@@ -3024,6 +3025,7 @@ body.integro-data-refreshing .section-card{
           <!-- Performance de equipes é exibida no consolidado filtrável acima. -->
         </div>
         </div>
+        <div id="dashboardEquipesExtras" data-dashboard-views="equipe" hidden>
         <nav class="mlc-shortcuts" aria-label="Ações rápidas do Master Local">
           <button type="button" data-mlc-shortcut="caixas"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span><span>Caixas</span></button>
           <button type="button" data-mlc-shortcut="clientes"><span class="material-symbols-rounded" aria-hidden="true">groups</span><span>Clientes</span></button>
@@ -3032,6 +3034,7 @@ body.integro-data-refreshing .section-card{
           <button type="button" data-mlc-shortcut="conciliacao"><span class="material-symbols-rounded" aria-hidden="true">fact_check</span><span>Conciliação</span></button>
         </nav>
         <div id="masterLocalConciliacaoCarteira" class="ml-audit-card" hidden aria-label="Resumo de conciliação do Master Local"></div>
+        </div>
       </section>
 
       <section id="conciliacao" class="screen mlc-screen" data-modulo="conciliacao" aria-label="Central de conciliação de dados" data-av-page="conciliacao">
@@ -17297,8 +17300,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     if(!meta || meta <= 0){
       fill.style.width = "0%";
       text(pctEl, "0%");
-      text(label, "Recolhimento pretendido: R$ 0,00");
-      text(sub, "Nenhuma parcela prevista para o dia.");
+      text(label, "Previsto: R$ 0,00");
+      text(sub, "Sem cobranças previstas.");
       return;
     }
 
@@ -17306,8 +17309,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const faltante = Math.max(0, meta - recebido);
     fill.style.width = `${pct.toFixed(1)}%`;
     text(pctEl, `${pct.toFixed(0)}%`);
-    text(label, `Recolhimento pretendido: ${money(meta)}`);
-    text(sub, `Recolhido ${money(recebido)} de ${money(meta)}`);
+    text(label, `Previsto: ${money(meta)}`);
+    text(sub, "");
   }
 
   function atualizarDashboardFase3(){
@@ -17732,10 +17735,10 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     drawer.className = "dashboard-insight";
     drawer.innerHTML = `
       <div class="dashboard-insight-overlay" data-close-dashboard-insight></div>
-      <aside class="dashboard-insight-panel" role="dialog" aria-modal="true">
+      <aside class="dashboard-insight-panel" role="dialog" aria-modal="true" aria-labelledby="dashboardInsightTitle">
         <div class="dashboard-insight-head">
           <div><h3 id="dashboardInsightTitle">Detalhes</h3><p id="dashboardInsightSubtitle"></p></div>
-          <button class="dashboard-insight-close" type="button" data-close-dashboard-insight>?</button>
+          <button class="dashboard-insight-close" type="button" data-close-dashboard-insight aria-label="Fechar gaveta">×</button>
         </div>
         <div class="dashboard-insight-body" id="dashboardInsightBody"></div>
       </aside>`;
@@ -17746,6 +17749,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
 
   function abrirDrawer(titulo, subtitulo, conteudo){
     const drawer = ensureDrawer();
+    drawer.dataset.avInsightTone=({ "Carteira Final":"carteira","Caixas do período":"caixa","Recolhimento no período":"recolhido","Vendas no período":"vendas","Gastos no período":"saidas","Saídas no período":"saidas","Inadimplência +10 dias":"inadimplencia" })[titulo]||"padrao";
     text(byId("dashboardInsightTitle"), titulo);
     text(byId("dashboardInsightSubtitle"), subtitulo);
     html(byId("dashboardInsightBody"), conteudo);
@@ -19200,7 +19204,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     renderSparkCardsDashboard(serie);
     const visaoEquipe=byId("dashboard")?.dataset.dashboardView==="equipe";
     const dadosEquipes=visaoEquipe?dadosEquipesDashboard(periodo):undefined;
-    if(visaoEquipe)renderEquipesDashboard(periodo,dadosEquipes);else renderEvolutionChartDashboard(serie,periodo);
+    if(visaoEquipe){renderEquipesDashboard(periodo,dadosEquipes);renderEvolutionChartDashboard(dadosEquipes?.selecionadas?.size?dadosEquipes.serie:[],periodo);}
     renderRankingEquipesDashboard(periodo,dadosEquipes);
   }
 
@@ -19247,7 +19251,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     if(fonteCarteira){
       const qtdAnteriores=carteira===null?0:selecaoCarteiraDashboard(periodo.fim).sessoes.filter(c=>window.IntegroMasterLocalMetrics.diaCaixa(c)<periodo.fim).length;
       fonteCarteira.hidden=carteira!==null&&!qtdAnteriores;
-      text(fonteCarteira,carteira===null?"Aguardando conferência da carteira":qtdAnteriores?`Inclui ${qtdAnteriores} última(s) sessão(ões) anterior(es)`:"");
+      text(fonteCarteira,carteira===null?"Aguardando conferência da carteira":qtdAnteriores?`Inclui ${qtdAnteriores} ${qtdAnteriores===1?"sessão anterior":"sessões anteriores"}`:"");
     }
     const dadosCaixa=window.__integroDashboardRealData;
     const precisaConfirmar=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
@@ -19258,7 +19262,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const abertos=caixas.filter(c=>M.caixaAbertoOperacional(c)).length;
     const fechados=caixas.filter(c=>M.caixaFechadoConfirmado(c)).length;
     text(byId("kpiCaixaAtualSub"), caixaPendente||caixaAtual===null?"Caixas aguardando confirmação":
-      `${caixas.length} caixa(s) · ${abertos} aberto(s) · ${fechados} fechado(s)${selecao.anteriores?" · "+selecao.anteriores+" anterior(es)":""}`);
+      `${caixas.length} ${caixas.length===1?"caixa":"caixas"} · ${abertos} ab. · ${fechados} fec.${selecao.anteriores?" · "+selecao.anteriores+" anteriores":""}`);
     exibirAvisoCaixasAnteriores();
     text(byId("kpiGastosHoje"), money(totalSaidasOperacionais));
     text(byId("kpiGastosHojeSub"), `${gastos.lista.length} lançamento(s) ${sufixo}`);
@@ -19281,8 +19285,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       const p = previsto>0 ? recebido/previsto*100 : 0;
       fill.style.width = Math.min(100,p).toFixed(1)+"%";
       text(pctEl, previsto===null?"—":pct(p,0));
-      text(label, previsto===null?"Recolhimento pretendido: aguardando conferência":`Recolhimento pretendido: ${money(previsto)}`);
-      text(sub, previsto===null?"O valor previsto será exibido após confirmação dos caixas.":previsto ? `Recolhido ${money(recebido)} de ${money(previsto)}` : "Nenhuma cobrança prevista na conferência do período.");
+      text(label, previsto===null?"Previsto: em conferência":`Previsto: ${money(previsto)}`);
+      text(sub, previsto===null?"Aguardando confirmação dos caixas.":previsto ? "" : "Sem cobranças previstas.");
     }
 
     text(byId("kpiInadimplencia"), money(inadValor));
@@ -19293,7 +19297,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const vendasSub = byId("kpiVendasHojeSub") || document.querySelector('[data-dashboard-card="vendas-hoje"] .kpi-sub');
     if(vendasSub){
       const comp = vendasAnt.total ? `${totalVendasOperacionais >= vendasAnt.total ? "↑" : "↓"} ${pct(Math.abs((totalVendasOperacionais-vendasAnt.total)/vendasAnt.total*100))} vs. período anterior` : "sem vendas no período anterior";
-      vendasSub.innerHTML = `${vendas.qtdClientes} cliente(s) vendidos • ${comp}`;
+      vendasSub.innerHTML = `<span>${vendas.qtdClientes} ${vendas.qtdClientes===1?"cliente":"clientes"}</span><span class="kpi-vendas-legacy-compare"> • ${comp}</span>`;
     }
 
     renderDashboardAnalitico(periodo, vendas, gastos);
@@ -19306,7 +19310,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     drawer = document.createElement("div");
     drawer.id = "dashboardInsightDrawer";
     drawer.className = "dashboard-insight";
-    drawer.innerHTML = `<div class="dashboard-insight-overlay" data-close-real></div><aside class="dashboard-insight-panel" role="dialog" aria-modal="true"><div class="dashboard-insight-head"><div><h3 id="dashboardInsightTitle">Detalhes</h3><p id="dashboardInsightSubtitle"></p></div><button class="dashboard-insight-close" type="button" data-close-real>?</button></div><div class="dashboard-insight-body" id="dashboardInsightBody"></div></aside>`;
+    drawer.innerHTML = `<div class="dashboard-insight-overlay" data-close-real></div><aside class="dashboard-insight-panel" role="dialog" aria-modal="true" aria-labelledby="dashboardInsightTitle"><div class="dashboard-insight-head"><div><h3 id="dashboardInsightTitle">Detalhes</h3><p id="dashboardInsightSubtitle"></p></div><button class="dashboard-insight-close" type="button" data-close-real aria-label="Fechar gaveta">×</button></div><div class="dashboard-insight-body" id="dashboardInsightBody"></div></aside>`;
     document.body.appendChild(drawer);
     qsa("[data-close-real]", drawer).forEach(x => x.addEventListener("click", closeDrawer));
     return drawer;
@@ -19314,6 +19318,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   function openDrawer(title, subtitle, content){
     if(title!=="Carteira Final"&&carteiraGaveta.datas.length)carteiraGaveta={acesso:"",datas:[],revisao:carteiraGaveta.revisao+1};
     const d = ensureDrawer();
+    d.dataset.avInsightTone=({ "Carteira Final":"carteira","Caixas do período":"caixa","Recolhimento no período":"recolhido","Vendas no período":"vendas","Gastos no período":"saidas","Saídas no período":"saidas","Inadimplência +10 dias":"inadimplencia" })[title]||"padrao";
     text(byId("dashboardInsightTitle"), title);
     text(byId("dashboardInsightSubtitle"), subtitle);
     html(byId("dashboardInsightBody"), content);
@@ -19326,14 +19331,18 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const hoje = todayISO();
     let inicio = addDays(hoje,-6), final = hoje;
     if(tipo === "30d") inicio = addDays(hoje,-29);
-    if(tipo === "mes") inicio = isoLocal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    const [ano,mes]=hoje.split("-").map(Number);
+    if(tipo === "hoje") inicio=final=hoje;
+    if(tipo === "mes") inicio=isoLocal(new Date(ano,mes-1,1));
+    if(tipo === "mes-anterior"){inicio=isoLocal(new Date(ano,mes-2,1));final=isoLocal(new Date(ano,mes-1,0));}
+    if(tipo === "dia" && ini) inicio=final=ini;
     if(tipo === "custom" && ini && fim){ inicio = ini; final = fim; }
     const out = [];
     for(let d=inicio; d<=final && out.length<370; d=addDays(d,1)) out.push(d);
     return out;
   }
 
-  function chartCarteira(datas){
+  function chartCarteira(datas,modo="linha"){
     const data = datas.map(d => ({data:d, valor:snapshotCarteiraAte(d)}));
     const valores = data.map(x=>x.valor);
     if(!valores.length||valores.some(v=>v===null))return '<div class="real-empty">Histórico da carteira aguardando conferência.</div>';
@@ -19342,7 +19351,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const W=820,H=330,L=96,R=28,T=28,B=46;
     const x = (i) => L + (i * ((W-L-R)/Math.max(1,data.length-1)));
     const y = (v) => H-B - ((v-min)/Math.max(1,max-min))*(H-T-B);
-    const pts = data.map((d,i)=>({x:x(i), y:y(d.valor), ...d}));
+    const pts = data.map((d,i)=>({x:modo==="barras"?L+(i+.5)*(W-L-R)/data.length:x(i), y:y(d.valor), ...d}));
     const poly = pts.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
     const ticks = [0,.25,.5,.75,1].map(k => min + (max-min)*k);
     const labels = pts.filter((_,i)=>i===0||i===pts.length-1||i%Math.max(1,Math.ceil(pts.length/5))===0);
@@ -19350,13 +19359,25 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="none">
       <defs><linearGradient id="realCarteiraArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a00" stop-opacity=".22"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></linearGradient></defs>
       ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="5 7"/><text x="${L-10}" y="${(y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="800" fill="#64748b">${money(v)}</text>`).join("")}
-      <polygon points="${L},${H-B} ${poly} ${W-R},${H-B}" fill="url(#realCarteiraArea)"/>
-      <polyline points="${poly}" fill="none" stroke="#ff8a00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      ${circles}
+      ${modo==="barras"?pts.map(p=>{const w=Math.max(1,Math.min(32,(W-L-R)/data.length*.72)),zero=y(0);return `<rect x="${(p.x-w/2).toFixed(1)}" y="${Math.min(p.y,zero).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.abs(zero-p.y).toFixed(1)}" rx="2" fill="#ff8a00"><title>${brData(p.data)} · ${money(p.valor)}</title></rect>`;}).join(""):`<polygon points="${L},${H-B} ${poly} ${W-R},${H-B}" fill="url(#realCarteiraArea)"/><polyline points="${poly}" fill="none" stroke="#ff8a00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${circles}`}
       ${labels.map(p=>`<text x="${p.x.toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="11" font-weight="800" fill="#64748b">${brData(p.data).slice(0,5)}</text>`).join("")}
     </svg>`;
   }
 
+  function carteiraTabela(datas){
+    let anterior=null;
+    const rows=datas.map(d=>{const valor=snapshotCarteiraAte(d),diff=valor!==null&&anterior!==null?valor-anterior:null;
+      anterior=valor;
+      return `<tr><td>${brData(d)}</td><td>${valor===null?"—":money(valor)}</td><td class="${diff===null?"":diff<0?"negative":"positive"}">${diff===null?"—":(diff>0?"+":"")+money(diff)}</td></tr>`;}).join("");
+    return `<div class="av-carteira-table"><table class="real-table"><thead><tr><th>Data</th><th>Carteira</th><th>Variação</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  function carteiraEstatisticas(datas){
+    const valores=datas.map(d=>snapshotCarteiraAte(d));
+    const completo=valores.length>0&&valores.every(v=>v!==null&&Number.isFinite(v));
+    const delta=completo?valores.at(-1)-valores[0]:null;
+    return `<div class="av-carteira-period-metrics"><span><small>Maior carteira</small><strong>${completo?money(Math.max(...valores)):"—"}</strong></span><span><small>Menor carteira</small><strong>${completo?money(Math.min(...valores)):"—"}</strong></span><span><small>Variação do período</small><strong>${delta===null?"—":(delta>0?"+":"")+money(delta)}</strong></span></div>`;
+  }
+  let carteiraVisualizacao="linha";
   function renderCarteira(tipo="7d", ini="", fim="", confirmar=true){
     const datas = datasPeriodo(tipo, ini, fim);
     const periodo = periodoAtual();
@@ -19367,16 +19388,35 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     if(confirmar)carteiraGaveta={acesso,datas,revisao:carteiraGaveta.revisao+1};
     const revisao=carteiraGaveta.revisao;
     openDrawer("Carteira Final", `Saldo em ${brData(periodo.fim)} e histórico da carteira da empresa.`, `
-      <div class="integro-data-alert">Saldo confirmado por última sessão de cada vendedor na data de corte. Datas anteriores usam fechamentos oficiais; hoje inclui as sessões abertas conferidas.</div>
-      <div class="insight-filters">
-        <select id="realCarteiraPeriodo"><option value="7d" ${tipo==="7d"?"selected":""}>Últimos 7 dias</option><option value="30d" ${tipo==="30d"?"selected":""}>Últimos 30 dias</option><option value="mes" ${tipo==="mes"?"selected":""}>Mês atual</option><option value="custom" ${tipo==="custom"?"selected":""}>Personalizado</option></select>
-        <input type="date" id="realCarteiraIni" value="${ini || datas[0] || todayISO()}">
-        <input type="date" id="realCarteiraFim" value="${fim || datas[datas.length-1] || todayISO()}">
-        <button type="button" id="realCarteiraAplicar">Aplicar</button>
-      </div>
+      <details class="av-insight-filter-card"><summary><span class="material-symbols-rounded" aria-hidden="true">tune</span><span><small>Filtros</small><strong>${datas.length?brData(datas[0])+(datas.length>1?" a "+brData(datas.at(-1)):""):"Selecione o período"}</strong></span><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
+      <div class="insight-filters av-insight-filters">
+        <label>Período<select id="realCarteiraPeriodo"><option value="hoje" ${tipo==="hoje"?"selected":""}>Hoje</option><option value="7d" ${tipo==="7d"?"selected":""}>Últimos 7 dias</option><option value="30d" ${tipo==="30d"?"selected":""}>Últimos 30 dias</option><option value="mes" ${tipo==="mes"?"selected":""}>Mês atual</option><option value="mes-anterior" ${tipo==="mes-anterior"?"selected":""}>Mês anterior</option><option value="dia" ${tipo==="dia"?"selected":""}>Data específica</option><option value="custom" ${tipo==="custom"?"selected":""}>Entre datas</option></select></label>
+        <label id="realCarteiraIniWrap">De<input type="date" id="realCarteiraIni" value="${datas[0] || todayISO()}" max="${todayISO()}"></label>
+        <label id="realCarteiraFimWrap">Até<input type="date" id="realCarteiraFim" value="${datas.at(-1) || todayISO()}" max="${todayISO()}"></label>
+        <button type="button" id="realCarteiraAplicar">Aplicar</button><p id="realCarteiraErro" role="status"></p>
+      </div></details>
+      <div class="av-insight-date">Saldo de referência · ${brData(periodo.fim)}</div>
       <div class="insight-summary-grid"><div class="insight-summary-item"><small>Carteira atual</small><strong>${atual===null?"Aguardando conferência":money(atual)}</strong></div><div class="insight-summary-item"><small>Último caixa anterior</small><strong>${anterior===null?"Aguardando conferência":money(anterior)}</strong></div><div class="insight-summary-item"><small>Variação</small><strong class="${diff===null?"":diff>=0?"positive":"negative"}">${diff===null?"Sem comparação":(diff>=0?"+":"")+money(diff)}</strong></div></div>
-      <div class="insight-chart-card"><h4>Crescimento da carteira</h4><div class="insight-chart-wrap real-chart">${chartCarteira(datas)}</div><div class="insight-chart-legend"><span><i></i> Valor da carteira no período</span></div></div>`);
-    byId("realCarteiraAplicar")?.addEventListener("click", () => renderCarteira(byId("realCarteiraPeriodo")?.value || "7d", byId("realCarteiraIni")?.value || "", byId("realCarteiraFim")?.value || ""));
+      <div class="insight-chart-card"><h4>Evolução da carteira</h4>
+      <div class="av-carteira-views" aria-label="Visualização da carteira">${[["linha","Linha"],["barras","Barras"],["tabela","Tabela"]].map(([id,label])=>`<button type="button" data-carteira-view="${id}" aria-pressed="${carteiraVisualizacao===id}">${label}</button>`).join("")}</div>
+      ${carteiraEstatisticas(datas)}<div id="realCarteiraVisualizacao" class="insight-chart-wrap real-chart">${carteiraVisualizacao==="tabela"?carteiraTabela(datas):chartCarteira(datas,carteiraVisualizacao)}</div></div>`);
+    const seletor=byId("realCarteiraPeriodo"), inicioInput=byId("realCarteiraIni"), fimInput=byId("realCarteiraFim");
+    const syncFiltros=()=>{const modo=seletor.value,custom=modo==="custom",dia=modo==="dia";
+      byId("realCarteiraIniWrap").hidden=!custom&&!dia;byId("realCarteiraFimWrap").hidden=!custom;
+      byId("realCarteiraIniWrap").firstChild.textContent=dia?"Data":"De";
+    };
+    seletor.addEventListener("change",syncFiltros);syncFiltros();
+    byId("realCarteiraAplicar")?.addEventListener("click", () => {
+      const modo=seletor.value,de=inicioInput.value,ate=fimInput.value,hoje=todayISO();
+      if((modo==="dia"&&(!de||de>hoje))||(modo==="custom"&&(!de||!ate||de>ate||ate>hoje))){text(byId("realCarteiraErro"),"Confira as datas selecionadas.");return;}
+      if(modo==="custom"&&datasPeriodo(modo,de,ate).at(-1)!==ate){text(byId("realCarteiraErro"),"Selecione um intervalo de até 370 dias.");return;}
+      renderCarteira(modo,de,ate);
+    });
+    byId("dashboardInsightBody").querySelectorAll("[data-carteira-view]").forEach(btn=>btn.addEventListener("click",()=>{
+      carteiraVisualizacao=btn.dataset.carteiraView;
+      byId("dashboardInsightBody").querySelectorAll("[data-carteira-view]").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
+      html(byId("realCarteiraVisualizacao"),carteiraVisualizacao==="tabela"?carteiraTabela(datas):chartCarteira(datas,carteiraVisualizacao));
+    }));
     if(confirmar&&datas.some(d=>snapshotCarteiraAte(d)===null)){
       void atualizarConferenciasDashboard().then(()=>{
         if(carteiraGaveta.revisao===revisao&&acesso===chaveCaixasLiveDashboard()&&
@@ -19386,13 +19426,70 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     }
   }
 
+  function insightMoney(value){return Number.isFinite(value)?money(value):"—";}
+  function insightMetric(label,value){return `<div class="insight-summary-item"><small>${label}</small><strong>${insightMoney(value)}</strong></div>`;}
+  function insightSeries(periodo){
+    const gerencial=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
+    const plano=gerencial?planoConferenciasDashboard(periodo):null;
+    return serieDashboardPeriodo(periodo).map(d=>{
+      if(!gerencial)return {...d,previsto:previstoNoDia(d.iso)};
+      const t=indicadoresConferidosNoDia(d.iso,periodo,plano);
+      return {iso:d.iso,novas:t?t.totalVendasNovasCentavos/100:null,renovadas:t?t.totalVendasRenovadasCentavos/100:null,
+        recebido:t?t.totalPagamentosCentavos/100:null,previsto:t?t.totalPrevistoCentavos/100:null,
+        gastos:t?t.totalGastosCentavos/100:null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos)/100:null};
+    });
+  }
+  function insightAnaliseHtml(titulo){return `<section class="insight-chart-card av-insight-analytics"><h4>${titulo}</h4><div class="av-carteira-views" aria-label="Forma de visualização"><button type="button" data-insight-view="barras" aria-pressed="true">Barras</button><button type="button" data-insight-view="linha" aria-pressed="false">Linha</button><button type="button" data-insight-view="tabela" aria-pressed="false">Tabela</button></div><div data-insight-series></div></section>`;}
+  function drawInsightSeries(data,fields,modo){
+    if(!data.length)return '<div class="real-empty">Sem registros no período.</div>';
+    if(modo==="tabela")return `<div class="av-carteira-table"><table class="real-table"><thead><tr><th>Referência</th>${fields.map(f=>`<th>${f[1]}</th>`).join("")}</tr></thead><tbody>${data.map(r=>`<tr><td>${esc(r.rotulo||brData(r.iso))}</td>${fields.map(f=>`<td>${insightMoney(r[f[0]])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    if(data.some(r=>fields.some(f=>!Number.isFinite(r[f[0]]))))return '<div class="real-empty">Aguardando conferência dos dados do período. A tabela indica quais valores estão pendentes.</div>';
+    const W=620,H=250,L=72,R=18,T=15,B=39;
+    const vals=data.flatMap(r=>fields.map(f=>r[f[0]])),min=Math.min(0,...vals),max=Math.max(1,...vals);
+    const y=v=>H-B-(v-min)*(H-T-B)/Math.max(1,max-min),space=(W-L-R)/Math.max(1,data.length),x=i=>L+(i+.5)*space;
+    const marks=[min,min+(max-min)/2,max].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#dce4ee" stroke-dasharray="3 4"/><text x="${L-5}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#65758a">${money(v)}</text>`).join("");
+    const colors=["#ff8a00","#5275a5","#4d9472"];
+    const shapes=fields.map((f,j)=>{
+      const color=f[2]||colors[j%colors.length];
+      if(modo==="linha"){const points=data.map((r,i)=>`${x(i)},${y(r[f[0]])}`).join(" ");return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="3"/>${data.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r[f[0]])}" r="3" fill="${color}"><title>${esc(r.rotulo||brData(r.iso))} · ${money(r[f[0]])}</title></circle>`).join("")}`;}
+      const width=Math.min(26,Math.max(.5,space*.8/fields.length));
+      return data.map((r,i)=>{const val=r[f[0]],zero=y(0);return `<rect x="${x(i)+(j-(fields.length-1)/2)*width-width/2}" y="${Math.min(y(val),zero)}" width="${Math.max(.4,width-1)}" height="${Math.abs(zero-y(val))}" rx="2" fill="${color}"><title>${esc(r.rotulo||brData(r.iso))} · ${money(val)}</title></rect>`;}).join("");
+    }).join("");
+    const labels=data.map((r,i)=>({r,i})).filter(({i})=>i===0||i===data.length-1||i%Math.max(1,Math.ceil(data.length/5))===0).map(({r,i})=>`<text x="${x(i)}" y="${H-12}" font-size="10" text-anchor="middle" fill="#65758a">${esc(r.rotulo||brData(r.iso).slice(0,5))}</text>`).join("");
+    return `<div class="av-insight-legend">${fields.map((f,j)=>`<span><i style="background:${f[2]||colors[j%colors.length]}"></i>${f[1]}</span>`).join("")}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Comparativo de indicadores">${marks}${shapes}${labels}</svg>`;
+  }
+  function bindInsightSeries(data,fields,allowLine=true){
+    const body=byId("dashboardInsightBody"),host=body?.querySelector("[data-insight-series]");if(!host)return;
+    if(!allowLine)body.querySelector('[data-insight-view="linha"]').hidden=true;
+    const render=mode=>{html(host,drawInsightSeries(data,fields,mode));body.querySelectorAll("[data-insight-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.insightView===mode)));};
+    body.querySelectorAll("[data-insight-view]").forEach(b=>b.addEventListener("click",()=>render(b.dataset.insightView)));
+    render("barras");
+  }
+  function bindInsightPeriod(periodo,rerender){
+    const panel=byId("dashboardInsightBody"),drawer=byId("dashboardInsightDrawer");if(!panel||!drawer)return;
+    const filter=document.createElement("details");filter.className="av-insight-filter-card";
+    filter.innerHTML=`<summary><span class="material-symbols-rounded" aria-hidden="true">tune</span><span><small>Filtros</small><strong>${rotuloPeriodo(periodo)}</strong></span><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></summary><div class="insight-filters av-insight-filters"><label>Período<select data-insight-preset><option value="custom">Entre datas</option><option value="hoje">Hoje</option><option value="7d">Últimos 7 dias</option><option value="mes">Mês atual</option><option value="mes-anterior">Mês anterior</option><option value="dia">Data específica</option></select></label><label data-insight-de>De<input type="date" value="${periodo.inicio}" max="${todayISO()}"></label><label data-insight-ate>Até<input type="date" value="${periodo.fim}" max="${todayISO()}"></label><button type="button" data-insight-apply>Aplicar</button><p data-insight-feedback role="status"></p></div>`;
+    panel.prepend(filter);
+    const select=filter.querySelector("select"),de=filter.querySelector("[data-insight-de] input"),ate=filter.querySelector("[data-insight-ate] input"),apply=filter.querySelector("button"),feedback=filter.querySelector("[data-insight-feedback]");
+    select.addEventListener("change",()=>{const custom=select.value==="custom",single=select.value==="dia";de.parentElement.hidden=!custom&&!single;ate.parentElement.hidden=!custom;});
+    apply.addEventListener("click",async()=>{
+      const mode=select.value,datas=datasPeriodo(mode,de.value,ate.value);if(!datas.length||(mode==="custom"&&datas.at(-1)!==ate)||(mode==="dia"&&(!de.value||de.value>todayISO()))||(mode==="custom"&&(!de.value||!ate.value||de.value>ate.value||ate.value>todayISO()))){feedback.textContent="Confira as datas.";return;}
+      const p=normalizarPeriodo(datas[0],datas.at(-1));DASHBOARD_PERIODO.inicio=p.inicio;DASHBOARD_PERIODO.fim=p.fim;DASHBOARD_PERIODO.filtroManual=true;
+      const a=byId("dashboardDataInicio"),b=byId("dashboardDataFim");if(a)a.value=p.inicio;if(b)b.value=p.fim;atualizarRotulosPeriodo(p);
+      apply.disabled=true;feedback.textContent="Consultando período…";const auth=chaveCaixasLiveDashboard(),tone=drawer.dataset.avInsightTone;
+      try{await refreshRealDashboard();if(filter.isConnected&&drawer.classList.contains("show")&&drawer.dataset.avInsightTone===tone&&auth===chaveCaixasLiveDashboard())rerender();}
+      catch(_){if(filter.isConnected)feedback.textContent="Consulta indisponível. Tente novamente.";}
+      finally{if(filter.isConnected)apply.disabled=false;}
+    });
+  }
   function renderRecebido(){
     const periodo = periodoAtual();
     const gerencial=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
     const confirmado=gerencial?indicadoresConferidosNoPeriodo(periodo):null;
     const recebido=confirmado?confirmado.totalPagamentosCentavos/100:somaPeriodo(recebidoNoDia,periodo);
     const previsto=gerencial?(confirmado?confirmado.totalPrevistoCentavos/100:null):somaPeriodo(previstoNoDia,periodo);
-    openDrawer("Recolhimento no período", `Comparativo de ${rotuloPeriodo(periodo)} entre o recolhimento pretendido e o recolhido real.`, `<div class="insight-summary-grid"><div class="insight-summary-item"><small>Recolhido real</small><strong>${money(recebido)}</strong></div><div class="insight-summary-item"><small>Recolhimento pretendido</small><strong>${previsto===null?"Aguardando conferência":money(previsto)}</strong></div><div class="insight-summary-item"><small>Progresso</small><strong>${previsto===null?"—":previsto>0?pct(recebido/previsto*100):"0%"}</strong></div></div><div class="real-empty">O recolhimento pretendido acompanha o total previsto das conferências oficiais das sessões no período selecionado.</div>`);
+    openDrawer("Recolhimento no período","",`<div class="insight-summary-grid">${insightMetric("Recolhido",gerencial&&!confirmado?null:recebido)}${insightMetric("Previsto",previsto)}${insightMetric("Falta recolher",previsto===null?null:Math.max(0,previsto-recebido))}<div class="insight-summary-item"><small>Meta atingida</small><strong>${previsto===null||previsto<=0?"—":pct(recebido/previsto*100)}</strong></div></div>${insightAnaliseHtml("Previsto × realizado")}`);
+    bindInsightPeriod(periodo,renderRecebido);bindInsightSeries(insightSeries(periodo),[["previsto","Previsto","#5275a5"],["recebido","Recolhido","#4d9472"]]);
   }
 
   function renderInadimplencia(){
@@ -19407,7 +19504,10 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const periodo = periodoAtual();
     const dados = vendasNoPeriodo(periodo);
     const rows = dados.vendas.map(v => `<tr><td>${esc(nomeCliente(v))}</td><td>${esc(nomeEquipe(v))}</td><td>${esc(v.vendedorNome || v.usuarioNome || "-")}</td><td>${money(dados.fonte==="ledger"?valorLancamentoDashboard(v):(window.IntegroMasterLocalMetrics?.valorVenda?.(v)??Math.round(valorVenda(v)*100))/100)}</td><td>${esc(brData(dataMovimentoDashboard(v)))}</td></tr>`).join("");
-    openDrawer("Vendas no período", `Período: ${rotuloPeriodo(periodo)}. Valor total vendido, clientes e registros filtrados pela empresa/usuário.`, `<div class="insight-summary-grid"><div class="insight-summary-item"><small>Valor vendido</small><strong>${money(dados.total)}</strong></div><div class="insight-summary-item"><small>Clientes vendidos</small><strong>${dados.qtdClientes}</strong></div><div class="insight-summary-item"><small>Quantidade de vendas</small><strong>${dados.vendas.length}</strong></div></div>${dados.vendas.length ? `<table class="real-table"><thead><tr><th>Cliente</th><th>Equipe</th><th>Vendedor</th><th>Valor</th><th>Data</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhuma venda registrada no período selecionado para esta empresa/usuário.</div>`}`);
+    const serie=insightSeries(periodo),somar=k=>serie.length&&serie.every(r=>Number.isFinite(r[k]))?serie.reduce((n,r)=>n+r[k],0):null;
+    const novas=somar("novas"),renovadas=somar("renovadas"),total=novas===null||renovadas===null?null:novas+renovadas;
+    openDrawer("Vendas no período","",`<div class="insight-summary-grid">${insightMetric("Total vendido",total)}${insightMetric("Novas vendas",novas)}${insightMetric("Renovações",renovadas)}<div class="insight-summary-item"><small>Clientes vendidos</small><strong>${dados.qtdClientes}</strong></div></div>${insightAnaliseHtml("Vendas por dia e tipo")}${dados.vendas.length ? `<table class="real-table"><thead><tr><th>Cliente</th><th>Equipe</th><th>Vendedor</th><th>Valor</th><th>Data</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhuma venda registrada no período selecionado para esta empresa/usuário.</div>`}`);
+    bindInsightPeriod(periodo,renderVendas);bindInsightSeries(serie,[["novas","Novas vendas","#ff8a00"],["renovadas","Renovações","#5275a5"]]);
   }
 
   function renderCaixaAtual(){
@@ -19426,10 +19526,13 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       return `<tr><td>${esc(c.vendedorNome || c.usuarioNome || c.responsavelNome || usuario?.nome || usuario?.nomeCompleto || "Vendedor não identificado")}</td><td>${esc(nomeEquipe(c))}</td><td>${esc(brData(caixaDataISO(c)))}</td><td>${esc(status(c) || "ABERTO")}</td></tr>`;
     }).join("");
     const aviso=antigas.length||conferindo?`<section class="dashboard-caixa-pendencias-detalhe" aria-label="Pendências de fechamento"><h4>Caixas anteriores ainda abertos</h4><p>${antigas.length?antigas.length+" caixa(s) precisam de conferência.":"Não foi possível confirmar a lista de caixas antigos."} O gerente ou supervisor deve verificar o responsável, concluir o fechamento anterior e liberar a abertura do caixa do dia correto. Nenhum saldo desses caixas foi incluído no total de hoje. Uma última sessão anterior já encerrada pode compor o saldo disponível quando não houver sessão mais recente do responsável.</p>${linhasAntigas?`<table class="real-table"><thead><tr><th>Vendedor</th><th>Equipe</th><th>Data do caixa</th><th>Status</th></tr></thead><tbody>${linhasAntigas}</tbody></table>`:""}${podeConsultar?`<button id="dashboardVerCaixasPendentes" type="button" class="primary-btn">Consultar caixas</button>`:""}</section>`:"";
+    const M=window.IntegroMasterLocalMetrics,abertos=caixas.filter(c=>M.caixaAbertoOperacional(c)).length,fechados=caixas.filter(c=>M.caixaFechadoConfirmado(c)).length;
+    const grupos=new Map();caixas.forEach(c=>{const equipe=nomeEquipe(c)||"Sem equipe",v=valorCaixaAtual(c),prev=grupos.get(equipe)||{rotulo:equipe,saldo:0};prev.saldo=conferindo||prev.saldo===null||v===null?null:prev.saldo+v;grupos.set(equipe,prev);});
     openDrawer("Caixas do período", caixaDashboardEmUltimasSessoes(periodo)
       ?"Última sessão da data, aberta ou fechada. Saldo final anterior só é incluído para quem não tem caixa mais recente; os movimentos seguem a data escolhida."
       :`Última sessão de cada responsável dentro de ${rotuloPeriodo(periodo)}, aberta ou fechada.`,
-      `<div class="insight-summary-grid"><div class="insight-summary-item"><small>Total em caixa</small><strong>${conferindo||total===null?"—":money(total)}</strong></div><div class="insight-summary-item"><small>Caixas considerados</small><strong>${caixas.length}</strong></div></div>${caixas.length ? `<table class="real-table"><thead><tr><th>Responsável</th><th>Equipe</th><th>Data do caixa</th><th>Saldo</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhum caixa registrado no período selecionado.</div>`}${aviso}`);
+      `<div class="insight-summary-grid"><div class="insight-summary-item"><small>Total em caixa</small><strong>${conferindo||total===null?"—":money(total)}</strong></div><div class="insight-summary-item"><small>Caixas considerados</small><strong>${caixas.length}</strong></div><div class="insight-summary-item"><small>Abertos</small><strong>${abertos}</strong></div><div class="insight-summary-item"><small>Fechados</small><strong>${fechados}</strong></div></div>${insightAnaliseHtml("Saldo por equipe")}${caixas.length ? `<table class="real-table"><thead><tr><th>Responsável</th><th>Equipe</th><th>Data do caixa</th><th>Saldo</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhum caixa registrado no período selecionado.</div>`}${aviso}`);
+    bindInsightPeriod(periodo,renderCaixaAtual);bindInsightSeries([...grupos.values()],[["saldo","Saldo","#5275a5"]],false);
     byId("dashboardVerCaixasPendentes")?.addEventListener("click",()=>{closeDrawer();nav?.abrirPorId?.("caixas");});
   }
 
@@ -19437,7 +19540,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const periodo = periodoAtual();
     const gastos = gastosNoPeriodo(periodo);
     const rows = gastos.lista.map(l => `<tr><td>${esc(l.descricao || l.historico || l.observacao || l.categoria || "Gasto")}</td><td>${esc(nomeEquipe(l))}</td><td>${money(Math.abs(num(l?.valorCentavos != null ? Number(l.valorCentavos)/100 : (l?.valor ?? l?.valorTotal ?? l?.total))))}</td></tr>`).join("");
-    openDrawer("Gastos no período", `Despesas e gastos registrados em ${rotuloPeriodo(periodo)}.`, `<div class="insight-summary-grid"><div class="insight-summary-item"><small>Total gasto</small><strong>${money(gastos.total)}</strong></div><div class="insight-summary-item"><small>Lançamentos</small><strong>${gastos.lista.length}</strong></div></div>${gastos.lista.length ? `<table class="real-table"><thead><tr><th>Descrição</th><th>Equipe</th><th>Valor</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhum gasto registrado no período selecionado.</div>`}`);
+    const serie=insightSeries(periodo),somar=k=>serie.length&&serie.every(r=>Number.isFinite(r[k]))?serie.reduce((n,r)=>n+r[k],0):null,despesas=somar("gastos"),retiros=somar("retiros"),total=despesas===null||retiros===null?null:despesas+retiros;
+    openDrawer("Saídas no período","",`<div class="insight-summary-grid">${insightMetric("Total de saídas",total)}${insightMetric("Gastos",despesas)}${insightMetric("Retiros",retiros)}<div class="insight-summary-item"><small>Lançamentos</small><strong>${gastos.lista.length}</strong></div></div>${insightAnaliseHtml("Saídas por dia e tipo")}${gastos.lista.length ? `<table class="real-table"><thead><tr><th>Descrição</th><th>Equipe</th><th>Valor</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhum gasto registrado no período selecionado.</div>`}`);
+    bindInsightPeriod(periodo,renderGastosHoje);bindInsightSeries(serie,[["gastos","Gastos","#b96872"],["retiros","Retiros","#ff8a00"]]);
   }
 
 
@@ -27241,7 +27346,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
     const current=gerencial?(real?.atual||vazio):metricsForDates(effectiveCurrent);
     const previous=gerencial?(real?.anterior||vazio):metricsForDates(previousDates);
     const referencia=gerencial?(real?.referencia||[]):previousDates;
-    const label=single?"último operacional":"período operacional anterior";
+    const label=single?"último operacional":"período anterior";
     const walletCurrent=gerencial?current.wallet:snapshotWallet(period.end);
     const walletPrevious=gerencial?previous.wallet:snapshotWallet(previousDates[previousDates.length-1]);
 
@@ -27370,7 +27475,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/unified-module-utils.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1"></script>
   <link rel="stylesheet" href="css/cliente-gestao-final.css?v=20261221-leads-1&mobile=20261224&vendas=5&consulta=exec01-20261228&rolagem=20261228-2&atlas-consolidado=20261229-3">
   <script src="js/modules/cliente-360.js?v=20261101-ui-october-safe2&atlas-layout=20261229-2"></script>
-  <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2&fluxos=20261216-1&recolhido=20261226"></script>
+  <script src="js/modules/central-gestao.js?v=20261101-ui-october-safe2&fluxos=20261216-1&recolhido=20261226&dashboard=20261230-2"></script>
   <script src="js/modules/financeiro-unificado.js?v=20260805-producao-otimizada1&separacao=20261213-caixa-v1&fix=20261213-caixa-v2&adm=20261214-carteira1&relatorio=20261214-m18-2&detalhe=20261214&reconciliacao=20261214-historico2&fluxos=20261216-1&historico-conferido=20261221&origem-ingresso=20261221&correcao-destino=20261223&diagnostico-visual=20261224&aprovacoes=20261224&mov-menu=20261224&aceite=20261225b"></script>
   <script src="js/modules/movimentacoes-unificadas.js?v=20261105-sync-v3&separacao=20261213-caixa-v1&correcao-ingresso=20261223&aprovacoes=20261224"></script>
   <script src="js/modules/auditoria-unificada.js?v=20261105-relatorios-auditoria-v1&fluxos=20261216-1&abas=20261224"></script>
@@ -27464,7 +27569,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-ui-october-safe2&fix=20261104-drawer-v1&triagem=20261126&topo=20261126&notificacoes=20261228-v1&lixeira=20261228"></script>
   <script src="js/caixa-opening-progress.js?v=20261101-ui-october-safe2&abertura=20261228"></script>
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
-  <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse&recolhido=20261226&abas=20261228&atlas=20261230-4"></script>
+  <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse&recolhido=20261226&abas=20261228&atlas=20261230-4&dashboard=20261230-2"></script>
   <script src="js/modules/cliente-gaveta-recebimento.js?v=20261221-1&aprovacoes=20261224"></script>
   <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&card-expandido=20261226&carregamento-equipes=20261226&detalhe-performance=20261226&detalhe-individual=20261226&opcao-revisao=20261226&nome-livre=2&revisao=20261226&fechamento=20261217&equipes=20261221&conta-ativa=20261222&compacto=2&barra=3&jornada=4&status=20261225b&recolhido=20261226&reabertura=20261226&abertura=20261228"></script>
   <script id="integro-caixas-premium-bridge">
