@@ -1367,6 +1367,18 @@
     return dataRegistro({ dataVenda: venda.dataVenda || venda.data || venda.criadoEmTexto || venda.criadoEm || venda.dataOperacional });
   }
 
+  function horaCivilVenda(venda) {
+    const bruto=venda.criadoEm||venda.criadoEmTexto||venda.createdAt||venda.dataHoraVenda||venda.dataVenda;
+    if(!bruto)return "";
+    if(typeof bruto==="string"){
+      const local=/^(?:\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})[ T](\d{2}:\d{2})(?::\d{2})?$/.exec(bruto);
+      if(local)return local[1];
+      if(!/[T ]\d{2}:\d{2}/.test(bruto))return "";
+    }
+    const date=typeof bruto.toDate==="function"?bruto.toDate():new Date(bruto);
+    return Number.isFinite(date.getTime())?new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date):"";
+  }
+
   function dataVinculoVenda(venda, contexto) {
     const id = texto(venda.caixaId || venda.idCaixa);
     if (!id) return { legenda: "Caixa não identificado", externo: true };
@@ -1483,20 +1495,19 @@
         situacao === "Em atraso" ? "atraso" : situacao === "Atraso grave" ? "grave" : "ativa";
       const tipo = texto(venda.tipoVenda || venda.tipo || "NOVA").toUpperCase().includes("RENOV") ? "Renovação" : "Nova venda";
       const dataVenda = dataCivilVenda(venda);
+      const horaVenda = horaCivilVenda(venda);
       const vinculo = dataVinculoVenda(venda, contexto);
       return [
         '<article class="vendedor-venda-card" data-venda-status="', classeStatus, '" data-venda-indice="', indice, '" role="button" tabindex="0" aria-label="Detalhes da venda de ', nome, '">',
         '<div class="vendedor-venda-identidade av-sale-identity">',
         '<span class="av-sale-avatar" aria-hidden="true">', esc(nomeExibicao.trim().split(/\s+/).filter(Boolean).slice(0,2).map(p=>p[0].toUpperCase()).join("") || "?"), '</span>',
-        '<div class="vendedor-venda-etiquetas"><span class="vendedor-venda-tipo">', tipo, '</span>',
-        '<span class="vendedor-venda-status ', classeStatus, '">', esc(situacao), '</span></div>',
+        '<div class="vendedor-venda-etiquetas av-sale-meta"><span class="vendedor-venda-tipo">', tipo, ' · <span aria-label="Data da venda">',esc(dataVenda?dataVenda.split("-").reverse().join("/"):"Não informada"),horaVenda?' · '+esc(horaVenda):'', '</span></span>',
+        '<span class="vendedor-venda-status ', classeStatus, ' av-sale-status-dot">', esc(situacao), '</span></div>',
         '<strong title="', nome, '">', nome, '</strong>',
         nomeCompleto ? '<small class="vendedor-venda-nome-legal">'+nomeCompleto+'</small>' : '',
         codigo ? '<small class="vendedor-venda-codigo">Nº '+codigo+'</small>' : '',
         '<small class="vendedor-venda-caixa-vinculo" data-outro-caixa="', String(vinculo.externo), '">', esc(vinculo.legenda), vinculo.externo ? ' · fora da conferência atual' : '', '</small>',
         '</div>',
-        '<div class="vendedor-venda-metrica"><span>Data da venda</span><strong>',
-          esc(dataVenda ? dataVenda.split("-").reverse().join("/") : "Não informada"), '</strong></div>',
         '<div class="vendedor-venda-metrica"><span>Valor liberado</span><strong>',
           moeda(valorPrincipal(venda)), '</strong></div>',
         '<div class="vendedor-venda-metrica"><span>Carteira gerada</span><strong>',

@@ -164,7 +164,7 @@ test("M22: vendas exibidas têm indicadores reais do filtro, estados e conteúdo
     texto:textoSeguro, esc,
     dataRegistro:registro=>registro.dataVenda
   };
-  const source = bloco("  function renderVendasDia() {","\n  // O contêiner da Operação");
+  const source = bloco("  function horaCivilVenda(venda) {","  function dataVinculoVenda(")+bloco("  function renderVendasDia() {","\n  // O contêiner da Operação");
   const render = vm.runInNewContext(source+"\nrenderVendasDia",context);
   render();
   assert.match(elements.contadorVendasDia.innerHTML,/Vendas exibidas/);
@@ -172,6 +172,13 @@ test("M22: vendas exibidas têm indicadores reais do filtro, estados e conteúdo
   assert.match(elements.contadorVendasDia.innerHTML,/Carteira gerada/);
   assert.match(elements.listaVendasDia.innerHTML,/Renovação/);
   assert.match(elements.listaVendasDia.innerHTML,/Ativa/);
+  assert.match(elements.listaVendasDia.innerHTML,/av-sale-meta/);
+  assert.match(elements.listaVendasDia.innerHTML,/20\/11\/2026/);
+  assert.doesNotMatch(elements.listaVendasDia.innerHTML,/00:00/);
+  vendas[0].criadoEmTexto="2026-11-20T18:42:00Z";
+  render();
+  assert.match(elements.listaVendasDia.innerHTML,/20\/11\/2026 · 15:42/);
+  assert.match(elements.listaVendasDia.innerHTML,/av-sale-status-dot/);
   assert.match(elements.listaVendasDia.innerHTML,/&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(elements.listaVendasDia.innerHTML,/<img/);
   assert.match(elements.listaVendasDia.innerHTML,/João &amp; Cia/);
