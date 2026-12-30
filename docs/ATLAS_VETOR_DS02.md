@@ -13,3 +13,14 @@ Aprovado pelo proprietário em 29/12/2026 após as pranchas de 16 telas mobile/d
 - Cobertura: master global, usuário Íntegro, master local e perfis unificados, vendedor, supervisor, financeiro, captador e auditor. Login preserva fluxo/identidade de acesso.
 
 A camada é carregada depois dos estilos existentes em cada rota. Mockup não é autorização para remover controles ou informações úteis que não aparecem na ilustração. Nenhuma alteração de Firebase Rules, Functions ou dados reais.
+
+## DS-02.1 — revisão estrutural após feedback de 29/12
+
+A primeira entrega não substituiu suficientemente a aparência antiga. O CSS aplicado depois da montagem dos módulos e seletores legados muito específicos continuavam vencendo parte das regras. A revisão usa uma camada CSS de precedência explícita para os componentes reais (inclusive conteúdo montado depois do login), reorganiza o shell desktop, a identificação das cobranças/vendas, a ficha de cliente e o formulário real de cadastro, e retira wrappers decorativos sem descartar dados.
+
+- Cabeçalhos navy com filete laranja, navegação e ações de notificação reutilizando controles existentes; nenhum novo acesso ao Firebase.
+- Formulário do vendedor: documento primeiro, identificação/contato demarcados e todas as etapas existentes preservadas.
+- Cards existentes: valores com contraste adequado, detalhes compactos, status semântico, dois botões Pago/Não pago independentes.
+- Financeiro: prioridades em duas colunas no desktop e uma no mobile, ficha/relatórios e filtros com superfícies planas.
+- Os oito painéis carregam a mesma versão, com cache-bust e a mesma lógica de navegação. O contrato de renderização acrescenta 16 combinações dos HTMLs reais e injeta deliberadamente CSS legado conflitante depois da folha aprovada.
+- Fixtures usam dados fictícios, isoladas do Firebase. Não equivalem a homologação autenticada integral em dispositivos físicos. Aceite visual do proprietário permanece pendente.

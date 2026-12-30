@@ -21,6 +21,7 @@ if not Path(chromium).is_file():
 # Paths and sizes are the fixtures' observed scope, not a claim of authenticated
 # coverage. Every script asserts the relevant behavior, not screenshot pixels.
 suites=[
+    ("atlas-vetor-layout","validate-atlas-vetor-layout.py","atlas-vetor-layout.json",16,90),
     ("contrato-oito-paineis","validate-ds01-visual.py","contrato.json",32,90),
     ("legados-supervisor-recuperacao","validate-ds01-legacy-visual.py","legados",16,90),
     ("cabecalhos-gavetas","validate-cabecalhos-gavetas.py","cabecalhos.json",48,120),

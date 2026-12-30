@@ -461,6 +461,7 @@
 
         <div class="cobranca-cliente-clean">
           <div class="cobranca-cliente-linha">
+            <span class="av-client-avatar" aria-hidden="true">${escapar(String(apelido || nome || "?").trim().split(/\s+/).filter(Boolean).slice(0,2).map(p=>p[0].toUpperCase()).join("") || "?")}</span>
             <div class="cobranca-identidade-clean">
               <strong class="apelido-cliente-cobranca">${escapar(apelido)}</strong>
               <small class="nome-cliente-cobranca">${escapar(nome)}</small>

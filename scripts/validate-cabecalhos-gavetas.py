@@ -13,8 +13,11 @@ def el(f,id):
     return html.tostring(html.fromstring(read(f)).get_element_by_id(id),encoding="unicode")
 long="CONTA FICTÍCIA COM TÍTULO LONGO PARA VALIDAÇÃO"
 def fixture(role,markup):
+    # O botão sintético abre o detalhe a partir da área de conteúdo, abaixo
+    # do cabeçalho real. Não pode ficar sob o acionador fixo do menu; todas
+    # as asserções de geometria, foco e fechamento da gaveta permanecem.
     s=read(role+".html");head=s[s.index("<head"):s.index("</head>")+7];head=re.sub(r'<script\b[^>]*>.*?</script>','',head,flags=re.S|re.I)
-    return '<!doctype html><html lang=pt-BR>'+head+'<body data-integro-page="'+role+'" class="integro-mobile-app-mode integro-shell-ready has-external-menu-trigger"><button id="menuFixture" class="hamburger" data-integro-menu-trigger aria-label="Abrir menu">☰</button><main class=main><section class="screen active"><button id="abrirFixture">Abrir detalhe</button></section></main>'+markup+'</body></html>'
+    return '<!doctype html><html lang=pt-BR>'+head+'<body data-integro-page="'+role+'" class="integro-mobile-app-mode integro-shell-ready has-external-menu-trigger"><button id="menuFixture" class="hamburger" data-integro-menu-trigger aria-label="Abrir menu">☰</button><main class=main><section class="screen active"><button id="abrirFixture" style="margin:72px 0 0 12px">Abrir detalhe</button></section></main>'+markup+'</body></html>'
 base='const title='+json.dumps(long)+'; const esc=v=>String(v??"");'
 configs=[]
 mgsrc=cut("master-global.html","    function abrirDrawer(t,s,h)","    function sincronizarAreaVisivelMasterGlobal()")

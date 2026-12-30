@@ -61,7 +61,7 @@ with sync_playwright() as p:
     const probe=id=>cs(document.querySelector(id));
     const action={primary:probe('#dsPrimary').backgroundImage,export:probe('.topbar .btn.primary').backgroundImage,danger:probe('#dsDanger').color,success:probe('#dsSuccess').color,disabled:probe('#dsDisabled').backgroundColor,readOnly:probe('#dsReadonly').backgroundColor};
     const create=[...document.querySelectorAll('.integro-module-create,.clientes-submenu-acao')].map(e=>({bg:cs(e).backgroundImage,text:cs(e).color}));
-    const dedicated={gradient:probe('.topbar>div:first-child').backgroundImage,diagonal:getComputedStyle(document.querySelector('.topbar>div:first-child'),'::after').backgroundColor};
+    const dedicated={gradient:probe('.topbar>div:first-child').backgroundImage,diagonal:getComputedStyle(document.querySelector('.topbar>div:first-child'),'::after').content,accent:probe('.topbar>div:first-child').borderBottomColor};
     return{searches,tabs,draws,action,create,dedicated,main:cs(document.querySelector(".integro-global-header")).backgroundImage,standalone:cs(document.querySelector("#standalone")).borderLeftWidth};
    }''')
    bad=[]
@@ -81,7 +81,7 @@ with sync_playwright() as p:
     if 'rgb(255, 138, 0)' not in create['bg'] or create['text']!='rgb(7, 20, 40)':bad.append(create)
    act=stat['action']
    if ('rgb(255, 138, 0)' not in act['primary'] or 'rgb(255, 138, 0)' not in act['export'] or act['danger']!='rgb(177, 42, 64)' or act['success']!='rgb(19, 122, 72)' or act['disabled']!='rgb(239, 242, 245)' or act['readOnly']!='rgb(241, 244, 247)'):bad.append(act)
-   if role in ['supervisor','financeiro','auditor','captador'] and width<761 and ('rgb(7, 26, 51)' not in stat['dedicated']['gradient'] or stat['dedicated']['diagonal']!='rgb(255, 138, 0)'):bad.append(stat['dedicated'])
+   if role in ['supervisor','financeiro','auditor','captador'] and width<761 and ('rgb(7, 20, 40)' not in stat['dedicated']['gradient'] or stat['dedicated']['diagonal']!='none' or stat['dedicated']['accent']!='rgb(255, 138, 0)'):bad.append(stat['dedicated'])
    if stat['standalone']!='1px':bad.append({'standalone':stat['standalone']})
    for i in range(len(wrappers)):
     state=page.evaluate("""id=>{
