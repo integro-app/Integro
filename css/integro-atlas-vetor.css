@@ -327,8 +327,8 @@ html[data-perfil-integro] body[data-integro-page][data-integro-page] #dashboard 
   /* Hierarquia de texto e controles. Os estados bloqueado, inválido,
      seleção, foco, pago/não pago e ícones mantêm suas regras próprias. */
   body[data-integro-page]:not([data-integro-page="login"]) :is(main,.drawer,.drawer-side,[role="dialog"],.modal-content,.modal-card) :is(h3,h4,legend) {font-weight:700!important;letter-spacing:-.15px!important;text-transform:none!important;}
-  body[data-integro-page] :is(main,.drawer,[role="dialog"],.drawer-side,.modal-card) :is(button.primary-btn,button.btn-primary,button.btn.primary,button.orange-btn,button[data-integro-ui-component="button"][data-variant="primary"]):not(:disabled):not([aria-disabled="true"]):not(.danger):not(.success):not(.danger-btn):not(.success-btn):not(.btn-danger):not(.btn-success):not(.btn-pago-clean):not(.btn-nao-pago-clean):not([data-variant="danger"]):not([data-variant="success"]) {
-    background:linear-gradient(135deg,#ff8a00,#ff8a00)!important;color:#071428!important;border:1px solid #ff8a00!important;border-radius:8px!important;box-shadow:none!important;font-weight:700!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;
+  body[data-integro-page] :is(main,.drawer,[role="dialog"],.drawer-side,.modal-card) :is(button.primary-btn,button.btn-primary,button.btn.primary,button.orange-btn,button[data-integro-ui-component="button"][data-variant="primary"]):not(:disabled):not([aria-disabled="true"]):not(.danger):not(.success):not(.danger-btn):not(.success-btn):not(.btn-danger):not(.btn-success):not(.btn-pago-clean):not(.btn-nao-pago-clean):not([data-variant="danger"]):not([data-variant="success"]):not([data-variant="warning"]):not(.btn-cobrar-clean):not([aria-pressed="true"]):not([aria-selected="true"]):not([role="tab"]):not(.topbar .btn.primary) {
+    background:linear-gradient(135deg,#11233d,#193552)!important;color:#fff!important;border:1px solid #193552!important;border-radius:8px!important;box-shadow:none!important;font-weight:700!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;
   }
   body[data-integro-page] :is(main,.drawer,[role="dialog"],.drawer-side,.modal-card) :is(button.ghost-btn,button.outline-btn,button.secondary-btn,button[data-integro-ui-component="button"][data-variant="secondary"],button[data-integro-ui-component="button"][data-variant="ghost"]):not(:disabled):not([aria-disabled="true"]):not(.active):not(.selected):not(.is-active):not([aria-selected="true"]):not([aria-pressed="true"]):not([aria-current="page"]):not([role="tab"]):not([role="tablist"] *):not(.integro-shared-nav *):not(.cfe-account-card):not(.cfe-overview-kpi) {
     background:#fff!important;color:#11233d!important;border:1px solid #dce4ee!important;border-radius:8px!important;box-shadow:none!important;font-size:13px!important;font-weight:600!important;text-transform:none!important;letter-spacing:0!important;
@@ -872,7 +872,7 @@ html body #dashboardInsightDrawer .av-insight-filters label {min-width:0;display
 html body #dashboardInsightDrawer .av-insight-filters label:first-child,html body #dashboardInsightDrawer #realCarteiraAplicar,html body #dashboardInsightDrawer #realCarteiraErro {grid-column:1/-1;}
 html body #dashboardInsightDrawer .av-insight-filters label[hidden],html body #dashboardInsightDrawer #realCarteiraErro:empty {display:none!important;}
 html body #dashboardInsightDrawer .av-insight-filters :is(input,select) {width:100%;min-width:0;border:1px solid #dce4ee!important;border-radius:8px!important;font-size:16px!important;font-weight:500!important;padding:0 8px!important;}
-html body #dashboardInsightDrawer #realCarteiraAplicar {background:#ff8a00!important;color:#071428!important;border:0!important;border-radius:8px!important;min-height:44px!important;}
+html body #dashboardInsightDrawer #realCarteiraAplicar {background:#11233d!important;color:#fff!important;border:0!important;border-radius:8px!important;min-height:44px!important;}
 html body #dashboardInsightDrawer .av-insight-date {font-size:11px;color:#65758a;margin:6px 0 8px;}
 html body #dashboardInsightDrawer[data-av-insight-tone] .insight-summary-grid {gap:7px!important;margin-bottom:10px!important;}
 html body #dashboardInsightDrawer[data-av-insight-tone] .insight-summary-item {border-radius:8px!important;padding:9px 12px!important;box-shadow:none!important;}
@@ -892,7 +892,7 @@ html body #dashboardInsightDrawer .av-carteira-table {overflow:auto;max-height:6
 html body #dashboardInsightDrawer .av-carteira-table table {width:100%;table-layout:auto;}
 @media(max-width:760px){html body #dashboardInsightDrawer[data-av-insight-tone] .dashboard-insight-panel {width:100vw!important;max-width:100vw!important;}}
 
-html body #dashboardInsightDrawer [data-insight-apply]{grid-column:1/-1;background:#ff8a00!important;color:#071428!important;border-radius:8px!important;min-height:44px!important;}
+html body #dashboardInsightDrawer [data-insight-apply]{grid-column:1/-1;background:#11233d!important;color:#fff!important;border-radius:8px!important;min-height:44px!important;}
 html body #dashboardInsightDrawer [data-insight-feedback]{grid-column:1/-1;font-size:11px;}
 html body #dashboardInsightDrawer [data-insight-feedback]:empty,html body #dashboardInsightDrawer [data-insight-view][hidden]{display:none!important;}
 html body #dashboardInsightDrawer [data-insight-series] svg{width:100%;height:auto;display:block;}
@@ -1040,5 +1040,53 @@ html body #dashboard .av-ranking-filter select {height:44px;max-width:100%;borde
       width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;
     }
     html body[data-integro-page]:has(.av-mobile-bell:not([hidden])) :is(#sidebar,[data-integro-sidebar]) button[data-integro-sidebar-bell] {display:none!important;}
+  }
+}
+
+/* Sino com a mesma linguagem visual do acionador mobile DS-01.4:
+   desenho de 32px, área de toque de 44px, fundo marinho translúcido
+   e contorno sutil. Mantém badge, posição, foco e regras de visibilidade. */
+@layer atlas-vetor-layout {
+  @media(max-width:760px) {
+    html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) button.av-mobile-bell:not([hidden]),
+    html[data-perfil-integro] body[data-integro-page="master-local"][data-integro-page] #dashboard.screen.active .dashboard-page-title>button.av-mobile-bell[data-av-anchored]:not([hidden]){
+      box-sizing:border-box!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;max-width:44px!important;
+      padding:0!important;border:0!important;border-radius:12px!important;background:transparent!important;background-image:none!important;
+      box-shadow:none!important;color:#fff!important;line-height:1!important;
+    }
+    html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) button.av-mobile-bell::before{
+      content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+      width:32px;height:32px;box-sizing:border-box;border-radius:10px;
+      background:#233b54;border:1px solid rgba(255,255,255,.19);pointer-events:none;
+    }
+    html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) button.av-mobile-bell>svg{
+      position:relative!important;z-index:1!important;width:20px!important;height:20px!important;
+      min-width:20px!important;min-height:20px!important;color:#fff!important;stroke:#fff!important;fill:none!important;
+      stroke-width:1.8!important;pointer-events:none!important;
+    }
+    html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) button.av-mobile-bell>.av-bell-badge{z-index:2!important;}
+    html body[data-integro-page]:not([data-integro-page="login"]) button.av-mobile-bell:active::before{background:#304c65;border-color:#ff8a00;}
+  }
+}
+
+/* Cabeçalho de período: apenas o título, sem sobrancelha redundante. */
+@layer atlas-vetor-layout {
+  html body[data-integro-page][data-integro-page] .ig-filter-dashboard .ig-filter-head h2{margin:0!important;line-height:1.2!important;}
+}
+
+
+/* Confirmações em azul Íntegro. O laranja continua sendo o feedback
+   visual de seleção e foco; Pago/Não pago, perigo e sucesso conservam cor. */
+@layer atlas-vetor-layout {
+  html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) :is(
+    button[data-ig-filter-apply],button.dashboard-period-btn.primary,button#realCarteiraAplicar,
+    button[data-insight-apply],button[data-approval-save],
+    #rcPanel .rc-dialog form button.clientes-btn.buscar,
+    form button[type="submit"]:not(.ghost-btn):not(.secondary-btn):not(.outline-btn):not(.estrutura-search-btn):not(.indicacoes-search-action)
+  ):not(:disabled):not([aria-disabled="true"]):not(.danger):not(.success):not(.danger-btn):not(.success-btn):not(.btn-danger):not(.btn-success):not(.is-danger):not(.btn-pago-clean):not(.btn-nao-pago-clean):not(.btn-cobrar-clean):not([data-variant="danger"]):not([data-variant="success"]):not([data-variant="warning"]):not([aria-pressed="true"]):not([aria-selected="true"]){
+    background:linear-gradient(135deg,#11233d,#193552)!important;color:#fff!important;border-color:#193552!important;box-shadow:none!important;
+  }
+  html body[data-integro-page][data-integro-page]:not([data-integro-page="login"]) :is(input:not([type]),input:is([type="text"],[type="number"],[type="search"],[type="email"],[type="password"],[type="tel"],[type="date"],[type="time"],[type="datetime-local"],[type="url"],[type="month"]),select,textarea):focus:not([readonly]):not(:disabled):not([aria-invalid="true"]):not(:user-invalid):not(:is(.ig-query-field,.vendedor-operacao-busca,.mg-clientes-search,.mgui-search,.movu-search,.cx-searchbar) *) {
+    border-color:#ff8a00!important;outline:2px solid #ff8a00!important;outline-offset:1px!important;box-shadow:0 0 0 3px rgba(255,138,0,.15)!important;
   }
 }

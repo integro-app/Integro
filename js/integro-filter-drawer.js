@@ -139,9 +139,9 @@
     const layer=document.createElement("div");layer.id="integroFilterDrawer";layer.className="ig-filter-layer";
     layer.innerHTML='<div class="ig-filter-backdrop" data-ig-filter-cancel></div><aside class="ig-filter-side" role="dialog" aria-modal="true" aria-labelledby="igFilterTitle"><header class="ig-filter-head"><div><small>REFINAR CONSULTA</small><h2 id="igFilterTitle"></h2></div><button type="button" class="ghost-btn ig-filter-close" data-ig-filter-cancel aria-label="Fechar filtros">×</button></header><div class="ig-filter-body"></div><p class="ig-filter-error" role="alert" hidden></p><footer class="ig-filter-footer"><button class="ghost-btn" type="button" data-ig-filter-cancel>Cancelar</button><button class="primary-btn" type="button" data-ig-filter-apply>Aplicar filtros</button></footer></aside>';
     const dashboard=config.sources.some(source=>source.id==="dashboardPeriodoPopover");
-    if(dashboard)layer.classList.add("ig-filter-dashboard");
+    if(dashboard){layer.classList.add("ig-filter-dashboard");layer.querySelector(".ig-filter-head small")?.remove();}
     if(masterSales)layer.classList.add("ig-filter-master-vendas");
-    layer.querySelector("h2").textContent=dashboard?"Período do dashboard":"Filtros · "+title(config);
+    layer.querySelector("h2").textContent=dashboard?"Período":"Filtros · "+title(config);
     const body=layer.querySelector(".ig-filter-body"),pairs=[];
     for(const source of config.sources){
       if(config.sources.some(s=>s.matches('.cfe-compact-filters'))&&(source.matches('.cfe-premium-filter-panel')||source.querySelector('#cfePremiumSearch')))continue;
