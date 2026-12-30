@@ -374,7 +374,7 @@
   <link rel="stylesheet" href="css/integro-tabs-ds01.css?v=20261228-abas-executivo&atlas-consolidado=20261229-3">
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1"></script>
   <link rel="stylesheet" href="css/logout-flow.css?v=20261225-logout-v2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261229-ds02-3">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4">
 <script src="js/logout-flow.js?v=20261225-logout-v2"></script>
 </head>
 <body class="integro-booting integro-topnav-pattern integro-shell-pending" data-integro-page="master-global">
@@ -402,7 +402,7 @@
   <main class="main">
     <header class="topbar"><div class="top-left"><button id="btnMenu" class="hamburger" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar" data-integro-menu-trigger><span class="material-symbols-rounded">menu</span></button><div><h1 id="pageTitle">Dashboard Master Global</h1><p id="pageSubtitle">Visão executiva da plataforma ÍNTEGRO.</p></div></div><div class="top-actions"><button id="btnAtualizar" class="btn btn-light">Atualizar</button><button id="btnAcaoPrincipal" class="btn btn-primary">Novo cliente</button></div></header>
     <div id="estadoDadosGlobais" class="notice" role="alert" hidden style="margin-bottom:16px"></div>
-    <section id="dashboard" class="screen active mgd-dashboard" aria-label="Visão executiva da plataforma ÍNTEGRO">
+    <section id="dashboard" class="screen active mgd-dashboard" aria-label="Visão executiva da plataforma ÍNTEGRO" data-av-page="dashboard">
       <div class="mgd-intro">
         <h2>Panorama da operação</h2>
         <div class="mgd-sync"><span class="mgd-sync-source"><span class="material-symbols-rounded" aria-hidden="true">verified</span> Dados consultados no servidor</span>
@@ -469,7 +469,7 @@
         </div>
       </section>
     </section>
-    <section id="clientes" class="screen">
+    <section id="clientes" class="screen" data-av-page="clientes">
       <div class="mg-clientes-panel">
         <div class="mg-clientes-overview">
           <div class="mg-clientes-overview-copy">
@@ -517,7 +517,7 @@
       </div>
     </section>
 
-    <section id="usuarios" class="screen mgui-users" aria-label="Gestão da equipe interna ÍNTEGRO">
+    <section id="usuarios" class="screen mgui-users" aria-label="Gestão da equipe interna ÍNTEGRO" data-av-page="usuarios">
       <div class="mgui-intro">
         <div><div class="mgui-overline"><span class="material-symbols-rounded" aria-hidden="true">groups</span>EQUIPE DA PLATAFORMA</div>
           <p>Gerencie funcionários, cargos, departamentos, liberações e autorizações de consulta.</p></div>
@@ -550,7 +550,7 @@
       <div id="listaUsuarios" class="mgui-list" aria-label="Usuários internos da plataforma"></div>
       <div class="mgui-load-more"><button type="button" id="btnMaisUsuariosInternos" class="btn btn-light" onclick="carregarMaisUsuariosInternos()" hidden>Carregar mais usuários <span class="material-symbols-rounded" aria-hidden="true">expand_more</span></button></div>
     </section>
-    <section id="departamentos" class="screen mgdp-screen" aria-label="Gestão dos departamentos internos">
+    <section id="departamentos" class="screen mgdp-screen" aria-label="Gestão dos departamentos internos" data-av-page="departamentos">
       <div class="mgdp-heading">
         <div><span class="mgdp-eyebrow"><span class="material-symbols-rounded" aria-hidden="true">account_tree</span>ESTRUTURA DA PLATAFORMA</span>
           <p class="mgdp-description">Organize os setores e acompanhe os funcionários internos vinculados a cada um.</p></div>
@@ -584,16 +584,16 @@
       <div id="listaDepartamentos" class="mgdp-list" aria-label="Departamentos da plataforma"></div>
       <div class="mgdp-more-row"><button type="button" id="btnMaisDepartamentos" class="btn btn-light" onclick="carregarMaisDepartamentos()" hidden>Carregar mais departamentos <span class="material-symbols-rounded" aria-hidden="true">expand_more</span></button></div>
     </section>
-    <section id="planos" class="screen"><div class="panel" data-integro-ui-component="surface"><div class="panel-title" data-integro-ui-component="panel-header"><div><h2>Planos da plataforma</h2><p>Planos comerciais do SaaS.</p></div><button class="btn btn-primary" onclick="abrirFormPlano()">Novo plano</button></div><div id="listaPlanos" class="list"></div></div></section>
-    <section id="notificacoes" class="screen"><div class="panel" data-integro-ui-component="surface"><div class="panel-title" data-integro-ui-component="panel-header"><div><h2>Notificações</h2><p>Central global de avisos.</p></div><button class="btn btn-primary" onclick="abrirFormNotificacao()">Nova notificação</button></div><div id="listaNotificacoes" class="list"></div></div></section>
-    <section id="chat" class="screen" aria-label="Chat interno da equipe ÍNTEGRO">
+    <section id="planos" class="screen" data-av-page="planos"><div class="panel" data-integro-ui-component="surface"><div class="panel-title" data-integro-ui-component="panel-header"><div><h2>Planos da plataforma</h2><p>Planos comerciais do SaaS.</p></div><button class="btn btn-primary" onclick="abrirFormPlano()">Novo plano</button></div><div id="listaPlanos" class="list"></div></div></section>
+    <section id="notificacoes" class="screen" data-av-page="notificacoes"><div class="panel" data-integro-ui-component="surface"><div class="panel-title" data-integro-ui-component="panel-header"><div><h2>Notificações</h2><p>Central global de avisos.</p></div><button class="btn btn-primary" onclick="abrirFormNotificacao()">Nova notificação</button></div><div id="listaNotificacoes" class="list"></div></div></section>
+    <section id="chat" class="screen" aria-label="Chat interno da equipe ÍNTEGRO" data-av-page="chat">
       <div id="integroChatRoot">
         <div class="panel" role="status">Preparando canal interno seguro...</div>
       </div>
     </section>
-    <section id="relatorios" class="screen"><div class="panel" data-integro-ui-component="surface"><div class="panel-title"><div><h2>Relatórios da plataforma</h2><p>Indicadores de cadastros e planos vinculados, sem confundir mensalidade contratada com receita recebida.</p></div><button class="btn btn-light" onclick="carregarTudo()">Atualizar dados</button></div><div class="grid grid-2" id="resumoRelatorios"></div><div class="toolbar" style="margin-top:18px"><button class="btn btn-primary" onclick="exportarRelatorioGlobal('clientes')">Exportar clientes CSV</button><button class="btn btn-light" onclick="exportarRelatorioGlobal('usuarios')">Exportar usuários CSV</button><button class="btn btn-light" onclick="exportarRelatorioGlobal('planos')">Exportar planos CSV</button></div><div id="distribuicaoPlanos" class="list"></div></div></section>
-    <section id="logs" class="screen"><div class="panel" data-integro-ui-component="surface"><div class="panel-title" data-integro-ui-component="panel-header"><div><h2>Logs e auditoria</h2><p>Registro das últimas 200 ações do sistema, em ordem de criação.</p></div><button class="btn btn-light" onclick="carregarLogs().then(renderLogs).catch(e=>notificarIntegro(mensagemErroGlobal(e)))">Atualizar logs</button></div><div id="listaLogs" class="list"></div></div></section>
-    <section id="config" class="screen"><div class="panel" data-integro-ui-component="surface"><div class="panel-title" data-integro-ui-component="panel-header"><div><h2>Configurações globais</h2><p>Padrões da plataforma.</p></div><button class="btn btn-primary" onclick="salvarConfiguracoesGlobais()">Salvar</button></div><div class="grid grid-2"><div><label class="form-label" for="cfgNomePlataforma">Nome da plataforma</label><input id="cfgNomePlataforma" class="form-input" minlength="2" maxlength="80" required value="ÍNTEGRO"></div><div><label class="form-label" for="cfgDiasTeste">Dias de teste padrão</label><input id="cfgDiasTeste" type="number" inputmode="numeric" min="1" max="90" step="1" required class="form-input" value="7"></div></div></div></section>
+    <section id="relatorios" class="screen" data-av-page="relatorios"><div class="panel" data-integro-ui-component="surface"><div class="panel-title"><div><h2>Relatórios da plataforma</h2><p>Indicadores de cadastros e planos vinculados, sem confundir mensalidade contratada com receita recebida.</p></div><button class="btn btn-light" onclick="carregarTudo()">Atualizar dados</button></div><div class="grid grid-2" id="resumoRelatorios"></div><div class="toolbar" style="margin-top:18px"><button class="btn btn-primary" onclick="exportarRelatorioGlobal('clientes')">Exportar clientes CSV</button><button class="btn btn-light" onclick="exportarRelatorioGlobal('usuarios')">Exportar usuários CSV</button><button class="btn btn-light" onclick="exportarRelatorioGlobal('planos')">Exportar planos CSV</button></div><div id="distribuicaoPlanos" class="list"></div></div></section>
+    <section id="logs" class="screen" data-av-page="logs"><div class="panel" data-integro-ui-component="surface"><div class="panel-title" data-integro-ui-component="panel-header"><div><h2>Logs e auditoria</h2><p>Registro das últimas 200 ações do sistema, em ordem de criação.</p></div><button class="btn btn-light" onclick="carregarLogs().then(renderLogs).catch(e=>notificarIntegro(mensagemErroGlobal(e)))">Atualizar logs</button></div><div id="listaLogs" class="list"></div></div></section>
+    <section id="config" class="screen" data-av-page="config"><div class="panel" data-integro-ui-component="surface"><div class="panel-title" data-integro-ui-component="panel-header"><div><h2>Configurações globais</h2><p>Padrões da plataforma.</p></div><button class="btn btn-primary" onclick="salvarConfiguracoesGlobais()">Salvar</button></div><div class="grid grid-2"><div><label class="form-label" for="cfgNomePlataforma">Nome da plataforma</label><input id="cfgNomePlataforma" class="form-input" minlength="2" maxlength="80" required value="ÍNTEGRO"></div><div><label class="form-label" for="cfgDiasTeste">Dias de teste padrão</label><input id="cfgDiasTeste" type="number" inputmode="numeric" min="1" max="90" step="1" required class="form-input" value="7"></div></div></div></section>
   </main>
   <div id="drawerOverlay" class="drawer-overlay"></div><aside id="drawer" class="drawer"><div class="drawer-head"><div><h2 id="drawerTitle">Detalhes</h2><p id="drawerSubtitle">Informações</p></div><button class="close-btn" onclick="fecharDrawer()" aria-label="Fechar detalhes">×</button></div><div id="drawerBody" class="drawer-body"></div></aside>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script><script src="js/firebase-config.js?v=20260728-3&chat=20261216-read-confirmation&fluxos=20261216-1&integracao=20261216-1&session30=20261216&fechamento-compacto=20261222"></script><script src="js/utils/ui-helpers.js"></script><script src="js/utils/operational.js"></script>
@@ -2380,6 +2380,6 @@
   <script src="js/routers/notification-router.js?v=20260813-v25&build=20261101-operacao3&fix=20261104-route-v1"></script>
   <script src="js/services/notification-service.js?v=20260813-v25&build=20261101-operacao3&notificacoes=20261228-v1&lixeira=20261228"></script>
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-operacao3&fix=20261104-drawer-v1&triagem=20261126&topo=20261126&notificacoes=20261228-v1&lixeira=20261228"></script>
-<script src="js/integro-atlas-vetor-layout.js?v=20261229-ds02-2"></script>
+<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4"></script>
 </body>
 </html>

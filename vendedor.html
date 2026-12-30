@@ -1945,7 +1945,7 @@
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/logout-flow.css?v=20261225-logout-v2">
   <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261229-ds02-3">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4">
 <script src="js/logout-flow.js?v=20261225-logout-v2"></script>
 </head>
 <body class="integro-booting integro-topnav-pattern integro-shell-pending" data-integro-page="vendedor">
@@ -2066,7 +2066,7 @@
 </div>
 </header>
 <!-- DASHBOARD -->
-<section class="screen" id="dashboard">
+<section class="screen" id="dashboard" data-av-page="dashboard">
 <div class="grid grid-3">
 <div class="card card-gradient card-money" onclick="abrirResumoKpi('caixa')" onkeydown="if(event.key==='Enter') abrirResumoKpi('caixa')" role="button" tabindex="0">
 <div class="kpi-card">
@@ -2170,7 +2170,7 @@
 </div>
 </section>
 <!-- CLIENTES -->
-<section class="screen" id="clientes" style="display:none;">
+<section class="screen" id="clientes" style="display:none;" data-av-page="clientes">
 <div class="panel integro-clientes-panel" data-integro-ui-component="surface">
 <div class="clientes-vendedor-titulo-fixo"><h2>Clientes</h2></div>
 <nav class="clientes-submenu-integro" aria-label="Áreas de Clientes">
@@ -2235,7 +2235,7 @@
 </div>
 </section>
 <!-- NOTIFICAÇÕES -->
-<section class="screen" id="notificacoes" style="display:none;">
+<section class="screen" id="notificacoes" style="display:none;" data-av-page="notificacoes">
 <div class="panel" data-integro-ui-component="surface">
 <div class="panel-title" data-integro-ui-component="panel-header">
 <div>
@@ -2251,7 +2251,7 @@
 </div>
 </section>
 <!-- CHAT INTERNO -->
-<section class="screen" id="chatInterno" style="display:none;">
+<section class="screen" id="chatInterno" style="display:none;" data-av-page="chatInterno">
 <div class="panel" data-integro-ui-component="surface">
 <div class="panel-title" data-integro-ui-component="panel-header">
 <div>
@@ -3053,7 +3053,7 @@
         }
       </script>
 <!-- VENDAS E COBRANÇAS -->
-<section class="screen" id="vendas" style="display:none;">
+<section class="screen" id="vendas" style="display:none;" data-av-page="vendas">
 <div class="panel" data-integro-ui-component="surface">
 <div class="operacao-tabs operacao-tabs-clean" style="
               display:grid;
@@ -5524,7 +5524,7 @@
 
       </script>
 <!-- SOLICITAÇÕES -->
-<section class="screen" id="solicitacoes" style="display:none;">
+<section class="screen" id="solicitacoes" style="display:none;" data-av-page="solicitacoes">
 <div class="panel" data-integro-ui-component="surface">
 <div class="panel-title" data-integro-ui-component="panel-header">
 <div>
@@ -5541,7 +5541,7 @@
 </div>
 </section>
 <!-- INDICAÇÕES -->
-<section class="screen" id="indicacoes" style="display:none;">
+<section class="screen" id="indicacoes" style="display:none;" data-av-page="indicacoes">
 <div class="panel" data-integro-ui-component="surface">
 <div class="clientes-vendedor-titulo-fixo"><h2>Clientes</h2></div>
 <nav class="clientes-submenu-integro" aria-label="Áreas de Clientes">
@@ -21206,6 +21206,6 @@ async function verificarCaixaAbertoDiaAnterior() {
   <script src="js/services/notification-service.js?v=20260813-v25&build=20261101-operacao3&notificacoes=20261228-v1&lixeira=20261228"></script>
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-operacao3&fix=20261104-drawer-v1&triagem=20261126&topo=20261126&notificacoes=20261228-v1&lixeira=20261228"></script>
 <script src="js/services/caixa-revisao-ui.js?v=20261226"></script>
-<script src="js/integro-atlas-vetor-layout.js?v=20261229-ds02-2"></script>
+<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4"></script>
 </body>
 </html>

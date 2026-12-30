@@ -151,7 +151,7 @@
     return operation.promise;
   }
 
-  const kpi=(label,value,hint,onclick="")=>`<div class="unified-kpi"${onclick?` onclick="${onclick}" style="cursor:pointer"`:""}><small>${esc(label)}</small><strong>${money(value)}</strong><span>${esc(hint)}</span></div>`;
+  const kpi=(label,value,hint,onclick="")=>`<div class="unified-kpi" data-av-report-tone="${/receb|entrada/i.test(label)?"income":/pagar|pagamento|saída/i.test(label)?"expense":/resultado/i.test(label)?"result":"neutral"}"${onclick?` onclick="${onclick}" style="cursor:pointer"`:""}><small>${esc(label)}</small><strong>${money(value)}</strong><span>${esc(hint)}</span></div>`;
   // O resumo é uma agenda para planejamento, não uma soma de todos os vencimentos futuros.
   function newOverview(){return {period:"HOJE",dateExplicit:false,start:"",end:"",type:"",status:"",category:"",responsible:"",company:"",supplier:"",costCenter:"",search:"",section:"TODOS",all:false,view:"cards"};}
   function overviewPeriod(){
@@ -311,8 +311,8 @@
     const f=state.overview,groups=overviewCardGroups(d);
     return `<div class="cfe-overview-kpis">${groups.map(([id,label,value,rows,icon,tone])=>{
       const expanded=f.section===id,ordered=[...rows].sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento))),shown=f.all?ordered:ordered.slice(0,10);
-      return overviewKpi(id,label,value,rows.length+" lançamento(s)",icon,tone)+
-        (expanded?`<div id="cfeKpiPanel-${id}" class="cfe-overview-expanded" data-cfe-expanded="${id}">${accountCards(shown,id==="PAGO_HOJE"?d.todayPayments:null)}${!f.all&&rows.length>10?`<button type="button" class="ghost-btn cfe-overview-more" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${id}',true)">Exibir todos (${rows.length})</button>`:""}</div>`:"");
+      return `<section class="av-fin-priority cfe-overview-${tone}" data-av-priority="${id}">`+overviewKpi(id,label,value,rows.length+" lançamento(s)",icon,tone)+
+        (expanded?`<div id="cfeKpiPanel-${id}" class="cfe-overview-expanded" data-cfe-expanded="${id}">${accountCards(shown,id==="PAGO_HOJE"?d.todayPayments:null)}${!f.all&&rows.length>10?`<button type="button" class="ghost-btn cfe-overview-more" onclick="IntegroControleFinanceiroUI.selectOverviewCard('${id}',true)">Exibir todos (${rows.length})</button>`:""}</div>`:"")+"</section>";
     }).join("")}</div>`;
   }
   function overviewDateLine(){
@@ -427,7 +427,7 @@
     if(!rows.length)return '<div class="unified-empty"><strong>Nenhum lançamento encontrado.</strong></div>';
     return '<div class="cfe-account-list">'+[...rows].sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento))).map(a=>{
       const [tone,urgency]=eventTone(a),receivable=a.tipoMovimento==="RECEBER",p=paidMap?.get(a.id);
-      return `<button type="button" class="cfe-account-card cfe-tone-${tone}" data-cfe-detail="${esc(a.id)}"><span class="cfe-account-main"><strong>${esc(a.descricao)}</strong><small>${receivable?"A receber":"A pagar"} · ${dateLabel(a.vencimento)}${a.fornecedorNome?" · "+esc(a.fornecedorNome):""}</small><small>${esc(a.categoriaNome||"Sem categoria")}${a.responsavelNome?" · "+esc(a.responsavelNome):""}</small><span class="cfe-urgency">${esc(urgency)}${statusOf(a)==="PAGAMENTO_PARCIAL"?" · Parcial":""}</span></span><span class="cfe-account-amount"><small>${p?"Pago hoje":"Saldo em aberto"}</small><strong>${p?(p.valid?money(p.value):"Não confirmado"):(accountAmount(a)==null?"Não informado":money(accountAmount(a)))}</strong><small>Previsto: ${a.valorCentavos==null?"Não informado":money(a.valorCentavos)}</small></span><span aria-hidden="true" class="material-symbols-rounded">chevron_right</span></button>`;
+      return `<button type="button" class="cfe-account-card cfe-tone-${tone}" data-cfe-detail="${esc(a.id)}"><span class="av-account-icon material-symbols-rounded" aria-hidden="true">${receivable?"call_received":"payments"}</span><span class="cfe-account-main"><strong>${esc(a.descricao)}</strong><small>${receivable?"A receber":"A pagar"} · ${dateLabel(a.vencimento)}${a.fornecedorNome?" · "+esc(a.fornecedorNome):""}</small><small>${esc(a.categoriaNome||"Sem categoria")}${a.responsavelNome?" · "+esc(a.responsavelNome):""}</small><span class="cfe-urgency">${esc(urgency)}${statusOf(a)==="PAGAMENTO_PARCIAL"?" · Parcial":""}</span></span><span class="cfe-account-amount"><small>${p?"Pago hoje":"Saldo em aberto"}</small><strong>${p?(p.valid?money(p.value):"Não confirmado"):(accountAmount(a)==null?"Não informado":money(accountAmount(a)))}</strong><small>Previsto: ${a.valorCentavos==null?"Não informado":money(a.valorCentavos)}</small></span><span aria-hidden="true" class="material-symbols-rounded">chevron_right</span></button>`;
     }).join("")+'</div>';
   }
   function bindAccountCards(host){

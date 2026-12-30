@@ -11,15 +11,36 @@
     caixas:"Caixas",movimentacoes:"Movimentações",configuracoes:"Configurações",config:"Configurações",
     equipes:"Equipes",usuarios:"Usuários e permissões",chatInterno:"Chat",chat:"Chat",auditoria:"Auditoria",
     relatorios:"Relatórios",minhaConta:"Minha conta",aprovacoesFinanceiro:"Aprovações financeiras",
-    aprovacoesComercial:"Aprovações comerciais",notificacoes:"Notificações"};
+    aprovacoesComercial:"Aprovações comerciais",notificacoes:"Notificações",
+    conciliacao:"Conciliação",cargos:"Cargos",unidades:"Unidades",supervisao:"Supervisão",
+    solicitacoes:"Solicitações",indicadores:"Indicadores",documentacao:"Documentação",
+    monitoramento:"Monitoramento",contratosDigitais:"Contratos digitais",contas:"Contas",
+    fornecedores:"Fornecedores",departamentos:"Departamentos",planos:"Planos",logs:"Auditoria",
+    inicio:"Início",avisos:"Avisos",piloto:"Atendimento do piloto",perfil:"Meu perfil",
+    telaNovaCaptador:"Criar cliente",telaMinhasCaptador:"Gerenciar leads",
+    telaRelatorioCaptador:"Relatórios",telaChatCaptador:"Chat",
+    auditoriaAuditorPanel:"Auditoria",chatAuditorPanel:"Chat"};
   const bellIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10Zm-8 13h4"/></svg>';
   const menuIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></svg>';
-  let bar=null, mobileBell=null, raf=0;
+  let bar=null, mobileBell=null, raf=0, observedRoute=null;
+  const routeObserver=typeof global.MutationObserver==="function"?new global.MutationObserver(records=>{
+    const relevant=records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(
+      n.matches?.("h1,h2,.section-header,.unified-profile-head,[data-av-page],.cx-head")||
+      n.querySelector?.(".section-header h2,.unified-profile-head h2,.cx-head-brand h2,#rcTitle")
+    )));
+    if(relevant)schedule();
+  }):null;
   function refresh(){
     raf=0;
     const main=doc.querySelector("main.main, .layout>main, .shell>main");
     if (!main || !doc.body.dataset.integroPage) return;
-    const active=main.querySelector(".screen.active,.view.active,.page.active");
+    const active=main.querySelector(".screen.active,.view.active,.page.active,.aba.active") ||
+      [...main.querySelectorAll(":scope > [data-av-page]")].find(el=>!el.hidden && global.getComputedStyle(el).display!=="none");
+    if(active!==observedRoute&&routeObserver){
+      routeObserver.disconnect();observedRoute=active;
+      // Only observe route-level content replacement; no database subscription.
+      if(active)routeObserver.observe(active,{childList:true,subtree:true});
+    }
     const actual=active?.querySelector(".section-header h2,.page-header h2,.unified-profile-head h2,.vendedor-operacao-header h2,.vendedor-clientes-header h2,h1,h2");
     const title=names[active?.id] || actual?.textContent?.trim() || main.querySelector(".topbar h1,.topbar h2,header h1,header h2,h1,h2")?.textContent?.trim();
     if (!title) return;
@@ -34,7 +55,11 @@
       });
       bar.querySelector("[data-av-bell]").addEventListener("click",()=>global.IntegroNotificationCenter?.toggle?.());
     }
-    bar.querySelector("[data-av-title]").textContent=title;
+    const titleNode=bar.querySelector("[data-av-title]");
+    if(titleNode.textContent!==title)titleNode.textContent=title;
+    const nativeHead=active?.querySelector(".dashboard-page-title,.section-header h2,.unified-profile-head h2,.vendedor-operacao-header h2,.vendedor-clientes-header h2,.cx-head-brand h2,#rcTitle,.equipes-header h2");
+    const hasNative=!!(nativeHead&&nativeHead.getClientRects().length);
+    bar.classList.toggle("av-mobile-fallback",doc.body.dataset.integroPage==="master-local"&&!!active&&!hasNative);
     bar.querySelector("[data-av-bell]").hidden=!global.IntegroNotificationCenter?.toggle;
     bar.querySelector("[data-av-menu]").hidden=!doc.querySelector("[data-integro-desktop-rail-toggle],.sidebar .collapse-btn,[data-integro-menu-trigger],.hamburger,#btnMenu");
     if (!mobileBell && global.IntegroNotificationCenter?.toggle) {
@@ -46,7 +71,7 @@
       doc.body.appendChild(mobileBell);
     }
     if (mobileBell) mobileBell.hidden=!global.IntegroNotificationCenter?.toggle;
-    global.atualizarBadgeNotificacoes?.();
+    if(!bar.dataset.avInitialized){bar.dataset.avInitialized="true";global.atualizarBadgeNotificacoes?.();}
   }
   function schedule(){if(!raf)raf=global.requestAnimationFrame(refresh);}
   ["DOMContentLoaded","usuario-validado","integro-tela-alterada","integro-menu-unificado-renderizado","integro-painel-permissoes-aplicadas"].forEach(e=>doc.addEventListener(e,schedule));

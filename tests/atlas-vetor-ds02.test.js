@@ -16,3 +16,18 @@ test("As fontes compartilhadas não contêm mais as antigas diagonais ou modelo 
   assert.match(read("css/integro-cards-executivo.css"),/--exec-radius:10px/);
   assert.match(read("css/integro-ds01.css"),/--ds01-drawer-bg: linear-gradient\(#ff8a00,#ff8a00\)/);
 });
+
+test("cada painel declara as rotas reais e o financeiro agrupa a prioridade com suas contas",()=>{
+  const roles={"master-local":31,"master-global":10,"usuario-integro":6,"vendedor":7,"supervisor":4,"financeiro":9,"captador":4,"auditor":2};
+  for(const [role,count] of Object.entries(roles)){
+    const h=read(role+".html");
+    assert.equal([...h.matchAll(/<section[^>]*data-av-page="([^"]+)"/g)].length,count,role);
+  }
+  const finance=read("js/modules/controle-financeiro-empresarial.js");
+  assert.match(finance,/class="av-fin-priority cfe-overview-/);
+  assert.match(finance,/class="av-account-icon material-symbols-rounded"/);
+  const local=read("master-local.html");
+  assert.match(local,/class="av-entity-row" data-cliente-status/);
+  assert.match(local,/class="av-entity-row" role="row" data-venda-id/);
+  assert.match(local,/class="av-entity-row" data-lead-status/);
+});

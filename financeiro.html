@@ -286,7 +286,7 @@
   <link rel="stylesheet" href="css/integro-tabs-ds01.css?v=20261228-abas-executivo&atlas-consolidado=20261229-3">
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1"></script>
   <link rel="stylesheet" href="css/logout-flow.css?v=20261225-logout-v2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261229-ds02-3">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4">
 <script src="js/logout-flow.js?v=20261225-logout-v2"></script>
 </head>
 
@@ -354,7 +354,7 @@
         </div>
       </div>
 
-      <section id="dashboard" class="screen active">
+      <section id="dashboard" class="screen active" data-av-page="dashboard">
         <div class="kpi-grid" id="dashboardFinanceiroCards"></div>
 
         <div class="panel" data-integro-ui-component="surface">
@@ -369,7 +369,7 @@
         </div>
       </section>
 
-      <section id="contas" class="screen">
+      <section id="contas" class="screen" data-av-page="contas">
         <div class="section-card" data-integro-ui-component="surface">
           <div class="section-header" data-integro-ui-component="panel-header">
             <div>
@@ -411,13 +411,13 @@
         </div>
       </section>
 
-      <section id="solicitacoes" class="screen"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Solicitações financeiras</h2><p>Ingressos, retiradas, gastos e vendas fora da regra.</p></div></div><div id="listaSolicitacoesFinanceiras" class="cards-grid"></div></div></section>
-      <section id="caixas" class="screen"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Caixas</h2><p>Caixas abertos, fechados e divergências.</p></div></div><div id="listaCaixasFinanceiro" class="table-wrap"></div></div></section>
-      <section id="fornecedores" class="screen"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Fornecedores</h2><p>Cadastro base para contas a pagar.</p></div><button class="primary-btn" type="button" onclick="abrirNovoFornecedorMock()">Novo fornecedor</button></div><div id="listaFornecedores" class="cards-grid"></div></div></section>
-      <section id="relatorios" class="screen"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Relatórios</h2><p>Estrutura preparada para indicadores e exportações futuras.</p></div></div><div id="listaRelatoriosFinanceiro" class="cards-grid"></div></div></section>
-      <section id="auditoria" class="screen"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Auditoria</h2><p>Logs financeiros e rastreabilidade.</p></div></div><div id="listaAuditoriaFinanceira" class="table-wrap"></div></div></section>
-      <section id="chatInterno" class="screen"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Chat interno</h2><p>Comunicação com gestores, equipes e operação.</p></div></div><div id="integroChatRoot"></div></div></section>
-      <section id="configuracoes" class="screen"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Configurações</h2><p>Categorias, formas de pagamento, alertas e permissões financeiras.</p></div></div><div id="listaConfiguracoesFinanceiras" class="cards-grid"></div></div></section>
+      <section id="solicitacoes" class="screen" data-av-page="solicitacoes"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Solicitações financeiras</h2><p>Ingressos, retiradas, gastos e vendas fora da regra.</p></div></div><div id="listaSolicitacoesFinanceiras" class="cards-grid"></div></div></section>
+      <section id="caixas" class="screen" data-av-page="caixas"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Caixas</h2><p>Caixas abertos, fechados e divergências.</p></div></div><div id="listaCaixasFinanceiro" class="table-wrap"></div></div></section>
+      <section id="fornecedores" class="screen" data-av-page="fornecedores"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Fornecedores</h2><p>Cadastro base para contas a pagar.</p></div><button class="primary-btn" type="button" onclick="abrirNovoFornecedorMock()">Novo fornecedor</button></div><div id="listaFornecedores" class="cards-grid"></div></div></section>
+      <section id="relatorios" class="screen" data-av-page="relatorios"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Relatórios</h2><p>Estrutura preparada para indicadores e exportações futuras.</p></div></div><div id="listaRelatoriosFinanceiro" class="cards-grid"></div></div></section>
+      <section id="auditoria" class="screen" data-av-page="auditoria"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Auditoria</h2><p>Logs financeiros e rastreabilidade.</p></div></div><div id="listaAuditoriaFinanceira" class="table-wrap"></div></div></section>
+      <section id="chatInterno" class="screen" data-av-page="chatInterno"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Chat interno</h2><p>Comunicação com gestores, equipes e operação.</p></div></div><div id="integroChatRoot"></div></div></section>
+      <section id="configuracoes" class="screen" data-av-page="configuracoes"><div class="section-card" data-integro-ui-component="surface"><div class="section-header" data-integro-ui-component="panel-header"><div><h2>Configurações</h2><p>Categorias, formas de pagamento, alertas e permissões financeiras.</p></div></div><div id="listaConfiguracoesFinanceiras" class="cards-grid"></div></div></section>
     </main>
   </div>
 
@@ -2223,6 +2223,6 @@
   <script src="js/routers/notification-router.js?v=20260813-v25&build=20261101-operacao3&fix=20261104-route-v1"></script>
   <script src="js/services/notification-service.js?v=20260813-v25&build=20261101-operacao3&notificacoes=20261228-v1&lixeira=20261228"></script>
   <script src="js/modules/notification-center.js?v=20260813-v25&build=20261101-operacao3&fix=20261104-drawer-v1&triagem=20261126&topo=20261126&notificacoes=20261228-v1&lixeira=20261228"></script>
-<script src="js/integro-atlas-vetor-layout.js?v=20261229-ds02-2"></script>
+<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4"></script>
 </body>
 </html>

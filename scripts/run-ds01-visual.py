@@ -22,6 +22,7 @@ if not Path(chromium).is_file():
 # coverage. Every script asserts the relevant behavior, not screenshot pixels.
 suites=[
     ("atlas-vetor-layout","validate-atlas-vetor-layout.py","atlas-vetor-layout.json",16,90),
+    ("atlas-vetor-rotas","validate-atlas-vetor-routes.py","atlas-vetor-rotas.json",146,120),
     ("contrato-oito-paineis","validate-ds01-visual.py","contrato.json",32,90),
     ("legados-supervisor-recuperacao","validate-ds01-legacy-visual.py","legados",16,90),
     ("cabecalhos-gavetas","validate-cabecalhos-gavetas.py","cabecalhos.json",48,120),
