@@ -69,7 +69,7 @@ test("A rota rejeita gestor sem concessão e equipe fora do escopo sem consultar
   assert.equal(reads,0);
 });
 test("Interface e regras: persistência exclusivamente por callable, com permissão explícita e proteção transacional",()=>{
-  const ui=fs.readFileSync("js/modules/supervisor-operacao-unificada.js","utf8");
+  const ui=fs.readFileSync("js/modules/team-goals.js","utf8");
   const permissions=fs.readFileSync("js/usuarios-permissoes-config.js","utf8");
   const server=fs.readFileSync("functions/team-goals.js","utf8");
   const rules=fs.readFileSync("firestore.rules","utf8");
