@@ -1356,3 +1356,18 @@ html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8f
   html body[data-integro-page] .cliente-op-form :is(.cliente-wa-switch,.cliente-telefone-adicional .cliente-whatsapp-check) input[type=checkbox]{appearance:none!important;position:relative!important;width:42px!important;min-width:42px!important;height:24px!important;min-height:24px!important;flex:0 0 42px!important;border-radius:20px!important;padding:0!important;}
  }
 }
+
+@layer atlas-vetor-layout {
+ html body[data-integro-page] .cliente-op-form .av-client-phone-heading{display:flex!important;justify-content:space-between!important;align-items:end!important;gap:8px!important;margin:0!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-phone-heading label{margin:0!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-phone-heading small{font-size:10px!important;color:#65758a!important;font-weight:600!important;}
+ html body[data-integro-page] .cliente-op-form .av-phone-sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-phone-row{display:grid!important;grid-template-columns:minmax(96px,.75fr) minmax(0,1.5fr) 42px!important;align-items:center!important;gap:7px!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-phone-row>div{grid-column:auto!important;min-width:0!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-phone-row>div :is(input,select){width:100%!important;min-width:0!important;padding-inline:7px!important;font-size:13px!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-phone-row .cliente-pais-select .material-symbols-outlined{display:none!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-phone-row .av-client-phone-switch{display:flex!important;grid-column:3!important;min-width:0!important;width:42px!important;justify-content:center!important;margin:0!important;padding:0!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-phone-row .av-client-phone-switch input[type=checkbox]{position:relative!important;appearance:none!important;width:42px!important;height:24px!important;min-width:42px!important;min-height:24px!important;padding:0!important;border-radius:20px!important;flex:none!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-whatsapp-compact{width:auto!important;min-height:30px!important;justify-self:start!important;font-size:12px!important;background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;color:#11233d!important;}
+ html body[data-integro-page] .cliente-op-form .av-client-whatsapp-compact[aria-disabled="true"]{display:none!important;}
+}
