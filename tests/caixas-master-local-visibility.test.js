@@ -27,7 +27,7 @@ test("card raiz de Caixas nunca é ocultado por CSS legado", () => {
 
   assert.match(
     html,
-    /<section id="caixas" class="screen">\s*<div class="section-card caixas-master-firebase"[^>]*>/,
+    /<section id="caixas" class="screen" data-av-page="caixas">\s*<div class="section-card caixas-master-firebase"[^>]*>/,
     "O card inicial da tela de Caixas precisa carregar a classe canônica."
   );
 });

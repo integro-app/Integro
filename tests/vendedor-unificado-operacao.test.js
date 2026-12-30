@@ -241,7 +241,7 @@ test("vendedor possui modulo movimentacoes com ingresso, gasto e retirada no cai
   assert.match(nav, /id: "movimentacoes"/);
   assert.match(nav, /rotulo: "Movimenta/);
   assert.match(nav, /financeiro.movimentacoes/);
-  assert.match(master, /<section id="movimentacoes" class="screen(?: [^"]+)?">/);
+  assert.match(master, /<section id="movimentacoes" class="screen(?: [^"]+)?" data-av-page="movimentacoes">/);
   assert.match(master, /renderMovimentacoesVendedor?.()/);
   assert.match(master, /vendedor: \["dashboard","vendas","cobrancas","clientes","movimentacoes"/);
   assert.match(guard, /"movimentacoes"/);
