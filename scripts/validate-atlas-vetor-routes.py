@@ -40,6 +40,10 @@ with sync_playwright() as pw:
     page.evaluate("""name=>{const screens=[...document.querySelectorAll('[data-av-page]')];screens.forEach(el=>{const active=el.dataset.avPage===name;el.classList.toggle('active',active);el.style.display=active?'block':'none';});document.dispatchEvent(new Event('integro-tela-alterada'));}""",name)
     page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
     style=page.locator('[data-av-page="'+name+'"]').evaluate("el=>{const s=getComputedStyle(el);return {color:s.color,display:s.display,minWidth:s.minWidth}}")
+    if role=='master-local' and name=='conciliacao':
+     assert style['display']=='none' and page.locator('[data-av-page="conciliacao"]').get_attribute('hidden') is not None,(role,name,w,style)
+     out.append({'role':role,'route':name,'viewport':w,'atlas_root':True,'retired_technical_only':True})
+     continue
     assert style['color']=='rgb(17, 35, 61)' and style['display']!='none',(role,name,w,style)
     header=page.locator('.av-desktop-header')
     assert header.count()==1 and header.locator('[data-av-title]').text_content().strip(),(role,name,w)
