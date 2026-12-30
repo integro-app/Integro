@@ -813,6 +813,20 @@ html body[data-integro-page="master-local"] #dashboard [data-dashboard-card="ven
   html body[data-integro-page] #dashboardInsightBody .insight-summary-grid > .insight-summary-item strong.negative {color:#a3333d!important;}
 }
 
+
+/* Botões de visualização: estado ativo persistente, transição sutil sem
+   piscar nem animar números financeiros. */
+@layer atlas-vetor-layout {
+  html body[data-integro-page] #dashboardInsightBody .av-carteira-views > button {
+    transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease!important;
+  }
+  html body[data-integro-page] #dashboardInsightBody .av-carteira-views > button[aria-pressed="true"] {
+    background:#ff9c24!important;background-image:none!important;color:#11233d!important;
+    border:1px solid #e17800!important;box-shadow:inset 0 -2px 0 #dc7900!important;font-weight:750!important;
+  }
+  @media(prefers-reduced-motion:reduce) {html body[data-integro-page] #dashboardInsightBody .av-carteira-views > button {transition:none!important;}}
+}
+
 /* Carteira inadimplente e gavetas analíticas do Master Local. */
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard[data-rc-autorizado] {background:#fff4e7!important;background-image:none!important;border:0!important;box-shadow:inset 4px 0 #d97706!important;border-radius:10px!important;color:#11233d!important;}
 html body[data-integro-page="master-local"] #dashboard #dashboardRecuperacaoCard .kpi-icon {color:#a65308!important;}
