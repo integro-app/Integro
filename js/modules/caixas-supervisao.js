@@ -121,7 +121,7 @@
       frozen?.caixaFinalInformadoCentavos ?? current);
     const portfolio = unique((data.portfolio || []).filter(v => sameTenant(v) && owned(v,box) && effective(v) &&
       !(v.recuperacaoCreditoId&&upper(v.statusVenda||v.status)==="EM_RECUPERACAO") &&
-      !["QUITADO","QUITADA","CANCELADO","CANCELADA","FINALIZADO","FINALIZADA","ENCERRADO","ENCERRADA","EM_RECUPERACAO","INADIMPLENTE"].includes(upper(v.statusVenda||v.status))));
+      !["QUITADO","QUITADA","CANCELADO","CANCELADA","FINALIZADO","FINALIZADA","ENCERRADO","ENCERRADA"].includes(upper(v.statusVenda||v.status))));
     const pendente=!!data.conferenciaSolicitada&&!oficial&&openBox(box);
     const walletInitial = fonte?.carteiraInicialCentavos ?? (pendente?null:amount(box,['carteiraInicial'],null));
     const wallet = fonte?.carteiraFinalCentavos ?? (pendente?null:!openBox(box) ? amount(box,['carteiraFinal'],null) : data.portfolioReady ? sum(portfolio,['saldoDevedor','saldoAtual','valorAberto']) : amount(box,['carteiraFinal'],null));
@@ -1668,7 +1668,7 @@
       const consultar=(colecao,campo,valor,equipe)=>query(colecao,campo,valor,equipe,pool);
       const buscarDados=async fresh=>{
         const ownQuery=async collection=>unique((await Promise.all([fresh.vendedorAuthUid?consultar(collection,'vendedorAuthUid',text(fresh.vendedorAuthUid),text(fresh.equipeId)):[],fresh.vendedorId?consultar(collection,'vendedorId',text(fresh.vendedorId),text(fresh.equipeId)):[]])).flat());
-        const conferenciaSolicitada=openBox(fresh)&&podeGerir("fechar")&&typeof global.IntegroCaixa?.prepararSnapshotFechamentoCaixa==="function";
+        const conferenciaSolicitada=openBox(fresh)&&podeGerir("fechar");
         const [sales,payments,moves,visits,closureSnap,portfolio,installments,conferencia]=await Promise.all([
           overviewOnly&&!openBox(fresh)?[]:consultar('vendas','caixaId',id(fresh),text(fresh.equipeId)),
           overviewOnly&&!openBox(fresh)?[]:consultar('pagamentos','caixaId',id(fresh),text(fresh.equipeId)),
@@ -1677,7 +1677,7 @@
           openBox(fresh)?Promise.resolve({exists:false}):consultar('fechamentos_caixa','caixaId',id(fresh),text(fresh.equipeId)).then(list=>({exists:!!list.length,data:()=>list[0]})),
           openBox(fresh)?ownQuery('vendas'):[],
           openBox(fresh)?ownQuery('parcelas'):[],
-          conferenciaSolicitada?global.IntegroCaixa.prepararSnapshotFechamentoCaixa({caixaId:id(fresh),clientePlataformaId:empresa})
+          conferenciaSolicitada&&typeof global.IntegroCaixa?.prepararSnapshotFechamentoCaixa==="function"?global.IntegroCaixa.prepararSnapshotFechamentoCaixa({caixaId:id(fresh),clientePlataformaId:empresa})
             .catch(error=>{console.warn("Conferência de indicadores do caixa indisponível",error?.code||"indisponível");return null;}):null
         ]);
         return {sales,payments,moves,visits,closure:closureSnap.exists?closureSnap.data():null,portfolio,installments,conferencia,conferenciaSolicitada,portfolioReady:openBox(fresh),registrosCompletos:!overviewOnly||openBox(fresh)};
