@@ -13,7 +13,7 @@ loader=html.tostring(dom.get_element_by_id("integroBootLoader"),encoding="unicod
 audit=(root/"js/modules/auditoria-unificada.js").read_text()
 empty=re.search(r"'<div class=\"unified-empty\" role=\"status\">.*?</div>'",audit).group(0)[1:-1]
 fixture='<!doctype html><html data-perfil-integro="master_local">'+head+'<body data-integro-page="master-local" class="integro-booting integro-shell-pending integro-topnav-pattern">'+loader+'<div class="layout"><main class="main"><section id="dashboard" class="screen active"><div class="section-card">'+grid+empty+'</div></section></main></div></body></html>'
-palette={"carteira":"178, 135, 62","caixa":"82, 117, 165","recebido":"77, 148, 114","vendas":"130, 112, 182","gastos":"185, 104, 114","inadimplencia":"185, 120, 65"}
+palette={"carteira":"178, 135, 62","caixa":"82, 117, 165","recebido":"77, 148, 114","vendas":"130, 112, 182","gastos":"185, 104, 114","inadimplencia":"217, 119, 6"}
 values=["R$ 27.388,00","R$ 730,00","R$ 1.240,00","R$ 3.400,00","R$ 125,00","R$ 98,00"]
 results=[]
 with sync_playwright() as pw:

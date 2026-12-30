@@ -166,7 +166,14 @@
     container.querySelectorAll("[data-periodo-atalho]").forEach(item => item.classList.toggle("active", item === botao));
   }
   function adicionarAtalhosDatas() {
-    const candidatos = document.querySelectorAll('.drawer-side-body form,.drawer-side-body [class*="filtro"],.filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros');
+    const candidatos = document.querySelectorAll('.drawer-side-body [class*="filtro"],.filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros');
+    if(global.IntegroFilterDrawer?.padronizarPeriodo){
+      candidatos.forEach(container=>{
+        if(container.closest("[data-ig-filter-source],.ig-filter-layer")||container.closest("form:not([data-ig-native-period])")&&!container.matches(".filter-panel,.filters-panel,.filtros-panel,.toolbar-filtros"))return;
+        global.IntegroFilterDrawer.padronizarPeriodo(container.querySelector(".clientes-periodo-filtro")||container);
+      });
+      return;
+    }
     candidatos.forEach(container => {
       // O módulo Clientes já apresenta um período nativo com atalhos e datas.
       // A gaveta move esse formulário para fora da tela de origem: preserve a marcação local.
