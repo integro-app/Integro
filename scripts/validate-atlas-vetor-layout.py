@@ -35,7 +35,9 @@ with sync_playwright() as pw:
    page.route('**/*',route);page.goto('http://integro.qa/')
    if w>760:page.evaluate("document.body.classList.remove('integro-mobile-app-mode')")
    # No initiated service. Count only clicks delegated to the preexisting center.
-   page.evaluate("window.IntegroNotificationCenter={toggle(){window.__avBellClicks=(window.__avBellClicks||0)+1}}")
+   if role=='usuario-integro':
+    page.evaluate("""()=>{const b=document.getElementById('integroSidebarBell');b.disabled=false;b.addEventListener('click',()=>window.__avBellClicks=(window.__avBellClicks||0)+1);const n=b.querySelector('[data-nc-sidebar-count]');n.textContent='4';n.hidden=false;}""")
+   else:page.evaluate("window.IntegroNotificationCenter={toggle(){window.__avBellClicks=(window.__avBellClicks||0)+1}}")
    page.add_script_tag(path=root/'js/integro-atlas-vetor-layout.js')
    bar=page.locator('.av-desktop-header');bar.wait_for(state='attached')
    assert bar.count()==1,role
@@ -48,8 +50,20 @@ with sync_playwright() as pw:
     bar.locator('[data-av-bell]').click()
    else:
     assert bar.is_hidden() and page.locator('.av-mobile-bell').is_visible(),role
+    assert page.locator('.av-mobile-fixed-header').is_visible(),role
+    m=page.locator('[data-av-mobile-menu]')
+    assert m.is_visible(),role
+    page.evaluate("""()=>{const n=document.querySelector('[data-integro-menu-trigger],.mobile-menu-btn,.hamburger,#btnMenu,#integroEquipeMenuToggle');n.addEventListener('click',()=>window.__avMenuClicks=(window.__avMenuClicks||0)+1);}""")
+    m.click()
+    assert page.evaluate('window.__avMenuClicks')==1,role
     page.locator('.av-mobile-bell').click()
    assert page.evaluate('window.__avBellClicks')==1,role
+   if role=='usuario-integro':
+    visible=page.locator('.av-mobile-bell' if w==390 else '[data-av-bell]')
+    assert visible.locator('[data-notification-count]').text_content()=='4',role
+    page.evaluate("document.getElementById('integroSidebarBell').disabled=true")
+    page.wait_for_timeout(100)
+    assert visible.is_disabled(),role
    page.evaluate("document.dispatchEvent(new Event('integro-tela-alterada'))")
    page.wait_for_timeout(100)
    assert bar.count()==1 and page.locator('.av-mobile-bell').count()==1,role

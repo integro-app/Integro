@@ -22,7 +22,28 @@
     auditoriaAuditorPanel:"Auditoria",chatAuditorPanel:"Chat"};
   const bellIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10Zm-8 13h4"/></svg>';
   const menuIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></svg>';
-  let bar=null, mobileBell=null, raf=0, observedRoute=null;
+  let bar=null, mobileBar=null, mobileBell=null, raf=0, observedRoute=null;
+  let previousTitle=null, previousHeader=null, previousMenu=null;
+  const menuSelector="[data-integro-menu-trigger],.mobile-menu-btn,.hamburger,#btnMenu,#integroEquipeMenuToggle";
+  const findMenu=()=>doc.querySelector(menuSelector);
+  // Perfil interno usa avisos globais, não o centro de tenant. Reutilizar
+  // exclusivamente o botão já autorizado (inclusive disabled e contador).
+  const internalBell=()=>doc.body.dataset.integroPage==="usuario-integro"?doc.getElementById("integroSidebarBell"):null;
+  const bellAvailable=()=>!!global.IntegroNotificationCenter?.toggle||!!internalBell();
+  const openBell=()=>global.IntegroNotificationCenter?.toggle?global.IntegroNotificationCenter.toggle():internalBell()?.click();
+  function syncInternalBell(){
+    const source=internalBell();if(!source||global.IntegroNotificationCenter?.toggle)return;
+    const count=source.querySelector("[data-nc-sidebar-count]");
+    for(const btn of [bar?.querySelector("[data-av-bell]"),mobileBell]){
+      if(!btn)continue;
+      btn.disabled=source.disabled;
+      btn.setAttribute("aria-label",source.getAttribute("aria-label")||"Avisos globais");
+      const badge=btn.querySelector("[data-notification-count]");
+      badge.textContent=count?.textContent||"";
+      badge.hidden=!count||count.hidden;
+      badge.dataset.count=badge.hidden?"0":badge.textContent;
+    }
+  }
   const routeObserver=typeof global.MutationObserver==="function"?new global.MutationObserver(records=>{
     const relevant=records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(
       n.matches?.("h1,h2,.section-header,.unified-profile-head,[data-av-page],.cx-head")||
@@ -51,46 +72,68 @@
       main.prepend(bar);
       bar.querySelector("[data-av-menu]").addEventListener("click",()=>{
         const native=doc.querySelector("[data-integro-desktop-rail-toggle],.sidebar .collapse-btn,[data-integro-menu-trigger],.hamburger,#btnMenu");
-        native?.click();
+        (native||findMenu())?.click();
       });
-      bar.querySelector("[data-av-bell]").addEventListener("click",()=>global.IntegroNotificationCenter?.toggle?.());
+      bar.querySelector("[data-av-bell]").addEventListener("click",openBell);
     }
     const titleNode=bar.querySelector("[data-av-title]");
     if(titleNode.textContent!==title)titleNode.textContent=title;
-    const nativeHead=active?.querySelector(".dashboard-page-title,.section-header h2,.unified-profile-head h2,.vendedor-operacao-header h2,.vendedor-clientes-header h2,.cx-head-brand h2,#rcTitle,.equipes-header h2");
-    const hasNative=!!(nativeHead&&nativeHead.getClientRects().length);
-    bar.classList.toggle("av-mobile-fallback",doc.body.dataset.integroPage==="master-local"&&!!active&&!hasNative);
-    bar.querySelector("[data-av-bell]").hidden=!global.IntegroNotificationCenter?.toggle;
-    bar.querySelector("[data-av-menu]").hidden=!doc.querySelector("[data-integro-desktop-rail-toggle],.sidebar .collapse-btn,[data-integro-menu-trigger],.hamburger,#btnMenu");
-    if (!mobileBell && global.IntegroNotificationCenter?.toggle) {
-      mobileBell=doc.createElement("button");
-      mobileBell.type="button";mobileBell.className="av-mobile-bell";
-      mobileBell.setAttribute("aria-label","Notificações");
-      mobileBell.innerHTML=bellIcon+'<span class="av-bell-badge" data-notification-count data-count="0" hidden></span>';
-      mobileBell.addEventListener("click",()=>global.IntegroNotificationCenter?.toggle?.());
-      doc.body.appendChild(mobileBell);
+    bar.querySelector("[data-av-bell]").hidden=!bellAvailable();
+    bar.querySelector("[data-av-menu]").hidden=!doc.querySelector("[data-integro-desktop-rail-toggle],.sidebar .collapse-btn,"+menuSelector);
+    if (!mobileBar && bellAvailable()) {
+      mobileBar=doc.createElement("header");
+      mobileBar.className="av-mobile-fixed-header";
+      mobileBar.innerHTML='<button type="button" data-av-mobile-menu aria-label="Abrir menu"><span aria-hidden="true"></span></button><strong data-av-mobile-title></strong><button type="button" class="av-mobile-bell" aria-label="Notificações">'+bellIcon+'<span class="av-bell-badge" data-notification-count data-count="0" hidden></span></button>';
+      doc.body.appendChild(mobileBar);
+      mobileBell=mobileBar.querySelector(".av-mobile-bell");
+      mobileBell.addEventListener("click",openBell);
+      mobileBar.querySelector("[data-av-mobile-menu]").addEventListener("click",()=>findMenu()?.click());
     }
-    if (mobileBell) {
-      mobileBell.hidden=!global.IntegroNotificationCenter?.toggle;
-      const mobile=global.matchMedia?.("(max-width: 760px)")?.matches;
-      const titleSelectors=".dashboard-page-title,.av-leads-page-header,.clientes-page-header,.vendas-master-header,#gestaoHeader,.unified-profile-head,.vendedor-operacao-header,.vendedor-clientes-header,.cx-head,.integro-shared-header,.section-header,.page-header";
-      let mobileHeader=mobile?[...(active?.querySelectorAll(titleSelectors)||[])].find(el=>!el.classList.contains("av-mobile-fallback-title")&&el.getBoundingClientRect().height>0&&global.getComputedStyle(el).display!=="none"):null;
-      const oldFallback=active?.querySelector(":scope > .av-mobile-fallback-title");
-      if(mobileHeader&&oldFallback)oldFallback.remove();
-      if(mobile&&!mobileHeader&&active){
-        mobileHeader=oldFallback||doc.createElement("header");
-        if(!oldFallback){mobileHeader.className="av-mobile-fallback-title";const caption=doc.createElement("strong");caption.dataset.avMobileTitle="";mobileHeader.append(caption);active.prepend(mobileHeader);}
-        mobileHeader.querySelector("[data-av-mobile-title]").textContent=title;
+    if(mobileBar){
+      const mobile=!!global.matchMedia?.("(max-width: 760px)")?.matches;
+      const menu=findMenu();
+      const enabled=mobile&&bellAvailable();
+      doc.body.toggleAttribute("data-av-fixed-mobile-shell",enabled);
+      mobileBar.hidden=!enabled;
+      mobileBell.hidden=!bellAvailable();
+      mobileBar.querySelector("[data-av-mobile-menu]").hidden=!menu;
+      const caption=mobileBar.querySelector("[data-av-mobile-title]");
+      if(caption.textContent!==title)caption.textContent=title;
+      if(previousMenu&&previousMenu!==menu)previousMenu.removeAttribute("data-av-native-menu");
+      if(menu)menu.toggleAttribute("data-av-native-menu",enabled);
+      previousMenu=menu;
+      // A title must not be picked from a filter row, card or nested drawer.
+      // Keep native headings and all controls in the DOM for desktop and a11y;
+      // remove only the redundant, title-only band on mobile.
+      const selectors=[".dashboard-page-title h2",".av-leads-page-header h2",".clientes-page-header h2",".vendas-master-header h2","#gestaoHeader h2",".unified-profile-head h2",".vendedor-operacao-header h2",".vendedor-clientes-header h2",".cx-head h2",".integro-shared-header h2",".section-header h2",".page-header h2"];
+      let nativeTitle=null;
+      if(enabled)for(const selector of selectors){
+        nativeTitle=[...(active?.querySelectorAll(selector)||[])].find(el=>el.getClientRects().length||el.hasAttribute("data-av-duplicate-title"));
+        if(nativeTitle)break;
       }
-      const parent=mobileHeader||doc.body;
-      if(mobileBell.parentNode!==parent)parent.appendChild(mobileBell);
-      mobileBell.toggleAttribute("data-av-anchored",!!mobileHeader);
-      mobileBell.toggleAttribute("data-av-no-header",Boolean(mobile&&!mobileHeader));
+      const nativeHeader=nativeTitle?.closest(".dashboard-page-title,.av-leads-page-header,.clientes-page-header,.vendas-master-header,#gestaoHeader,.unified-profile-head,.vendedor-operacao-header,.vendedor-clientes-header,.cx-head,.integro-shared-header,.section-header,.page-header");
+      if(previousTitle&&previousTitle!==nativeTitle)previousTitle.removeAttribute("data-av-duplicate-title");
+      if(previousHeader&&previousHeader!==nativeHeader){previousHeader.removeAttribute("data-av-title-only");previousHeader.removeAttribute("data-av-native-heading");}
+      if(nativeTitle)nativeTitle.setAttribute("data-av-duplicate-title","");
+      if(nativeHeader){
+        const meaningful=[...nativeHeader.querySelectorAll("button,a,input,select,textarea,[role=button]")].some(el=>!el.hidden&&el.getClientRects().length);
+        const wasTitleOnly=nativeHeader.hasAttribute("data-av-title-only");
+        const extra=(nativeHeader.innerText||"").replace(nativeTitle.textContent,"").trim();
+        const controls=[...nativeHeader.querySelectorAll("button,a,input,select,textarea,[role=button]")].some(el=>!el.hidden&&el.style.display!=="none");
+        nativeHeader.toggleAttribute("data-av-title-only",!meaningful&&(!extra||wasTitleOnly&&!controls));
+        nativeHeader.setAttribute("data-av-native-heading","");
+      }
+      previousTitle=nativeTitle;previousHeader=nativeHeader;
     }
+    syncInternalBell();
     if(!bar.dataset.avInitialized){bar.dataset.avInitialized="true";global.atualizarBadgeNotificacoes?.();}
   }
   function schedule(){if(!raf)raf=global.requestAnimationFrame(refresh);}
   ["DOMContentLoaded","usuario-validado","integro-tela-alterada","integro-financeiro-aba-alterada","integro-menu-unificado-renderizado","integro-painel-permissoes-aplicadas"].forEach(e=>doc.addEventListener(e,schedule));
+  if(internalBell()&&typeof global.MutationObserver==="function"){
+    const obs=new global.MutationObserver(schedule);
+    obs.observe(internalBell(),{attributes:true,childList:true,subtree:true,characterData:true});
+  }
   global.addEventListener("load",schedule,{once:true});
   global.addEventListener("resize",schedule,{passive:true});
   schedule();
