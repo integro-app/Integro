@@ -412,6 +412,25 @@ function criarRecuperacaoCredito({ db, functions, admin, diaAtual = hojeSP }) {
           saldoAtualCentavos:amount(item.saldoDevedorCentavos,"Saldo atual"),status:item.status};
       })};
     }
+    if(data?.acao==="DASHBOARD_CORTES"){
+      const actor=authorized((await profile.get()).data()||{},uid),inicio=data.inicio,fim=data.fim,hoje=diaAtual(),MAX=5000;
+      if(!dayIsValid(inicio)||!dayIsValid(fim)||inicio>fim||fim>hoje||atrasoDesde(inicio,fim)>365)fail("invalid-argument","Selecione até 366 dias, sem datas futuras.");
+      // Somente consulta explícita/recorte histórico, escopo da empresa e teto
+      // de leituras. A rota não modifica casos, pagamentos nem caixas.
+      const [casos,recibos]=await db.runTransaction(async tx=>Promise.all([
+        tx.get(db.collection(COL).where("clientePlataformaId","==",actor.tenant).limit(MAX+1)),
+        tx.get(db.collectionGroup("recebimentos").where("clientePlataformaId","==",actor.tenant).where("dia","<=",hoje).limit(MAX+1))
+      ]),{readOnly:true});
+      if(casos.size>MAX||recibos.size>MAX)fail("failed-precondition","Histórico excede a consulta de cortes; não é seguro exibir um saldo parcial.");
+      const c=casos.docs.map(d=>({...d.data(),id:d.id}));
+      const r=recibos.docs.filter(d=>d.ref.parent.parent?.parent.id===COL).map(d=>{
+        const v=d.data(),parent=d.ref.parent.parent;
+        if(tenantOf(v)!==actor.tenant||parent.id!==v.casoId)fail("failed-precondition","Recebimento sem vínculo conciliável.");
+        return {...v,id:d.ref.path};
+      });
+      try{return {serie:require("./recovery-dashboard-cuts").calcularCortesRecuperacao({casos:c,receipts:r,inicio,fim,hoje})};}
+      catch(_){fail("failed-precondition","Histórico da inadimplência não conciliável para as datas selecionadas.");}
+    }
     if(data?.acao==="RELATORIOS"){
       const actor=authorized((await profile.get()).data()||{},uid);
       const inicio=data.inicio,fim=data.fim;

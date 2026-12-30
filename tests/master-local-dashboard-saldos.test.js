@@ -296,19 +296,37 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  assert.equal(elements.kpiRecebidoHoje.textContent,money(0));
  assert.equal(elements.kpiVendasHoje.textContent,money(0));
  assert.equal(elements.recebidoProgressLabel.textContent,"Recolhimento pretendido: "+money(415));
- // Período de duas jornadas com apenas uma anterior disponível: os
- // estoques confirmados continuam comparáveis, fluxos não são extrapolados.
+ // Comparação usa exclusivamente os cortes escolhidos, não o dia
+ // anterior ao intervalo nem totais acumulados dos fluxos.
  const diaAnterior=new Date(Date.parse(yesterday+"T12:00:00Z")-86400000).toISOString().slice(0,10);
  const historicos=[{...ontem,id:"norte-historico",dataOperacional:diaAnterior,fechamentoId:"fechamento_norte_historico",carteiraFinalCentavos:320000,valorRealFechamentoCentavos:10000},{...anteriorSul,id:"sul-historico",dataOperacional:diaAnterior,fechamentoId:"fechamento_sul_historico",carteiraFinalCentavos:320000,valorRealFechamentoCentavos:20000}];
  for(const c of historicos){caixas.push(c);docs[c.fechamentoId]=snap(c,0,0,100,200);}
+ docs.fechamento_ontem=snap(ontem,8000,2000,3000,4000);
+ docs.fechamento_sul_ontem=snap(anteriorSul,2000,0,1200,1500);
+ caixas[2]={...caixas[2],atualizadoEm:"novo-fechamento"};caixas[3]={...caixas[3],atualizadoEm:"novo-fechamento"};
  elements.dashboardDataInicio.value=yesterday;elements.dashboardDataFim.value=dia;
  window.renderizarDashboardGerencialComCache();await window.__testConferir();window.__testRender();
  const comparativo=window.obterComparativoOperacionalDashboard();
- assert.equal(comparativo.comparacaoFluxosIncompleta,true);
- assert.equal(comparativo.jornadasAtuais,2);assert.equal(comparativo.jornadasAnteriores,1);
- assert.equal(comparativo.atual.wallet,7098);assert.equal(comparativo.anterior.wallet,6400);
- assert.equal(comparativo.anterior.cash,300);
- assert.equal(comparativo.anterior.received,null);assert.equal(comparativo.anterior.sales,null);
+ assert.equal(comparativo.dataInicial,yesterday);assert.equal(comparativo.dataFinal,dia);
+ assert.equal(comparativo.atual.wallet,7098);assert.equal(comparativo.anterior.wallet,7395);
+ assert.equal(comparativo.anterior.cash,52);assert.equal(comparativo.atual.cash,342);
+ assert.equal(comparativo.anterior.received,42);assert.equal(comparativo.anterior.sales,120);
+ assert.equal(comparativo.atual.received,0);assert.equal(comparativo.atual.sales,0);
+ // Data específica usa a última jornada realmente trabalhada.
+ elements.dashboardDataInicio.value=dia;elements.dashboardDataFim.value=dia;
+ window.__testRender();await window.__testConferir();window.__testRender();
+ assert.equal(window.obterComparativoOperacionalDashboard().dataInicial,yesterday);
+ // Período entre datas históricas compara ambos os fechamentos.
+ elements.dashboardDataInicio.value=diaAnterior;elements.dashboardDataFim.value=yesterday;
+ window.__testRender();await window.__testConferir();window.__testRender();
+ const passado=window.obterComparativoOperacionalDashboard();
+ assert.equal(passado.anterior.wallet,6400);assert.equal(passado.atual.wallet,7395);
+ assert.equal(passado.anterior.received,2);assert.equal(passado.atual.received,42);
+ // Uma data sem sessão não gera valores artificiais nem escolhe outra data.
+ elements.dashboardDataInicio.value=new Date(Date.parse(diaAnterior+"T12:00:00Z")-86400000).toISOString().slice(0,10);
+ window.__testRender();await window.__testConferir();window.__testRender();
+ assert.equal(window.obterComparativoOperacionalDashboard().anterior.situacao,"SEM_CAIXA");
+ assert.equal(window.obterComparativoOperacionalDashboard().anterior.wallet,null);
  // Mesmo UID, nova sessão: não reutiliza carteira confirmada de outra sessão.
  sessao="sessao-b";window.__testRender();
  assert.equal(elements.kpiCarteira.textContent,"—");

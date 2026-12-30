@@ -141,6 +141,27 @@ test("Dashboard mantém o último saldo na mesma sessão enquanto atualiza e lim
   assert.equal(saldo.textContent,"—","card não autorizado não retém o valor");
 });
 
+test("Dashboard não exibe saldo atual de recuperação como fechamento histórico",async()=>{
+  const js=read("js/modules/recuperacao-credito.js");
+  const snippet=js.slice(js.indexOf('    const dashboard=by("dashboard")'),js.indexOf("    async function abrirDaNotificacao"));
+  const hooks={},requests=[],saldo={},quantidade={},recuperado={};
+  const card={hidden:false,toggleAttribute(){},addEventListener(){}},dashboard={classList:{contains:()=>true}};
+  const elements={dashboard,dashboardRecuperacaoCard:card,dashboardRecuperacaoSaldo:saldo,dashboardRecuperacaoQuantidade:quantidade,dashboardRecuperacaoTotal:recuperado};
+  const ctx={by:id=>elements[id],scope:()=>"uid:empresa",money:String,integer:String,
+    global:{MutationObserver:class{observe(){}},IntegroMasterLocalMetrics:{hojeSP:()=>"2026-12-30"},document:{addEventListener:(name,fn)=>hooks[name]=fn}},
+    call:()=>new Promise(ok=>requests.push(ok))};
+  vm.runInNewContext(snippet+"\nthis.update=atualizarCardDashboard;",ctx);ctx.update();
+  hooks["integro-dashboard-periodo-aplicado"]({detail:{fim:"2026-12-29"}});
+  requests[0]({clientes:1,saldoCentavos:56000,recuperadoCentavos:10000});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(saldo.textContent,"—");assert.match(quantidade.textContent,/posição histórica/);
+  requests[1]({serie:[{dia:"2026-12-29",saldoCentavos:60000,recuperadoCentavos:6000}]});
+  await new Promise(r=>setImmediate(r));assert.equal(saldo.textContent,"60000");assert.equal(recuperado.textContent,"6000");
+  hooks["integro-dashboard-periodo-aplicado"]({detail:{fim:"2026-12-30"}});
+  requests[2]({clientes:1,saldoCentavos:56000,recuperadoCentavos:10000});
+  await new Promise(r=>setImmediate(r));assert.equal(saldo.textContent,"56000");assert.equal(recuperado.textContent,"10000");
+});
+
 // A versão mobile não pode reintroduzir as duas colunas nem o logotipo no cabeçalho.
 test("dashboard do master local: cabeçalho de ponta a ponta e cards em uma coluna",()=>{
   const src=require("node:fs").readFileSync(require("node:path").join(__dirname,"../css/dashboard-master-local.css"),"utf8");
@@ -149,4 +170,17 @@ test("dashboard do master local: cabeçalho de ponta a ponta e cards em uma colu
   assert.match(mobile,/\.dashboard-heading-wordmark \{\s*display: none !important/);
   assert.match(mobile,/#m02AbrirVisaoConsolidada \{\s*display: none !important/);
   assert.match(mobile,/\.dashboard-kpis-primary \{\s*grid-template-columns: minmax\(0, 1fr\) !important/);
+});
+
+test("Recuperação: cortes diários preservam dívida, desconto na quitação e data efetiva do estorno",()=>{
+ const {calcularCortesRecuperacao}=require("../functions/recovery-dashboard-cuts");
+ const base={id:"c",diaEncaminhamento:"2026-12-25",saldoOriginalCentavos:10000,acordo:{valorCentavos:8000},saldoDevedorCentavos:7000,recebidoCentavos:3000,status:"ACORDO_FORMALIZADO"};
+ const recebido={id:"r1",casoId:"c",dia:"2026-12-26",valorCentavos:3000};
+ const estornado={id:"r2",casoId:"c",dia:"2026-12-27",valorCentavos:5000,estornado:true,estornadoEm:{toDate:()=>new Date("2026-12-29T15:00:00Z")}};
+ const params={casos:[base],receipts:[recebido,estornado],inicio:"2026-12-25",fim:"2026-12-30",hoje:"2026-12-30"};
+ const serie=calcularCortesRecuperacao(params);
+ assert.deepEqual(serie.map(r=>[r.saldoCentavos,r.recuperadoCentavos]),[[10000,0],[7000,3000],[0,8000],[0,8000],[7000,3000],[7000,3000]]);
+ assert.throws(()=>calcularCortesRecuperacao({...params,receipts:[recebido,{...estornado,estornadoEm:null}]}),/Estorno/);
+ assert.throws(()=>calcularCortesRecuperacao({...params,casos:[{...base,saldoDevedorCentavos:9999}]}),/não concilia/);
+ assert.throws(()=>calcularCortesRecuperacao({...params,receipts:[recebido,{...estornado,casoId:"fora"}]}),/vínculo/);
 });

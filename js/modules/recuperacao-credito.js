@@ -621,7 +621,7 @@
       return abrirModulo(selected);
     }
     const dashboard=by("dashboard"), cardDashboard=by("dashboardRecuperacaoCard");
-    let dashboardScope="", dashboardDataScope="", dashboardReq=0, dashboardHasValue=false;
+    let dashboardScope="", dashboardDataScope="", dashboardReq=0, dashboardHasValue=false, dashboardFim="";
     function dashboardSession(auth){
       return auth ? JSON.stringify([auth,global.IntegroV27Session?.sessionId?.()||""]) : "";
     }
@@ -630,43 +630,45 @@
       const auth=scope();
       cardDashboard.toggleAttribute("data-rc-autorizado",!!auth);
       const dataScope=!cardDashboard.hidden?dashboardSession(auth):"";
-      const current=dashboard.classList.contains("active")?dataScope:"";
+      const hoje=global.IntegroMasterLocalMetrics?.hojeSP?.()||new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+      const historico=!!dashboardFim&&dashboardFim!==hoje;
+      const current=dashboard.classList.contains("active")&&dataScope?JSON.stringify([dataScope,historico?dashboardFim:"atual"]):"";
       const saldo=by("dashboardRecuperacaoSaldo"), quantidade=by("dashboardRecuperacaoQuantidade"),recuperado=by("dashboardRecuperacaoTotal");
       const updateText=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value;};
-      if(dataScope!==dashboardDataScope){
-        dashboardDataScope=dataScope;
-        dashboardHasValue=false;
-        updateText(saldo,"—");
-        updateText(quantidade,"Saldo em recuperação");updateText(recuperado,"—");
+      const chaveDados=dataScope?JSON.stringify([dataScope,historico?dashboardFim:"atual"]):"";
+      if(chaveDados!==dashboardDataScope){
+        dashboardDataScope=chaveDados;dashboardHasValue=false;
+        updateText(saldo,"—");updateText(quantidade,"Saldo em recuperação");updateText(recuperado,"—");
       }
       if(current===dashboardScope)return;
       dashboardScope=current;
       const request=++dashboardReq;
       if(!current)return;
-      const stillCurrent=()=>request===dashboardReq&&dashboardSession(scope())===current&&dashboard.classList.contains("active")&&!cardDashboard.hidden;
-      if(!dashboardHasValue){
-        updateText(saldo,"—");
-        updateText(quantidade,"Consultando saldo em recuperação…");
-      }
-      void call("RESUMO").then(res=>{
+      const stillCurrent=()=>request===dashboardReq&&dashboardScope===current&&dashboardSession(scope())===dataScope&&dashboard.classList.contains("active")&&!cardDashboard.hidden;
+      if(!dashboardHasValue)updateText(quantidade,historico?"Consultando posição histórica…":"Consultando saldo em recuperação…");
+      const consulta=historico?call("DASHBOARD_CORTES",{inicio:dashboardFim,fim:dashboardFim}).then(r=>r?.serie?.[0]):call("RESUMO");
+      void consulta.then(res=>{
         if(!stillCurrent())return;
-        if(!Number.isSafeInteger(res?.clientes)||res.clientes<0||!Number.isSafeInteger(res.saldoCentavos)||res.saldoCentavos<0)throw Error("Resumo inválido");
+        if(!Number.isSafeInteger(res?.saldoCentavos)||res.saldoCentavos<0||historico&&res.dia!==dashboardFim||!historico&&(!Number.isSafeInteger(res.clientes)||res.clientes<0))throw Error("Resumo inválido");
         dashboardHasValue=true;
         updateText(saldo,money(res.saldoCentavos));
         updateText(recuperado,Number.isSafeInteger(res.recuperadoCentavos)&&res.recuperadoCentavos>=0?money(res.recuperadoCentavos):"—");
-        updateText(quantidade,integer(res.clientes)+(res.clientes===1?" cliente com saldo em aberto":" clientes com saldo em aberto"));
+        updateText(quantidade,historico?"Posição em "+dashboardFim.split("-").reverse().join("/"):integer(res.clientes)+(res.clientes===1?" cliente com saldo em aberto":" clientes com saldo em aberto"));
       }).catch(()=>{
-        if(stillCurrent())updateText(quantidade,dashboardHasValue?"Último valor confirmado. Não foi possível atualizar.":"Total indisponível. Consulte em Acordos.");
+        if(stillCurrent())updateText(quantidade,dashboardHasValue?"Último valor confirmado. Não foi possível atualizar.":historico?"Saldo histórico indisponível nesta data.":"Total indisponível. Consulte em Acordos.");
       });
     }
     if(dashboard&&cardDashboard){
+      global.document?.addEventListener("integro-dashboard-periodo-aplicado",e=>{
+        const fim=String(e.detail?.fim||"");if(fim===dashboardFim)return;dashboardFim=fim;atualizarCardDashboard();
+      });
       const observer=new global.MutationObserver(atualizarCardDashboard);
       observer.observe(dashboard,{attributes:true,attributeFilter:["class"]});
       observer.observe(cardDashboard,{attributes:true,attributeFilter:["hidden"]});
       cardDashboard.addEventListener("click",()=>{
         const allowed=scope();
         if(!allowed||!dashboard.classList.contains("active")||cardDashboard.hidden)return;
-        abrirModulo();
+        if(typeof global.abrirDetalhesRecuperacaoDashboard==="function")global.abrirDetalhesRecuperacaoDashboard();else abrirModulo();
       });
     }
     async function abrirDaNotificacao(caseId,mode){
@@ -680,7 +682,7 @@
       abrir();
       return openDetails(caseId,mode==="promessa"?"promessa":detail.caso.acordo?"acordo":"promessa",null,detail);
     }
-    global.IntegroRecuperacaoCredito=Object.freeze({atualizarAcesso:refreshAccess,abrirModulo,abrirDaVenda,abrirDaNotificacao});
+    global.IntegroRecuperacaoCredito=Object.freeze({atualizarAcesso:refreshAccess,abrirModulo,abrirDaVenda,abrirDaNotificacao,consultarCortes:async(inicio,fim)=>{const auth=dashboardSession(scope());if(!auth)throw Error("Acesso não autorizado");const r=await call("DASHBOARD_CORTES",{inicio,fim});if(auth!==dashboardSession(scope()))throw Error("Sessão alterada");return r;}});
     doc.addEventListener("click",event=>{
       if(event.target.closest?.("#rcClose")){
         close();
