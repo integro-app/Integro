@@ -27,10 +27,19 @@ async function criarVendedorFechamento(){
   });
   return vendedorFechamentoId;
 }
+// Calendário móvel, sem perder o cenário mensal de fim de mês nem testar
+// uma cobrança que já ficou retroativa após a virada do dia em São Paulo.
+const [anoTeste,mesTeste]=core.hojeSP().split("-").map(Number);
+let mesInicioTeste=mesTeste+1;
+while(new Date(Date.UTC(anoTeste,mesInicioTeste,0)).getUTCDate()!==31)mesInicioTeste++;
+const fimMesTeste=offset=>new Date(Date.UTC(anoTeste,mesInicioTeste+offset,0)).toISOString().slice(0,10);
+const primeiraMensalTeste=fimMesTeste(0);
+const datasMensaisTeste=Array.from({length:4},(_,i)=>fimMesTeste(i));
+const dataAlternativaTeste=new Date(Date.UTC(anoTeste,mesInicioTeste,1)).toISOString().slice(0,10);
 const entrada=(clienteId,operacaoId,extra={})=>({
   caixaId:caixaIsoladoId,clienteId,clienteOperacionalId:clienteId,operacaoId,
   valorEmprestadoCentavos:10000,valorTotalCentavos:12000,taxaJuros:20,
-  quantidadeParcelas:4,primeiraCobranca:"2026-12-31",frequencia:"MENSAL",
+  quantidadeParcelas:4,primeiraCobranca:primeiraMensalTeste,frequencia:"MENSAL",
   tipoVenda:"NOVA",...extra
 });
 const registrar=async e=>operacoes.registrarVenda(e,{auth:{uid:await uid()}});
@@ -66,7 +75,7 @@ test("vendedor usuario_cliente cria venda mensal atomica e retry nao duplica led
   const parcelas=await db.collection("parcelas").where("vendaId","==",result.vendaId).get();
   assert.equal(parcelas.size,4);
   assert.deepEqual(parcelas.docs.map(x=>x.data()).sort((a,b)=>a.numeroParcela-b.numeroParcela).map(x=>x.vencimento),
-    ["2026-12-31","2027-01-31","2027-02-28","2027-03-31"]);
+    datasMensaisTeste);
   assert.equal(parcelas.docs.reduce((s,d)=>s+d.data().valorParcelaCentavos,0),12000);
   const cliente=(await db.collection("clientes_operacionais").doc("cliente-vendedor-1").get()).data();
   assert.equal(cliente.saldoDevedorCentavos,12000);
@@ -80,7 +89,7 @@ test("vendedor usuario_cliente cria venda mensal atomica e retry nao duplica led
     taxaJuros:30,valorTotalCentavos:13000
   })),falhaCodigo("already-exists"));
   await assert.rejects(()=>registrar(entrada("cliente-vendedor-1","venda_homol_1",{
-    primeiraCobranca:"2026-12-30"
+    primeiraCobranca:dataAlternativaTeste
   })),falhaCodigo("already-exists"));
   await assert.rejects(()=>registrar(entrada("cliente-vendedor-1","venda_homol_1",{
     quantidadeParcelas:5
