@@ -41,3 +41,9 @@ test("Fonte Atlas + Vetor única: quatro seções em ordem, folhas antigas ausen
  for(const name of retired)assert.equal(fs.existsSync(path.join(root,"css",name)),false,name);
  for(const role of ["master-local","master-global","vendedor","supervisor","financeiro","captador","auditor","usuario-integro"]){const html=read(role+".html");assert.equal((html.match(/css\/integro-atlas-vetor-base\.css/g)||[]).length,1,role);assert.ok(html.indexOf("css/integro-atlas-vetor-base.css")<html.indexOf("css/integro-atlas-vetor.css"),role);for(const file of retired)assert.ok(!html.includes("css/"+file),role+":"+file);}
 });
+
+test("Abas de configurações, aprovações e ficha usam âmbar, não azul de confirmação",()=>{
+ const config=read("css/configuracoes-master-local.css"),atlas=read("css/integro-atlas-vetor.css");
+ for(const selector of ["config-module-tab.active","usuarios-permissoes-tabs button.active","config-operacional-subnav button.active"]){const regra=config.split(selector+"{")[1]?.split("}")[0];assert.match(regra,/background:#ff8a00!important;color:#071428!important/);}
+ for(const selector of ["ig-approval-tabs button.active","av-client-profile-tabs button.active"]){const regra=atlas.split(selector+"{")[1]?.split("}")[0];assert.match(regra,/background:#ff8a00!important/);assert.match(regra,/color:#071428!important/);}
+});

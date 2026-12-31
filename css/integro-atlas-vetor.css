@@ -1236,8 +1236,8 @@ html body[data-integro-page="master-local"].perfil-vendedor #cobrancas.screen #a
 /* Aprovações: três filas compactas; histórico separado, em Auditoria. */
 html body[data-integro-page] #financeiroOperacional[data-fin-active-tab="aprovacoes"] :is(#finNovoLancamento,#finOperationalRefresh,#finOperationalPeriod,nav[data-fin-contextual][hidden]){display:none!important;}
 html body[data-integro-page] #finViewAprovacoes .ig-approval-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 12px;}
-html body[data-integro-page] #finViewAprovacoes .ig-approval-tabs button{min-height:42px!important;border:1px solid #dce4ee!important;background:#fff!important;border-radius:9px!important;color:#11233d!important;padding:6px!important;font-size:13px!important;font-weight:650!important;}
-html body[data-integro-page] #finViewAprovacoes .ig-approval-tabs button.active{background:#ffedcf!important;border-color:#ff8a00!important;color:#704000!important;}
+html body[data-integro-page] #finViewAprovacoes .ig-approval-tabs button{min-height:44px!important;border:1px solid #dce4ee!important;background:#fff!important;border-radius:9px!important;color:#11233d!important;padding:6px!important;font-size:13px!important;font-weight:650!important;}
+html body[data-integro-page] #finViewAprovacoes .ig-approval-tabs button.active{background:#ff8a00!important;border-color:#ff8a00!important;color:#071428!important;}
 html body[data-integro-page] #finViewAprovacoes .ig-approval-filter{margin-bottom:12px;border:1px solid #dce4ee;border-radius:10px;padding:8px 12px;}
 html body[data-integro-page] #finViewAprovacoes .ig-approval-filter summary{cursor:pointer;color:#11233d;font-size:13px;font-weight:650;}
 html body[data-integro-page] #finViewAprovacoes :is([data-operational-approvals],[data-legacy-sales-approvals]){border:0!important;padding:0!important;box-shadow:none!important;background:transparent!important;}
@@ -1335,8 +1335,8 @@ html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8f
 
 @layer atlas-vetor-layout {
  html body[data-integro-page] .av-client-profile-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;position:sticky!important;top:0!important;z-index:3!important;padding:6px 0 10px!important;background:#fff!important;border:0!important;}
- html body[data-integro-page] .av-client-profile-tabs button{min-width:0!important;min-height:42px!important;border:1px solid #dce4ee!important;background:#fff!important;color:#11233d!important;border-radius:8px!important;padding:5px 2px!important;font-weight:600!important;font-size:12px!important;white-space:normal!important;}
- html body[data-integro-page] .av-client-profile-tabs button.active{background:#ffedcf!important;border-color:#ff8a00!important;color:#704000!important;}
+ html body[data-integro-page] .av-client-profile-tabs button{min-width:0!important;min-height:44px!important;border:1px solid #dce4ee!important;background:#fff!important;color:#11233d!important;border-radius:8px!important;padding:5px 2px!important;font-weight:600!important;font-size:12px!important;white-space:normal!important;}
+ html body[data-integro-page] .av-client-profile-tabs button.active{background:#ff8a00!important;border-color:#ff8a00!important;color:#071428!important;}
  html body[data-integro-page] [data-ficha-cliente-painel][hidden],html body[data-integro-page] .cliente-op-form-actions[hidden]{display:none!important;}
  html body[data-integro-page] .cliente-cadastro-drawer .cliente-op-form-actions{position:static!important;padding-bottom:max(12px,env(safe-area-inset-bottom))!important;}
  html body[data-integro-page] .cliente-op-form .cliente-nascimento-row:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) max-content!important;gap:10px!important;align-items:end!important;}
@@ -1541,4 +1541,14 @@ html body[data-integro-page] :is(.drawer,.drawer-side,.drawer-card,.ig-filter-dr
   html body[data-integro-page][data-integro-page] :is(.integro-module-nav,.clientes-module-nav,.unified-profile-tabs,.vendedor-operacao-tabs,.cliente-form-tabs,.cliente360-tabs,.cfe-detail-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.movu-tabs) > :is(button,a[role=tab]):not([hidden]),
   html body[data-integro-page][data-integro-page] :is(.mgd-quick-link,#btnCalendarioContas){min-height:44px!important;}
   html body[data-integro-page="master-global"] .mgd-section-link{min-height:40px!important;}
+}
+
+/* Seleção de aba é uma escolha de navegação (âmbar), nunca o azul
+   reservado aos botões que confirmam uma operação. */
+@layer atlas-vetor-layout{
+  html body[data-integro-page][data-integro-page] #configuracoes .config-operacional-subnav{
+    border:1px solid #dce4ee!important;border-radius:8px!important;padding:3px!important;background:#fff!important;gap:4px!important;
+  }
+  html body[data-integro-page][data-integro-page] #configuracoes .config-operacional-subnav>button:not(:disabled):not([aria-disabled=true]){min-height:44px!important;background:#fff!important;border-color:transparent!important;color:#65758a!important;box-shadow:none!important;border-radius:6px!important;}
+  html body[data-integro-page][data-integro-page] #configuracoes .config-operacional-subnav>button:is(.active,[aria-pressed=true]):not(:disabled):not([aria-disabled=true]){background:#ff8a00!important;color:#071428!important;border-color:transparent!important;box-shadow:none!important;}
 }
