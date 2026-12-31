@@ -60,7 +60,9 @@ with sync_playwright() as pw:
      page.evaluate("()=>{document.querySelector('main').scrollTop=500;window.scrollTo(0,500)}")
      assert abs(fixed.evaluate("e=>e.getBoundingClientRect().top"))<=1,(role,name)
 
-    out.append({'role':role,'route':name,'viewport':w,'atlas_root':True,'header_bound':True})
+    targets=page.locator('[data-av-page="'+name+'"]').evaluate("""el=>[...el.querySelectorAll('.integro-module-nav>button,.clientes-module-nav>button,.mgd-quick-link,#btnCalendarioContas')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('[hidden]')}).map(e=>({name:e.textContent.trim(),height:e.getBoundingClientRect().height}))""")
+    assert all(t['height']>=43.5 for t in targets),(role,name,w,targets)
+    out.append({'role':role,'route':name,'viewport':w,'atlas_root':True,'header_bound':True,'target_count':len(targets)})
    print(role,w,len(routes),'rotas PASS',flush=True);page.close()
  b.close()
 a.output.write_text(json.dumps(out,indent=2))

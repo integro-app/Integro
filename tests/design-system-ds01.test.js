@@ -4,17 +4,17 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
-const css=fs.readFileSync(path.join(root,"css/integro-ds01.css"),"utf8");
+const css=require("./atlas-vetor-source.cjs").section("foundation");
 const roles=["master-global","master-local","vendedor","supervisor","financeiro","auditor","captador","usuario-integro"];
 test("DS-01 é uma única camada final nos oito painéis, não altera o login aprovado",()=>{
  for(const role of roles){
    const html=fs.readFileSync(path.join(root,role+".html"),"utf8");
-   const link="css/integro-ds01.css?v=20261225-ds01-v1";
+   const link="css/integro-atlas-vetor-base.css?v=20261230-fonte-unica";
    assert.equal(html.split(link).length-1,1,role);
    assert.ok(html.indexOf(link)>html.indexOf("css/integro-form-focus.css"),role);
    assert.ok(html.indexOf(link)<html.indexOf("</head>"),role);
  }
- assert.doesNotMatch(fs.readFileSync(path.join(root,"index.html"),"utf8"),/integro-ds01\.css/);
+ assert.doesNotMatch(fs.readFileSync(path.join(root,"index.html"),"utf8"),/integro-atlas-vetor-base\.css/);
 });
 test("tokens da folha DS-01 e estados semânticos têm uma referência única",()=>{
  for(const hex of ["#071428","#11233d","#ff8a00","#ffb25c","#fff","#dce4ee","#137a48","#2463a5","#8a6300","#a95300","#b12a40"]){assert.ok(css.includes(hex),hex);}
@@ -55,7 +55,7 @@ test("DS-01.2: busca composta, abas e gavetas são componentes transversais, nã
  assert.match(shared,/\.ig-filter-head,\.vendedor-filtros-head/);
  assert.doesNotMatch(shared,/\.perfil-vendedor|data-perfil-integro|display\s*:|z-index\s*:/);
  const firebase=JSON.parse(fs.readFileSync(path.join(root,"firebase.json"),"utf8"));
- assert.ok(firebase.hosting.headers.some(e=>e.source==="/css/integro-ds01.css"&&e.headers.some(h=>h.key==="Cache-Control"&&h.value.includes("no-cache"))));
+ assert.ok(firebase.hosting.headers.some(e=>e.source==="/css/integro-atlas-vetor-base.css"&&e.headers.some(h=>h.key==="Cache-Control"&&h.value.includes("no-cache"))));
 });
 
 test("DS-01.3: cabeçalhos comuns, ações de segurança e indicadores do Global preservam contraste",()=>{

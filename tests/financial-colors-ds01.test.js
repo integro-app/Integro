@@ -2,7 +2,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const api=require("../js/integro-financial-colors");
-const css=fs.readFileSync(path.join(root,"css/integro-financial-colors.css"),"utf8");
+const css=require("./atlas-vetor-source.cjs").section("semantic-colors");
 const roles=["master-global","master-local","vendedor","supervisor","financeiro","auditor","captador","usuario-integro"];
 test("DS-01.1: cada indicador financeiro tem uma categoria independente e aliases exatos",()=>{
  const groups={carteira:["Carteira atual","Carteira FINAL"],caixa:["Caixa atual","Saldo atual do caixa"],vendas:["Vendas hoje","Renovações"],gastos:["Gastos","Despesas","Saídas"],retiros:["Retiros","Retiradas confirmadas"],recebido:["Recebido","Recolhido real","Recebimentos"],ingressos:["Ingressos aprovados","Ingresso"],inadimplencia:["Inadimplência"]};
@@ -20,9 +20,9 @@ test("Paleta de sete acentos suaves distintos e contraste marinho comum",()=>{
 test("Todos os oito painéis carregam uma vez a paleta DS-01.1, após a base DS-01",()=>{
  for(const role of roles){
   const source=fs.readFileSync(path.join(root,role+".html"),"utf8");
-  const link="css/integro-financial-colors.css?v=20261225-ds01-2",script="js/integro-financial-colors.js?v=20261225-ds01-1";
+  const link="css/integro-atlas-vetor-base.css?v=20261230-fonte-unica",script="js/integro-financial-colors.js?v=20261225-ds01-1";
   assert.equal(source.split(link).length-1,1,role);assert.equal(source.split(script).length-1,1,role);
-  assert.ok(source.indexOf(link)>source.indexOf("css/integro-ds01.css"),role);
+  assert.ok(source.indexOf(link)<source.indexOf("css/integro-atlas-vetor.css"),role);
  }
  assert.doesNotMatch(fs.readFileSync(path.join(root,"index.html"),"utf8"),/integro-financial-colors/);
 });
@@ -82,22 +82,22 @@ test("carga legada não reinicia indicadores do período exibido pelo dashboard 
 });
 
 test("Dashboard do vendedor usa paleta clara e comparações com contraste legível",()=>{
-  const css=fs.readFileSync(path.join(root,"css/integro-financial-colors.css"),"utf8");
+  const css=require("./atlas-vetor-source.cjs").section("semantic-colors");
   assert.match(css,/\.perfil-vendedor #dashboard\.dashboard-vendedor-pro[^\n]+\[data-ds01-finance-mode="full"\]\{\s*background:var\(--dsf-light\)!important/);
   assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\{color:#50647a!important/);
   assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\.up\{color:#27674b!important/);
   assert.match(css,/\.perfil-vendedor[^\n]+\.kpi-workday-compare\.down\{color:#8e3d50!important/);
   const firebase=JSON.parse(fs.readFileSync(path.join(root,"firebase.json"),"utf8"));
-  assert.ok(firebase.hosting.headers.some(entry=>entry.source==="/css/integro-financial-colors.css"&&entry.headers.some(header=>header.key==="Cache-Control"&&header.value.includes("no-cache"))));
+  assert.ok(firebase.hosting.headers.some(entry=>entry.source==="/css/integro-atlas-vetor-base.css"&&entry.headers.some(header=>header.key==="Cache-Control"&&header.value.includes("no-cache"))));
 });
 
 test("DS-01.5: padrão Executivo carregado após a paleta nos oito perfis",()=>{
- const arquivo="css/integro-cards-executivo.css";
- const executivo=fs.readFileSync(path.join(root,arquivo),"utf8");
+ const arquivo="css/integro-atlas-vetor-base.css";
+ const executivo=require("./atlas-vetor-source.cjs").section("cards");
  for(const role of roles){
    const html=fs.readFileSync(path.join(root,role+".html"),"utf8");
-   assert.equal(html.split(arquivo+"?v=20261228-executivo-01").length-1,1,role);
-   assert.ok(html.indexOf(arquivo)>html.indexOf("css/integro-financial-colors.css"),role);
+   assert.equal(html.split(arquivo+"?v=20261230-fonte-unica").length-1,1,role);
+   assert.ok(html.indexOf(arquivo)<html.indexOf("css/integro-atlas-vetor.css"),role);
  }
  assert.match(executivo,/background:var\(--dsf-light/);
  assert.match(executivo,/box-shadow:inset 4px 0 0 var\(--dsf-main/);
@@ -112,16 +112,16 @@ test("DS-01.5: padrão Executivo carregado após a paleta nos oito perfis",()=>{
  assert.doesNotMatch(executivo,/\bz-index\s*:|\.cfe-overview-kpi\[aria-pressed|\.cfe-overview-kpi\[open\]/);
 });
 test("DS-01.6: abas explicitamente identificadas, paleta exata, movimento reduzido e cache nos 8 perfis",()=>{
- const arquivo="css/integro-tabs-ds01.css",tabs=fs.readFileSync(path.join(root,arquivo),"utf8");
+ const arquivo="css/integro-atlas-vetor-base.css",tabs=require("./atlas-vetor-source.cjs").section("tabs");
  for(const role of roles){
    const html=fs.readFileSync(path.join(root,role+".html"),"utf8");
-   assert.equal(html.split(arquivo+"?v=20261228-abas-executivo").length-1,1,role);
-   assert.ok(html.indexOf(arquivo)>html.indexOf("css/integro-cards-executivo.css"),role);
+   assert.equal(html.split(arquivo+"?v=20261230-fonte-unica").length-1,1,role);
+   assert.ok(html.indexOf(arquivo)<html.indexOf("css/integro-atlas-vetor.css"),role);
  }
  for(const cor of ["#FF8A00","#071428","#FFFFFF","#65758A"])assert.ok(tabs.includes(cor),cor);
  for(const s of [".vendedor-operacao-tabs",".cliente-form-tabs",".vendedor-cliente-drawer-tabs",".cliente360-tabs",".usuarios-permissoes-tabs",".cx-individual-tabs",".cx-journey-client-tabs",".movu-tabs",".cfe-detail-tabs",".cfe-overview-display",".indicacoes-view-switch",".config-module-nav",'[role="tablist"]','[aria-selected="true"]','[aria-current="page"]','[aria-pressed="true"]',':not(:disabled)','[hidden]{display:none!important}','prefers-reduced-motion:reduce'])assert.ok(tabs.includes(s),s);
  assert.match(tabs,/border-color:#FF8A00!important;box-shadow:none!important/);
  assert.doesNotMatch(tabs,/\.cfe-overview-kpi|\.primary-btn|\bz-index\s*:/);
  const firebase=JSON.parse(fs.readFileSync(path.join(root,"firebase.json"),"utf8"));
- for(const asset of ["integro-cards-executivo.css","integro-tabs-ds01.css"])assert.ok(firebase.hosting.headers.some(e=>e.source==="/css/"+asset&&e.headers.some(h=>h.key==="Cache-Control"&&h.value.includes("no-cache"))));
+ for(const asset of ["integro-atlas-vetor-base.css"])assert.ok(firebase.hosting.headers.some(e=>e.source==="/css/"+asset&&e.headers.some(h=>h.key==="Cache-Control"&&h.value.includes("no-cache"))));
 });

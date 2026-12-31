@@ -29,7 +29,7 @@ const notificarIntegro=m=>messages.push(m), renderListaClientesMaster=()=>{}, no
 function startList(){const state=estadoPerfilClientesMaster();registrarClientesPerfilMaster([fakeA,fakeB],state.escopo,state.revisao);window.clientesEmpresaMasterResultado=[fakeA,fakeB];window.clientesEmpresaMasterCache=[fakeA,fakeB]}
 """
 # CSS of app, no Firebase external or production data.
-css=(root/"css/integro-ds01.css").read_text()
+css=(root/"css/integro-atlas-vetor-base.css").read_text().split("/* AV-BASE:BEGIN foundation */")[1].split("/* AV-BASE:END foundation */")[0]
 inline_css=trecho("    .clientes-master-searchbar{","    .cliente-op-form-actions{position:sticky;bottom:0;background:")
 # use original drawer markup and interaction, real service.
 results=[]

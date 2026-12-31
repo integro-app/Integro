@@ -33,7 +33,7 @@ window.IntegroCaptadorUnificado={load:fixtureApply,renderList:fixtureApply};
 window.IntegroFinanceiroUnificado={readFilters:fixtureApply,clearFilters:fixtureApply};
 """
 basecss="main{max-width:100%;padding:8px}.screen{display:block}.screen[hidden]{display:none}body{margin:0;font-family:Arial;--line:#ddd;--text:#13263e;--orange:#ff8a00} *{box-sizing:border-box} .unified-panel,.panel,.section-card{padding:10px;min-width:0}"
-css=basecss+source("css/integro-filter-drawer.css")+source("css/integro-ds01.css")
+css=basecss+source("css/integro-filter-drawer.css")+source("css/integro-atlas-vetor-base.css").split("/* AV-BASE:BEGIN foundation */")[1].split("/* AV-BASE:END foundation */")[0]
 configurations=[
  ("vendas-master",sales,"vendaBuscaTexto","vendaFiltroDocumento","12345678901"),
  ("cobrancas-vendedor",'<section class="screen active"><div class="section-card">'+collect+'</div></section>',"buscaCobrancaInput","filtroCobrancaPago",True),
