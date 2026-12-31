@@ -32,6 +32,7 @@ suites=[
     ("seletor-periodo","validate-period-picker.py","seletor-periodo.json",2,90),
     ("busca-unica-filtros","validate-busca-unica.py","busca-unica.json",28,120),
     ("ficha-cliente-edicao","validate-cliente-foto-visual.py","ficha-edicao.json",4,90),
+    ("lead-vendedor-atendimento","validate-lead-vendedor.py","lead-vendedor.json",2,90),
     ("cliente-vendedor-formulario","validate-vendedor-cliente-form-visual.py","formulario-vendedor",4,90),
     ("financeiro-visao-geral","validate-cfe-overview-visual.py","visao-financeira",4,90),
     ("abertura-progressiva","validate-cfe-opening-performance.py","abertura-progressiva.json",3,90),

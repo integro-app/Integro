@@ -1488,3 +1488,21 @@ test("lixeira: descarte irreversível só para próprio Auth UID, tenant e item 
   await assertFails(setDoc(ref("new"),{clientePlataformaId:own.tenant,destinatarioAuthUid:own.uid,...patch}));
   const stored=(await getDoc(ref("a"))).data();assert.equal(stored.idempotencyKey,"teste");assert.equal(stored.descartadaPor,own.uid);assert.equal(stored.descartadaDefinitivamente,true);
 });
+
+
+test("documento preenchido de lead fica imutável para vendedor, inclusive espelho",async()=>{
+  await testEnv.withSecurityRulesDisabled(async ctx=>{
+    const admin=ctx.firestore();
+    const dados=clienteOperacional({origem:"INDICACAO",statusCliente:"LEAD",status:"LEAD",statusAtendimento:"EM_ATENDIMENTO",
+      documentoLeadTravado:true,documento:"52998224725",documentoNormalizado:"52998224725",tipoDocumento:"CPF",tipoCliente:"PF"});
+    await setDoc(doc(admin,"clientes_operacionais","lead_doc_travado"),dados);
+    await setDoc(doc(admin,"clientes","lead_doc_espelho"),dados);
+  });
+  const vendedor=appDb(profiles.vendedor1);
+  for(const [col,id] of [["clientes_operacionais","lead_doc_travado"],["clientes","lead_doc_espelho"]]){
+    const ref=doc(vendedor,col,id);
+    await assertSucceeds(updateDoc(ref,{nome:"Nome atualizado"}));
+    await assertFails(updateDoc(ref,{documento:"12345678909",documentoNormalizado:"12345678909"}));
+    await assertFails(updateDoc(ref,{documentoLeadTravado:false}));
+  }
+});

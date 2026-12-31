@@ -500,6 +500,12 @@ service cloud.firestore {
             (isOwnSellerData(resource.data) &&
               unchanged(["vendedorId", "vendedorAuthUid", "vendedorUid", "equipeId", "supervisorId", "gerenteId", "masterLocalId", "empresaId", "hierarquiaIds"]) &&
               unchanged(["saldoDevedor", "saldoDevedorCentavos", "possuiVendaAtiva", "vendaAtivaId"]) &&
+              // Documento de lead preenchido não pode ser alterado pelo vendedor,
+              // inclusive depois de completar a ficha e através do espelho legado.
+              ((!resource.data.get("documentoLeadTravado", false) &&
+                 !(resource.data.get("origem","") in ["LEAD","INDICACAO"] && resource.data.get("documentoNormalizado", "") != "")) ||
+                unchanged(["documento","documentoNormalizado","tipoDocumento","tipoCliente"])) &&
+              unchanged(["documentoLeadTravado"]) &&
               // Atendimento do cliente exige backend com evento de auditoria; devolucao de lead tem regra propria.
               unchanged(["statusAtendimento"]) &&
               conversaoClienteValida(clienteId))
@@ -1303,6 +1309,8 @@ service cloud.firestore {
           (
             statusNovo == "RECUSADA" &&
             statusAnterior in ["ATRIBUIDA", "EM_ATENDIMENTO"] &&
+            request.resource.data.get("motivoRecusa", "") is string &&
+            request.resource.data.get("motivoRecusa", "").size() > 0 &&
             alterados.hasOnly([
               "status", "statusIndicacao", "statusLead", "motivoRecusa", "dataRecusa",
               "atualizadoPor", "atualizadoPorNome", "atualizadoEmTexto", "ultimaAlteracaoTipo", "atualizadoEm"
@@ -1332,6 +1340,7 @@ service cloud.firestore {
             exists(/databases/$(database)/documents/vendas/$(request.resource.data.get("vendaId", ""))) &&
             get(/databases/$(database)/documents/vendas/$(request.resource.data.get("vendaId", ""))).data.get("clientePlataformaId", "") == userTenantId() &&
             isOwnSellerData(get(/databases/$(database)/documents/vendas/$(request.resource.data.get("vendaId", ""))).data) &&
+            vendaDaConversaoValida(resource.data.get("clienteOperacionalId", ""), request.resource.data.get("vendaId", "")) &&
             alterados.hasOnly([
               "status", "statusIndicacao", "statusLead", "vendaId", "valorVendaCentavos", "dataConversao",
               "atualizadoPor", "atualizadoPorNome", "atualizadoEmTexto", "ultimaAlteracaoTipo", "atualizadoEm"

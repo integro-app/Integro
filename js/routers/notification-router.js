@@ -24,8 +24,19 @@
       (text(notification.origemTipo).toUpperCase() === "INDICACAO" ? notification.origemId : ""));
     // A indicação, e não o cadastro do cliente, é a origem da notificação.
     // Esse caminho carrega a fila atual, verifica titularidade e abre o
-    // atendimento correto (inclusive sua transição NOVO -> EM_ATENDIMENTO).
-    if (aba === "leads" && indicacaoId && typeof global.abrirLeadsRecebidosVendedor === "function") {
+    // atendimento correto sem alteração de status ao simplesmente abrir.
+    const usuario=global.State?.getUsuario?.()||global.usuarioLogado||{};
+    const perfil=text(global.IntegroAcesso?.acessoUsuario?.(usuario)?.perfil||usuario.cargoChave||usuario.tipoUsuario).toLowerCase();
+    if(indicacaoId&&["master_local","gerente","supervisor"].includes(perfil)&&typeof global.abrirDetalheIndicacaoMasterLocal==="function"){
+      activateScreen("indicacoes");
+      await global.carregarIndicacoesMasterLocal?.();
+      await global.abrirDetalheIndicacaoMasterLocal(indicacaoId);
+      return true;
+    }
+    if(indicacaoId&&perfil==="captador"&&typeof global.IntegroCaptadorUnificado?.openDetailById==="function"){
+      activateScreen("captacao");return await global.IntegroCaptadorUnificado.openDetailById(indicacaoId);
+    }
+    if (aba === "leads" && indicacaoId && (!perfil||perfil==="vendedor") && typeof global.abrirLeadsRecebidosVendedor === "function") {
       return (await global.abrirLeadsRecebidosVendedor(indicacaoId)) === true;
     }
     activateScreen("clientes");

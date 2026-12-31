@@ -1651,3 +1651,19 @@ html body[data-integro-page] :is(.drawer,.drawer-side,.drawer-card,.ig-filter-dr
   html body[data-integro-page] #caixas .cx-record-compact-list>li>b{font-size:13px!important;overflow-wrap:anywhere;}
   html body[data-integro-page] #caixas .cx-record-compact-list>li>small{font-size:11px!important;color:#65758a!important;}
 }
+
+
+@layer atlas-vetor-layout{
+  html body[data-integro-page] .av-lead-atendimento{display:grid!important;gap:12px!important;}
+  html body[data-integro-page] .av-lead-atendimento dl{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:0!important;}
+  html body[data-integro-page] .av-lead-atendimento dl>div{display:grid!important;gap:2px!important;min-width:0!important;}
+  html body[data-integro-page] .av-lead-atendimento dt{color:#65758a!important;font-size:12px!important;}
+  html body[data-integro-page] .av-lead-atendimento dd{margin:0!important;color:#11233d!important;font-weight:650!important;overflow-wrap:anywhere;}
+  html body[data-integro-page] #formDecisaoLeadVendedor{display:grid!important;gap:10px!important;}
+  html body[data-integro-page] #formDecisaoLeadVendedor>label{display:grid!important;gap:4px!important;}
+  html body[data-integro-page] #leadDecisaoErro{color:#a3333d!important;font-size:13px!important;}
+  @media(max-width:760px){
+    html body[data-integro-page] .vendedor-clientes-barra :is(.vendedor-buscar-btn,.vendedor-filtro-btn){font-size:0!important;gap:0!important;min-width:44px!important;padding:0!important;}
+    html body[data-integro-page] .vendedor-clientes-barra :is(.vendedor-buscar-btn,.vendedor-filtro-btn) .material-symbols-rounded{font-size:21px!important;}
+  }
+}
