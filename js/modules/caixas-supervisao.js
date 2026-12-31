@@ -63,6 +63,64 @@
     const registro= v.criadoEm||v.dataHora||v.dataPagamento||v.dataOperacional;
     return {data:registro,operacao,caixa:boxDay(caixa),diaRegistro:day(registro)};
   }
+  // Uma baixa pode gerar vários documentos de parcela na mesma transação.
+  // Agrupamento exclusivamente visual: nunca somar contratos, caixas ou
+  // operações distintas só porque o horário mostrado na tela é igual.
+  function instantePagamento(value){
+    if(!value)return '';
+    const seconds=value.seconds??value._seconds;
+    const nanos=value.nanoseconds??value._nanoseconds;
+    if(Number.isSafeInteger(seconds)&&Number.isInteger(nanos)&&nanos>=0&&nanos<1e9)
+      return seconds+':'+nanos;
+    if(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3,9}(?:Z|[+-]\d{2}:\d{2})$/.test(value)){
+      const ms=Date.parse(value);
+      if(Number.isFinite(ms))return Math.floor(ms/1000)+':'+Number(value.match(/\.(\d{3,9})/)[1].padEnd(9,'0'));
+    }
+    return '';
+  }
+  function pagamentosExibicaoCaixa(payments){
+    const groups=new Map(), rows=[];
+    const inserir=(v,valor,registro,agrupavel)=>{
+      const venda=text(v.vendaId||v.idVenda),cliente=text(v.clienteOperacionalId||v.clienteId);
+      const parcela=text(v.parcelaId||v.idParcela),caixa=boxRef(v),empresa=tenantOf(v);
+      const vendedor=text(v.vendedorAuthUid||v.vendedorUid||v.vendedorId);
+      const key=agrupavel&&registro&&empresa&&caixa&&venda&&cliente&&parcela&&vendedor&&Number.isSafeInteger(valor)&&valor>0
+        ?JSON.stringify([empresa,caixa,vendedor,venda,cliente,day(v.dataOperacional||v.dataCaixa),registro]):'';
+      const row={v,valor,parcela};
+      if(!key){rows.push(row);return;}
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(row);
+    };
+    for(const v of payments||[]){
+      const valor=amount(v,['valorRecebido','valorPago','valor'],null);
+      const criada=instantePagamento(v.criadoEm),atualizada=instantePagamento(v.atualizadoEm);
+      const anterior=v.valorAnteriorCentavos,delta=v.deltaCentavos;
+      // Uma parcela já recebida neste caixa pode ter recebido um complemento
+      // na quitação. Separar somente quando o incremento está comprovado.
+      if(criada&&atualizada&&criada!==atualizada&&Number.isSafeInteger(anterior)&&anterior>0&&
+         Number.isSafeInteger(delta)&&delta>0&&anterior+delta===valor){
+        inserir({...v,recebimentoAnteriorAcumulado:true},anterior,criada,false);
+        inserir({...v,criadoEm:v.atualizadoEm},delta,atualizada,true);
+      }else{
+        const unchanged=anterior===valor&&delta===0;
+        inserir(v,valor,criada,!!criada&&(!atualizada||criada===atualizada||unchanged));
+      }
+    }
+    for(const group of groups.values()){
+      // Uma parcela repetida significa que não há vínculo inequívoco.
+      const soma=group.reduce((total,item)=>total+item.valor,0);
+      if(group.length<2||new Set(group.map(item=>item.parcela)).size!==group.length||!Number.isSafeInteger(soma)){
+        rows.push(...group);continue;
+      }
+      const primeiro=group.find(item=>item.v.clienteNome||item.v.nomeCliente)||group[0];
+      rows.push({v:{...primeiro.v,quantidadeParcelasAgrupadas:group.length},valor:soma});
+    }
+    return rows;
+  }
+  function notaRecebimentoAgrupado(v){
+    return v.quantidadeParcelasAgrupadas>1?'<small>'+v.quantidadeParcelasAgrupadas+' parcelas na mesma baixa</small>':
+      v.recebimentoAnteriorAcumulado?'<small>Recebimento anterior acumulado</small>':'';
+  }
   function dataRegistroJornadaHtml(info){
     const hora=typeof info.data==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(info.data)?dateBR(info.data):dateTime(info.data);
     return `<span>Caixa de ${esc(dateBR(info.caixa))}</span>`+
@@ -2219,7 +2277,7 @@
     const historico=registrosConferidos?items.flatMap(({m,box})=>{
       const documentos=[
         ...(m.sales||[]).map(v=>({v,categoria:'vendas',tipo:v.renovacao||v.renovada||upper(v.tipoVenda||v.tipo).includes('RENOV')?'Renovação':'Venda nova',valor:amount(v,['valorEmprestado','valorLiberado','valorPrincipal','valor'],null)})),
-        ...(m.payments||[]).map(v=>({v,categoria:'pagamentos',tipo:'Recolhido',valor:amount(v,['valorRecebido','valorPago','valor'],null)})),
+        ...pagamentosExibicaoCaixa(m.payments).map(({v,valor})=>({v,categoria:'pagamentos',tipo:'Recolhido',valor})),
         ...(m.moves||[]).map(v=>{
           const tipo=tipoLancamentoCaixa(v);
           const recolhimento=['RECOLHIMENTO','RECOLHIDO'].includes(upper(v.tipoSolicitacao||v.tipo||v.tipoMovimentacao||v.natureza||v.operacao));
@@ -2269,7 +2327,7 @@
       return nota+`<ul class="cx-record-compact-list">${lista.map(({v,categoria,tipo,valor,data,operacao,caixa,diaRegistro})=>`<li>
         <div class="cx-record-compact-top"><span class="cx-journey-record-type" data-cx-tone="${categorias.find(([id])=>id===categoria)[2]}">${esc(tipo)}</span>${valor==null?'':`<strong>${cash(valor)}</strong>`}</div>
         <b>${esc(v.clienteNome||v.nomeCliente||nomePorVenda.get(vendaRef(v))||v.descricao||v.categoriaNome||tipo)}</b>
-        ${v.motivo?`<small>${esc(v.motivo)}</small>`:''}<small>${dataRegistroJornadaHtml({data,operacao,caixa,diaRegistro})}</small>
+        ${notaRecebimentoAgrupado(v)}${v.motivo?`<small>${esc(v.motivo)}</small>`:''}<small>${dataRegistroJornadaHtml({data,operacao,caixa,diaRegistro})}</small>
       </li>`).join('')}</ul>`;
     }
     function cardDetalheJornada([key,label,tone]){
@@ -2738,7 +2796,7 @@
   const normalizarBuscaDetalhe=v=>text(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   function registrosDetalheCaixa(m){
     return [...m.sales.map(v=>({v,type:'Vendas',value:amount(v,['valorEmprestado','valorLiberado','valor'])})),
-      ...m.payments.map(v=>({v,type:'Recolhido',value:amount(v,['valorRecebido','valorPago','valor'])})),
+      ...pagamentosExibicaoCaixa(m.payments).map(({v,valor})=>({v,type:'Recolhido',value:valor})),
       ...m.moves.map(v=>({v,type:['RECOLHIMENTO','RECOLHIDO'].includes(upper(v.tipoSolicitacao||v.tipo||v.tipoMovimentacao||v.natureza||v.operacao))?'Recolhimentos do caixa':tipoLancamentoCaixa(v),value:amount(v,['valor','valorTotal'])})),
       ...m.visits.map(v=>({v,type:v.semBaixaGerencial===true?'Sem baixa gerencial':naoPagamento(v)?'Não pagamentos':'Visitas',value:null}))]
       .map(r=>({...r,...dataRegistroJornada(r.v,m.box),descricao:text(r.v.clienteNome||r.v.nomeCliente||r.v.descricao||r.v.vendedorNome||r.v.clienteId||id(r.v)),
@@ -2759,7 +2817,7 @@
       <div class="cx-table-scroll"><table><thead><tr><th>Tipo</th><th>Cliente / descrição</th><th>Valor</th><th>Estado</th><th>Jornada e registro</th></tr></thead>
       <tbody>${records.map(({v,type,value,descricao,estado,data,operacao,caixa,diaRegistro})=>`<tr data-cx-detail-record="${esc([descricao,type,estado,v.motivo||''].join(' '))}">
         <td><span class="cx-individual-record-type is-${tons[type]||'neutral'}">${esc(type)}</span></td>
-        <td><strong>${esc(descricao)}</strong>${v.motivo?`<small>${esc(v.motivo)}</small>`:''}</td>
+        <td><strong>${esc(descricao)}</strong>${notaRecebimentoAgrupado(v)}${v.motivo?`<small>${esc(v.motivo)}</small>`:''}</td>
         <td><strong>${value==null?'—':cash(value)}</strong></td><td><span class="cx-individual-record-state">${esc(estado)}</span></td>
         <td>${dataRegistroJornadaHtml({data,operacao,caixa,diaRegistro})}</td></tr>`).join('')}</tbody></table></div>
       <p class="cx-team-empty" data-cx-record-empty ${records.length?'hidden':''}>Nenhum registro confirmado neste filtro.</p>
