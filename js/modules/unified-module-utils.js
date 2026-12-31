@@ -14,11 +14,14 @@
     if (global.IntegroOperacional?.adicionarDiasSP) return global.IntegroOperacional.adicionarDiasSP(date, days);
     const base = new Date(`${date}T12:00:00`); base.setDate(base.getDate() + Number(days || 0)); return base.toISOString().slice(0, 10);
   }
+  const brMoney = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const dateOnly = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
+  const dateAndTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "medium", timeZone: "America/Sao_Paulo" });
   function moneyCents(value) {
     const cents = Math.round(Number(value || 0));
-    return global.IntegroOperacional?.centavosParaMoeda?.(cents) || (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    return global.IntegroOperacional?.centavosParaMoeda?.(cents) || brMoney.format(cents / 100);
   }
-  function money(value) { return Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
+  function money(value) { return brMoney.format(Number(value || 0)); }
   function docData(doc) { return { id: doc.id, ...doc.data() }; }
   function timestamp(value) {
     if (!value) return "";
@@ -54,7 +57,7 @@
     if (!iso) return "";
     const date = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
     if (Number.isNaN(date.getTime())) return text(iso);
-    return new Intl.DateTimeFormat("pt-BR", withTime ? { dateStyle: "short", timeStyle: "medium", timeZone: "America/Sao_Paulo" } : { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(date);
+    return (withTime ? dateAndTime : dateOnly).format(date);
   }
   function can(permission, context = {}) { return global.IntegroAcesso?.pode?.(user(), permission, context) === true; }
   function notify(message, type = "info") {
@@ -162,18 +165,29 @@
     const tenantId = options.tenantId || tenant();
     const map = new Map();
     let completed = 0, denied = null;
-    for (const scope of scopes) {
+    // Variantes independentes do mesmo escopo: três leituras por onda.
+    // Nunca retornar um total parcial; preservar a ordem e o tratamento de
+    // permissões dos aliases legados. Validar a sessão antes/depois de cada onda.
+    const check = () => {
       if (tenant() !== tenantId || access().authUid !== a.authUid)
-        throw new Error("Sessão ou empresa alterada durante a consulta. Atualize a tela.");
-      try {
-        const rows = await queryTenant(collection, { ...options, tenantId, where: [...(options.where || []), scope] });
-        rows.forEach(item => map.set(item.id, item));
-        completed++;
-      } catch (error) {
-        // Alguns aliases legados são negados pelas Rules. Uma falha de
-        // rede ou índice interrompe a leitura em vez de gerar total parcial.
-        if (a.perfil === "supervisor" || String(error.code || "").replace(/^firestore\//, "") !== "permission-denied") throw error;
-        denied = error;
+        throw new Error("Sessão ou empresa alterada durante a consulta.");
+    };
+    for (let i = 0; i < scopes.length; i += 3) {
+      check();
+      const batch = await Promise.all(scopes.slice(i, i + 3).map(async scope => {
+        check();
+        try {
+          const rows = await queryTenant(collection, { ...options, tenantId, where: [...(options.where || []), scope] });
+          return { rows };
+        } catch (error) {
+          if (a.perfil === "supervisor" || String(error.code || "").replace(/^firestore\//, "") !== "permission-denied") throw error;
+          return { denied: error };
+        }
+      }));
+      check();
+      for (const result of batch) {
+        if (result.denied) denied = result.denied;
+        else { result.rows.forEach(item => map.set(item.id, item)); completed++; }
       }
     }
     if (!completed && denied) throw denied;

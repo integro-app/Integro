@@ -1789,3 +1789,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 ### 30/12/2026 — Cadastros de volta ao Controle Financeiro
 - Em homologação: Cadastros volta ao próprio módulo empresarial, sem submenu/link duplicado em Configurações. Fornecedores, categorias, centros, contas e bancos usam os mesmos formulários, acessos e destinos legados.
 - 66 regressões focadas passaram. Nenhuma alteração de dado ou publicação.
+
+### 30/12/2026 — M22: abertura progressiva e custo de renderização (homologação técnica)
+- Formulário do Controle Financeiro abre imediatamente, habilita digitação local e mantém seleção de cadastros/confirmar bloqueados até confirmação dos dados; hidratação apenas dos campos dependentes, sem apagar alterações. Consulta auxiliar de filtros, pagamentos e lembretes mostra a gaveta antes do retorno. Removida segunda abertura automática da aba financeira.
+- Filtro de Vendas mostra a gaveta enquanto consulta equipes; fechar ou navegar cancela o rascunho pendente. Histórico do supervisor exibe a ficha antes de consultar histórico; resposta tardia ou falha não reabre a gaveta nem simula ausência de registros.
+- Consultas independentes com escopo de vendedor/captador/supervisor executam até três por onda, mantêm filtros, deduplicação e segurança; falhas bloqueiam totais parciais. Formatação monetária e de datas reutiliza objetos Intl. Scanner de filtros reage a mudanças de filtros, e atualizações de texto isoladas não reprocessam todos os componentes. Animações de gavetas DS-02 ficam em 80ms.
+- Evidência: regressões direcionadas e Chromium isolado com consultas bloqueadas (formulário montado em aproximadamente 3–5ms nos viewports 390/1440, digitação mantida e botão bloqueado; filtro 390 cancela sem retorno tardio). Nenhum dado real, regra ou serviço financeiro alterado. Sem comprovação de latência real ou de todos os fluxos autenticados. Próximo passo: publicar com autorização e medir no dispositivo do piloto.

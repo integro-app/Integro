@@ -174,7 +174,8 @@
     const modoAnterior = global.__integroFinanceiroModo;
     global.__integroFinanceiroModo = "empresarial";
     let resultado;
-    if (typeof global.IntegroControleFinanceiroUI?.openEnterprise === "function") {
+    const aberturaDedicada = typeof global.IntegroControleFinanceiroUI?.openEnterprise === "function";
+    if (aberturaDedicada) {
       resultado = global.IntegroControleFinanceiroUI.openEnterprise(tab);
     } else {
       resultado = global.abrirModuloNavegacaoIntegro?.("financeiro", elemento) ?? global.trocarTela?.("financeiro", elemento);
@@ -185,7 +186,7 @@
       return false;
     }
     adiarNavegacao(() => {
-      global.IntegroControleFinanceiroUI?.openTab?.(tab);
+      if (!aberturaDedicada || global.IntegroControleFinanceiroUI?.openEnterpriseOwnsTab !== true) global.IntegroControleFinanceiroUI?.openTab?.(tab);
       ativarItem("financeiro");
     });
     return true;

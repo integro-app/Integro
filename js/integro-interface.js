@@ -198,17 +198,17 @@
     return "neutral";
   }
   const CLASSES_TOM = ["integro-tone-positive", "integro-tone-negative", "integro-tone-neutral", "integro-tone-warning", "integro-tone-commercial"];
+  function padronizarCard(card) {
+    // Mantém a semântica de cores mesmo quando apenas o texto mudou.
+    const classe = `integro-tone-${card.dataset.integroTone || tomCard(card)}`;
+    if (!card.classList.contains(classe) || CLASSES_TOM.some(item => item !== classe && card.classList.contains(item))) {
+      card.classList.remove(...CLASSES_TOM);
+      card.classList.add(classe);
+    }
+    if (card.dataset.integroKpiPadronizado !== BUILD) card.dataset.integroKpiPadronizado = BUILD;
+  }
   function padronizarCards() {
-    document.querySelectorAll(SELECTOR_CARDS).forEach(card => {
-      // Evita regravar classes dos indicadores a cada mutação da tela.
-      // O tom continua sendo recalculado para acompanhar mudanças de conteúdo.
-      const classe = `integro-tone-${card.dataset.integroTone || tomCard(card)}`;
-      if (!card.classList.contains(classe) || CLASSES_TOM.some(item => item !== classe && card.classList.contains(item))) {
-        card.classList.remove(...CLASSES_TOM);
-        card.classList.add(classe);
-      }
-      if (card.dataset.integroKpiPadronizado !== BUILD) card.dataset.integroKpiPadronizado = BUILD;
-    });
+    document.querySelectorAll(SELECTOR_CARDS).forEach(padronizarCard);
   }
 
   const COMPONENT_SELECTORS = Object.freeze({
@@ -354,7 +354,18 @@
     agendarNormalizacao();
     const alvo = document.querySelector("main") || document.body;
     new MutationObserver(mudancas => {
-      if (mudancas.some(mudanca => mudanca.addedNodes.length || mudanca.removedNodes.length)) agendarNormalizacao();
+      // Atualizações de relógio, contadores e valores não justificam
+      // normalizar todas as telas e formulários novamente. Reavaliar apenas
+      // o KPI afetado; novas estruturas continuam com o fluxo integral.
+      if (mudancas.some(m => [...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1))) {
+        agendarNormalizacao();return;
+      }
+      const cards=new Set();
+      for(const m of mudancas){
+        const card=m.target.closest?.(SELECTOR_CARDS);
+        if(card)cards.add(card);
+      }
+      cards.forEach(padronizarCard);
     }).observe(alvo, { childList: true, subtree: true });
   });
   document.addEventListener("usuario-validado", () => setTimeout(agendarNormalizacao, 40));
