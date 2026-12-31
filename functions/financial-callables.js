@@ -505,23 +505,32 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
       const origemLead=clienteLocalizado.colecao==="clientes_operacionais" &&
         (Boolean(cliente.indicacaoId)||core.normalizarStatus(cliente.statusCliente||cliente.status)==="LEAD"||
         ["INDICACAO","LEAD"].includes(core.normalizarStatus(cliente.origem||cliente.origemCliente)));
-      let leadConfirmado=null;
+      let leadConfirmado=null,leadAviso=null;
       const converterClienteLead=tipoVenda==="NOVA"&&origemLead&&core.normalizarStatus(cliente.statusAtendimento)!=="CONVERTIDO";
       if(converterClienteLead){
         const leads=await transaction.get(db.collection("indicacoes")
           .where("clientePlataformaId","==",tenantId).where("clienteOperacionalId","==",clienteIdCanonico));
         const ativos=leads.docs.filter(doc=>["ATRIBUIDA","EM_ATENDIMENTO"].includes(core.normalizarStatus(doc.data()?.statusIndicacao||doc.data()?.status)));
         if(ativos.length>1)erro("failed-precondition","Mais de um lead ativo para este cliente. Revise o direcionamento.");
+        if(cliente.indicacaoId&&(!ativos.length||ativos[0].id!==core.texto(cliente.indicacaoId)))
+          erro("failed-precondition","O atendimento vinculado não está ativo. Confira o lead antes de vender.");
         if(ativos.length){
           const lead=ativos[0].data()||{};
           const dono=core.texto(lead.vendedorAuthUid||lead.vendedorDestinoAuthUid);
           const documentoCliente=core.texto(cliente.documentoNormalizado||cliente.documento).replace(/\D/g,"");
-          const documentoLead=core.texto(lead.documentoNormalizado||lead.documento).replace(/\D/g,"");
+          const documentoLead=core.texto(lead.documentoNormalizado||lead.documentoCliente||lead.documento).replace(/\D/g,"");
           if(dono?dono!==uid:![uid,vendedorId].includes(core.texto(lead.vendedorDestinoId||lead.vendedorId)))
             erro("permission-denied","O lead está direcionado a outro vendedor.");
           if(documentoCliente&&documentoLead&&documentoCliente!==documentoLead)
             erro("failed-precondition","Documento do lead diverge da ficha. Corrija o cadastro.");
           leadConfirmado=ativos[0].ref;
+          const criador=core.texto(lead.indicadoPorAuthUid||lead.criadoPorAuthUid);
+          if(criador&&criador!==uid&&/^[a-zA-Z0-9_-]{1,180}$/.test(criador)){
+            const pessoa=await transaction.get(db.collection("usuarios").doc(criador));
+            const perfil=pessoa.data()||{};
+            if(pessoa.exists&&core.texto(perfil.authUid)===criador&&core.texto(perfil.clientePlataformaId)===tenantId&&perfil.acessoLiberado===true&&perfil.ativo!==false&&perfil.excluido!==true)
+              leadAviso={criador,indicacaoId:ativos[0].id};
+          }
         }
       }
       const gate=await approvalWorkflow.guard(transaction,{tenantId,actorUid:uid,responsavelUid:uid,
@@ -679,6 +688,14 @@ function criarOperacoesFinanceiras({ admin, functions, db }) {
 
       if(leadConfirmado){
         transaction.update(leadConfirmado,{status:"CONVERTIDA",statusIndicacao:"CONVERTIDA",statusLead:"CONVERTIDA",vendaId,valorVendaCentavos:valorTotalCentavos,dataConversao:new Date().toISOString(),atualizadoPor:uid,atualizadoPorNome:vendedorNome,atualizadoEm:agora,ultimaAlteracaoTipo:"INDICACAO_CONVERTIDA"});
+        if(leadAviso){
+          transaction.create(db.collection("notificacoes").doc(),{clientePlataformaId:tenantId,destinatarioAuthUid:leadAviso.criador,
+            usuarioAuthUid:leadAviso.criador,usuarioUid:leadAviso.criador,tipo:"LEAD_CONVERTIDA",categoria:"CLIENTES",
+            titulo:"Lead convertido",mensagem:"A venda do lead foi confirmada. Consulte a indicação.",
+            origemModulo:"CLIENTES",origemEvento:"LEAD_CONVERTIDA",origemTipo:"INDICACAO",origemId:leadAviso.indicacaoId,
+            entidadeTipo:"LEAD",entidadeId:clienteIdCanonico,rota:{tela:"indicacoes",aba:"leads",indicacaoId:leadAviso.indicacaoId,entidadeId:clienteIdCanonico,acao:"ABRIR_DRAWER"},
+            criadoPorAuthUid:uid,criadoPorNome:vendedorNome,lida:false,naLixeira:false,criadoEm:agora,criadoEmTexto:new Date().toISOString()});
+        }
         transaction.create(db.collection("logs").doc(),{tipoAcao:"INDICACAO_CONVERTIDA",clientePlataformaId:tenantId,usuarioAuthUid:uid,usuarioId:vendedorId,usuarioNome:vendedorNome,indicacaoId:leadConfirmado.id,clienteId:clienteIdCanonico,vendaId,criadoEm:agora});
       }
       transaction.create(db.collection("logs").doc(), {

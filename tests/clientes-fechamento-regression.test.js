@@ -44,8 +44,8 @@ test("leads externos à ficha só são consultados no tenant e UID autenticados"
   assert.match(js,/usuarioNoEscopoIndicacao\(usuario,lead\)/);
   assert.match(js,/indicacoesCarregadasPara !== tenant \+ ":" \+ uid/);
   assert.match(js,/function renderLeadsRecebidosSemFicha\(/);
-  assert.match(js,/registrarDecisaoLeadSemFicha\(/);
-  assert.match(js,/if \(!motivo\) throw new Error/);
+  assert.match(js,/callableClientes\("atendimentoLeadV27"\)/);
+  assert.match(js,/acao==="RECUSADA"&&!observacao/);
   assert.match(js,/source:"server"/);
 });
 

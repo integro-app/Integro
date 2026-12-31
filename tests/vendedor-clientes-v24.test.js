@@ -223,9 +223,12 @@ test("notificaÃ§Ã£o abre lead exato do vendedor e inicia atendimento com validaÃ
   assert.match(vendedor, /async function abrirLeadsRecebidosVendedor/);
   assert.match(vendedor, /usuarioNoEscopoIndicacao/);
   assert.match(vendedor, /get\(\{ source: "server" \}\)/);
-  assert.match(vendedor, /iniciarAtendimentoIndicacao/);
-  assert.match(vendedor, /trocarAbaClientesVendedor\("leads"\)/);
-  assert.match(vendedor, /abrirDrawerCliente\(clienteId\)/);
+  assert.match(vendedor, /atendimentoLeadV27/);
+  assert.match(vendedor, /indicacaoId:idIndicacao,acao:"CONSULTAR"/);
+  assert.match(vendedor, /abrirFormularioCliente\("",\{\.\.\.resposta/);
+  const backend=fs.readFileSync(path.join(root,"functions/v27-client-approvals.js"),"utf8");
+  assert.match(backend,/vendedorLead\(lead,uid,usuario\)/);
+  assert.match(backend,/leadAtivo\(lead\)/);
   assert.match(indicacoes, /statusAtendimento:\s*"EM_ATENDIMENTO"/);
 });
 
@@ -281,7 +284,7 @@ test("nova venda usa ficha confirmada diretamente sem esperar recarga geral e nÃ
   const mensagens=[];
   const u={authUid:"vend",clientePlataformaId:"tenant",equipeId:"equipe"};
   const ctx={window:null,console:{error(){}},setTimeout,clearTimeout,
-    usuarioAtual:u,State:{getUsuario:()=>u,getTenantId:()=>"tenant",getClientes:()=>clientes,setClientes:v=>{clientes=v}},
+    usuarioAtual:u,leadCadastroAtual:null,State:{getUsuario:()=>u,getTenantId:()=>"tenant",getClientes:()=>clientes,setClientes:v=>{clientes=v}},
     document:{getElementById:id=>campos[id]||null,querySelector:()=>null},
     texto:x=>String(x??"").trim(),documentoFiscalVendedor:s=>s.replace(/\D/g,""),
     documentoClienteConsultado:{liberado:true,doc:"52998224725",documento:"52998224725",tenant:"tenant"},
@@ -334,7 +337,7 @@ test("cadastro formata CPF/CNPJ completos, limita caracteres e rejeita consulta 
   const vm=require("node:vm"),source=js.slice(js.indexOf("  function documentoFiscalVendedor("),js.indexOf("  async function solicitarDuplicidadeClienteVendedor("));
   const field={value:"",maxLength:0,placeholder:"",selectionStart:null},type={value:"CPF"},status={textContent:"",closest:()=>({dataset:{}}),appendChild(){}},btn={disabled:false,hidden:false},save={disabled:true},etapa={disabled:true},clienteTipo={value:""};
   let calls=[],timers=[],sessao="s";const pending=[];
-  const ctx={window:null,clienteFormularioAbertoId:"__novo__",documentoClienteConsultado:null,documentoConsultaVersao:0,documentoConsultaTimer:null,cadastrosVendedorPendentes:new Map(),
+  const ctx={window:null,leadCadastroAtual:null,clienteFormularioAbertoId:"__novo__",documentoClienteConsultado:null,documentoConsultaVersao:0,documentoConsultaTimer:null,cadastrosVendedorPendentes:new Map(),
     State:{getTenantId:()=>"t",getUsuario:()=>({authUid:"u"})},texto:x=>String(x??"").trim(),
     setTimeout:fn=>{timers.push(fn);return fn;},clearTimeout:fn=>{timers=timers.filter(t=>t!==fn);},
     document:{getElementById:id=>({clienteVendedorDocumento:field,clienteVendedorTipoDocumento:type,statusConsultaDocumentoCliente:status,btnConsultarDocumentoCliente:btn,salvarClienteVendedorBtn:save,clienteVendedorTipoCliente:clienteTipo})[id],querySelectorAll:()=>[etapa],createElement:()=>({appendChild(){},addEventListener(){}})},

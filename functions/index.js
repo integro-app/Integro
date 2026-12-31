@@ -376,6 +376,10 @@ exports.solicitarCadastroDuplicadoV27 = functions.region("southamerica-east1").h
     const { __integroRota, acao: acaoRecebida, ...entrada } = dados;
     return protegerSessao(handler)(entrada, contexto);
   }
+  if (dados?.__integroRota === "ATENDIMENTO_LEAD_V27") {
+    const { __integroRota, ...operacao } = dados;
+    return protegerSessao(aprovacoesClientesV27.atendimentoLead,{leituraEmRevisao:operacao.acao==="CONSULTAR"})(operacao,contexto);
+  }
   if (dados?.__integroRota === "CONSULTAR_DOCUMENTO_CLIENTE_V27") {
     const { __integroRota, ...consulta } = dados;
     return protegerSessao(aprovacoesClientesV27.consultarDocumento)(consulta, contexto);

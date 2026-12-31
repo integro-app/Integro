@@ -10,6 +10,7 @@
   const edicaoAnexosPendentes=new WeakMap();
   let documentoNovaVendaConsulta = "";
   let origemCadastroNovaVenda = false;
+  let leadCadastroAtual = null;
   const cadastrosVendedorPendentes = new Map();
   let vendaOperacaoPendente = null;
   let confirmacaoVendaEmAndamento = false;
@@ -541,7 +542,7 @@
         if (lead.excluido === true || texto(lead.clientePlataformaId) !== tenant) return;
         if (!window.IntegroIndicacoes.usuarioNoEscopoIndicacao(usuario,lead)) return;
         const status = texto(lead.statusIndicacao || lead.status).toUpperCase();
-        if (["DEVOLVIDA","CANCELADA","CANCELADO","DUPLICADA"].includes(status)) return;
+        if (["DEVOLVIDA","CANCELADA","CANCELADO","DUPLICADA","CONVERTIDA"].includes(status)) return;
         unique.set(texto(lead.id), lead);
       });
       indicacoesRecebidasDaCarteira = [...unique.values()];
@@ -579,20 +580,16 @@
       texto(c.clientePlataformaId || c.tenantId || c.empresaId) === tenant);
     const idsCliente = new Set(clientes.flatMap(c => [c.id,c.clienteOperacionalId,c.clienteLegadoId]).filter(Boolean).map(String));
     const idsIndicacao = new Set(clientes.flatMap(c => [c.indicacaoId,c.leadId]).filter(Boolean).map(String));
-    const documentos = new Set(clientes.map(c=>texto(c.documentoNormalizado||c.documento||c.cpfCnpj).replace(/\D/g,"")).filter(Boolean));
-    const telefone = new Set(clientes.map(c=>texto(c.telefoneNormalizado||c.telefonePrincipal||c.telefone).replace(/\D/g,"")).filter(Boolean));
     const corresponde = criterioPesquisaCliente();
     const rapidos = filtroRapidoClientesVendedor;
     return indicacoesRecebidasDaCarteira.filter(lead => {
       if (idsIndicacao.has(texto(lead.id)) || idsCliente.has(texto(lead.clienteOperacionalId||lead.clienteId))) return false;
       const documento = texto(lead.documentoNormalizado||lead.documentoCliente||lead.documento).replace(/\D/g,"");
       const numero = texto(lead.telefoneNormalizado||lead.telefoneCliente||lead.telefone).replace(/\D/g,"");
-      if (documento && documentos.has(documento)) return false;
-      if (numero && telefone.has(numero)) return false;
       const status = texto(lead.statusLead||lead.statusIndicacao||lead.status).toUpperCase();
       if (rapidos === "aguardando" && !["RECEBIDA","ATRIBUIDA","AGUARDANDO_ATENDIMENTO","NOVO_LEAD"].includes(status)) return false;
       if (rapidos === "atendimento" && !["EM_ATENDIMENTO","TENTATIVA_CONTATO"].includes(status)) return false;
-      if (rapidos === "retorno" && status !== "RETORNO_AGENDADO") return false;
+      if (rapidos === "retorno" && !["RETORNO_AGENDADO","AGUARDANDO_RETORNO"].includes(status)) return false;
       if (rapidos === "encerrados" && !["NAO_CONVERTIDA","NAO_CONVERTIDO","RECUSADA","RECUSADO","SEM_RETORNO"].includes(status)) return false;
       return corresponde([lead.nomeClienteSnapshot, lead.nomeCliente, lead.nome], [
         documento, lead.documentoCliente, lead.documento, numero, lead.telefoneCliente, lead.telefone
@@ -600,6 +597,10 @@
     });
   }
 
+  function rotuloLeadVendedor(status) {
+    const codigo=texto(status).toUpperCase();
+    return ({ATRIBUIDA:"Aguardando atendimento",NOVO_LEAD:"Aguardando atendimento",EM_ATENDIMENTO:"Em atendimento",AGUARDANDO_RETORNO:"Aguardando retorno",RETORNO_AGENDADO:"Aguardando retorno",RECUSADA:"Recusado",CONVERTIDA:"Convertido",RECEBIDA:"Recebido"})[codigo]||codigo.replaceAll("_"," ");
+  }
   function renderLeadsRecebidosSemFicha() {
     if (clientesAbaAtual !== "leads" || !clientesPesquisaExecutada) return "";
     const extras = indicacoesSemClienteVisivel();
@@ -611,11 +612,11 @@
       info + extras.map(lead => {
         const id = esc(lead.id);
         const nome = esc(lead.nomeClienteSnapshot||lead.nomeCliente||lead.nome||"Lead recebido");
-        const status = esc(lead.statusLead||lead.statusIndicacao||lead.status||"RECEBIDA");
-        return '<article class="vendedor-cliente-mobile-card">' +
+        const status = esc(rotuloLeadVendedor(lead.statusLead||lead.statusIndicacao||lead.status||"RECEBIDA"));
+        return '<article class="vendedor-cliente-mobile-card status-' + statusClienteMeta(lead.statusLead||lead.statusIndicacao||lead.status).classe + '" tabindex="0" role="button" data-lead-id="' + id + '">' +
           '<div class="vendedor-cliente-mobile-top"><div><span class="vendedor-tipo-badge lead">Lead</span>' +
           '<h3>' + nome + '</h3><p>' + status + '</p></div></div>' +
-          '<button class="ghost-btn" type="button" data-lead-id="' + id + '">Abrir atendimento</button></article>';
+          '<span class="ghost-btn">Abrir atendimento</span></article>';
       }).join("") + '</section>';
   }
 
@@ -708,7 +709,7 @@
     const status = statusClienteVendedor(cliente);
     if (filtro === "aguardando") return status === "AGUARDANDO_ATENDIMENTO" || status === "NOVO_LEAD";
     if (filtro === "atendimento") return ["EM_ATENDIMENTO", "TENTATIVA_CONTATO"].includes(status);
-    if (filtro === "retorno") return status === "RETORNO_AGENDADO";
+    if (filtro === "retorno") return ["RETORNO_AGENDADO","AGUARDANDO_RETORNO"].includes(status);
     if (filtro === "encerrados") return ["NAO_CONVERTIDO", "RECUSADO", "SEM_RETORNO", "RETORNADO_LEADS"].includes(status);
     if (filtro === "ativos") return clientePossuiVendaAtiva(cliente);
     if (filtro === "inativos") return !clientePossuiVendaAtiva(cliente);
@@ -746,9 +747,9 @@
       const recebidosSemFicha = clientesPesquisaExecutada ? indicacoesSemClienteVisivel() : [];
       return { itens: [
         { classe: "kpi-total", icone: "search", titulo: "Resultados", valor: lista.length + recebidosSemFicha.length },
-        { classe: "kpi-leads", icone: "schedule", titulo: "Aguardando", valor: lista.filter(item => ["AGUARDANDO_ATENDIMENTO", "NOVO_LEAD"].includes(status(item))).length },
-        { classe: "kpi-blue", icone: "support_agent", titulo: "Em atendimento", valor: lista.filter(item => ["EM_ATENDIMENTO", "TENTATIVA_CONTATO", "RETORNO_AGENDADO"].includes(status(item))).length },
-        { classe: "kpi-inativos", icone: "task_alt", titulo: "Encerrados", valor: lista.filter(item => ["NAO_CONVERTIDO", "RECUSADO", "SEM_RETORNO", "RETORNADO_LEADS"].includes(status(item))).length }
+        { classe: "kpi-leads", icone: "schedule", titulo: "Aguardando", valor: lista.filter(item => ["AGUARDANDO_ATENDIMENTO", "NOVO_LEAD"].includes(status(item))).length + recebidosSemFicha.filter(l=>["RECEBIDA","ATRIBUIDA","NOVO_LEAD","AGUARDANDO_ATENDIMENTO"].includes(texto(l.statusLead||l.statusIndicacao||l.status))).length },
+        { classe: "kpi-blue", icone: "support_agent", titulo: "Em atendimento", valor: lista.filter(item => ["EM_ATENDIMENTO", "TENTATIVA_CONTATO", "RETORNO_AGENDADO","AGUARDANDO_RETORNO"].includes(status(item))).length + recebidosSemFicha.filter(l=>["EM_ATENDIMENTO","AGUARDANDO_RETORNO","RETORNO_AGENDADO"].includes(texto(l.statusLead||l.statusIndicacao||l.status))).length },
+        { classe: "kpi-inativos", icone: "task_alt", titulo: "Encerrados", valor: lista.filter(item => ["NAO_CONVERTIDO", "RECUSADO", "SEM_RETORNO", "RETORNADO_LEADS"].includes(status(item))).length + recebidosSemFicha.filter(l=>["RECUSADA","NAO_CONVERTIDA"].includes(texto(l.statusLead||l.statusIndicacao||l.status))).length }
       ] };
     }
     return { itens: [
@@ -792,7 +793,7 @@
     const rotulo = texto(status).replaceAll("_", " ") || "Sem status";
     if (chave.includes("CONVERT")) return { classe: "is-convertido", rotulo };
     if (chave.includes("RECUS") || chave.includes("NAO_CONVERT") || chave.includes("SEM RETORNO") || chave.includes("RETORNADO") || chave.includes("CANCEL")) return { classe: "is-alerta", rotulo };
-    if (chave.includes("RETORNO AGENDADO")) return { classe: "is-retorno", rotulo };
+    if (chave.includes("RETORNO AGENDADO")||chave.includes("AGUARDANDO RETORNO")) return { classe: "is-retorno", rotulo };
     if (chave.includes("TENTATIVA")) return { classe: "is-tentativa", rotulo };
     if (chave.includes("EM ATENDIMENTO")) return { classe: "is-atendimento", rotulo };
     if (chave.includes("AGUARDANDO") || chave.includes("NOVO LEAD")) return { classe: "is-aguardando", rotulo };
@@ -875,7 +876,7 @@
 
   function renderClientesVendedor(opcoes = {}) {
     const forcarLista = opcoes === true || opcoes?.forcar === true;
-    if (clienteFormularioAbertoId && !forcarLista) return;
+    if (clienteFormularioAbertoId && (!forcarLista||leadCadastroAtual)) return;
     clienteFormularioAbertoId = "";
     const tela = document.getElementById("clientes");
     if (!tela || perfil(usuarioAtual || State.getUsuario?.()) !== "vendedor") return;
@@ -898,7 +899,7 @@
         </div>
         <div class="vendedor-operacao-barra vendedor-clientes-barra">
           <label class="vendedor-operacao-busca" for="buscaClientesVendedorInput"><span class="material-symbols-rounded">search</span><input id="buscaClientesVendedorInput" type="search" placeholder="Pesquisar clientes" aria-label="Buscar por nome, documento ou telefone" value="${esc(buscaAnterior)}" onkeydown="if(event.key==='Enter'){event.preventDefault();executarPesquisaClientesVendedor()}"></label>
-          <button class="ghost-btn vendedor-filtro-btn" type="button" onclick="abrirFiltrosClientesVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
+          <button class="ghost-btn vendedor-filtro-btn" type="button" aria-label="Filtros" onclick="abrirFiltrosClientesVendedor()"><span class="material-symbols-rounded">tune</span>Filtros</button>
           <button class="ghost-btn vendedor-buscar-btn" type="button" aria-label="Buscar clientes" onclick="executarPesquisaClientesVendedor()"><span class="material-symbols-rounded">search</span>Buscar</button>
           <button class="primary-btn vendedor-cliente-create" type="button" aria-label="Criar cliente" title="Criar cliente" onclick="abrirFormularioClienteVendedor()"><span class="material-symbols-rounded" aria-hidden="true">add</span><span>Criar cliente</span></button>
         </div>
@@ -909,11 +910,11 @@
       </div>`;
     limparBlocosClientesLegadosVendedor();
     tela.querySelectorAll("[data-lead-id]").forEach(botao => {
-      botao.addEventListener("click", () => {
-        abrirLeadsRecebidosVendedor(botao.dataset.leadId).catch(error => {
-          UIHelpers?.alerta?.(error?.message || "Não foi possível abrir o lead.");
-        });
+      const abrir=()=>abrirLeadsRecebidosVendedor(botao.dataset.leadId).catch(error=>{
+        UIHelpers?.alerta?.(error?.message||"Não foi possível abrir o lead.");
       });
+      botao.addEventListener("click",abrir);
+      botao.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();abrir();}});
     });
     [0, 50, 150, 300, 700, 1200].forEach(ms => setTimeout(limparBlocosClientesLegadosVendedor, ms));
   }
@@ -1875,9 +1876,20 @@
     </div>`;
   }
 
+  function indicacaoDoClienteVendedor(cliente={}) {
+    if(!clienteEmFluxoLead(cliente))return "";
+    const referencia=texto(cliente.indicacaoId||cliente.leadId);
+    if(referencia)return referencia;
+    const id=texto(idCliente(cliente));
+    const lead=indicacoesRecebidasDaCarteira.find(i=>texto(i.clienteOperacionalId||i.clienteId)===id);
+    return texto(lead?.id);
+  }
   async function abrirDrawerCliente(clienteId) {
     const cliente = clientePorId(clienteId);
     if (!cliente) return UIHelpers?.alerta?.("Cliente não encontrado.");
+    let indicacaoId=indicacaoDoClienteVendedor(cliente);
+    if(!indicacaoId&&clienteEmFluxoLead(cliente)){await consultarIndicacoesRecebidas();indicacaoId=indicacaoDoClienteVendedor(cliente);}
+    if(indicacaoId)return abrirLeadsRecebidosVendedor(indicacaoId);
     clienteDrawerAbertoId = clienteId;
     if (typeof window.abrirDrawer !== "function") return abrirFormularioCliente(clienteId);
     window.abrirDrawer(clienteEmFluxoLead(cliente) ? "Atendimento do lead" : "Cliente", cliente.nomeCompleto || cliente.nome || cliente.apelido || "", conteudoDrawerCliente(cliente));
@@ -2046,7 +2058,8 @@
   function callableClientes(nome) {
     const rotas = {
       consultarDocumentoClienteV27: "CONSULTAR_DOCUMENTO_CLIENTE_V27",
-      cadastrarClienteOperacionalV27: "CADASTRAR_CLIENTE_OPERACIONAL_V27"
+      cadastrarClienteOperacionalV27: "CADASTRAR_CLIENTE_OPERACIONAL_V27",
+      atendimentoLeadV27: "ATENDIMENTO_LEAD_V27"
     };
     const rota = rotas[nome] || "";
     const destino = rota ? "solicitarCadastroDuplicadoV27" : nome;
@@ -2140,7 +2153,7 @@
     if(!tenant||!uid){estadoDocumentoCadastro("erro","Sessão não identificada. Entre novamente no sistema.");return null;}
     estadoDocumentoCadastro("consultando","Consultando documento na empresa…");
     try {
-      const resposta = (await callableClientes("consultarDocumentoClienteV27")({documento})).data || {};
+      const resposta = (await callableClientes("consultarDocumentoClienteV27")({documento,...(leadCadastroAtual?{indicacaoId:leadCadastroAtual.indicacaoId}:{})})).data || {};
       if (!atual()) return null;
       if(resposta.ok!==true||resposta.documentoNormalizado!==documento)throw new Error("Consulta não confirmada pelo servidor.");
       if (texto(document.getElementById("clienteVendedorDocumento")?.value).replace(/\D/g, "") !== documento) return null;
@@ -2150,7 +2163,7 @@
       const salvar = document.getElementById("salvarClienteVendedorBtn");
       if (salvar) {
         salvar.disabled = tentativa ? !tentativa.id : !documentoClienteConsultado.liberado;
-        salvar.textContent = tentativa?.id ? "Continuar com cliente salvo" : tentativa ? "Aguardando confirmação..." : "Criar cliente";
+        salvar.textContent = tentativa?.id ? "Continuar com cliente salvo" : tentativa ? "Aguardando confirmação..." : leadCadastroAtual?"Salvar e continuar para venda":"Criar cliente";
       }
       if(tentativa?.id){
         estadoDocumentoCadastro("liberado","Cadastro já confirmado. Toque em continuar para abrir a ficha.");
@@ -2163,14 +2176,14 @@
           estadoDocumentoCadastro("duplicado",resposta.bloqueadoPosConversao?"Cliente já convertido nesta empresa. Utilize a ficha existente.":"Documento já cadastrado nesta empresa. Solicite autorização ao supervisor ou gerente.");
           const acoes = document.createElement("div");
           acoes.className = "integro-doc-acoes";
-          if (resposta.proprio && resposta.clienteId) {
+          if (resposta.proprio && resposta.clienteId&&!leadCadastroAtual) {
             const usar = document.createElement("button");
             usar.type = "button"; usar.className = "ghost-btn";
             usar.textContent = "Abrir cliente existente";
             usar.addEventListener("click", () => abrirFormularioCliente(resposta.clienteId));
             acoes.appendChild(usar);
           }
-          if(!resposta.bloqueadoPosConversao){
+          if(!resposta.bloqueadoPosConversao&&!leadCadastroAtual){
             const solicitar = document.createElement("button");
             solicitar.type = "button"; solicitar.className = "ghost-btn";
             solicitar.textContent = "Solicitar autorização";
@@ -2214,14 +2227,15 @@
     }
   }
 
-  function abrirFormularioCliente(clienteId = "") {
+  function abrirFormularioCliente(clienteId = "", contextoLead = null) {
     const tela = document.getElementById("clientes");
     if (!tela) return;
-    const cliente = clienteId ? clientePorId(clienteId) : null;
+    leadCadastroAtual=contextoLead;
+    const cliente = clienteId ? clientePorId(clienteId) : contextoLead?.ficha||null;
     if (clienteId && !cliente) return UIHelpers?.alerta?.("Cliente nao encontrado.");
     const criado = cliente ? clienteCriadoPeloVendedor(cliente) : true;
     const historico = cliente ? clienteTemHistoricoVenda(cliente) : false;
-    const veioLeads = cliente ? clienteEmFluxoLead(cliente) : false;
+    const veioLeads = !contextoLead&&cliente ? clienteEmFluxoLead(cliente) : false;
     const score = scoreCliente(cliente || {});
     const refs = referenciasTelefoneCliente(cliente || {});
     while (refs.length < 1) refs.push({});
@@ -2232,7 +2246,7 @@
       <div class="section-card vendedor-cliente-pagina">
         <header class="vendedor-cliente-pagina-head">
           <button class="cliente-form-back" id="clienteFormBack" type="button" aria-label="Voltar para clientes" title="Voltar para clientes" onclick="voltarGerenciarClientesVendedor()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span></button>
-          <h2>${cliente ? "Cadastro do cliente" : "Criar cliente"}</h2>
+          <h2>${contextoLead?"Completar cadastro":cliente ? "Cadastro do cliente" : "Criar cliente"}</h2>
         </header>
         ${formularioClienteConteudo(cliente, clienteId, criado, historico, veioLeads, score, refs)}
         <footer class="vendedor-cliente-pagina-actions">${acoesFormularioCliente(clienteId, criado, historico, veioLeads)}</footer>
@@ -2242,6 +2256,10 @@
       const field=document.getElementById(fieldId),label=document.getElementById(labelId),initial=label?.textContent||"Selecionar arquivo";
       field?.addEventListener?.("change",()=>{if(label){const files=Array.from(field.files||[]);label.textContent=files.length>1?files.length+" arquivos selecionados":files[0]?.name||initial;}});
     }
+    if(contextoLead?.documentoTravado){
+      const doc=document.getElementById("clienteVendedorDocumento"),tipo=document.getElementById("clienteVendedorTipoDocumento");
+      if(doc)doc.readOnly=true;if(tipo)tipo.disabled=true;
+    }
     atualizarDocumentoCadastro(true);
     // Celular: não disparar teclado nem deslocar a tela assim que o cadastro abre.
     if(window.matchMedia&&!window.matchMedia("(max-width: 980px)").matches)setTimeout(()=>document.getElementById("clienteVendedorNome")?.focus(),0);
@@ -2250,6 +2268,7 @@
   function voltarGerenciarClientes() {
     clienteFormularioAbertoId = "";
     origemCadastroNovaVenda = false;
+    leadCadastroAtual=null;
     invalidarConsultaDocumentoCliente();
     renderClientesVendedor({ forcar: true });
   }
@@ -2386,7 +2405,7 @@
         caches();
         window.trocarTela?.("cobrancas", document.querySelector('#sidebar [data-modulo="operacao"]'));
         abrirAba("vendas");
-        selecionarClienteNovaVenda(cadastro.id);
+        selecionarClienteNovaVenda(cadastro.id,{cadastroLeadConfirmado:true});
       } else UIHelpers?.alerta?.("Cliente salvo no Firebase com sucesso.");
       return true;
     } catch (erro) {
@@ -2415,6 +2434,8 @@
     const botao = document.getElementById("salvarClienteVendedorBtn");
     if (botao?.disabled) return;
     const fiscal = documentoFiscalVendedor(documento);
+    if(leadCadastroAtual?.documentoTravado&&fiscal!==documentoFiscalVendedor(leadCadastroAtual.ficha?.documento))
+      return UIHelpers?.alerta?.("O documento original do lead está bloqueado.");
     const uidCadastro = texto(usuario.authUid || usuario.uid || usuario.id || usuario.usuarioId);
     const chaveCadastro = chaveCadastroVendedor(tenantId, uidCadastro, fiscal);
     const pendente = !clienteId && cadastrosVendedorPendentes.get(chaveCadastro);
@@ -2519,7 +2540,7 @@
       } else {
         // A criação só é confirmada pela callable; nunca presumir pelo payload local.
         envioIniciado=true;
-        const retorno = (await callableClientes("cadastrarClienteOperacionalV27")({dados: payload})).data || {};
+        const retorno = (await callableClientes("cadastrarClienteOperacionalV27")({dados:payload,...(leadCadastroAtual?{indicacaoId:leadCadastroAtual.indicacaoId}:{})})).data || {};
         const novoClienteId = texto(retorno.clienteOperacionalId);
         if (!retorno.ok || !novoClienteId) throw new Error("O servidor não confirmou o cadastro. Consulte o documento antes de tentar novamente.");
         clearTimeout(avisoEspera);
@@ -3618,10 +3639,20 @@
     }
   }
 
-  function selecionarClienteNovaVenda(clienteId) {
+  function selecionarClienteNovaVenda(clienteId, opcoes={}) {
     clienteNovaVendaId = clienteId;
     const cliente = (State.getClientes?.() || []).find(c => texto(c.id || c.clienteId) === texto(clienteId));
     if (!cliente) return;
+    const indicacaoId=indicacaoDoClienteVendedor(cliente);
+    if(clienteEmFluxoLead(cliente)&&!opcoes.cadastroLeadConfirmado){
+      if(indicacaoId)abrirLeadsRecebidosVendedor(indicacaoId).catch(e=>UIHelpers?.alerta?.(e.message));
+      else consultarIndicacoesRecebidas().then(()=>{
+        const lead=indicacaoDoClienteVendedor(cliente);
+        if(lead)return abrirLeadsRecebidosVendedor(lead);
+        UIHelpers?.alerta?.("Lead não localizado no direcionamento. Consulte o supervisor antes de vender.");
+      }).catch(e=>UIHelpers?.alerta?.(e.message));
+      return;
+    }
     const saldoAtivo = saldoCliente(cliente) > 1;
     if (saldoAtivo && !clientePodeIniciarNovaVenda(cliente)) return UIHelpers?.alerta?.("Cliente com saldo devedor acima de R$ 1. A política da empresa exige quitação ou autorização antes de uma nova venda.");
     const avisoSaldo = saldoAtivo ? `<div class="vendedor-venda-alerta-saldo"><span class="material-symbols-rounded">policy</span><div><strong>Cliente possui saldo ativo</strong><small>${autorizacaoVendaComSaldoCliente(cliente) ? "Existe uma autorização temporária. Ela vale somente para o mesmo valor aprovado." : "Ao registrar, a venda será enviada para análise do Supervisor/Gerente antes de ser liberada."}</small></div></div>` : "";
@@ -3787,97 +3818,62 @@
   }
 
   async function abrirLeadsRecebidosVendedor(indicacaoId) {
-    const usuario = usuarioAtual || State.getUsuario?.() || {};
-    if (perfil(usuario) !== "vendedor") return false;
-    const idIndicacao = texto(indicacaoId);
-    if (!idIndicacao) return false;
-    const dbAtual = window.db || window.firebase?.firestore?.();
-    if (!dbAtual) throw new Error("Firestore indisponível para abrir o lead.");
-
-    const snap = await dbAtual.collection("indicacoes").doc(idIndicacao).get({ source: "server" });
-    if (!snap.exists) throw new Error("Lead não encontrado.");
-    let indicacao = { id: snap.id || idIndicacao, ...snap.data() };
-    if (!window.IntegroIndicacoes?.usuarioNoEscopoIndicacao?.(usuario, indicacao)) {
-      throw new Error("Este lead não pertence ao vendedor atual.");
-    }
-
-    const status = window.IntegroIndicacoes?.normalizarStatusIndicacao?.(indicacao.statusIndicacao || indicacao.status) || texto(indicacao.statusIndicacao || indicacao.status).toUpperCase();
-    if (status === "ATRIBUIDA" && typeof window.IntegroIndicacoes?.iniciarAtendimentoIndicacao === "function") {
-      await window.IntegroIndicacoes.iniciarAtendimentoIndicacao(idIndicacao, { ...usuario, db: dbAtual });
-      const atualizado = await dbAtual.collection("indicacoes").doc(idIndicacao).get({ source: "server" });
-      if (atualizado.exists) indicacao = { id: atualizado.id || idIndicacao, ...atualizado.data() };
-    }
-
-    const clienteId = texto(indicacao.clienteOperacionalId || indicacao.clienteId);
-    const tenantAbertura=texto(State.getTenantId?.()),uidAbertura=texto(usuario.authUid||usuario.uid);
-    let fichaAutorizada=false;
-    if(clienteId){
-      const ficha=await dbAtual.collection("clientes_operacionais").doc(clienteId).get({source:"server"});
-      const dados=ficha.exists?ficha.data():null;
-      if(tenantAbertura!==texto(State.getTenantId?.())||uidAbertura!==texto(State.getUsuario?.()?.authUid||State.getUsuario?.()?.uid))return false;
-      if(dados&&texto(dados.clientePlataformaId)===tenantAbertura&&texto(dados.vendedorAuthUid||dados.vendedorUid)===uidAbertura&&dados.excluido!==true){
-        const lista=[...(State.getClientes?.()||[]).filter(c=>texto(idCliente(c))!==clienteId),{...dados,id:clienteId,clienteOperacionalId:clienteId}];
-        State.setClientes?.(lista);window.clientesCache=lista;fichaAutorizada=true;
-      }else if(ficha.exists)throw Error("A ficha vinculada não está autorizada para este vendedor.");
-    }
-    const itemMenu = document.querySelector('#sidebar [data-modulo="clientes"]');
-    window.trocarTela?.("clientes", itemMenu || null);
-    trocarAbaClientesVendedor("leads");
-    executarPesquisaClientesVendedor();
-
-    if (fichaAutorizada && clienteId && clientePorId(clienteId)) {
-      await abrirDrawerCliente(clienteId);
-    } else {
-      // Não inventar um cadastro operacional: o lead mantém identidade própria
-      // e as decisões usam o serviço oficial com permissão revalidada.
-      const nome = texto(indicacao.nomeClienteSnapshot || indicacao.nomeCliente || indicacao.nome || "Lead recebido");
-      const telefone = texto(indicacao.telefoneCliente || indicacao.telefonePrincipal || indicacao.telefone);
-      const statusAtual = texto(indicacao.statusIndicacao || indicacao.status);
-      const markup = '<section class="vendedor-cliente-drawer-identidade">' +
-        '<h3>' + esc(nome) + '</h3><p>Atendimento: ' + esc(statusAtual) + '</p>' +
-        '<p>Telefone: ' + esc(telefone || "Não informado") + '</p>' +
-        '<p>O lead ainda não possui uma ficha operacional acessível. Nenhum cadastro será duplicado.</p>' +
-        '<label for="motivoDecisaoLeadSemFicha">Motivo / observação obrigatória</label>' +
-        '<textarea id="motivoDecisaoLeadSemFicha" rows="3" placeholder="Registre o motivo da decisão"></textarea>' +
-        '<div class="drawer-actions">' +
-        '<button type="button" class="ghost-btn" data-decisao-lead="NAO_CONVERTIDA">Não convertido</button>' +
-        '<button type="button" class="ghost-btn" data-decisao-lead="RECUSADA">Recusar lead</button>' +
-        '</div></section>';
-      window.abrirDrawer?.("Lead recebido", nome, markup);
-      document.querySelectorAll("[data-decisao-lead]").forEach(botao =>
-        botao.addEventListener("click", () => {
-          registrarDecisaoLeadSemFicha(idIndicacao, botao.dataset.decisaoLead, botao)
-            .catch(erro => UIHelpers?.alerta?.(erro.message || "Não foi possível atualizar o lead."));
-        }));
-    }
+    const usuario=usuarioAtual||State.getUsuario?.()||{};
+    if(perfil(usuario)!=="vendedor")return false;
+    const idIndicacao=texto(indicacaoId);
+    const tenant=texto(State.getTenantId?.()),uid=texto(usuario.authUid||usuario.uid),sessao=texto(window.IntegroV27Session?.sessionId?.());
+    const vigente=()=>tenant===texto(State.getTenantId?.())&&uid===texto(State.getUsuario?.()?.authUid||State.getUsuario?.()?.uid)&&
+      sessao===texto(window.IntegroV27Session?.sessionId?.())&&(!window.firebase?.auth||texto(window.firebase.auth()?.currentUser?.uid)===uid);
+    if(!idIndicacao||!tenant||!uid)throw Error("Sessão ou lead inválido.");
+    const resposta=(await callableClientes("atendimentoLeadV27")({indicacaoId:idIndicacao,acao:"CONSULTAR"})).data||{};
+    if(!vigente())return false;
+    if(!resposta.ok||resposta.indicacaoId!==idIndicacao)throw Error("Lead não confirmado pelo servidor.");
+    const f=resposta.ficha||{},nome=f.nomeCompleto||"Lead recebido";
+    const markup=`<section class="vendedor-cliente-drawer-identidade av-lead-atendimento">
+      <h3>${esc(nome)}</h3><dl><div><dt>Documento</dt><dd>${esc(f.documento||"Não informado")}</dd></div>
+      <div><dt>Telefone</dt><dd>${esc(f.telefonePrincipal||"Não informado")}</dd></div><div><dt>Origem</dt><dd>${esc(resposta.origem||"Não informada")}</dd></div>
+      <div><dt>Status</dt><dd>${esc(rotuloLeadVendedor(resposta.status))}</dd></div></dl>
+      ${f.observacao?`<p>${esc(f.observacao)}</p>`:""}
+      ${resposta.ativo?`<form id="formDecisaoLeadVendedor"><label>Status<select id="decisaoLeadVendedor" required><option value="">Selecionar</option>
+        <option value="RECUSADA">Recusar</option><option value="AGUARDANDO_RETORNO">Aguardando retorno</option><option value="VENDA" ${resposta.editavel?"":"disabled"}>Venda</option></select></label>
+        <label><span id="leadObservacaoRotulo">Observação (opcional)</span><textarea id="motivoDecisaoLeadSemFicha" rows="3"></textarea></label>
+        ${!resposta.editavel?'<p>Ficha divergente ou já vinculada à carteira. Solicite revisão do supervisor antes de vender.</p>':""}
+        <p id="leadDecisaoErro" role="alert" hidden></p><button id="leadDecisaoConfirmar" class="primary-btn" type="submit">Continuar</button></form>`:"<p>Este atendimento está encerrado.</p>"}</section>`;
+    if(typeof window.abrirDrawer!=="function")throw Error("Ficha indisponível. Atualize a página.");
+    window.abrirDrawer("Atendimento do lead",nome,markup);
+    const form=document.getElementById("formDecisaoLeadVendedor"),select=document.getElementById("decisaoLeadVendedor"),
+      obs=document.getElementById("motivoDecisaoLeadSemFicha"),rotulo=document.getElementById("leadObservacaoRotulo");
+    if(!form)return true;
+    select.onchange=()=>{obs.required=select.value==="RECUSADA";rotulo.textContent=obs.required?"Observação obrigatória":"Observação (opcional)";};
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const botao=document.getElementById("leadDecisaoConfirmar"),erro=document.getElementById("leadDecisaoErro");
+      const acao=select.value,observacao=texto(obs.value);
+      if(!vigente()||botao.disabled)return;
+      if(acao==="RECUSADA"&&!observacao){erro.hidden=false;erro.textContent="Informe a observação para recusar.";return;}
+      botao.disabled=true;erro.hidden=true;
+      try{
+        if(acao==="VENDA"){
+          if(!resposta.editavel)throw Error("Ficha exige revisão do supervisor.");
+          window.fecharDrawer?.();clienteDrawerAbertoId="";
+          window.trocarTela?.("clientes",document.querySelector('#sidebar [data-modulo="clientes"]'));
+          origemCadastroNovaVenda=true;
+          abrirFormularioCliente("",{...resposta,ficha:{...f,observacao:observacao||f.observacao}});
+          return;
+        }
+        if(!["RECUSADA","AGUARDANDO_RETORNO"].includes(acao))throw Error("Selecione o status.");
+        const retorno=(await callableClientes("atendimentoLeadV27")({indicacaoId:idIndicacao,acao,observacao})).data||{};
+        if(!vigente())return;
+        if(!retorno.ok)throw Error("Decisão não confirmada.");
+        indicacoesCarregadasPara="";
+        await Promise.allSettled([consultarIndicacoesRecebidas(),recarregarClientesVendedorDados()]);
+        if(!vigente())return;
+        window.fecharDrawer?.();renderClientesVendedor({forcar:true});
+        UIHelpers?.alerta?.(acao==="RECUSADA"?"Lead recusado.":"Lead aguardando retorno.");
+      }catch(e){if(vigente()&&erro?.isConnected){erro.hidden=false;erro.textContent=e.message||"Não foi possível concluir."}}
+      finally{if(botao?.isConnected)botao.disabled=false;}
+    };
     return true;
-  }
-
-  async function registrarDecisaoLeadSemFicha(indicacaoId, decisao, botao) {
-    if (!["NAO_CONVERTIDA", "RECUSADA"].includes(decisao)) throw new Error("Decisão inválida.");
-    const motivo = texto(document.getElementById("motivoDecisaoLeadSemFicha")?.value);
-    if (!motivo) throw new Error("Informe o motivo antes de encerrar o atendimento.");
-    const usuario = usuarioAtual || State.getUsuario?.() || {};
-    const dbAtual = window.db || window.firebase?.firestore?.();
-    if (perfil(usuario) !== "vendedor" || !dbAtual) throw new Error("Sessão inválida.");
-    const snap = await dbAtual.collection("indicacoes").doc(indicacaoId).get({source:"server"});
-    if (!snap.exists || !window.IntegroIndicacoes?.usuarioNoEscopoIndicacao?.(
-      usuario, {id:snap.id,...snap.data()}
-    )) throw new Error("Lead não pertence à carteira atual.");
-    botao.disabled = true;
-    try {
-      const args = {...usuario,db:dbAtual};
-      if (decisao === "NAO_CONVERTIDA") {
-        await window.IntegroIndicacoes.marcarIndicacaoNaoConvertida(indicacaoId,motivo,args);
-      } else {
-        await window.IntegroIndicacoes.marcarIndicacaoRecusada(indicacaoId,motivo,args);
-      }
-      indicacoesCarregadasPara = "";
-      await consultarIndicacoesRecebidas();
-      window.fecharDrawer?.();
-      renderClientesVendedor({forcar:true});
-      UIHelpers?.alerta?.("Decisão do lead registrada.");
-    } finally { botao.disabled = false; }
   }
   function abrirOperacao(itemMenu, aba = "cobrancas") {
     window.trocarTela?.("cobrancas", itemMenu);

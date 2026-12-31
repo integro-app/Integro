@@ -91,9 +91,80 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
       (normalizar(cliente.statusAtendimento)==="CONVERTIDO"&&Boolean(texto(cliente.vendaId||cliente.ultimaVendaId)));
   }
 
+  const vendedorAutenticado=(usuario,uid)=>texto(usuario.authUid)===uid&&
+    [usuario.tipoUsuario,usuario.perfil,usuario.cargoChave,usuario.cargo].some(v=>normalizar(v)==="VENDEDOR");
+  const leadAtivo=lead=>["ATRIBUIDA","EM_ATENDIMENTO"].includes(normalizar(lead.statusIndicacao||lead.status));
+  const docDe=item=>texto(item?.documentoNormalizado||item?.documentoCliente||item?.documento||item?.cpfCnpj).replace(/\D/g,"");
+  const vendedorLead=(lead,uid,usuario)=>{
+    const canonico=texto(lead.vendedorAuthUid||lead.vendedorDestinoAuthUid||lead.vendedorUid);
+    return canonico?canonico===uid:[uid,usuario.id,usuario.usuarioId].map(texto).filter(Boolean).some(id=>[lead.vendedorDestinoId,lead.vendedorId,lead.vendedorDocumentoId].map(texto).includes(id));
+  };
+  // Ler somente o lead atribuído, nunca confiar no ID da ficha vindo do navegador.
+  async function lerLead(tx,indicacaoId,sess,{ativoObrigatorio=true}={}){
+    const {uid,usuario,tenantId}=sess;
+    if(!vendedorAutenticado(usuario,uid))erro("permission-denied","Atendimento exige vendedor autenticado.");
+    if(!/^[a-zA-Z0-9_-]{1,180}$/.test(texto(indicacaoId)))erro("invalid-argument","Lead inválido.");
+    const ref=db.collection("indicacoes").doc(indicacaoId),snap=await tx.get(ref),lead=snap.data();
+    if(!snap.exists||texto(lead?.clientePlataformaId)!==tenantId||!vendedorLead(lead,uid,usuario))
+      erro("permission-denied","Lead não pertence ao vendedor atual.");
+    if(ativoObrigatorio&&!leadAtivo(lead))erro("failed-precondition","Atendimento já encerrado.");
+    const equipeLead=texto(lead.equipeDestinoId||lead.equipeId);
+    if(equipeLead&&!equipes(usuario).includes(equipeLead))erro("permission-denied","Lead fora das equipes do vendedor.");
+    const clienteId=texto(lead.clienteOperacionalId||lead.clienteId);
+    const clienteRef=clienteId&&/^[a-zA-Z0-9_-]{1,180}$/.test(clienteId)?db.collection("clientes_operacionais").doc(clienteId):null;
+    const clienteSnap=clienteRef?await tx.get(clienteRef):null;
+    const cliente=clienteSnap?.exists?clienteSnap.data():null;
+    if(cliente&&texto(cliente.clientePlataformaId)!==tenantId)erro("permission-denied","Ficha vinculada fora da empresa.");
+    const docLead=docDe(lead),docCliente=docDe(cliente);
+    const divergente=Boolean(docLead&&docCliente&&docLead!==docCliente);
+    const documento=docLead||docCliente;
+    const semHistorico=cliente&&cliente.excluido!==true&&
+      normalizar(cliente.statusCliente||cliente.status)==="LEAD"&&
+      !cliente.convertido&&!cliente.vendaId&&!cliente.ultimaVendaId&&!cliente.vendaAtivaId&&!cliente.possuiVendaAtiva&&!cliente.possuiHistoricoVenda&&
+      !cliente.recuperacaoCreditoId&&Number(cliente.totalVendas||0)===0&&Number(cliente.saldoDevedorCentavos||0)===0&&Number(cliente.saldoDevedor||0)===0&&Number(cliente.saldoAtual||0)===0&&Number(cliente.saldo||0)===0;
+    const editavel=!divergente&&(!clienteId||Boolean(cliente&&semHistorico));
+    return {ref,lead,clienteId,clienteRef,cliente,documento,editavel,equipeLead};
+  }
+  async function atendimentoLead(dados,ctx){
+    const sess=await sessao(ctx),{uid,usuario,tenantId}=sess;
+    const acao=normalizar(dados?.acao),indicacaoId=texto(dados?.indicacaoId);
+    if(!["CONSULTAR","RECUSADA","AGUARDANDO_RETORNO"].includes(acao))erro("invalid-argument","Decisão inválida.");
+    const obs=limparCampo(dados?.observacao,1500);
+    if(acao==="RECUSADA"&&!obs)erro("invalid-argument","Informe a observação da recusa.");
+    return db.runTransaction(async tx=>{
+      const item=await lerLead(tx,indicacaoId,sess,{ativoObrigatorio:acao!=="CONSULTAR"});
+      const {lead,ref,cliente,clienteRef,clienteId,documento,editavel}=item;
+      if(acao==="CONSULTAR"){
+        const base=editavel?cliente||{}:{};
+        const ficha={nomeCompleto:limparCampo(base.nomeCompleto||base.nome||lead.nomeClienteSnapshot||lead.nomeCliente||lead.nome,180),
+          apelido:limparCampo(base.apelido,100),telefonePrincipal:limparCampo(base.telefonePrincipal||lead.telefonePrincipal||lead.telefoneCliente||lead.telefone,30),
+          documento,tipoDocumento:documento.length===14?"CNPJ":"CPF",telefonePrincipalWhatsapp:base.telefonePrincipalWhatsapp!==false,
+          observacao:limparCampo(lead.observacao,1500)};
+        for(const k of ["cep","endereco","numero","complemento","bairro","cidade","uf","sexoDeclarado"])
+          if(typeof base[k]==="string")ficha[k]=base[k].slice(0,180);
+        return {ok:true,indicacaoId,clienteId,status:normalizar(lead.statusLead||lead.statusIndicacao||lead.status),ativo:leadAtivo(lead),editavel,
+          documentoTravado:Boolean(documento),origem:limparCampo(lead.origemIndicacao||lead.origem,100),ficha};
+      }
+      const recusada=acao==="RECUSADA",status=recusada?"RECUSADA":"EM_ATENDIMENTO",agora=ts(),momento=agoraTexto();
+      // O status auxiliar não quebra o fluxo canônico de vendas e relatórios.
+      tx.update(ref,{status,statusIndicacao:status,statusLead:acao,observacaoAtendimento:obs,
+        ...(recusada?{motivoRecusa:obs,dataRecusa:momento}:{dataUltimoRetorno:momento}),
+        atualizadoPor:uid,atualizadoPorNome:limparCampo(usuario.nome||usuario.nomeCompleto,100),
+        atualizadoEm:agora,atualizadoEmTexto:momento,ultimaAlteracaoTipo:"INDICACAO_"+acao});
+      if(cliente&&editavel&&proprioCliente(cliente,uid,usuario))
+        tx.set(clienteRef,{statusAtendimento:recusada?"RECUSADO":"AGUARDANDO_RETORNO",observacaoAtendimento:obs,atualizadoEm:agora,atualizadoPor:uid},{merge:true});
+      tx.create(db.collection("logs").doc(),{tipoAcao:"INDICACAO_"+acao,clientePlataformaId:tenantId,indicacaoId,clienteId,
+        usuarioAuthUid:uid,usuarioId:uid,observacao:obs,criadoEm:agora});
+      return {ok:true,status:acao};
+    });
+  }
+
   async function consultarDocumento(dadosRecebidos, ctx) {
-    const { uid, usuario, tenantId } = await sessao(ctx);
+    const sess=await sessao(ctx),{uid,usuario,tenantId}=sess;
     const documento = documentoFiscal(dadosRecebidos?.documento || dadosRecebidos?.documentoNormalizado);
+    const indicacaoId=texto(dadosRecebidos?.indicacaoId);
+    const vinculo=indicacaoId?await db.runTransaction(tx=>lerLead(tx,indicacaoId,sess)):null;
+    if(vinculo&&(!vinculo.editavel||vinculo.documento&&vinculo.documento!==documento))erro("failed-precondition","O documento informado diverge do lead ou a ficha exige revisão do supervisor.");
     const chave = chaveSomenteDocumento(documento);
     // As três leituras independentes são da mesma empresa e do mesmo solicitante.
     const [encontrados,legadosSnap,autorizadoSnap]=await Promise.all([
@@ -103,12 +174,12 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
         .where("documentoNormalizado","==",documento).limit(20).get(),
       db.collection("clientes_duplicidade_autorizacoes").doc("dup_"+idSeguro(uid)+"_"+chave).get()
     ]);
-    const validos=encontrados.docs.map(s=>({id:s.id,...s.data()})).filter(item=>item.excluido!==true);
-    const legados=legadosSnap.docs.map(s=>({id:s.id,...s.data()})).filter(item=>item.excluido!==true);
+    const validos=encontrados.docs.map(s=>({id:s.id,...s.data()})).filter(item=>item.excluido!==true&&(!vinculo||item.id!==vinculo.clienteId));
+    const legados=legadosSnap.docs.map(s=>({id:s.id,...s.data()})).filter(item=>item.excluido!==true&&(!vinculo||item.id!==vinculo.cliente?.clienteLegadoId||item.clienteOperacionalId!==vinculo.clienteId));
     const proprio=validos.find(cliente=>proprioCliente(cliente,uid,usuario))
       ||legados.find(cliente=>proprioCliente(cliente,uid,usuario)&&cliente.clienteOperacionalId);
     const bloqueadoPosConversao=[...validos,...legados].some(bloqueioClienteConvertido);
-    const autorizado = !bloqueadoPosConversao && autorizadoSnap.exists &&
+    const autorizado = !vinculo && !bloqueadoPosConversao && autorizadoSnap.exists &&
       texto(autorizadoSnap.data()?.clientePlataformaId) === tenantId &&
       texto(autorizadoSnap.data()?.usuarioAuthUid) === uid &&
       normalizar(autorizadoSnap.data()?.status) === "ATIVA" &&
@@ -135,6 +206,7 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     if (papel(usuario) !== "VENDEDOR" && !vendedorProvisionado)
       erro("permission-denied", "Cadastro desta operação exige perfil vendedor.");
     const entrada = dadosRecebidos?.dados || {};
+    const indicacaoId=texto(dadosRecebidos?.indicacaoId||entrada.indicacaoId);
     const documento = documentoFiscal(entrada.documento);
     const nome = limparCampo(entrada.nome || entrada.nomeCompleto, 180);
     const telefone = limparCampo(entrada.telefonePrincipal || entrada.telefone, 30);
@@ -212,17 +284,36 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
         tx.get(travaRef), tx.get(autorizacaoRef), tx.get(autorizacaoTelefoneRef),
         tx.get(consulta), tx.get(consultaLegado), tx.get(consultaTelefone)
       ]);
-      const conflitantes = existentes.docs.filter(doc => doc.data()?.excluido !== true);
-      const legadoExistente = legados.docs.some(doc => doc.data()?.excluido !== true);
-      if([...conflitantes,...legados.docs.filter(doc=>doc.data()?.excluido!==true)].some(doc=>bloqueioClienteConvertido(doc.data())))
+      const vinculo=indicacaoId?await lerLead(tx,indicacaoId,{uid,usuario,tenantId}):null;
+      if(vinculo&&(!vinculo.editavel||vinculo.documento&&vinculo.documento!==documento))
+        erro("failed-precondition","Não altere o CPF/CNPJ da indicação nem crie outra ficha. Consulte o supervisor.");
+      if(vinculo?.clienteId){
+        const outros=await tx.get(db.collection("indicacoes").where("clientePlataformaId","==",tenantId).where("clienteOperacionalId","==",vinculo.clienteId));
+        if(outros.docs.some(d=>d.id!==indicacaoId&&leadAtivo(d.data())))erro("failed-precondition","Mais de um lead ativo vinculado. Solicite revisão do direcionamento.");
+        const ids=[vinculo.clienteId,texto(vinculo.cliente?.clienteLegadoId)].filter(Boolean);
+        const vendas=await Promise.all(ids.flatMap(id=>["clienteOperacionalId","clienteId"].map(campo=>tx.get(db.collection("vendas").where("clientePlataformaId","==",tenantId).where(campo,"==",id).limit(1)))));
+        if(vendas.some(s=>!s.empty))erro("failed-precondition","A ficha possui histórico de venda; utilize o atendimento da carteira.");
+      }
+      const opRef=vinculo?.clienteRef||opId;
+      const espelhoRef=vinculo?.cliente?.clienteLegadoId?db.collection("clientes").doc(vinculo.cliente.clienteLegadoId):legadoId;
+      if(vinculo?.cliente?.clienteLegadoId){
+        const espelho=await tx.get(espelhoRef);
+        if(!espelho.exists||texto(espelho.data()?.clientePlataformaId)!==tenantId||texto(espelho.data()?.clienteOperacionalId)!==opRef.id||
+           (docDe(espelho.data())&&docDe(espelho.data())!==documento)||espelho.data()?.possuiVendaAtiva===true||Number(espelho.data()?.saldoDevedorCentavos||0)!==0||Number(espelho.data()?.saldoDevedor||0)!==0)
+          erro("failed-precondition","Espelho do cadastro divergente. Solicite revisão.");
+      }
+      const conflitantes = existentes.docs.filter(doc => doc.data()?.excluido !== true&&(!vinculo||doc.id!==opRef.id));
+      const legadosConflitantes=legados.docs.filter(doc=>doc.data()?.excluido!==true&&(!vinculo||doc.id!==espelhoRef.id||texto(doc.data()?.clienteOperacionalId)!==opRef.id));
+      const legadoExistente = legadosConflitantes.length>0;
+      if([...conflitantes,...legadosConflitantes].some(doc=>bloqueioClienteConvertido(doc.data())))
         erro("failed-precondition","CPF/CNPJ de lead convertido. Utilize o cadastro existente desta empresa.");
       const documentoEmUso = conflitantes.length > 0 || legadoExistente ||
-        (trava.exists && (trava.data()?.clienteIds || []).length > 0);
-      const telefoneEmUso = telefones.docs.some(doc => doc.data()?.excluido !== true);
+        (trava.exists && (trava.data()?.clienteIds || []).some(id=>!vinculo||id!==opRef.id));
+      const telefoneEmUso = telefones.docs.some(doc => doc.data()?.excluido !== true&&(!vinculo||doc.id!==opRef.id));
       const encontrado = documentoEmUso || telefoneEmUso;
       const autorizacaoUsada = documentoEmUso ? autorizacao : autorizacaoTelefone;
       const autorizacaoUsadaRef = documentoEmUso ? autorizacaoRef : autorizacaoTelefoneRef;
-      const aprovada = autorizacaoUsada.exists &&
+      const aprovada = !vinculo && autorizacaoUsada.exists &&
         texto(autorizacaoUsada.data()?.clientePlataformaId) === tenantId &&
         texto(autorizacaoUsada.data()?.usuarioAuthUid) === uid &&
         normalizar(autorizacaoUsada.data()?.status) === "ATIVA" &&
@@ -232,30 +323,47 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
         : "Telefone já vinculado a outro cliente. Solicite autorização antes de continuar.");
       const idsAnteriores = trava.exists ? (trava.data()?.clienteIds || []) :
         conflitantes.map(item => item.id);
-      tx.set(opId, {
-        ...dados, clienteLegadoId: legadoId.id, cicloAtendimentoAtual: 1, tentativasContato: 0
-      });
-      tx.set(legadoId, {
-        ...dados, clienteOperacionalId: opId.id,
-        status: "QUITADO", statusCliente: "QUITADO",
-        saldoDevedor: 0, saldo: 0, possuiVendaAtiva: false
-      });
+      const dadosLead=vinculo?{origem:"INDICACAO",indicacaoId,leadId:indicacaoId,statusAtendimento:"EM_ATENDIMENTO",
+        equipeId:vinculo.equipeLead||equipeId,
+        hierarquiaIds:[...new Set([...(dados.hierarquiaIds||[]),vinculo.equipeLead].filter(Boolean))],
+        statusCliente:"LEAD",status:"LEAD",documentoLeadTravado:true,
+        ...(vinculo.cliente?{criadoPor:vinculo.cliente.criadoPor||uid,criadoPorId:vinculo.cliente.criadoPorId||vinculo.cliente.criadoPor||uid,criadoEm:vinculo.cliente.criadoEm||agora}:{} )}:{};
+      // Completar uma ficha existente não apaga anexos nem informações já
+      // coletadas antes do direcionamento. Dados novos continuam validados.
+      const preservados={};
+      if(vinculo?.cliente){
+        const anterior=vinculo.cliente;
+        for(const k of ["cep","endereco","numero","complemento","bairro","cidade","uf","apelido","fotoPerfilNome"])
+          if(!dados[k]&&anterior[k]!=null)preservados[k]=anterior[k];
+        if(!dados.telefonesReferencia.some(r=>r.nome||r.telefone)&&Array.isArray(anterior.telefonesReferencia))preservados.telefonesReferencia=anterior.telefonesReferencia;
+        if(Array.isArray(anterior.documentosAnexosNomes))preservados.documentosAnexosNomes=[...new Set([...anterior.documentosAnexosNomes,...dados.documentosAnexosNomes])].slice(0,10);
+        if(anterior.dadosBancarios&&typeof anterior.dadosBancarios==="object")preservados.dadosBancarios={...anterior.dadosBancarios,...Object.fromEntries(Object.entries(dados.dadosBancarios).filter(([,v])=>Boolean(v)))};
+      }
+      tx.set(opRef, {
+        ...dados,...preservados,...dadosLead, clienteLegadoId: espelhoRef.id,cicloAtendimentoAtual:vinculo?.cliente?.cicloAtendimentoAtual||1,tentativasContato:vinculo?.cliente?.tentativasContato||0
+      },{merge:Boolean(vinculo?.cliente)});
+      const dadosEspelho={...dados,...preservados,status:"QUITADO",statusCliente:"QUITADO",...dadosLead,clienteOperacionalId:opRef.id,
+        saldoDevedor:0,saldo:0,possuiVendaAtiva:false};
+      if(vinculo?.cliente?.clienteLegadoId){delete dadosEspelho.criadoEm;delete dadosEspelho.criadoPor;delete dadosEspelho.criadoPorId;}
+      tx.set(espelhoRef,dadosEspelho,{merge:Boolean(vinculo?.cliente?.clienteLegadoId)});
+      if(vinculo)tx.update(vinculo.ref,{clienteOperacionalId:opRef.id,documento,documentoNormalizado:documento,
+        status:"EM_ATENDIMENTO",statusIndicacao:"EM_ATENDIMENTO",statusLead:"EM_ATENDIMENTO",observacaoAtendimento:limparCampo(entrada.observacao,1500),atualizadoPor:uid,atualizadoEm:agora});
       tx.set(travaRef, {
         clientePlataformaId: tenantId, documentoNormalizado: documento,
-        clienteIds: [...new Set([...idsAnteriores, ...conflitantes.map(item => item.id), opId.id])],
+        clienteIds: [...new Set([...idsAnteriores, ...conflitantes.map(item => item.id), opRef.id])],
         atualizadoEm: agora
       }, { merge: true });
       if (encontrado) tx.set(autorizacaoUsadaRef, {
-        status: "CONSUMIDA", consumidaEm: agora, clienteOperacionalId: opId.id
+        status: "CONSUMIDA", consumidaEm: agora, clienteOperacionalId: opRef.id
       }, { merge: true });
       tx.set(auditoriaRef, {
-        clientePlataformaId: tenantId, tipo: "CLIENTE_CRIADO",
-        tipoAcao: "CLIENTE_CRIADO", origem: "cadastro-seguro-v27",
-        clienteId: opId.id, clienteOperacionalId: opId.id, clienteLegadoId: legadoId.id,
-        usuarioId: uid, usuarioAuthUid: uid, equipeId,
+        clientePlataformaId: tenantId, tipo: vinculo?"LEAD_FICHA_COMPLETADA":"CLIENTE_CRIADO",
+        tipoAcao: vinculo?"LEAD_FICHA_COMPLETADA":"CLIENTE_CRIADO", origem: "cadastro-seguro-v27",
+        clienteId: opRef.id, clienteOperacionalId: opRef.id, clienteLegadoId: espelhoRef.id,
+        usuarioId: uid, usuarioAuthUid: uid, equipeId, ...(vinculo?{indicacaoId}:{}),
         autorizacaoDuplicidade: encontrado ? autorizacaoUsadaRef.id : null, criadoEm: agora
       });
-      return { ok: true, clienteOperacionalId: opId.id, clienteLegadoId: legadoId.id,
+      return { ok: true, clienteOperacionalId: opRef.id, clienteLegadoId: espelhoRef.id,
         cadastroDuplicadoAutorizado: encontrado && aprovada };
     });
     return resultado;
@@ -413,7 +521,7 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     });
   }
 
-  return { solicitar, decidir, consultarDocumento, cadastrarCliente };
+  return { solicitar, decidir, consultarDocumento, cadastrarCliente, atendimentoLead };
 }
 
 module.exports = { criarAprovacoesClientesV27 };

@@ -455,3 +455,56 @@ test("lote de série histórica segue aprovação existente e exige nova senha, 
   const audit=await db.collection("financeiro_auditoria").where("entidadeId","==",refs[0].id).get();assert.equal(audit.size,1);assert.equal(audit.docs[0].data().usuarioAuthUid,context("gerente").auth.uid);assert.equal(audit.docs[0].data().metadados.solicitacaoId,result.solicitacaoId);
   const req=(await db.collection("financeiro_solicitacoes").doc(result.solicitacaoId).get()).data();assert.equal(req.solicitanteAuthUid,ctx.auth.uid);assert.equal(req.decisaoPorAuthUid,context("gerente").auth.uid);assert.equal(req.confirmacaoDecisao,"SENHA");
 });
+
+test("lead atribuído: ficha básica, espera/recusa, documento travado, cadastro único e conversão real",async()=>{
+  const {criarOperacoesFinanceiras}=require("../functions/financial-callables");
+  const core=require("../functions/financial-core");
+  const api=criarAprovacoesClientesV27({admin,functions,db});
+  const finance=criarOperacoesFinanceiras({admin,functions,db});
+  const tid="qa-lead-fluxo",seller="qa-lead-vendedor",other="qa-lead-outro",creator="qa-lead-captador",team="qa-lead-equipe";
+  const ctx=uid=>({auth:{uid}});
+  const profile=(id,role,tenant=tid)=>db.collection("usuarios").doc(id).set({
+    authUid:id,id,tipoUsuario:"usuario_cliente",cargoChave:role,acessoLiberado:true,ativo:true,status:"ATIVO",clientePlataformaId:tenant,equipeId:team
+  });
+  const documento="52998224725",clienteId="qa-lead-ficha",leadId="qa-lead-atribuido",recusaId="qa-lead-recusar",caixaId="qa-lead-caixa";
+  await Promise.all([profile(seller,"vendedor"),profile(other,"vendedor","qa-lead-outra-empresa"),profile(creator,"captador"),
+    db.collection("equipes").doc(team).set({clientePlataformaId:tid,nome:"Equipe fictícia",ativo:true}),
+    db.collection("clientes_operacionais").doc(clienteId).set({clientePlataformaId:tid,nome:"Lead exemplo",documentoNormalizado:documento,documento,
+      telefonePrincipal:"11999998888",statusCliente:"LEAD",status:"LEAD",origem:"INDICACAO",saldoDevedorCentavos:0,ativo:true}),
+    db.collection("indicacoes").doc(leadId).set({clientePlataformaId:tid,clienteOperacionalId:clienteId,documentoNormalizado:documento,nomeClienteSnapshot:"Lead exemplo",
+      vendedorAuthUid:seller,vendedorDestinoAuthUid:seller,vendedorDestinoId:seller,equipeDestinoId:team,indicadoPorAuthUid:creator,status:"ATRIBUIDA",statusIndicacao:"ATRIBUIDA",statusLead:"NOVO_LEAD"}),
+    db.collection("indicacoes").doc(recusaId).set({clientePlataformaId:tid,vendedorAuthUid:seller,equipeDestinoId:team,nome:"Recusa exemplo",status:"ATRIBUIDA",statusIndicacao:"ATRIBUIDA"}),
+    db.collection("caixas").doc(caixaId).set({clientePlataformaId:tid,vendedorAuthUid:seller,vendedorId:seller,equipeId:team,status:"ABERTO",ativo:true,dataOperacional:core.hojeSP(),saldoInicialCentavos:80000,saldoAtualCentavos:80000,saldoAtual:800})
+  ]);
+  const ler=()=>api.atendimentoLead({acao:"CONSULTAR",indicacaoId:leadId},ctx(seller));
+  const ficha=await ler();
+  assert.equal(ficha.ficha.documento,documento);assert.equal(ficha.editavel,true);assert.equal(ficha.documentoTravado,true);
+  assert.equal((await db.collection("indicacoes").doc(leadId).get()).data().status,"ATRIBUIDA","abrir não modifica status");
+  await assert.rejects(api.atendimentoLead({acao:"CONSULTAR",indicacaoId:leadId},ctx(other)),{code:"permission-denied"});
+  await assert.rejects(api.atendimentoLead({acao:"RECUSADA",indicacaoId:recusaId,observacao:" "},ctx(seller)),{code:"invalid-argument"});
+  await api.atendimentoLead({acao:"RECUSADA",indicacaoId:recusaId,observacao:"Sem interesse"},ctx(seller));
+  assert.equal((await db.collection("indicacoes").doc(recusaId).get()).data().motivoRecusa,"Sem interesse");
+  await api.atendimentoLead({acao:"AGUARDANDO_RETORNO",indicacaoId:leadId},ctx(seller));
+  assert.equal((await db.collection("indicacoes").doc(leadId).get()).data().statusLead,"AGUARDANDO_RETORNO");
+  const cadastro={indicacaoId:leadId,dados:{documento,nome:"Lead completo",telefonePrincipal:"11999998888"}};
+  await assert.rejects(api.consultarDocumento({indicacaoId:leadId,documento:"12345678909"},ctx(seller)),{code:"failed-precondition"});
+  const consulta=await api.consultarDocumento({indicacaoId:leadId,documento},ctx(seller));
+  assert.equal(consulta.existe,false,"a ficha vinculada não é uma duplicidade");
+  await assert.rejects(api.cadastrarCliente({...cadastro,dados:{...cadastro.dados,documento:"12345678909"}},ctx(seller)),{code:"failed-precondition"});
+  const resultados=await Promise.all([api.cadastrarCliente(cadastro,ctx(seller)),api.cadastrarCliente(cadastro,ctx(seller))]);
+  assert.ok(resultados.every(r=>r.clienteOperacionalId===clienteId),"reutiliza cadastro canônico");
+  const dados=(await db.collection("clientes_operacionais").doc(clienteId).get()).data();
+  assert.equal(dados.documentoLeadTravado,true);assert.equal(dados.vendedorAuthUid,seller);
+  assert.equal((await db.collection("clientes_operacionais").where("clientePlataformaId","==",tid).where("documentoNormalizado","==",documento).get()).size,1);
+  assert.equal((await db.collection("indicacoes").doc(leadId).get()).data().status,"EM_ATENDIMENTO","cadastro não é venda");
+  const venda={caixaId,clienteId,clienteOperacionalId:clienteId,operacaoId:"qa-lead-venda",valorEmprestadoCentavos:10000,valorTotalCentavos:12000,taxaJuros:20,quantidadeParcelas:4,primeiraCobranca:core.hojeSP(),frequencia:"DIARIA",tipoVenda:"NOVA"};
+  const resultado=await finance.registrarVenda(venda,ctx(seller));
+  const indicacao=(await db.collection("indicacoes").doc(leadId).get()).data();
+  assert.equal(indicacao.status,"CONVERTIDA");assert.equal(indicacao.vendaId,resultado.vendaId);
+  assert.equal((await db.collection("clientes_operacionais").doc(clienteId).get()).data().bloqueioDuplicidadePosConversao,true);
+  const avisos=()=>db.collection("notificacoes").where("clientePlataformaId","==",tid).where("origemId","==",leadId).get();
+  assert.equal((await avisos()).size,1);assert.equal((await avisos()).docs[0].data().destinatarioAuthUid,creator);
+  await finance.registrarVenda(venda,ctx(seller));
+  assert.equal((await avisos()).size,1,"retry não duplica aviso nem venda");
+  await assert.rejects(api.cadastrarCliente({dados:cadastro.dados},ctx(seller)),{code:"failed-precondition"});
+});

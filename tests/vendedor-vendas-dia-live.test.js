@@ -465,7 +465,7 @@ test("nova venda e renovação diárias começam no dia seguinte do caixa sem da
   const config={clientePlataformaId:"tenant-a",clientes:{produtos:[{id:"ativo",nome:"Produto fictício",ativo:true},{id:"inativo",nome:"Produto inativo",ativo:false}]}};
   let janela,renovacao=true,operacional="2026-12-26";
   const contexto={clienteNovaVendaId:null,window:{configuracoesEmpresa:config},State:{getClientes:()=>[cliente],getTenantId:()=>"tenant-a"},texto:v=>String(v??"").trim(),
-    saldoCliente:()=>0,clienteTemHistoricoVenda:()=>renovacao,esc:v=>String(v??""),
+    saldoCliente:()=>0,clienteTemHistoricoVenda:()=>renovacao,clienteEmFluxoLead:()=>false,indicacaoDoClienteVendedor:()=>"",esc:v=>String(v??""),
     hoje:()=>hojeSP(new Date("2026-12-28T01:18:00Z")),dataCaixa:()=>operacional,
     modalBase:(titulo,html)=>{janela={titulo,html};},atualizarSimulacaoVenda(){}};
   const api=vm.runInNewContext(bloco("  function selecionarClienteNovaVenda(","  async function confirmarNovaVenda(")+";selecionarClienteNovaVenda",contexto);
