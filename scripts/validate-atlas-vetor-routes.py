@@ -55,6 +55,8 @@ with sync_playwright() as pw:
      assert geo['position']=='relative' and abs(geo['top'])<=1 and abs(geo['left'])<=1 and abs(geo['width']-w)<=1,(role,name,geo)
      assert abs(geo['menuY']-geo['bellY'])<=1 and abs(geo['titleCenter']-w/2)<=1 and geo['bellRight']<=w and geo['menuX']>=0,(role,name,geo)
      assert page.locator('.av-mobile-bell').count()==1,(role,name)
+     spacing=fixed.evaluate("e=>parseFloat(getComputedStyle(e).marginBottom)")
+     assert spacing>=12,(role,name,spacing)
      assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(role,name)
      # Forçar rolagem tanto no documento como no contêiner, sem dados reais.
      page.evaluate("""()=>{const main=document.querySelector('main');const spacer=document.createElement('div');spacer.dataset.avScrollProbe='';spacer.style.height='1400px';main.append(spacer);main.style.setProperty('scroll-behavior','auto','important');main.scrollTop=500;window.scrollTo(0,500)}""")
@@ -74,6 +76,8 @@ with sync_playwright() as pw:
     page.evaluate("""()=>{document.getElementById('caixas').style.display='none';document.getElementById('vendas').style.display='block'}""")
     page.wait_for_function("document.querySelector('[data-av-mobile-title]').textContent==='Vendas'")
     assert page.locator('#vendas .vendas-master-header').is_hidden()
+    gap=page.locator('#vendas .vendas-master-toolbar').evaluate("e=>e.getBoundingClientRect().top-document.querySelector('.av-mobile-header').getBoundingClientRect().bottom")
+    assert gap>=10,('Vendas: espaço sob cabeçalho',gap)
     assert page.locator('.av-mobile-header').count()==1
    print(role,w,len(routes),'rotas PASS',flush=True);page.close()
  b.close()

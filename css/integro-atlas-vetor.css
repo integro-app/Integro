@@ -1460,7 +1460,7 @@ html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8f
       align-items:center!important;gap:6px!important;box-sizing:border-box!important;
       height:calc(62px + env(safe-area-inset-top))!important;min-height:62px!important;
       padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))!important;
-      margin:0 calc((100% - 100vw)/2)!important;width:100vw!important;max-width:none!important;background:linear-gradient(112deg,#11233d,#071428)!important;
+      margin:0 calc((100% - 100vw)/2) 12px!important;width:100vw!important;max-width:none!important;background:linear-gradient(112deg,#11233d,#071428)!important;
       color:#fff!important;border:0!important;border-bottom:3px solid #ff8a00!important;border-radius:0!important;
     }
     html body[data-integro-page][data-av-mobile-shell] :is(main.main,.layout>main,.shell>main)>.av-mobile-header>[data-av-mobile-title]{
@@ -1488,7 +1488,7 @@ html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8f
       padding-top:0!important;padding-block-start:0!important;transition:none!important;
     }
     html body[data-integro-page][data-av-mobile-shell] .av-desktop-header{display:none!important;}
-    html body[data-integro-page][data-av-mobile-shell] [data-av-native-menu]{visibility:hidden!important;opacity:0!important;pointer-events:none!important;}
+    html body[data-integro-page][data-av-mobile-shell] [data-av-native-menu]{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}
     html body[data-integro-page][data-av-mobile-shell] [data-av-title-only]{display:none!important;}
     html body[data-integro-page][data-av-mobile-shell] [data-av-duplicate-title]{
       position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;min-width:0!important;
@@ -1503,7 +1503,7 @@ html body[data-integro-page] #gestaoDesempenhoRoot .gestao-total{background:#f8f
 
 @layer atlas-vetor-layout{
  @media(max-width:760px){
-  html body[data-integro-page][data-av-mobile-shell].integro-equipe-menu-aberto #integroEquipeMenuToggle{visibility:visible!important;opacity:1!important;pointer-events:auto!important;}
+  html body[data-integro-page][data-av-mobile-shell].integro-equipe-menu-aberto #integroEquipeMenuToggle{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}
   html body[data-integro-page="usuario-integro"][data-av-mobile-shell] #integroSidebarBell{display:none!important;}
  }
  @media(min-width:761px){

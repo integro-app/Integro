@@ -107,6 +107,7 @@
       const mobile=!!global.matchMedia?.("(max-width: 760px)")?.matches;
       const menu=findMenu();
       const enabled=mobile&&bellAvailable();
+      const changedOwner=doc.body.hasAttribute("data-av-mobile-shell")!==enabled;
       doc.body.toggleAttribute("data-av-mobile-shell",enabled);
       mobileBar.hidden=!enabled;
       mobileBell.hidden=!bellAvailable();
@@ -115,6 +116,7 @@
       if(caption.textContent!==title)caption.textContent=title;
       if(previousMenu&&previousMenu!==menu)previousMenu.removeAttribute("data-av-native-menu");
       if(menu)menu.toggleAttribute("data-av-native-menu",enabled);
+      if(changedOwner||previousMenu!==menu)global.IntegroMobileNavigation?.syncTrigger?.();
       previousMenu=menu;
       // A title must not be picked from a filter row, card or nested drawer.
       // Keep native headings and all controls in the DOM for desktop and a11y;
@@ -143,7 +145,7 @@
     if(!bar.dataset.avInitialized){bar.dataset.avInitialized="true";global.atualizarBadgeNotificacoes?.();}
   }
   function schedule(){if(!raf)raf=global.requestAnimationFrame(refresh);}
-  ["DOMContentLoaded","usuario-validado","integro-tela-alterada","integro-financeiro-aba-alterada","integro-menu-unificado-renderizado","integro-painel-permissoes-aplicadas"].forEach(e=>doc.addEventListener(e,schedule));
+  ["DOMContentLoaded","usuario-validado","integro-tela-alterada","integro-financeiro-aba-alterada","integro-menu-unificado-renderizado","integro-painel-permissoes-aplicadas","integro-shell-ready"].forEach(e=>doc.addEventListener(e,schedule));
   if(internalBell()&&typeof global.MutationObserver==="function"){
     const obs=new global.MutationObserver(schedule);
     obs.observe(internalBell(),{attributes:true,childList:true,subtree:true,characterData:true});

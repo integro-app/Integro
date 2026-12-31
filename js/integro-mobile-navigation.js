@@ -211,7 +211,20 @@
   function updateMenuTriggerVisualState(open = menuIsOpen()) {
     if (!isMobile()) return;
     const hidden = open || menuTriggerHiddenOnScroll;
+    const atlasOwnsMenu = body.hasAttribute?.("data-av-mobile-shell") === true;
     document.querySelectorAll(SELECTORS.trigger).forEach((trigger) => {
+      // O gatilho legado continua sendo o destino do clique por código,
+      // mas não pode reaparecer quando a faixa Atlas assume a apresentação.
+      if (atlasOwnsMenu) {
+        setImportant(trigger, "display", "none");
+        setImportant(trigger, "visibility", "hidden");
+        setImportant(trigger, "opacity", "0");
+        setImportant(trigger, "pointer-events", "none");
+        setImportant(trigger, "transform", "none");
+        setImportant(trigger, "transition", "none");
+        trigger.setAttribute("aria-hidden", "true");
+        return;
+      }
       setImportant(trigger, "display", "inline-flex");
       // Na rolagem, mantenha visibility:visible para animar a saída pela opacidade.
       setImportant(trigger, "visibility", open ? "hidden" : "visible");
@@ -245,6 +258,7 @@
 
   function onMenuScroll(event) {
     if (!isMobile() || !shellReady || menuIsOpen()) return;
+    if (body.hasAttribute?.("data-av-mobile-shell")) return;
     const current = menuScrollPosition(event.target);
     if (current === null) return;
     if (current <= 18) {
@@ -347,7 +361,9 @@
     setMenuAria(false);
 
     if (wasOpen && options.restoreFocus !== false) {
-      document.querySelector(SELECTORS.trigger)?.focus?.({ preventScroll: true });
+      const focusTrigger = body.hasAttribute?.("data-av-mobile-shell")
+        ? document.querySelector("[data-av-mobile-menu]") : document.querySelector(SELECTORS.trigger);
+      focusTrigger?.focus?.({ preventScroll: true });
     }
     return wasOpen;
   }
@@ -358,7 +374,8 @@
     openSidebar,
     closeSidebar,
     isOpen: menuIsOpen,
-    isReady: () => shellReady
+    isReady: () => shellReady,
+    syncTrigger: () => updateMenuTriggerVisualState()
   });
 
   function isOnlySubmenuToggle(item) {

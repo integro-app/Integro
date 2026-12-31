@@ -32,12 +32,25 @@ with sync_playwright() as pw:
     f=root/u.path.lstrip('/')
     if f.is_file() and f.suffix in ['.css','.svg','.png','.woff2']:return r.fulfill(path=f)
     return r.abort()
+   page.on("pageerror",lambda err: print("PAGE ERROR",err,flush=True))
    page.route('**/*',route);page.goto('http://integro.qa/')
    if w>760:page.evaluate("document.body.classList.remove('integro-mobile-app-mode')")
    # No initiated service. Count only clicks delegated to the preexisting center.
    if role=='usuario-integro':
     page.evaluate("""()=>{const b=document.getElementById('integroSidebarBell');b.disabled=false;b.addEventListener('click',()=>window.__avBellClicks=(window.__avBellClicks||0)+1);const n=b.querySelector('[data-nc-sidebar-count]');n.textContent='4';n.hidden=false;}""")
    else:page.evaluate("window.IntegroNotificationCenter={toggle(){window.__avBellClicks=(window.__avBellClicks||0)+1}}")
+   # Exercise the actual legacy controller as well. It writes inline important
+   # styles after shell readiness, drawer close, scroll and mobile resize.
+   integrated=w==390 and role!='usuario-integro'
+   if integrated:
+    page.evaluate("window.State={getUsuario:()=>({})}")
+    page.add_script_tag(path=root/'js/integro-mobile-navigation.js')
+    page.evaluate("document.dispatchEvent(new Event('usuario-validado'))")
+    # In this offline fixture the preloaded stylesheet is moved without a
+    # second load notification; confirm the sheet exists before notifying.
+    page.wait_for_function("!!document.getElementById('integroResponsiveAuthoritative')?.sheet")
+    page.evaluate("document.getElementById('integroResponsiveAuthoritative').dispatchEvent(new Event('load'))")
+    page.wait_for_function("window.IntegroMobileNavigation.isReady()",timeout=7000)
    page.add_script_tag(path=root/'js/integro-atlas-vetor-layout.js')
    bar=page.locator('.av-desktop-header');bar.wait_for(state='attached')
    assert bar.count()==1,role
@@ -55,9 +68,28 @@ with sync_playwright() as pw:
     assert m.is_visible(),role
     geometry=page.locator('.av-mobile-header').evaluate("""el=>[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect(), i=b.querySelector('svg').getBoundingClientRect();const p=getComputedStyle(b,'::before');return {centerX:i.x+i.width/2-r.x-r.width/2,centerY:i.y+i.height/2-r.y-r.height/2,width:i.width,height:i.height,frameWidth:p.width,frameHeight:p.height,after:getComputedStyle(b,'::after').content}})""")
     assert all(abs(x['centerX'])<=1 and abs(x['centerY'])<=1 and x['width']==20 and x['height']==20 and x['frameWidth']=='32px' and x['frameHeight']=='32px' and x['after']=='none' for x in geometry),(role,geometry)
-    page.evaluate("""()=>{const n=document.querySelector('[data-integro-menu-trigger],.mobile-menu-btn,.hamburger,#btnMenu,#integroEquipeMenuToggle');n.addEventListener('click',()=>window.__avMenuClicks=(window.__avMenuClicks||0)+1);}""")
-    m.click()
-    assert page.evaluate('window.__avMenuClicks')==1,role
+    if integrated:
+     native='[data-integro-menu-trigger],.mobile-menu-btn,.hamburger,#btnMenu'
+     def single_menu():
+      assert page.locator(native).evaluate_all("""els=>els.every(e=>{const s=getComputedStyle(e);return s.display==='none'&&s.pointerEvents==='none'&&e.getAttribute('aria-hidden')==='true'})"""),role
+      assert m.is_visible(),role
+     single_menu()
+     m.click()
+     assert page.evaluate('window.IntegroMobileNavigation.isOpen()'),role
+     page.keyboard.press('Escape')
+     assert not page.evaluate('window.IntegroMobileNavigation.isOpen()'),role
+     single_menu()
+     page.evaluate("""()=>{const main=document.querySelector('main');const spacer=document.createElement('div');spacer.id='menuScrollProbe';spacer.style.height='1600px';main.append(spacer);main.style.setProperty('scroll-behavior','auto','important');main.scrollTop=500;window.scrollTo(0,500)}""")
+     page.wait_for_timeout(100)
+     assert page.locator(native).evaluate_all("els=>els.every(e=>getComputedStyle(e).display==='none')"),role
+     assert page.locator('.av-mobile-header').evaluate("e=>e.getBoundingClientRect().bottom")<0,role
+     page.evaluate("""()=>{document.querySelector('main').scrollTop=0;window.scrollTo(0,0);document.getElementById('menuScrollProbe').remove();window.dispatchEvent(new Event('pageshow'));window.dispatchEvent(new Event('resize'))}""")
+     page.wait_for_timeout(100)
+     single_menu()
+    else:
+     page.evaluate("""()=>{const n=document.querySelector('[data-integro-menu-trigger],.mobile-menu-btn,.hamburger,#btnMenu,#integroEquipeMenuToggle');n.addEventListener('click',()=>window.__avMenuClicks=(window.__avMenuClicks||0)+1);}""")
+     m.click()
+     assert page.evaluate('window.__avMenuClicks')==1,role
     page.locator('.av-mobile-bell').click()
    assert page.evaluate('window.__avBellClicks')==1,role
    if role=='usuario-integro':
