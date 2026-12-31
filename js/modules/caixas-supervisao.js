@@ -2210,17 +2210,17 @@
     const categorias=[
       ['vendas','Vendas','amber'],['pagamentos','Recolhido','green'],
       ['nao-pagamentos','Não pagamentos','rose'],['entradas','Ingressos','teal'],
-      ['gastos','Gastos','rose'],['retiradas','Retiradas','rose'],['recolhimentos','Recolhimentos do caixa','rose'],
+      ['gastos','Gastos','rose'],['retiradas','Retiros','rose'],['recolhimentos','Recolhimentos do caixa','rose'],['ajustes','Ajustes','blue'],
       ['outros','Outros lançamentos','blue']
     ];
     const historico=registrosConferidos?items.flatMap(({m,box})=>{
       const documentos=[
-        ...(m.sales||[]).map(v=>({v,categoria:'vendas',tipo:'Venda',valor:amount(v,['valorEmprestado','valorLiberado','valorPrincipal','valor'],null)})),
+        ...(m.sales||[]).map(v=>({v,categoria:'vendas',tipo:v.renovacao||v.renovada||upper(v.tipoVenda||v.tipo).includes('RENOV')?'Renovação':'Venda nova',valor:amount(v,['valorEmprestado','valorLiberado','valorPrincipal','valor'],null)})),
         ...(m.payments||[]).map(v=>({v,categoria:'pagamentos',tipo:'Recolhido',valor:amount(v,['valorRecebido','valorPago','valor'],null)})),
         ...(m.moves||[]).map(v=>{
           const tipo=tipoLancamentoCaixa(v);
           const recolhimento=['RECOLHIMENTO','RECOLHIDO'].includes(upper(v.tipoSolicitacao||v.tipo||v.tipoMovimentacao||v.natureza||v.operacao));
-          const categoria=recolhimento?'recolhimentos':({Entradas:'entradas',Gastos:'gastos',Saídas:'retiradas'}[tipo]||'outros');
+          const categoria=recolhimento?'recolhimentos':({Entradas:'entradas',Gastos:'gastos',Saídas:'retiradas',Ajustes:'ajustes'}[tipo]||'outros');
           return {v,categoria,tipo:recolhimento?'Recolhimento do caixa':tipo==='Saídas'?'Retirada':tipo,valor:amount(v,['valor','valorTotal','valorPago'],null)};
         }),
         ...(m.visits||[]).map(v=>{
@@ -2232,19 +2232,60 @@
       return documentos.map(entry=>({...entry,...dataRegistroJornada(entry.v,box)}));
     }).sort((a,b)=>stampMillis(b.data)-stampMillis(a.data)):[];
     const filtro=categorias.some(([key])=>key===ui.teamRecords)?ui.teamRecords:'';
-    const filtrados=filtro?historico.filter(item=>item.categoria===filtro):historico;
-    const recentes=filtro?filtrados:filtrados.slice(0,12);
-    const metricas=[
-      ['Vendas','loans','trending_up','amber','vendas'],['Recolhido','received','payments','green','pagamentos'],
-      ['Ingressos','income','add_card','teal','entradas'],['Gastos','expenses','receipt_long','rose','gastos'],
-      ['Retiradas','withdrawals','outbox','rose','retiradas'],['Recolhimentos do caixa','collected','savings','rose','recolhimentos']
-    ];
+    const chavesFinanceiras={vendas:'loans',pagamentos:'received',entradas:'income',gastos:'expenses',retiradas:'withdrawals',recolhimentos:'collected',ajustes:'adjustments'};
+    const iconesDetalhes={vendas:'trending_up',pagamentos:'payments','nao-pagamentos':'event_busy',entradas:'add_card',gastos:'receipt_long',retiradas:'outbox',recolhimentos:'savings',ajustes:'tune',outros:'list_alt'};
+    const agrupados=new Map(categorias.map(([key])=>[key,[]]));
+    historico.forEach(item=>agrupados.get(item.categoria)?.push(item));
+    // Demonstrativo apenas de leitura: mesma fotografia confirmada usada nos
+    // indicadores. Não comparar o saldo de caixas abertos com fluxos de todos.
+    const totalJornada=key=>registrosConferidos&&items.length&&items.every(({m})=>Number.isSafeInteger(m[key]))
+      ?items.reduce((total,{m})=>total+m[key],0):null;
+    const totalNovas=totalJornada('newSales'),totalRenovadas=totalJornada('renewedSales'),totalVendas=totalJornada('loans');
+    const vendasSeparadas=totalNovas!==null&&totalRenovadas!==null&&totalVendas!==null&&totalNovas+totalRenovadas===totalVendas;
+    const linhasCaixa=[['','Caixa inicial','initial'],['+','Ingressos','income'],['+','Recolhido','received'],
+      ...(vendasSeparadas?[['−','Vendas novas','newSales'],['−','Renovações','renewedSales']]:[['−','Vendas','loans']]),
+      ['−','Gastos','expenses'],['−','Retiros','withdrawals'],
+      ...(totalJornada('collected')!==0?[['−','Recolhimentos do caixa','collected']]:[]),
+      ...(totalJornada('adjustments')!==0?[['±','Ajustes','adjustments']]:[])];
+    const saldoReal=totalJornada(encerrada?'final':'current'),saldoCalculado=totalJornada('calculated');
+    const saldoDemonstrativo=saldoReal===null?(registrosConferidos?'Não registrado':soma(encerrada?'final':'current')):cash(saldoReal);
+    const diferenca=saldoReal!==null&&saldoCalculado!==null?saldoReal-saldoCalculado:null;
     const clientesPorChave=new Map((estado?.clientes||[]).map(c=>[c.chave,c]));
     const nomePorVenda=new Map((estado?.clientes||[]).flatMap(c=>c.historico.map(v=>[id(v),c.nome])));
+    function detalharRegistrosJornada(key){
+      if(falhasConferencia.length||estrutura.caixasError)return '<p class="cx-team-alert" role="alert">Não foi possível confirmar os lançamentos. Atualize a consulta.</p>';
+      if(!registrosConferidos)return '<p class="cx-loading" role="status">Conferindo lançamentos no servidor…</p>';
+      const lista=agrupados.get(key)||[];
+      const totalOficial=chavesFinanceiras[key]?totalJornada(chavesFinanceiras[key]):null;
+      if(!lista.length)return totalOficial!==null&&totalOficial!==0?
+        `<p class="cx-team-alert" role="status">Total confirmado: ${cash(totalOficial)}. Os lançamentos detalhados não estão disponíveis.</p>`:
+        '<p class="cx-team-empty">Nenhum registro confirmado neste item.</p>';
+      const totalRegistros=lista.every(item=>Number.isSafeInteger(item.valor))?lista.reduce((s,item)=>s+item.valor,0):null;
+      const nota=totalOficial!==null&&totalRegistros!==null&&totalOficial!==totalRegistros?
+        `<p class="cx-team-alert" role="status">Total dos registros: ${cash(totalRegistros)}. Total confirmado: ${cash(totalOficial)}.</p>`:'';
+      return nota+`<ul class="cx-record-compact-list">${lista.map(({v,categoria,tipo,valor,data,operacao,caixa,diaRegistro})=>`<li>
+        <div class="cx-record-compact-top"><span class="cx-journey-record-type" data-cx-tone="${categorias.find(([id])=>id===categoria)[2]}">${esc(tipo)}</span>${valor==null?'':`<strong>${cash(valor)}</strong>`}</div>
+        <b>${esc(v.clienteNome||v.nomeCliente||nomePorVenda.get(vendaRef(v))||v.descricao||v.categoriaNome||tipo)}</b>
+        ${v.motivo?`<small>${esc(v.motivo)}</small>`:''}<small>${dataRegistroJornadaHtml({data,operacao,caixa,diaRegistro})}</small>
+      </li>`).join('')}</ul>`;
+    }
+    function cardDetalheJornada([key,label,tone]){
+      const registros=agrupados.get(key)||[];
+      const total=chavesFinanceiras[key]?soma(chavesFinanceiras[key]):registrosConferidos?String(registros.length):'Conferindo…';
+      return `<details class="cx-detail-accordion" data-cx-team-records="${key}" data-cx-tone="${tone}" ${filtro===key?'open':''}>
+        <summary><span class="material-symbols-rounded" aria-hidden="true">${iconesDetalhes[key]}</span><span class="cx-detail-category-name">${label}${registrosConferidos?` <small>${registros.length} registros</small>`:''}</span><strong>${total}</strong><span class="material-symbols-rounded cx-accordion-chevron" aria-hidden="true">expand_more</span></summary>
+        <div data-cx-accordion-content>${filtro===key?detalharRegistrosJornada(key):''}</div>
+      </details>`;
+    }
     const semPendenciasHistoricas=items.some(({box,m})=>!openBox(box)&&
       !listaFechamento(m.fechamento,'pendenciasCobrancas')&&!listaFechamento(m.fechamento,'pendenciasVendasIds'));
-    host.innerHTML=`<div data-caixas-supervisao class="cx-team-detail">
-      <header class="cx-head cx-approved-head cx-journey-mobile-header"><div class="cx-head-brand"><h2>Caixas</h2></div></header>
+    const statusHistorico=caixas=>caixas.every(b=>verifiedBoxes.has(id(b)))
+      ? caixas.some(b=>b.revisaoAtiva===true)?'Em revisão':rotulosSituacaoCaixa[estadoCaixasDoDia(caixas)]||'Sem situação'
+      : 'A confirmar';
+    const opcoesJornada=dates.map(date=>option(date,`${dateBR(date)} · ${statusHistorico(ui.history.filter(b=>boxDay(b)===date))}`,selectedDay)).join('');
+    const opcoesIndividuais=ui.history.map(box=>`<option value="caixa:${esc(id(box))}" data-cx-journey-seller="${esc(id(box))}" ${verifiedBoxes.has(id(box))&&!ui.loading?'':'disabled'}>${esc(`${dateBR(boxDay(box))} · ${box.vendedorNome||box.vendedorId||'Vendedor'} · ${statusHistorico([box])}`)}</option>`).join('');
+    host.innerHTML=`<div data-caixas-supervisao class="cx-team-detail" data-av-context-title="${esc(row.nome)}">
+      <header class="cx-head cx-approved-head cx-journey-mobile-header"><div class="cx-head-brand"><h2>${esc(row.nome)}</h2></div></header>
       <header class="cx-head cx-detail-header"><div>
         <button type="button" class="cx-detail-back ghost-btn" data-cx-back-all>
           <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Voltar às equipes
@@ -2252,12 +2293,11 @@
         <h2>${esc(row.nome)}</h2>
         <p>${row.ativa?'Equipe ativa':'Equipe inativa'}</p>
       </div><button type="button" class="ghost-btn cx-detail-refresh" data-cx-team-reload
-        ${ui.loading?'disabled':''} aria-label="Atualizar jornada no servidor"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Atualizar</button></header>
-      <div class="cx-team-toolbar">
-        <label>Data da jornada<select data-cx-team-day ${ui.loading?'disabled':''}>${dates.map(date=>option(date,dateBR(date),selectedDay)).join('')||
-          option('','Nenhuma data registrada','')}</select></label>
-        ${ui.loading?'<small class="cx-team-status-note">Conferindo situação…</small>':rotuloSituacao?`<span class="cx-team-day-status ${corSituacao}">${rotuloSituacao}</span>`:
-          `<small class="cx-team-status-note">${!estrutura.caixasChecked||items.length?'Situação a confirmar':'Sem caixa nesta data'}</small>`}
+        ${ui.loading?'disabled':''} aria-label="Atualizar jornada no servidor" title="Atualizar"><span class="material-symbols-rounded" aria-hidden="true">refresh</span></button></header>
+      <div class="cx-team-toolbar cx-team-history-toolbar">
+        <label>Caixas<select data-cx-team-day ${ui.loading?'disabled':''}>${opcoesJornada?`<optgroup label="Jornadas da equipe">${opcoesJornada}</optgroup>`+(opcoesIndividuais?`<optgroup label="Caixas individuais dos vendedores">${opcoesIndividuais}</optgroup>`:''):
+          option('','Nenhum caixa registrado','')}</select></label>
+        <details class="cx-team-action-menu"><summary aria-label="Ações do caixa"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span> Ações</summary>
         <div class="cx-team-actions">
           ${podeAbrir?`<button type="button" class="success-btn" data-cx-team-calendar ${estrutura.caixasChecked&&!ui.actionBusy&&elegibilidade.nova?'':'disabled'}>
             <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span> Abrir por data</button>`:''}
@@ -2266,31 +2306,27 @@
             <span class="material-symbols-rounded" aria-hidden="true">fact_check</span> Revisão</button>`:''}
           ${podeFechar?`<button type="button" class="danger-btn" data-cx-team-close ${ui.actionBusy?'disabled':''}>
             <span class="material-symbols-rounded" aria-hidden="true">lock</span> Conferir e fechar jornada</button>`:''}
-        </div>
+          ${!podeAbrir&&!podeReabrir&&!podeFechar?'<small class="cx-team-no-actions">Nenhuma ação disponível.</small>':''}
+        </div></details>
+        ${ui.loading?'<small class="cx-team-status-note">Conferindo situação…</small>':rotuloSituacao?`<span class="cx-team-day-status ${corSituacao}">${rotuloSituacao}</span>`:
+          `<small class="cx-team-status-note">${!estrutura.caixasChecked||items.length?'Situação a confirmar':'Sem caixa nesta data'}</small>`}
       </div>
       ${ui.loading?'<p class="cx-team-status-note" role="status">Conferindo histórico no servidor · dados previamente confirmados, quando disponíveis</p>':''}
-      ${items.length?`<div class="cx-journey-sellers"><span>Caixas da data</span>${items.map(({box,verified})=>`<button type="button" class="ghost-btn" data-cx-journey-seller="${esc(id(box))}" ${verified&&!ui.loading?'':'disabled'}>
-        <span class="material-symbols-rounded" aria-hidden="true">person</span>${esc(box.vendedorNome||box.vendedorId||'Vendedor')}
-        <small>${verified?rotulosSituacaoCaixa[estadoCaixasDoDia([box])]:'Conferindo…'}</small>
-        <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></button>`).join('')}</div>`:''}
       <div class="cx-team-detail-metrics cx-team-primary-metrics">
-        <article class="cx-journey-balance">
-          <h3><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span>
-            ${encerrada?'Caixa final':'Caixa atual'}</h3>
-          ${linkIndicadorJornada('saldo','Ver composição do saldo do caixa')}
-          <strong class="cx-journey-balance-value">${soma(encerrada?'final':'current')}</strong>
-          <div class="cx-journey-figures">
-            <div><small>Caixa inicial</small><strong>${soma('initial')}</strong></div>
-            <div><small>Caixas na jornada</small><strong>${ui.loading?'Conferindo…':items.length}</strong></div>
-          </div>
-        </article>
-        <article class="cx-journey-portfolio">
-          <h3><span class="material-symbols-rounded" aria-hidden="true">wallet</span> Carteira da equipe</h3>
+        <article class="cx-journey-portfolio cx-journey-wallet-final">
+          <h3><span class="material-symbols-rounded" aria-hidden="true">wallet</span> Carteira final</h3>
           ${linkIndicadorJornada('carteira','Ver detalhes da carteira')}
-          <div class="cx-journey-figures">
-            <div><small>Carteira inicial</small><strong>${soma('walletInitial')}</strong></div>
-            <div><small>Carteira final</small><strong>${soma('wallet')}</strong></div>
-          </div>
+          <strong class="cx-wallet-main-value">${soma('wallet')}</strong>
+          <div class="cx-wallet-context"><span>Carteira inicial</span><strong>${soma('walletInitial')}</strong></div>
+        </article>
+        <article class="cx-journey-balance cx-journey-statement">
+          <h3><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span> Resumo do caixa</h3>
+          ${linkIndicadorJornada('saldo','Ver composição do saldo do caixa')}
+          <dl class="cx-statement-lines">
+            ${linhasCaixa.map(([operador,label,key])=>`<div data-cx-statement-line="${key}"><dt><span class="cx-statement-operator">${operador}</span>${label}</dt><dd>${soma(key)}</dd></div>`).join('')}
+          </dl>
+          <div class="cx-statement-result"><span>= ${encerrada?'Caixa final':'Caixa atual'}</span><strong>${saldoDemonstrativo}</strong></div>
+          ${diferenca!==null&&diferenca!==0?`<div class="cx-statement-discrepancy" role="status"><span>Saldo calculado <strong>${cash(saldoCalculado)}</strong></span><span>Diferença <strong>${cash(diferenca)}</strong></span></div>`:''}
         </article>
         <article class="cx-journey-performance">
           <h3><span class="material-symbols-rounded" aria-hidden="true">monitoring</span> Desempenho de cobranças</h3>
@@ -2305,18 +2341,10 @@
           </div>
         </article>
       </div>
-      <details class="cx-team-extra-metrics" data-cx-extra-metrics
-        ${ui.financeMetricsExpanded||global.matchMedia?.('(min-width: 851px)')?.matches?'open':''}>
-        <summary><span class="material-symbols-rounded" aria-hidden="true">swap_vert</span>
-          Entradas e saídas da jornada
-          <span class="material-symbols-rounded cx-members-chevron" aria-hidden="true">expand_more</span></summary>
-        <div class="cx-team-detail-metrics cx-team-secondary-metrics">
-          ${metricas.map(([label,key,icone,cor,destino])=>`<article class="cx-journey-kpi" data-cx-tone="${cor}">
-            <span class="material-symbols-rounded" aria-hidden="true">${icone}</span>
-            <div><small>${label}</small><strong>${soma(key)}</strong></div>
-            ${linkIndicadorJornada(destino,`Ver lançamentos de ${label.toLowerCase()}`)}</article>`).join('')}
-        </div>
-      </details>
+      <section class="cx-journey-records cx-detail-accordions" data-cx-jornada-registros tabindex="-1">
+        <h3>Detalhes da jornada</h3>
+        ${categorias.map(cardDetalheJornada).join('')}
+      </section>
       ${access().perfil==='master_local'?`<details class="cx-team-extra-metrics cx-journey-recovery" data-cx-recovery-expanded="${ui.recoveryMetricsExpanded===true}" ${ui.recoveryMetricsExpanded||global.matchMedia?.('(min-width: 851px)')?.matches?'open':''}>
         <summary><span class="material-symbols-rounded" aria-hidden="true">person_off</span> Encaminhados à recuperação
           ${Array.isArray(estado?.recuperacao?.itens)?`<span class="cx-journey-recovery-count">${estado.recuperacao.itens.length}</span>`:''}
@@ -2328,28 +2356,7 @@
           <div><h3>Clientes da jornada</h3><p>Cobranças de ${dateBR(selectedDay)}</p></div>
         </div>${falhasConferencia.length||estrutura.caixasError?'<p class="cx-team-empty">Aguardando confirmação do caixa no servidor.</p>':
           painelClientesJornada(estado,semPendenciasHistoricas)}</section>
-        <section class="cx-team-detail-section cx-journey-records" data-cx-jornada-registros tabindex="-1"><div class="cx-list-heading">
-          <div><h3>${filtro?esc(categorias.find(([key])=>key===filtro)[1])+' da jornada':'Movimentações da jornada'}</h3>
-            ${registrosConferidos?`<p role="status">${recentes.length} de ${filtrados.length} registro(s) confirmado(s)</p>`:''}</div>
-          ${registrosConferidos&&historico.length?`<label>Tipo de registro<select data-cx-team-records>
-            ${option('',`Todos (${historico.length})`,filtro)}
-            ${categorias.map(([key,label])=>option(key,`${label} (${historico.filter(item=>item.categoria===key).length})`,filtro)).join('')}
-          </select></label>`:''}
-        </div>
-        ${falhasConferencia.length||estrutura.caixasError?
-          `<p class="cx-team-alert cx-team-sync-error" role="alert">
-            Não foi possível confirmar todos os dados da jornada. Use Atualizar para consultar novamente o servidor.
-          </p>`:
-          !registrosConferidos?'<p class="cx-loading" role="status">Conferindo lançamentos no servidor…</p>':
-          recentes.length?`<div class="cx-table-scroll" tabindex="0" role="region" aria-label="Lançamentos da jornada">
-            <table><thead><tr><th>Tipo</th><th>Cliente ou descrição</th><th>Valor</th><th>Jornada e registro</th></tr></thead>
-            <tbody>${recentes.map(({v,categoria,tipo,valor,data,operacao,caixa,diaRegistro})=>`<tr>
-              <td><span class="cx-journey-record-type" data-cx-tone="${categorias.find(([key])=>key===categoria)[2]}">${esc(tipo)}</span></td>
-              <td>${esc(v.clienteNome||v.nomeCliente||nomePorVenda.get(vendaRef(v))||v.descricao||v.categoriaNome||tipo)}
-                ${v.motivo?`<small>${esc(v.motivo)}</small>`:''}</td>
-              <td>${valor==null?'—':cash(valor)}</td><td>${dataRegistroJornadaHtml({data,operacao,caixa,diaRegistro})}</td></tr>`).join('')}</tbody></table></div>`:
-          '<p class="cx-team-empty">Nenhuma movimentação confirmada para este filtro.</p>'}
-        </section>
+
       </div>
       <dialog class="cx-journey-dialog" data-cx-journey-dialog aria-labelledby="cx-journey-dialog-title"></dialog>
       </div>`;
@@ -2358,19 +2365,30 @@
       clientesJornada=null;ui.revision++;ui.detail='';ui.box='';ui.teamDay='';ui.data=null;ui.loading=false;render();
     };
     host.querySelector('[data-cx-team-day]').onchange=event=>{
+      const caixaId=event.target.selectedOptions[0]?.dataset.cxJourneySeller;
+      if(caixaId&&ui.history.some(box=>id(box)===caixaId&&verifiedBoxes.has(caixaId))){void selectBox(caixaId);return;}
+      if(!dates.includes(event.target.value))return;
       clientesJornada=null;ui.teamDay=event.target.value;ui.teamRecords='';ui.teamClientFilter='';render();
       host.querySelector('[data-cx-team-day]')?.focus?.();
     };
-    host.querySelector('[data-cx-team-records]')?.addEventListener('change',event=>{
-      ui.teamRecords=event.target.value;render();
-      host.querySelector('[data-cx-team-records]')?.focus?.();
+    host.querySelectorAll('[data-cx-team-records]').forEach(card=>card.addEventListener('toggle',()=>{
+      if(!card.isConnected)return;
+      const key=card.dataset.cxTeamRecords;
+      const body=card.querySelector('[data-cx-accordion-content]');
+      if(card.open){
+        ui.teamRecords=key;
+        host.querySelectorAll('[data-cx-team-records][open]').forEach(other=>{if(other!==card)other.open=false;});
+        if(body&&!body.innerHTML)body.innerHTML=detalharRegistrosJornada(key);
+      }else{
+        if(ui.teamRecords===key)ui.teamRecords='';
+        if(body)body.innerHTML='';
+      }
+    }));
+    host.querySelector('.cx-team-action-menu')?.addEventListener('click',event=>{
+      if(event.target.closest('button:not([disabled])'))event.currentTarget.open=false;
     });
-    host.querySelectorAll('[data-cx-journey-seller]').forEach(button=>button.onclick=()=>selectBox(button.dataset.cxJourneySeller));
     host.querySelector('.cx-journey-recovery')?.addEventListener('toggle',event=>{
       ui.recoveryMetricsExpanded=event.target.open;
-    });
-    host.querySelector('[data-cx-extra-metrics]')?.addEventListener('toggle',event=>{
-      ui.financeMetricsExpanded=event.target.open;
     });
     const focarPainel=seletor=>{
       const painel=host.querySelector(seletor);
@@ -2487,7 +2505,7 @@
       ${canClose&&box&&openBox(box)?`<button class="danger-btn" data-cx-close ${ui.actionBusy?'disabled':''}><span class="material-symbols-rounded" aria-hidden="true">lock</span>Conferir e fechar caixa</button>`:
         canReopen&&estrutura.caixasChecked&&box&&elegibilidade.reabriveis.some(c=>id(c)===id(box))?`<button class="ghost-btn" data-cx-reopen ${ui.actionBusy?'disabled':''}><span class="material-symbols-rounded" aria-hidden="true">lock_reset</span>Reabrir caixa</button>`:''}
       ${acoesRevisao?`<button class="ghost-btn" data-cx-revisao ${ui.actionBusy?'disabled':''}><span class="material-symbols-rounded" aria-hidden="true">fact_check</span>${box.revisaoAtiva===true?'Encerrar revisão':'Iniciar revisão'}</button>`:''}`;
-    host.innerHTML=`<div data-caixas-supervisao class="cx-individual-detail">
+    host.innerHTML=`<div data-caixas-supervisao class="cx-individual-detail" data-av-context-title="${esc(row.nome)}">
       <header class="cx-head cx-detail-header cx-individual-header">
         <div class="cx-individual-backrow">
           <button class="cx-detail-back ghost-btn" data-cx-back><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Voltar à equipe</button>

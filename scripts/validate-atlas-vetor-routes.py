@@ -69,6 +69,11 @@ with sync_playwright() as pw:
     assert all(t['height']>=43.5 for t in targets),(role,name,w,targets)
     out.append({'role':role,'route':name,'viewport':w,'atlas_root':True,'header_bound':True,'target_count':len(targets)})
    if role=='master-local' and w==390:
+    # The route keeps its identity but the team details own the visible title.
+    page.evaluate("""()=>{document.querySelectorAll('[data-av-page]').forEach(el=>{el.classList.toggle('active',el.id==='caixas');el.style.display=el.id==='caixas'?'block':'none'});const probe=document.createElement('div');probe.className='cx-team-detail';probe.dataset.avContextTitle='NORTE';probe.innerHTML='<header class="cx-head"><div class="cx-head-brand"><h2>NORTE</h2></div></header>';probe.id='cxTitleProbe';document.getElementById('caixas').append(probe)}""")
+    page.wait_for_function("document.querySelector('[data-av-mobile-title]').textContent==='NORTE'")
+    page.evaluate("document.getElementById('cxTitleProbe').remove()")
+    page.wait_for_function("document.querySelector('[data-av-mobile-title]').textContent==='Caixas'")
     # Reproduce the owner's navigation: legacy path leaves Caixas active
     # while showing Vendas by inline display alone, without a route event.
     page.evaluate("""()=>{document.querySelectorAll('[data-av-page]').forEach(el=>{el.classList.toggle('active',el.id==='caixas');el.style.display=el.id==='caixas'?'block':'none'});}""")
