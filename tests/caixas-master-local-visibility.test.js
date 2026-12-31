@@ -778,8 +778,8 @@ test("Fechamento em lote respeita caixa selecionado em vez de fechar toda equipe
   assert.match(source,/function fecharSelecionados\(caixaIdsSelecionados\)/);
   assert.match(source,/fecharSelecionados\(new Set\(acoes\.caixasParaFechar\.map\(id\)\)\)/);
   assert.match(source,/openBox\(box\)&&tenantOf\(box\)===tenant\(\)&&caixaIdsSelecionados\.has\(id\(box\)\)/);
-  assert.match(source,/async function open\(teamId, boxId = ''\)/);
-  assert.match(source,/ui\.teamDay=boxDay\(ui\.history\.find\(openBox\)\|\|ui\.history\[0\]\)/);
+  assert.match(source,/async function open\(teamId, boxId = '', jornada = ''\)/);
+  assert.match(source,/ui\.teamDay=ui\.history\.some[\s\S]*?boxDay\(ui\.history\.find\(openBox\)\|\|ui\.history\[0\]\)/);
   assert.match(source,/if\(!solicitado\)\{ui\.box='';ui\.loading=false;render\(\);return;\}/);
   assert.match(source,/ui\.box=solicitado/);
 });
@@ -1113,17 +1113,18 @@ test("M12: detalhe da jornada atualiza quando consultas dos caixas terminam no s
   assert.ok(start>0&&end>start);
   const vm=require("node:vm");
   const overview=new Map(),pending=new Set(),errors=new Set(),missing=new Set();
-  const ui={context:"tenant-1|master-1",detail:"equipe-1",box:"",loading:false};
+  const ui={context:"tenant-1|master-1",detail:"equipe-1",box:"",loading:false,history:[],teamDay:"2026-12-31"};
   let renders=0;
   const fetches=[];
   const ctx={
     overview,pending,caixasInexistentesServidor:missing,caixasFalhaConferencia:errors,
     assinaturaCaixa:box=>JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos,box.ativo,box.revisaoAtiva,box.equipeId,box.vendedorAuthUid,box.vendedorId]),
-    ui,id:box=>box.id,text:v=>String(v??"").trim(),render:()=>{renders++},
+    ui,id:box=>box.id,boxDay:b=>b.dataOperacional,text:v=>String(v??"").trim(),render:()=>{renders++},
     fetchBox:async(box,overviewOnly)=>{fetches.push(overviewOnly);return {fresh:{...box},data:{sales:[],payments:[],moves:[]}};}
   };
   const fn=vm.runInNewContext("let overviewLoads=0;\n"+source.slice(start,end)+"\nloadOverview",ctx);
-  const box={id:"cx-1",status:"ABERTO",saldoAtualCentavos:12500};
+  const box={id:"cx-1",status:"ABERTO",saldoAtualCentavos:12500,dataOperacional:"2026-12-31"};
+  ui.history=[box];
   await fn(box);
   assert.deepEqual(fetches,[true]);
   assert.equal(renders,1,"Detalhe precisa renderizar ao finalizar a leitura");
@@ -1135,6 +1136,9 @@ test("M12: detalhe da jornada atualiza quando consultas dos caixas terminam no s
   assert.equal(overview.get("cx-1")?.comRegistros,true);
   await fn(box,true);
   assert.deepEqual(fetches,[true,false],"O cache completo atende novas renderizações da jornada");
+  const antes=renders;
+  await fn({id:"cx-outra",status:"FECHADO",dataOperacional:"2026-12-30"},true);
+  assert.equal(renders,antes,"Resposta de outro dia não redesenha a jornada atual");
 });
 
 test("M12: detalhe apresenta falha real da conferência e permite tentar de novo",()=>{
@@ -1147,7 +1151,7 @@ test("M12: detalhe apresenta falha real da conferência e permite tentar de novo
   assert.match(detail,/if\(!estrutura\.caixasChecked\|\|estrutura\.caixasError\)/);
   assert.match(detail,/await carregarCaixasServidor\(true\)/);
   assert.match(detail,/ui\.history\.forEach\(box=>overview\.delete\(id\(box\)\)\)/);
-  assert.match(detail,/await open\(row\.id\)/);
+  assert.match(detail,/await open\(row\.id,'',selectedDay\)/);
 });
 
 test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecionado",async()=>{
