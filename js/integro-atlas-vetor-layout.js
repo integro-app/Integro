@@ -24,7 +24,9 @@
   const mobileMenuIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>';
   const menuIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></svg>';
   let bar=null, mobileBar=null, mobileBell=null, raf=0, observedRoute=null;
-  let previousTitle=null, previousHeader=null, previousMenu=null;
+  let previousTitle=null, previousHeader=null, previousMenu=null, observedMain=null;
+  let observedScreens=new WeakSet();
+  const navigationObserver=typeof global.MutationObserver==="function"?new global.MutationObserver(schedule):null;
   const menuSelector="[data-integro-menu-trigger],.mobile-menu-btn,.hamburger,#btnMenu,#integroEquipeMenuToggle";
   const findMenu=()=>doc.querySelector(menuSelector);
   // Perfil interno usa avisos globais, não o centro de tenant. Reutilizar
@@ -56,8 +58,19 @@
     raf=0;
     const main=doc.querySelector("main.main, .layout>main, .shell>main");
     if (!main || !doc.body.dataset.integroPage) return;
-    const active=main.querySelector(".screen.active,.view.active,.page.active,.aba.active") ||
-      [...main.querySelectorAll(":scope > [data-av-page]")].find(el=>!el.hidden && global.getComputedStyle(el).display!=="none");
+    // Some legacy routers toggle inline display, but leave the previous
+    // .active class in place. Only a currently visible route may own the title.
+    const routes=[...main.querySelectorAll("[data-av-page]")].filter(el=>!el.parentElement.closest("[data-av-page]"));
+    const visibleRoute=el=>!el.hidden&&!el.closest("[hidden]")&&global.getComputedStyle(el).display!=="none"&&el.getClientRects().length>0;
+    const visible=routes.filter(visibleRoute);
+    const active=visible.find(el=>el.matches(".active"))||visible[0]||
+      [...main.querySelectorAll(".screen.active,.view.active,.page.active,.aba.active")].find(visibleRoute);
+    if(navigationObserver){
+      if(observedMain!==main){navigationObserver.disconnect();observedScreens=new WeakSet();observedMain=main;navigationObserver.observe(main,{childList:true});}
+      for(const route of routes)if(!observedScreens.has(route)){
+        observedScreens.add(route);navigationObserver.observe(route,{attributes:true,attributeFilter:["class","style","hidden","data-fin-active-tab","data-origem-criacao-cliente"]});
+      }
+    }
     if(active!==observedRoute&&routeObserver){
       routeObserver.disconnect();observedRoute=active;
       // Only observe route-level content replacement; no database subscription.

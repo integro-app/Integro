@@ -2788,7 +2788,7 @@ body.integro-data-refreshing .section-card{
 
   <link rel="stylesheet" href="css/master-local-auditoria.css?v=20261120-v1">
   <link rel="stylesheet" href="css/master-local-conciliacao-v2.css?v=20261121-v4">
-  <link rel="stylesheet" href="css/caixas-layout-aprovado.css?v=20261127-caixas-status-nome-v5&card-expandido=20261226&carregamento-equipes=20261226&detalhe-individual=20261226&kpi-legivel=20261226&mobile=20261224&compacto=2&barra=3&selecao=4&cabecalho=6&luz=20261226&jornada=20261226&cabecalho-card=20261226&reabertura=20261226&nome-livre=2&atlas-consolidado=20261229-3&alinhamento=20261230">
+  <link rel="stylesheet" href="css/caixas-layout-aprovado.css?v=20261127-caixas-status-nome-v5&card-expandido=20261226&carregamento-equipes=20261226&detalhe-individual=20261226&kpi-legivel=20261226&mobile=20261224&compacto=2&barra=3&selecao=4&cabecalho=6&luz=20261226&jornada=20261226&cabecalho-card=20261226&reabertura=20261226&nome-livre=2&atlas-consolidado=20261229-3&alinhamento=20261230&refino-equipes-caixas=20261230-1">
   <link rel="stylesheet" href="css/dashboard-master-local.css?v=20261225-kpi-refino-1&atlas-consolidado=20261229-3">
   <link rel="stylesheet" href="css/equipes-master-local.css?v=20261124-v1">
   <link rel="stylesheet" href="css/integro-sidebar-notifications.css?v=20261126-topo">
@@ -2802,7 +2802,7 @@ body.integro-data-refreshing .section-card{
   <script defer src="js/integro-financial-colors.js?v=20261225-ds01-1&recolhido=20261226"></script>
   <link rel="stylesheet" href="css/caixa-revisao-ui.css?v=20261226">
   <link rel="stylesheet" href="css/logout-flow.css?v=20261230-av-access2">
-    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2&venda-status=20261230-1&aprovacoes-ui=20261230-1&gestao-gaveta=20261230-1&clientes-compacto=20261230-1&historico-emprestimos=20261230-1&ficha-abas=20261230-1&telefone-linha=20261230-1&periodo-limpo=20261230-1&leads-estavel=20261230-1&shell-fixo=20261230-1&abertura-rapida=20261230-1&fonte-unica=20261230-1&abas-ativas=20261230-1&cabecalho-fluxo=20261230-1">
+    <link rel="stylesheet" href="css/integro-atlas-vetor.css?v=20261230-ds02-4&compact-kpi=20261230-4&filtro-ui=20261230-2&cards-faixa=20261230-1&altura=20261230-1&sino-discreto=20261230-1&equipes-gaveta=20261230-2&venda-status=20261230-1&aprovacoes-ui=20261230-1&gestao-gaveta=20261230-1&clientes-compacto=20261230-1&historico-emprestimos=20261230-1&ficha-abas=20261230-1&telefone-linha=20261230-1&periodo-limpo=20261230-1&leads-estavel=20261230-1&shell-fixo=20261230-1&abertura-rapida=20261230-1&fonte-unica=20261230-1&abas-ativas=20261230-1&cabecalho-fluxo=20261230-1&refino-equipes-caixas=20261230-1">
 <script src="js/logout-flow.js?v=20261230-av-access1"></script>
 </head>
 
@@ -2983,10 +2983,10 @@ body.integro-data-refreshing .section-card{
 
         <section id="dashboardEquipesConsolidado" data-dashboard-views="equipe" hidden class="dashboard-equipes-view">
           <nav class="av-team-subnav" aria-label="Análise das equipes">
-            <button type="button" data-team-view="resumo" aria-pressed="true">Resumo</button>
-            <button type="button" data-team-view="ranking" aria-pressed="false">Ranking</button>
-            <button type="button" data-team-view="graficos" aria-pressed="false">Gráficos</button>
-            <button type="button" data-team-view="comparativos" aria-pressed="false">Comparativos</button>
+            <button type="button" data-team-view="resumo" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x='3' y='3' width='7' height='7' rx='1.4'/><rect x='14' y='3' width='7' height='7' rx='1.4'/><rect x='3' y='14' width='7' height='7' rx='1.4'/><rect x='14' y='14' width='7' height='7' rx='1.4'/></svg><span>Resumo</span></button>
+            <button type="button" data-team-view="ranking" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M4 20h16M5 20V10h4v10M10 20V4h4v16M15 20v-7h4v7' stroke-linejoin='round'/></svg><span>Ranking</span></button>
+            <button type="button" data-team-view="graficos" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M3 3v18h18M6 16l5-6 4 3 6-7' stroke-linecap='round' stroke-linejoin='round'/></svg><span>Gráficos</span></button>
+            <button type="button" data-team-view="comparativos" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d='M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4' stroke-linecap='round' stroke-linejoin='round'/></svg><span>Comparativos</span></button>
           </nav>
           <div id="dashboardEquipesResumo" class="dashboard-equipes-resumo" aria-live="polite"></div>
           <div id="dashboardEquipesDetalhes" class="dashboard-equipes-detalhes" data-team-panel="resumo"></div>
@@ -3562,7 +3562,7 @@ body.integro-data-refreshing .section-card{
   <script src="js/usuarios.js?v=20261120-master-local-usuarios-v3&matriz=20261230&primeiro-vinculo=20261221"></script>
   <script src="js/clientes.js?v=20261121-master-local-clientes-v4&documentacao=20261227"></script>
   <script src="js/vendas.js?v=20261104-vendas-centavos-v2&resumo=20261213-v2"></script>
-  <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213&pendencias=20261225&ultimas-sessoes=20261226&conferencias=20261228&carteira-recorte=20261228"></script>
+  <script src="js/services/master-local-metrics.js?v=20261120-master-local-kpis-2&legado=20261213&pendencias=20261225&ultimas-sessoes=20261226&conferencias=20261228&carteira-recorte=20261228&historico-indicadores=20261230-1"></script>
   <script src="js/services/master-local-reconciliation.js?v=20261121-v4"></script>
   <script src="js/modules/master-local-reconciliation-ui.js?v=20261121-v6"></script>
   <script src="js/master-local.js?v=20261121-conciliacao-v6&separacao=20261213-caixa-v1&resumo=20261213-vendas-v2&recolhido=20261226&perf=20261228&clientes-dia=20261228&consulta-clique=20261228&kpi-compacto=20261230-1"></script>
@@ -18364,10 +18364,12 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return dados;
   }
 
-  async function loadAllRealData(){
+  let dashboardConsultaGeracao=0,dashboardRefreshEmCurso=null;
+  async function loadAllRealData(geracao=dashboardConsultaGeracao){
     const contextoConsulta=chaveCaixasLiveDashboard();
+    const consultaVigente=()=>geracao===dashboardConsultaGeracao&&contextoConsulta===chaveCaixasLiveDashboard();
     let dadosEstado = dadosDoEstadoPorEscopo();
-    if (!window.IntegroRuntime?.contextoValidado?.()) return publicarDadosDashboard(dadosEstado);
+    if (!window.IntegroRuntime?.contextoValidado?.()) return consultaVigente()?publicarDadosDashboard(dadosEstado):null;
 
     if (isVendedor() && caixaAtualIdDashboard() && window.IntegroPerfisUnificados?.carregarMovimentacoesVendedor) {
       try{
@@ -18379,7 +18381,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     }
 
     if (!window.IntegroRuntime?.permiteConsultaAmpla?.()) {
-      return publicarDadosDashboard(dadosEstado);
+      return consultaVigente()?publicarDadosDashboard(dadosEstado):null;
     }
 
     const periodo = periodoAtual();
@@ -18424,11 +18426,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     };
     const colecoesDashboard = Object.entries(COLLECTIONS);
     for(let i=0;i<colecoesDashboard.length;i+=4){
-      if(contextoConsulta!==chaveCaixasLiveDashboard())return null;
+      if(!consultaVigente())return null;
       const lote=await Promise.all(colecoesDashboard.slice(i,i+4).map(carregarColecaoDashboard));
       for(const [key,valor] of lote)result[key]=valor;
     }
-    if(contextoConsulta!==chaveCaixasLiveDashboard())return null;
+    if(!consultaVigente())return null;
 
     const allowedEquipes = computeAllowedEquipes(result.equipes, result.usuarios);
     const allowedEquipeIds = new Set(allowedEquipes.map(e => idOf(e)).filter(Boolean));
@@ -18441,7 +18443,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     result.usuarios = result.usuarios.filter(u => isMasterLike() || userCanSeeRecord(u, allowedEquipeIds, allowedEquipeNames) || idOf(u) === authUid());
 
     await confirmarCaixasAbertosDashboard(result,allowedEquipeIds,allowedEquipeNames);
-    if(contextoConsulta!==chaveCaixasLiveDashboard())return null;
+    if(!consultaVigente())return null;
     return publicarDadosDashboard(result);
   }
 
@@ -18755,12 +18757,20 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const assinatura=JSON.stringify(todas.map(revisaoConferenciaDashboard).sort());
     return {dias,caixas,diasComparacao,datasComparacao,todas,fonte,usuarios:window[CACHES.usuarios],periodo:{...periodo},revisaoGaveta:carteiraGaveta.revisao,chave:JSON.stringify([chaveCaixasLiveDashboard(),periodo.inicio,periodo.fim,assinatura])};
   }
+  const reaisConferidosDashboard=(t,...campos)=>{
+    if(!t||campos.some(k=>!Number.isSafeInteger(t[k])))return null;
+    const n=campos.reduce((s,k)=>s+t[k],0);return Number.isSafeInteger(n)?n/100:null;
+  };
+  const centavosConferidosDashboard=(t,...campos)=>{
+    if(!t||campos.some(k=>!Number.isSafeInteger(t[k])))return null;
+    const n=campos.reduce((s,k)=>s+t[k],0);return Number.isSafeInteger(n)?n:null;
+  };
   function indicadoresConferidosNoDia(iso,periodo=periodoAtual(),planoPronto=null){
     if(isVendedor()||!window.IntegroRuntime?.contextoValidado?.()||!window.IntegroRuntime?.permiteConsultaAmpla?.())return null;
     const plano=planoPronto||planoConferenciasDashboard(periodo),dia=plano.dias.find(d=>d.iso===iso);
     if(!dia||dia.ambiguos||iso!==todayISO()&&dia.caixas.some(c=>!window.IntegroMasterLocalMetrics.caixaFechadoConfirmado(c)))return null;
     if(conferenciasDashboard.chave!==plano.chave)return null;
-    return window.IntegroMasterLocalMetrics.somarConferenciasDashboard(dia.caixas,conferenciasDashboard.porCaixa,tenantPrincipal());
+    return window.IntegroMasterLocalMetrics.somarIndicadoresConferidosDashboard(dia.caixas,conferenciasDashboard.porCaixa,tenantPrincipal());
   }
   async function atualizarConferenciasDashboard(tentativa=0){
     if(isVendedor()||!window.IntegroRuntime?.contextoValidado?.()||!window.IntegroRuntime?.permiteConsultaAmpla?.())return;
@@ -18803,7 +18813,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       try{
         const chave=revisaoConferenciaDashboard(caixa);
         const guardado=cacheConferenciasDashboard.itens.get(chave);
-        if(guardado&&vigente()&&M.validarConferenciaDashboard(caixa,guardado,tenant)){
+        if(guardado&&vigente()&&M.validarVinculoConferenciaDashboard(caixa,guardado,tenant)){
           consulta.porCaixa[caixaId]=guardado;return;
         }
         let snap;
@@ -18816,8 +18826,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
           const doc=await database.collection("fechamentos_caixa").doc(fechamentoId).get({source:"server"});
           if(doc.exists&&!doc.metadata?.fromCache&&!doc.metadata?.hasPendingWrites)snap=doc.data();
         }
-        if(vigente()&&!M.validarConferenciaDashboard(caixa,snap,tenant))console.warn(LOG_PREFIX,"Conferência operacional rejeitada pela validação de vínculo e totais",M.caixaAbertoOperacional(caixa)?"ABERTO":"FECHADO");
-        if(vigente()&&M.validarConferenciaDashboard(caixa,snap,tenant)){
+        if(vigente()&&!M.validarVinculoConferenciaDashboard(caixa,snap,tenant))console.warn(LOG_PREFIX,"Conferência operacional rejeitada pela validação de vínculo e totais",M.caixaAbertoOperacional(caixa)?"ABERTO":"FECHADO");
+        if(vigente()&&M.validarVinculoConferenciaDashboard(caixa,snap,tenant)){
           consulta.porCaixa[caixaId]=snap;
           // Não guardar dados antigos depois de mudança de sessão/empresa.
           if(cacheConferenciasDashboard.acesso===acesso){
@@ -18844,7 +18854,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   function indicadoresConferidosNoPeriodo(periodo){
     const plano=planoConferenciasDashboard(periodo);
     if(conferenciasDashboard.chave!==plano.chave||plano.dias.some(d=>d.ambiguos||d.iso!==todayISO()&&d.caixas.some(c=>!window.IntegroMasterLocalMetrics.caixaFechadoConfirmado(c))))return null;
-    return window.IntegroMasterLocalMetrics.somarConferenciasDashboard(plano.caixas,conferenciasDashboard.porCaixa,tenantPrincipal());
+    return window.IntegroMasterLocalMetrics.somarIndicadoresConferidosDashboard(plano.caixas,conferenciasDashboard.porCaixa,tenantPrincipal());
   }
 
   function pendenciasCaixasAnteriores(){
@@ -18906,7 +18916,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const sessoes=(dia?.caixas||[]).filter(pertence);
     if(!sessoes.length)return {...vazio,situacao:"SEM_CAIXA"};
     if(dia.ambiguos||iso>todayISO()||(iso!==todayISO()&&sessoes.some(c=>!M.caixaFechadoConfirmado(c))))return {...vazio,situacao:"SEM_FECHAMENTO"};
-    const t=M.somarConferenciasDashboard(sessoes,conferenciasDashboard.porCaixa,tenantPrincipal());
+    const t=M.somarIndicadoresConferidosDashboard(sessoes,conferenciasDashboard.porCaixa,tenantPrincipal());
     if(!t)return {...vazio,situacao:conferenciasDashboard.promessa?"PENDENTE":"SEM_CONFERENCIA"};
     const selecao=M.selecionarSessoesCaixa({tenantId:tenantPrincipal(),caixas:sessoes,usuarios:cache("usuarios"),inicio:iso,fim:iso,ultimas:false});
     const carteiraSelecao=selecaoCarteiraDashboard(iso),confirmados=Object.create(null);
@@ -18914,10 +18924,10 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       for(const c of carteiraSelecao.sessoes){const conf=cacheConferenciasDashboard.itens.get(revisaoConferenciaDashboard(c));if(conf)confirmados[idOf(c)]=conf;}
     }
     const carteira=M.somarCarteirasConferidas({...carteiraSelecao,sessoes:carteiraSelecao.sessoes.filter(pertence)},confirmados,tenantPrincipal());
-    const v=k=>t[k]/100;
+    const v=(...k)=>reaisConferidosDashboard(t,...k);
     return {situacao:"CONFIRMADO",wallet:carteira===null?null:carteira/100,cash:selecao.totalCentavos===null?null:selecao.totalCentavos/100,
-      sales:v("totalVendasCentavos"),received:v("totalPagamentosCentavos"),exits:v("totalGastosCentavos")+v("totalRetiradasCentavos")+v("totalRecolhimentosCentavos"),
-      novas:v("totalVendasNovasCentavos"),renovadas:v("totalVendasRenovadasCentavos"),previsto:v("totalPrevistoCentavos"),gastos:v("totalGastosCentavos"),retiros:v("totalRetiradasCentavos")+v("totalRecolhimentosCentavos")};
+      sales:v("totalVendasCentavos"),received:v("totalPagamentosCentavos"),exits:v("totalGastosCentavos","totalRetiradasCentavos","totalRecolhimentosCentavos"),
+      novas:v("totalVendasNovasCentavos"),renovadas:v("totalVendasRenovadasCentavos"),previsto:v("totalPrevistoCentavos"),gastos:v("totalGastosCentavos"),retiros:v("totalRetiradasCentavos","totalRecolhimentosCentavos")};
   }
   function comparativoOperacionalDashboard(periodo=periodoAtual(),ids=null,planoPronto=null){
     const dados=window.__integroDashboardRealData,M=window.IntegroMasterLocalMetrics;
@@ -18952,7 +18962,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   function previstoNoDia(iso){
     if(!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.()){
       const confirmado=indicadoresConferidosNoDia(iso);
-      return confirmado===null?null:confirmado.totalPrevistoCentavos/100;
+      return reaisConferidosDashboard(confirmado,"totalPrevistoCentavos");
     }
     let total = 0;
     const chaves = new Set();
@@ -19107,7 +19117,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       const vendasLedger=dadosVendas.fonte==="ledger"?dadosVendas.vendas:[];
       const vendasDia=dadosVendas.vendas;
       const oficial=indicadoresConferidosNoDia(iso,periodo,plano);
-      if(oficial)return {iso,novas:oficial.totalVendasNovasCentavos/100,renovadas:oficial.totalVendasRenovadasCentavos/100,recebido:oficial.totalPagamentosCentavos/100,gastos:oficial.totalGastosCentavos/100,retiros:(oficial.totalRetiradasCentavos+oficial.totalRecolhimentosCentavos)/100};
+      if(oficial)return {iso,novas:reaisConferidosDashboard(oficial,"totalVendasNovasCentavos"),renovadas:reaisConferidosDashboard(oficial,"totalVendasRenovadasCentavos"),recebido:reaisConferidosDashboard(oficial,"totalPagamentosCentavos"),gastos:reaisConferidosDashboard(oficial,"totalGastosCentavos"),retiros:reaisConferidosDashboard(oficial,"totalRetiradasCentavos","totalRecolhimentosCentavos")};
       if(plano)return {iso,novas:null,renovadas:null,recebido:null,gastos:null,retiros:null};
       let novas=0, renovadas=0, semClassificacao=false;
       vendasDia.forEach(v=>{
@@ -19134,7 +19144,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
   }
 
   function renderSparkCardsDashboard(serie){
-    const mapa={sparkCarteira:serie.map(x=>snapshotCarteiraAte(x.iso)),sparkCaixas:serie.map(x=>{const s=selecaoCaixasDashboard({inicio:x.iso,fim:x.iso},false),M=window.IntegroMasterLocalMetrics;return s.sessoes.length&&s.completo&&s.sessoes.every(c=>(x.iso===todayISO()||M.caixaFechadoConfirmado(c))&&M.validarConferenciaDashboard(c,conferenciasDashboard.porCaixa[idOf(c)],tenantPrincipal()))?s.totalCentavos/100:null;}),sparkVendas:serie.some(x=>x.novas===null||x.renovadas===null)?[]:serie.map(x=>x.novas+x.renovadas),sparkRecebido:serie.map(x=>x.recebido),sparkGastos:serie.map(x=>x.gastos===null||x.retiros===null?null:x.gastos+x.retiros)};
+    const mapa={sparkCarteira:serie.map(x=>snapshotCarteiraAte(x.iso)),sparkCaixas:serie.map(x=>{const s=selecaoCaixasDashboard({inicio:x.iso,fim:x.iso},false),M=window.IntegroMasterLocalMetrics;return s.sessoes.length&&s.completo&&s.sessoes.every(c=>(x.iso===todayISO()||M.caixaFechadoConfirmado(c))&&M.validarVinculoConferenciaDashboard(c,conferenciasDashboard.porCaixa[idOf(c)],tenantPrincipal()))?s.totalCentavos/100:null;}),sparkVendas:serie.some(x=>x.novas===null||x.renovadas===null)?[]:serie.map(x=>x.novas+x.renovadas),sparkRecebido:serie.map(x=>x.recebido),sparkGastos:serie.map(x=>x.gastos===null||x.retiros===null?null:x.gastos+x.retiros)};
     Object.entries(mapa).forEach(([id,vals])=>{ const el=byId(id); if(el) el.innerHTML=id==="sparkCarteira"&&vals.some(v=>v===null)?"":svgSparklineDashboard(vals); });
   }
 
@@ -19227,13 +19237,13 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const incertos=new Set(plano.dias.filter(d=>d.ambiguos).flatMap(d=>d.caixas.map(chaveEquipeCaixaDashboard)));
     const somar=caixas=>{
       if(!confirmacaoCompleta||caixas.some(c=>incertos.has(chaveEquipeCaixaDashboard(c))||M.diaCaixa(c)!==todayISO()&&!M.caixaFechadoConfirmado(c)))return null;
-      return M.somarConferenciasDashboard(caixas,conferenciasDashboard.porCaixa,tenantPrincipal());
+      return M.somarIndicadoresConferidosDashboard(caixas,conferenciasDashboard.porCaixa,tenantPrincipal());
     };
     const caixas=todas.filter(caixaNoEscopo);
-    const saldoPorEquipe=(caixas,iso=periodo.fim)=>{const selecao=M.selecionarSessoesCaixa({tenantId:tenantPrincipal(),caixas,usuarios:cache("usuarios"),inicio:iso,fim:iso,ultimas:false});return confirmacaoCompleta&&selecao.completo&&selecao.sessoes.length&&selecao.sessoes.every(c=>(iso===todayISO()||M.caixaFechadoConfirmado(c))&&M.validarConferenciaDashboard(c,conferenciasDashboard.porCaixa[idOf(c)],tenantPrincipal()))?selecao.totalCentavos:null;};
+    const saldoPorEquipe=(caixas,iso=periodo.fim)=>{const selecao=M.selecionarSessoesCaixa({tenantId:tenantPrincipal(),caixas,usuarios:cache("usuarios"),inicio:iso,fim:iso,ultimas:false});return confirmacaoCompleta&&selecao.completo&&selecao.sessoes.length&&selecao.sessoes.every(c=>(iso===todayISO()||M.caixaFechadoConfirmado(c))&&M.validarVinculoConferenciaDashboard(c,conferenciasDashboard.porCaixa[idOf(c)],tenantPrincipal()))?selecao.totalCentavos:null;};
     const resumo=(caixas)=>{const t=somar(caixas);const dias=new Set(caixas.map(c=>M.diaCaixa(c)).filter(Boolean)).size;
       return {vendas:t?.totalVendasCentavos??null,novas:t?.totalVendasNovasCentavos??null,renovadas:t?.totalVendasRenovadasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,previsto:t?.totalPrevistoCentavos??null,
-        gastos:t?.totalGastosCentavos??null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos):null,caixa:saldoPorEquipe(caixas),dias,fechados:caixas.filter(c=>M.caixaFechadoConfirmado(c)).length,abertos:caixas.filter(c=>M.caixaAbertoOperacional(c)).length};
+        gastos:t?.totalGastosCentavos??null,retiros:t?centavosConferidosDashboard(t,"totalRetiradasCentavos","totalRecolhimentosCentavos"):null,caixa:saldoPorEquipe(caixas),dias,fechados:caixas.filter(c=>M.caixaFechadoConfirmado(c)).length,abertos:caixas.filter(c=>M.caixaAbertoOperacional(c)).length};
     };
     const carteiraSelecao=selecaoCarteiraDashboard(periodo.fim), confirmados=Object.create(null);
     if(carteiraSelecao.completo&&cacheConferenciasDashboard.acesso===chaveCaixasLiveDashboard()){
@@ -19246,7 +19256,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       return {id,nome:equipes.get(id),sessoes:sessoes.length,...resumo(sessoes),carteira:carteira(new Set([id])),
         vendedores:[...vendedores.values()].map(v=>({nome:v.nome,sessoes:v.caixas.length,...resumo(v.caixas)})).sort((a,b)=>(b.recolhido??-1)-(a.recolhido??-1))};
     });
-    const serie=plano.dias.map(d=>{const t=d.ambiguos?null:somar(d.caixas.filter(caixaNoEscopo));return {iso:d.iso,novas:t?t.totalVendasNovasCentavos/100:null,renovadas:t?t.totalVendasRenovadasCentavos/100:null,recebido:t?t.totalPagamentosCentavos/100:null,gastos:t?t.totalGastosCentavos/100:null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos)/100:null};});
+    const serie=plano.dias.map(d=>{const t=d.ambiguos?null:somar(d.caixas.filter(caixaNoEscopo));return {iso:d.iso,novas:t?reaisConferidosDashboard(t,"totalVendasNovasCentavos"):null,renovadas:t?reaisConferidosDashboard(t,"totalVendasRenovadasCentavos"):null,recebido:t?reaisConferidosDashboard(t,"totalPagamentosCentavos"):null,gastos:t?reaisConferidosDashboard(t,"totalGastosCentavos"):null,retiros:t?reaisConferidosDashboard(t,"totalRetiradasCentavos","totalRecolhimentosCentavos"):null};});
     const resultado={equipes,selecionadas,estado,grupos,plano,geral:{...resumo(caixas),carteira:carteira(selecionadas)},serie};
     if(!ativas)return resultado;
     // Reaproveitar somente snapshots confirmados já carregados por dia.
@@ -19275,7 +19285,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       grupo.serie=plano.dias.map(d=>{
         const sessoes=d.caixas.filter(c=>ids.has(chaveEquipeCaixaDashboard(c)));
         const t=d.ambiguos||!sessoes.length?null:somar(sessoes);
-        return {iso:d.iso,vendas:t?.totalVendasCentavos??null,novas:t?.totalVendasNovasCentavos??null,renovadas:t?.totalVendasRenovadasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,previsto:t?.totalPrevistoCentavos??null,gastos:t?.totalGastosCentavos??null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos):null,caixa:t?saldoPorEquipe(sessoes,d.iso):null,carteira:carteiraEquipeDia(d.iso,ids)};
+        return {iso:d.iso,vendas:t?.totalVendasCentavos??null,novas:t?.totalVendasNovasCentavos??null,renovadas:t?.totalVendasRenovadasCentavos??null,recolhido:t?.totalPagamentosCentavos??null,previsto:t?.totalPrevistoCentavos??null,gastos:t?.totalGastosCentavos??null,retiros:t?centavosConferidosDashboard(t,"totalRetiradasCentavos","totalRecolhimentosCentavos"):null,caixa:t?saldoPorEquipe(sessoes,d.iso):null,carteira:carteiraEquipeDia(d.iso,ids)};
       });
     }
     return resultado;
@@ -19441,9 +19451,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const carteiraAnterior = dataAnteriorCarteira?snapshotCarteiraAte(dataAnteriorCarteira):null;
     const confirmado = !isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.()?indicadoresConferidosNoPeriodo(periodo):null;
     const gerencialConfirmado=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
-    const recebido = confirmado?confirmado.totalPagamentosCentavos/100:gerencialConfirmado?null:somaPeriodo(recebidoNoDia, periodo);
+    const recebido = confirmado?reaisConferidosDashboard(confirmado,"totalPagamentosCentavos"):gerencialConfirmado?null:somaPeriodo(recebidoNoDia, periodo);
     const previsto = !isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.()
-      ? (confirmado?confirmado.totalPrevistoCentavos/100:null) : somaPeriodo(previstoNoDia, periodo);
+      ? (confirmado?reaisConferidosDashboard(confirmado,"totalPrevistoCentavos"):null) : somaPeriodo(previstoNoDia, periodo);
     const inad = clientesInadimplentes();
     const inadValor = inad.reduce((s,c)=>s+Math.max(0,c.saldo || c.vencido),0);
     const inadPct = carteira ? inadValor/carteira*100 : 0;
@@ -19454,8 +19464,8 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const caixas = selecao.sessoes;
     const caixaAtual = !caixas.length||selecao.totalCentavos===null||(periodo.fim!==todayISO()&&caixas.some(c=>!window.IntegroMasterLocalMetrics.caixaFechadoConfirmado(c)))?null:selecao.totalCentavos/100;
     const gastos = gastosNoPeriodo(periodo);
-    const totalVendasOperacionais=confirmado?confirmado.totalVendasCentavos/100:gerencialConfirmado?null:vendas.total;
-    const totalSaidasOperacionais=confirmado?(confirmado.totalGastosCentavos+confirmado.totalRetiradasCentavos+confirmado.totalRecolhimentosCentavos)/100:gerencialConfirmado?null:gastos.total;
+    const totalVendasOperacionais=confirmado?reaisConferidosDashboard(confirmado,"totalVendasCentavos"):gerencialConfirmado?null:vendas.total;
+    const totalSaidasOperacionais=confirmado?reaisConferidosDashboard(confirmado,"totalGastosCentavos","totalRetiradasCentavos","totalRecolhimentosCentavos"):gerencialConfirmado?null:gastos.total;
     const sufixo = periodo.inicio === periodo.fim ? "no dia" : "no período";
 
     text(byId("kpiCarteira"), carteira===null?"—":money(carteira));
@@ -19502,11 +19512,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     text(byId("kpiRecebidoHoje"), recebido===null?"—":money(recebido));
     const fill = byId("recebidoProgressFill"), pctEl = byId("recebidoProgressPct"), label = byId("recebidoProgressLabel"), sub = byId("recebidoProgressSub");
     if(fill && pctEl && label && sub){
-      const p = previsto>0 ? recebido/previsto*100 : 0;
+      const p = previsto>0&&recebido!==null ? recebido/previsto*100 : 0;
       fill.style.width = Math.min(100,p).toFixed(1)+"%";
-      text(pctEl, previsto===null?"—":pct(p,0));
+      text(pctEl, previsto===null||recebido===null?"—":pct(p,0));
       text(label, previsto===null?"—":money(previsto));
-      text(sub, previsto===null?"Aguardando confirmação dos caixas.":previsto ? "" : "Sem cobranças previstas.");
+      text(sub, recebido===null||previsto===null?"Aguardando confirmação dos caixas.":previsto ? "" : "Sem cobranças previstas.");
     }
 
     text(byId("kpiInadimplencia"), money(inadValor));
@@ -19660,9 +19670,9 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     return serieDashboardPeriodo(periodo).map(d=>{
       if(!gerencial)return {...d,previsto:previstoNoDia(d.iso)};
       const t=indicadoresConferidosNoDia(d.iso,periodo,plano);
-      return {iso:d.iso,novas:t?t.totalVendasNovasCentavos/100:null,renovadas:t?t.totalVendasRenovadasCentavos/100:null,
-        recebido:t?t.totalPagamentosCentavos/100:null,previsto:t?t.totalPrevistoCentavos/100:null,
-        gastos:t?t.totalGastosCentavos/100:null,retiros:t?(t.totalRetiradasCentavos+t.totalRecolhimentosCentavos)/100:null};
+      return {iso:d.iso,vendas:reaisConferidosDashboard(t,"totalVendasCentavos"),novas:t?reaisConferidosDashboard(t,"totalVendasNovasCentavos"):null,renovadas:t?reaisConferidosDashboard(t,"totalVendasRenovadasCentavos"):null,
+        recebido:t?reaisConferidosDashboard(t,"totalPagamentosCentavos"):null,previsto:t?reaisConferidosDashboard(t,"totalPrevistoCentavos"):null,
+        gastos:t?reaisConferidosDashboard(t,"totalGastosCentavos"):null,retiros:t?reaisConferidosDashboard(t,"totalRetiradasCentavos","totalRecolhimentosCentavos"):null};
     });
   }
   function insightAnaliseHtml(titulo){return `<section class="insight-chart-card av-insight-analytics"><h4>${titulo}</h4><div class="av-carteira-views" aria-label="Forma de visualização"><button type="button" data-insight-view="barras" aria-pressed="true">Barras</button><button type="button" data-insight-view="linha" aria-pressed="false">Linha</button><button type="button" data-insight-view="tabela" aria-pressed="false">Tabela</button></div><div data-insight-series></div></section>`;}
@@ -19702,7 +19712,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const select=filter.querySelector("select"),de=filter.querySelector("[data-insight-de] input"),ate=filter.querySelector("[data-insight-ate] input"),apply=filter.querySelector("button"),feedback=filter.querySelector("[data-insight-feedback]");
     select.addEventListener("change",()=>{const custom=select.value==="custom",single=select.value==="dia";de.parentElement.hidden=!custom&&!single;ate.parentElement.hidden=!custom;});
     apply.addEventListener("click",async()=>{
-      const mode=select.value,datas=datasPeriodo(mode,de.value,ate.value);if(!datas.length||(mode==="custom"&&datas.at(-1)!==ate)||(mode==="dia"&&(!de.value||de.value>todayISO()))||(mode==="custom"&&(!de.value||!ate.value||de.value>ate.value||ate.value>todayISO()))){feedback.textContent="Confira as datas.";return;}
+      const mode=select.value,datas=datasPeriodo(mode,de.value,ate.value);if(!datas.length||(mode==="custom"&&datas.at(-1)!==ate.value)||(mode==="dia"&&(!de.value||de.value>todayISO()))||(mode==="custom"&&(!de.value||!ate.value||de.value>ate.value||ate.value>todayISO()))){feedback.textContent="Confira as datas.";return;}
       const p=normalizarPeriodo(datas[0],datas.at(-1));DASHBOARD_PERIODO.inicio=p.inicio;DASHBOARD_PERIODO.fim=p.fim;DASHBOARD_PERIODO.filtroManual=true;
       const a=byId("dashboardDataInicio"),b=byId("dashboardDataFim");if(a)a.value=p.inicio;if(b)b.value=p.fim;atualizarRotulosPeriodo(p);
       apply.disabled=true;feedback.textContent="Consultando período…";const auth=chaveCaixasLiveDashboard(),tone=drawer.dataset.avInsightTone;
@@ -19711,14 +19721,24 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
       finally{if(filter.isConnected)apply.disabled=false;}
     });
   }
+  function atualizarDetalhePendenteDashboard(periodo,rerender){
+    const espera=dashboardRefreshEmCurso||conferenciasDashboard.promessa;if(!espera)return;
+    const drawer=byId("dashboardInsightDrawer"),painel=byId("dashboardInsightBody"),filtro=painel?.querySelector(".av-insight-filter-card"),acesso=chaveCaixasLiveDashboard(),tone=drawer?.dataset.avInsightTone;
+    if(!filtro)return;
+    void espera.then(()=>{
+      const atual=periodoAtual();
+      if(filtro.isConnected&&!filtro.open&&drawer.classList.contains("show")&&drawer.dataset.avInsightTone===tone&&acesso===chaveCaixasLiveDashboard()&&atual.inicio===periodo.inicio&&atual.fim===periodo.fim)rerender();
+    }).catch(()=>{});
+  }
   function renderRecebido(){
     const periodo = periodoAtual();
     const gerencial=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
     const confirmado=gerencial?indicadoresConferidosNoPeriodo(periodo):null;
-    const recebido=confirmado?confirmado.totalPagamentosCentavos/100:somaPeriodo(recebidoNoDia,periodo);
-    const previsto=gerencial?(confirmado?confirmado.totalPrevistoCentavos/100:null):somaPeriodo(previstoNoDia,periodo);
-    openDrawer("Recolhimento no período","",`<div class="insight-summary-grid">${insightMetric("Recolhido",gerencial&&!confirmado?null:recebido)}${insightMetric("Previsto",previsto)}${insightMetric("Falta recolher",previsto===null?null:Math.max(0,previsto-recebido))}<div class="insight-summary-item"><small>Meta atingida</small><strong>${previsto===null||previsto<=0?"—":pct(recebido/previsto*100)}</strong></div></div>${insightAnaliseHtml("Previsto × realizado")}`);
+    const recebido=gerencial?reaisConferidosDashboard(confirmado,"totalPagamentosCentavos"):somaPeriodo(recebidoNoDia,periodo);
+    const previsto=gerencial?(confirmado?reaisConferidosDashboard(confirmado,"totalPrevistoCentavos"):null):somaPeriodo(previstoNoDia,periodo);
+    openDrawer("Recolhimento no período","",`<div class="insight-summary-grid">${insightMetric("Recolhido",gerencial&&!confirmado?null:recebido)}${insightMetric("Previsto",previsto)}${insightMetric("Falta recolher",previsto===null||recebido===null?null:Math.max(0,previsto-recebido))}<div class="insight-summary-item"><small>Meta atingida</small><strong>${previsto===null||recebido===null||previsto<=0?"—":pct(recebido/previsto*100)}</strong></div></div>${insightAnaliseHtml("Previsto × realizado")}`);
     byId("dashboardInsightBody")?.querySelector(".av-insight-analytics")?.insertAdjacentHTML("beforebegin",resumoComparativoDashboard(periodo,[["received","Recolhido"],["previsto","Previsto"]]));bindInsightPeriod(periodo,renderRecebido);bindInsightSeries(insightSeries(periodo),[["previsto","Previsto","#5275a5"],["recebido","Recolhido","#4d9472"]]);
+    atualizarDetalhePendenteDashboard(periodo,renderRecebido);
   }
 
   function renderInadimplencia(){
@@ -19756,9 +19776,11 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const dados = vendasNoPeriodo(periodo);
     const rows = dados.vendas.map(v => `<tr><td>${esc(nomeCliente(v))}</td><td>${esc(nomeEquipe(v))}</td><td>${esc(v.vendedorNome || v.usuarioNome || "-")}</td><td>${money(dados.fonte==="ledger"?valorLancamentoDashboard(v):(window.IntegroMasterLocalMetrics?.valorVenda?.(v)??Math.round(valorVenda(v)*100))/100)}</td><td>${esc(brData(dataMovimentoDashboard(v)))}</td></tr>`).join("");
     const serie=insightSeries(periodo),somar=k=>serie.length&&serie.every(r=>Number.isFinite(r[k]))?serie.reduce((n,r)=>n+r[k],0):null;
-    const novas=somar("novas"),renovadas=somar("renovadas"),total=novas===null||renovadas===null?null:novas+renovadas;
+    const novas=somar("novas"),renovadas=somar("renovadas"),gerencial=!isVendedor()&&window.IntegroRuntime?.contextoValidado?.()&&window.IntegroRuntime?.permiteConsultaAmpla?.();
+    const total=gerencial?reaisConferidosDashboard(indicadoresConferidosNoPeriodo(periodo),"totalVendasCentavos"):novas===null||renovadas===null?null:novas+renovadas;
     openDrawer("Vendas no período","",`<div class="insight-summary-grid">${insightMetric("Total vendido",total)}${insightMetric("Novas vendas",novas)}${insightMetric("Renovações",renovadas)}<div class="insight-summary-item"><small>Clientes vendidos</small><strong>${dados.qtdClientes}</strong></div></div>${insightAnaliseHtml("Vendas por dia e tipo")}${dados.vendas.length ? `<table class="real-table"><thead><tr><th>Cliente</th><th>Equipe</th><th>Vendedor</th><th>Valor</th><th>Data</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhuma venda registrada no período selecionado para esta empresa/usuário.</div>`}`);
-    byId("dashboardInsightBody")?.querySelector(".av-insight-analytics")?.insertAdjacentHTML("beforebegin",resumoComparativoDashboard(periodo,[["sales","Vendas"],["novas","Novas"],["renovadas","Renovações"]]));bindInsightPeriod(periodo,renderVendas);bindInsightSeries(serie,[["novas","Novas vendas","#ff8a00"],["renovadas","Renovações","#5275a5"]]);
+    byId("dashboardInsightBody")?.querySelector(".av-insight-analytics")?.insertAdjacentHTML("beforebegin",resumoComparativoDashboard(periodo,[["sales","Vendas"],["novas","Novas"],["renovadas","Renovações"]]));bindInsightPeriod(periodo,renderVendas);bindInsightSeries(serie,serie.some(r=>!Number.isFinite(r.novas)||!Number.isFinite(r.renovadas))&&serie.some(r=>Number.isFinite(r.vendas))?[["vendas","Vendas","#8270b6"],["novas","Novas vendas","#ff8a00"],["renovadas","Renovações","#5275a5"]]:[["novas","Novas vendas","#ff8a00"],["renovadas","Renovações","#5275a5"]]);
+    atualizarDetalhePendenteDashboard(periodo,renderVendas);
   }
 
   function renderCaixaAtual(){
@@ -19794,6 +19816,7 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     const serie=insightSeries(periodo),somar=k=>serie.length&&serie.every(r=>Number.isFinite(r[k]))?serie.reduce((n,r)=>n+r[k],0):null,despesas=somar("gastos"),retiros=somar("retiros"),total=despesas===null||retiros===null?null:despesas+retiros;
     openDrawer("Saídas no período","",`<div class="insight-summary-grid">${insightMetric("Total de saídas",total)}${insightMetric("Gastos",despesas)}${insightMetric("Retiros",retiros)}<div class="insight-summary-item"><small>Lançamentos</small><strong>${gastos.lista.length}</strong></div></div>${insightAnaliseHtml("Saídas por dia e tipo")}${gastos.lista.length ? `<table class="real-table"><thead><tr><th>Descrição</th><th>Equipe</th><th>Valor</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="real-empty">Nenhum gasto registrado no período selecionado.</div>`}`);
     byId("dashboardInsightBody")?.querySelector(".av-insight-analytics")?.insertAdjacentHTML("beforebegin",resumoComparativoDashboard(periodo,[["exits","Saídas"],["gastos","Gastos"],["retiros","Retiros"]]));bindInsightPeriod(periodo,renderGastosHoje);bindInsightSeries(serie,[["gastos","Gastos","#b96872"],["retiros","Retiros","#ff8a00"]]);
+    atualizarDetalhePendenteDashboard(periodo,renderGastosHoje);
   }
 
 
@@ -19849,21 +19872,29 @@ html body .sidebar.collapsed .user-card.user-card-premium.sidebar-profile-card{
     [ini,fim].forEach(el=>el.addEventListener("keydown",ev=>{if(ev.key==="Enter") aplicar();}));
   }
 
-  async function refreshRealDashboard(){
+  function refreshRealDashboard(){
+    const geracao=++dashboardConsultaGeracao;
+    const tarefa=executarRefreshRealDashboard(geracao);
+    dashboardRefreshEmCurso=tarefa;
+    void tarefa.then(()=>{if(dashboardRefreshEmCurso===tarefa)dashboardRefreshEmCurso=null;},()=>{if(dashboardRefreshEmCurso===tarefa)dashboardRefreshEmCurso=null;});
+    return tarefa;
+  }
+  async function executarRefreshRealDashboard(geracao){
     configurarFiltroPeriodo();
     sincronizarPeriodoPadraoComCaixaAtual();
     const periodoConsultado=periodoAtual();
-    if(await loadAllRealData()===null)return;
+    if(await loadAllRealData(geracao)===null)return;
     sincronizarPeriodoPadraoGerencial();
     const periodoEfetivo=periodoAtual();
     // A última jornada pode ser diferente de hoje. Leia o ledger no intervalo
     // efetivamente selecionado antes de apresentar os indicadores.
-    if((periodoConsultado.inicio!==periodoEfetivo.inicio||periodoConsultado.fim!==periodoEfetivo.fim)&&await loadAllRealData()===null)return;
+    if((periodoConsultado.inicio!==periodoEfetivo.inicio||periodoConsultado.fim!==periodoEfetivo.fim)&&await loadAllRealData(geracao)===null)return;
     observarCaixasAbertosDashboard();
     sincronizarPeriodoPadraoComCaixaAtual();
     sincronizarPeriodoPadraoGerencial();
     updateCards();
     await atualizarConferenciasDashboard();
+    if(geracao!==dashboardConsultaGeracao)return;
     console.info(LOG_PREFIX, "dados vinculados", window.__integroDashboardRealData);
   }
 
@@ -27854,7 +27885,7 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   <script src="js/caixa-team-date-ui.js?v=20261122-caixas-admin-mobile-hierarchy-v3&ui=20261125-situacao-caixa"></script>
   <script src="js/modules/recuperacao-credito.js?v=20261222-recibos-repasse&recolhido=20261226&abas=20261228&atlas=20261230-4&dashboard=20261230-2&cortes=20261230-2&faixa=20261230-1&altura=20261230-1&performance-relatorios=20261230-1"></script>
   <script src="js/modules/cliente-gaveta-recebimento.js?v=20261221-1&aprovacoes=20261224"></script>
-  <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&card-expandido=20261226&carregamento-equipes=20261226&detalhe-performance=20261226&detalhe-individual=20261226&opcao-revisao=20261226&nome-livre=2&revisao=20261226&fechamento=20261217&equipes=20261221&conta-ativa=20261222&compacto=2&barra=3&jornada=4&status=20261225b&recolhido=20261226&reabertura=20261226&abertura=20261228&alinhamento=20261230"></script>
+  <script src="js/modules/caixas-supervisao.js?v=20261127-caixas-status-nome-v5&card-expandido=20261226&carregamento-equipes=20261226&detalhe-performance=20261226&detalhe-individual=20261226&opcao-revisao=20261226&nome-livre=2&revisao=20261226&fechamento=20261217&equipes=20261221&conta-ativa=20261222&compacto=2&barra=3&jornada=4&status=20261225b&recolhido=20261226&reabertura=20261226&abertura=20261228&alinhamento=20261230&refino-equipes-caixas=20261230-1"></script>
   <script id="integro-caixas-premium-bridge">
   (function(){
     "use strict";
@@ -27886,6 +27917,6 @@ body :not(#caixas) .integro-table-shell .integro-table-premium thead th{
   })();
   </script>
 <script src="js/services/caixa-revisao-ui.js?v=20261226"></script>
-<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4&bell=20261230-1&aprovacoes-ui=20261230-1&clientes-compacto=20261230-1&leads-estavel=20261230-1&shell-fixo=20261230-1&cabecalho-fluxo=20261230-1"></script>
+<script src="js/integro-atlas-vetor-layout.js?v=20261230-ds02-4&bell=20261230-1&aprovacoes-ui=20261230-1&clientes-compacto=20261230-1&leads-estavel=20261230-1&shell-fixo=20261230-1&cabecalho-fluxo=20261230-1&rota-visivel=20261230-1"></script>
 </body>
 </html>

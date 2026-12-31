@@ -66,6 +66,15 @@ with sync_playwright() as pw:
     targets=page.locator('[data-av-page="'+name+'"]').evaluate("""el=>[...el.querySelectorAll('.integro-module-nav>button,.clientes-module-nav>button,.mgd-quick-link,#btnCalendarioContas')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('[hidden]')}).map(e=>({name:e.textContent.trim(),height:e.getBoundingClientRect().height}))""")
     assert all(t['height']>=43.5 for t in targets),(role,name,w,targets)
     out.append({'role':role,'route':name,'viewport':w,'atlas_root':True,'header_bound':True,'target_count':len(targets)})
+   if role=='master-local' and w==390:
+    # Reproduce the owner's navigation: legacy path leaves Caixas active
+    # while showing Vendas by inline display alone, without a route event.
+    page.evaluate("""()=>{document.querySelectorAll('[data-av-page]').forEach(el=>{el.classList.toggle('active',el.id==='caixas');el.style.display=el.id==='caixas'?'block':'none'});}""")
+    page.wait_for_function("document.querySelector('[data-av-mobile-title]').textContent==='Caixas'")
+    page.evaluate("""()=>{document.getElementById('caixas').style.display='none';document.getElementById('vendas').style.display='block'}""")
+    page.wait_for_function("document.querySelector('[data-av-mobile-title]').textContent==='Vendas'")
+    assert page.locator('#vendas .vendas-master-header').is_hidden()
+    assert page.locator('.av-mobile-header').count()==1
    print(role,w,len(routes),'rotas PASS',flush=True);page.close()
  b.close()
 a.output.write_text(json.dumps(out,indent=2))

@@ -813,7 +813,8 @@ test("Master Local apresenta uma jornada por equipe e filtro de situação ativo
   assert.match(source,/const equipes=rows\(\)\.filter/);
   assert.match(source,/const overviewConferido=m=>/);
   assert.match(source,/class="cx-team-status-date"/);
-  assert.match(source,/Data do caixa/);
+  assert.match(source,/<small>Data:<\/small>/);
+  assert.match(source,/Situação:/);
   assert.match(source,/Caixas no histórico/);
 });
 
@@ -990,7 +991,8 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   assert.match(cards,/<small>Caixa inicial<\/small>\s*<strong>T1100000<\/strong>/);
   assert.match(cards,/<small>Novas<\/small><strong>T1500000<\/strong>/);
   assert.match(cards,/<small>Renovações<\/small><strong>T350000<\/strong>/);
-  assert.match(cards,/class="cx-team-detail-action" data-cx-open="team-1"/);
+  assert.match(cards,/class="cx-team-name-link" href="#caixas" data-cx-open="team-1"/);
+  assert.doesNotMatch(cards,/class="cx-team-detail-action"/);
   assert.equal((cards.match(/<small>Vendas<\/small>/g)||[]).length,1);
   assert.match(cards,/<small>Carteira atual<\/small>\s*<strong>T2500000<\/strong>/);
   assert.match(cards,/<small>Carteira inicial<\/small>\s*<strong>T2050000<\/strong>/);
@@ -999,10 +1001,10 @@ test("Indicadores de equipe no layout aprovado são obtidos de caixas verificado
   assert.ok(cards.indexOf("<small>Vendas</small>")<cards.indexOf("<small>Recolhido</small>")&&cards.indexOf("<small>Recolhido</small>")<cards.indexOf("<small>Ingressos</small>")&&cards.indexOf("<small>Ingressos</small>")<cards.indexOf("<small>Gastos</small>")&&cards.indexOf("<small>Gastos</small>")<cards.indexOf("<small>Retiros</small>"));
   assert.match(cards,/<small>Ingressos<\/small>\s*<strong>T10000<\/strong>/);
   assert.match(cards,/<small>Retiros<\/small>\s*<strong>T20000<\/strong>/);
-  assert.match(cards,/<small>Data do caixa<\/small><strong>2026-10-31<\/strong>[\s\S]*<small>Caixas no histórico<\/small><strong>3<\/strong>/);
+  assert.match(cards,/<small>Data:<\/small><strong>2026-10-31<\/strong>[\s\S]*<small>Caixas no histórico<\/small><strong>3<\/strong>/);
   assert.doesNotMatch(cards,/cx-team-open-date|Movimentações da jornada|<small>Na jornada<\/small>/);
   const jornadaVazia=renderCards([{...entry,latest:undefined,history:[],models:[],status:""}],()=>true);
-  assert.match(jornadaVazia,/<small>Data do caixa<\/small><strong>—<\/strong>/);
+  assert.match(jornadaVazia,/<small>Data:<\/small><strong>—<\/strong>/);
   assert.match(cards,/<small>Última sincronização<\/small><strong>24\/11\/2026, 09:30<\/strong>/);
   assert.doesNotMatch(cards,/<progress|<small>Recolhimentos<\/small>/);
   assert.match(cards,/cx-approved-inflow/);
@@ -1385,7 +1387,8 @@ test("Resumo de equipe utiliza cabeçalho único e não mantém rodapé financei
   assert.doesNotMatch(render,/class="cx-team-head-meta"/);
   assert.match(render,/class="cx-team-head-meta-item cx-team-sync"/);
   assert.ok(render.indexOf('class="cx-team-head-meta-item cx-team-sync"')<render.indexOf('class="cx-approved-metrics"'));
-  assert.match(render,/class="cx-team-detail-action" data-cx-open/);
+  assert.match(render,/class="cx-team-name-link" href="#caixas" data-cx-open/);
+  assert.doesNotMatch(render,/class="cx-team-detail-action"/);
   assert.doesNotMatch(render,/class="cx-team-day-footer"/);
   assert.doesNotMatch(render,/class="cx-approved-meta"/);
   assert.match(css,/Cabeçalho informativo compacto — metadados deixam o rodapé/);

@@ -210,7 +210,7 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  const document={getElementById:id=>elements[id],querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}};
  const ctx={window,document,firebase,localStorage:{getItem:()=>null},console,CustomEvent:class{},Intl,Date:class extends Date{constructor(...args){super(...(args.length?args:[dia+"T12:00:00"]));}}};
  vm.runInNewContext(read("js/services/movement-view-service.js"),ctx);
- const instrumentado=source.replace(/\}\)\(\);\s*$/, "window.__testConferir=atualizarConferenciasDashboard;window.__testRender=updateCards;})();");
+ const instrumentado=source.replace(/\}\)\(\);\s*$/, "window.__testConferir=atualizarConferenciasDashboard;window.__testRender=updateCards;window.__testSeries=insightSeries;})();");
  assert.notEqual(instrumentado,source);
  vm.runInNewContext(instrumentado,ctx);
  window.renderizarDashboardGerencialComCache();
@@ -328,6 +328,25 @@ test("Dashboard renderiza os valores dos fechamentos confirmados e não a previs
  window.__testRender();await window.__testConferir();window.__testRender();
  assert.equal(window.obterComparativoOperacionalDashboard().anterior.situacao,"SEM_CAIXA");
  assert.equal(window.obterComparativoOperacionalDashboard().anterior.wallet,null);
+ // Fechamento histórico com uma métrica acessória ausente não apaga
+ // recolhimentos, vendas e saídas confirmados, nem gera previsão fictícia.
+ delete docs.fechamento_ontem.totalPrevistoCentavos;
+ delete docs.fechamento_ontem.totalVendasNovasCentavos;
+ docs.fechamento_ontem.totalGastosCentavos=2500;
+ caixas[2]={...caixas[2],atualizadoEm:"historico-sem-previsao"};
+ elements.dashboardDataInicio.value=yesterday;elements.dashboardDataFim.value=yesterday;
+ window.__testRender();await window.__testConferir();window.__testRender();
+ assert.equal(elements.kpiRecebidoHoje.textContent,money(42));
+ assert.equal(elements.kpiVendasHoje.textContent,money(120));
+ assert.equal(elements.kpiGastosHoje.textContent,money(25));
+ assert.equal(elements.recebidoProgressLabel.textContent,"—");
+ assert.equal(elements.kpiVendasNovas.textContent,"—");
+ const serieHistorica=window.__testSeries({inicio:yesterday,fim:yesterday});
+ assert.equal(serieHistorica[0].vendas,120);
+ assert.equal(serieHistorica[0].recebido,42);
+ assert.equal(serieHistorica[0].gastos,25);
+ assert.equal(serieHistorica[0].previsto,null);
+ assert.equal(serieHistorica[0].novas,null);
  // Mesmo UID, nova sessão: não reutiliza carteira confirmada de outra sessão.
  sessao="sessao-b";window.__testRender();
  assert.equal(elements.kpiCarteira.textContent,"—");

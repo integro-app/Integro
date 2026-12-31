@@ -1810,3 +1810,9 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Cabeçalho no contêiner rolável, sem posição fixa e sem sobreposição a cartões; desktop e dados preservados.
 - Validação isolada: 16 combinações de painéis/viewport, 146 entradas de rota (incluindo rota técnica retirada); rolagem real simulada e alinhamento verificados. Aceite em dispositivo físico pendente.
 - Filtro de período: lista suspensa única, com os atalhos existentes e datas lado a lado. Rascunho só se aplica após confirmação; consulta ampla apenas quando já permitida pelo módulo. Validação isolada em 390/1440 px (seleção, cancelamento, aplicação e personalização), sem Firebase; aceite físico pendente.
+
+### 30/12/2026 — Correções do Dashboard, navegação e Caixas (homologação técnica)
+- Indicadores históricos validados individualmente após confirmar vínculo, versão, identidade e data do caixa; ausência de um campo não invalida os demais e nunca vira zero. Intervalo personalizado na gaveta compara a data com o valor correto; atualização pendente respeita o período e a sessão.
+- Cabeçalho acompanha a rota realmente visível, inclusive a navegação legada que muda display sem trocar a classe ativa. Reproduzida a transição Caixas → Vendas sem evento.
+- Abas de Equipes com ícones e seleção âmbar; card de caixa sem olhinho, uma única faixa semântica e situação/data alinhadas em uma linha. Abertura pelo card ou pelo nome e opções preservadas.
+- 95 testes focados de Dashboard e Caixas passaram; 146 entradas de rotas e 3 larguras simuladas para abas/cards passaram. Nenhum dado real alterado; aceite físico pendente.

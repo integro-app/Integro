@@ -480,7 +480,8 @@
     }
     document.querySelectorAll('main input[type=search],main input[placeholder],main input[id*=filtro i],main select[aria-label],main select[id*=filtro i],main [data-cx-records]').forEach(field=>{
       // Caixas já possui pesquisa dinâmica e filtros nativos; não duplicar Buscar/Filtros.
-      if(field.matches('[data-ig-period-ui]')||field.closest('[data-caixas-supervisao]'))return;
+      if(field.matches('[data-ig-period-ui]'))return;
+      if(field.closest('[data-caixas-supervisao]'))return;
       if(field.closest('[data-ig-native-query]'))return;
       if(field.matches('input[placeholder]')&&field.type!=='search'&&!/buscar|pesquis|filtrar/.test(normal(field.placeholder))&&!/filtro/i.test(field.id))return;
       if(field.closest('.vendedor-clientes-gestao,.integro-chat,.ig-querybar,[data-ig-filter-source],.ig-filter-layer,form,.drawer-side,.drawer-content,.cliente-modal,.modal-content,.vendedor-filtros-side'))return;
