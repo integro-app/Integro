@@ -1534,3 +1534,11 @@ html body[data-integro-page] :is(.drawer,.drawer-side,.drawer-card,.ig-filter-dr
 @media(prefers-reduced-motion:reduce){
   html body[data-integro-page] :is(.drawer,.drawer-side,.drawer-card,.ig-filter-drawer,.ig-filter-panel,.ig-filter-side,.vendedor-filtros-card,.vendedor-operacao-modal,.vendedor-operacao-modal-card,.cliente-modal,.cliente-modal-card,.vendedor-mov-drawer,.vendedor-mov-drawer-card,.integro-nc-panel){transition-duration:0ms!important;animation-duration:0ms!important;}
 }
+
+/* DS-02.5 — tamanhos de ação coerentes entre navegação e atalhos.
+   Não altera os botões semânticos Pago/Não pago nem controles nativos. */
+@layer atlas-vetor-layout{
+  html body[data-integro-page][data-integro-page] :is(.integro-module-nav,.clientes-module-nav,.unified-profile-tabs,.vendedor-operacao-tabs,.cliente-form-tabs,.cliente360-tabs,.cfe-detail-tabs,.usuarios-permissoes-tabs,.subnav-tabs,.cx-tabs,.movu-tabs) > :is(button,a[role=tab]):not([hidden]),
+  html body[data-integro-page][data-integro-page] :is(.mgd-quick-link,#btnCalendarioContas){min-height:44px!important;}
+  html body[data-integro-page="master-global"] .mgd-section-link{min-height:40px!important;}
+}

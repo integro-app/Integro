@@ -179,7 +179,7 @@ test("menu lateral mantém acessibilidade e seus gatilhos sem duplicar instalaç
 });
 
 test("menu mobile: alvo de toque amplo, desenho delicado e título central sem mudar visibilidade", () => {
-  const css = read("css/integro-ds01.css");
+  const css = require("./atlas-vetor-source.cjs").section("foundation");
   const refinamento = css.slice(css.indexOf("/* DS-01.4 — acionador móvel discreto"),css.indexOf("/* O menu pertence à tela de fundo"));
   assert.match(refinamento, /@media\(max-width:760px\)/);
   assert.match(refinamento, /width:44px!important;height:44px!important/);
@@ -188,11 +188,11 @@ test("menu mobile: alvo de toque amplo, desenho delicado e título central sem m
   assert.match(refinamento, /text-align:center!important/);
   assert.doesNotMatch(refinamento, /visibility:\s*hidden|display:\s*none|pointer-events:\s*auto/);
   for (const [file] of [...pages,["usuario-integro.html","usuario-integro"]])
-    assert.match(read(file), /integro-ds01\.css\?v=20261225-ds01-v1&menu=20261225/);
+    assert.match(read(file), /integro-atlas-vetor-base\.css\?v=20261230-fonte-unica/);
 });
 
 test("menu de fundo oculta somente durante gavetas efetivamente abertas e não oculta ações internas",()=>{
-  const css=read("css/integro-ds01.css"), rule=css.slice(css.indexOf("/* O menu pertence à tela de fundo"),css.indexOf('html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor',css.indexOf("/* O menu pertence à tela de fundo")));
+  const css=require("./atlas-vetor-source.cjs").section("foundation"), rule=css.slice(css.indexOf("/* O menu pertence à tela de fundo"),css.indexOf('html body[data-integro-page="supervisor"] :is(#clienteModalSupervisor',css.indexOf("/* O menu pertence à tela de fundo")));
   for(const state of ["#drawer.show","#drawerAuditor.show","#drawerCaptador.show","#integroFilterDrawer","#integroNotificationCenter:not([hidden])","#filtrosClientesVendedor.open:not([hidden])","#vendedorOperacaoModal.open","#integroCorrecaoBaixaDialog[open]",'#gavetaMovimentacaoVendedor[aria-hidden="false"]',"#rcPanel .rc-dialog[open]","#clienteModalSupervisor.show","#filtrosClientesSupervisorDrawer.show"])assert.ok(rule.includes(state),state);
   assert.match(rule,/:has\(:is\(/);
   assert.match(rule,/:not\(\[role="dialog"\] \*\)/);
