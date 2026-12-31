@@ -21,6 +21,7 @@
     telaRelatorioCaptador:"Relatórios",telaChatCaptador:"Chat",
     auditoriaAuditorPanel:"Auditoria",chatAuditorPanel:"Chat"};
   const bellIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10Zm-8 13h4"/></svg>';
+  const mobileMenuIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>';
   const menuIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></svg>';
   let bar=null, mobileBar=null, mobileBell=null, raf=0, observedRoute=null;
   let previousTitle=null, previousHeader=null, previousMenu=null;
@@ -82,9 +83,9 @@
     bar.querySelector("[data-av-menu]").hidden=!doc.querySelector("[data-integro-desktop-rail-toggle],.sidebar .collapse-btn,"+menuSelector);
     if (!mobileBar && bellAvailable()) {
       mobileBar=doc.createElement("header");
-      mobileBar.className="av-mobile-fixed-header";
-      mobileBar.innerHTML='<button type="button" data-av-mobile-menu aria-label="Abrir menu"><span aria-hidden="true"></span></button><strong data-av-mobile-title></strong><button type="button" class="av-mobile-bell" aria-label="Notificações">'+bellIcon+'<span class="av-bell-badge" data-notification-count data-count="0" hidden></span></button>';
-      doc.body.appendChild(mobileBar);
+      mobileBar.className="av-mobile-header";
+      mobileBar.innerHTML='<button type="button" data-av-mobile-menu aria-label="Abrir menu">'+mobileMenuIcon+'</button><strong data-av-mobile-title></strong><button type="button" class="av-mobile-bell" aria-label="Notificações">'+bellIcon+'<span class="av-bell-badge" data-notification-count data-count="0" hidden></span></button>';
+      main.prepend(mobileBar);
       mobileBell=mobileBar.querySelector(".av-mobile-bell");
       mobileBell.addEventListener("click",openBell);
       mobileBar.querySelector("[data-av-mobile-menu]").addEventListener("click",()=>findMenu()?.click());
@@ -93,7 +94,7 @@
       const mobile=!!global.matchMedia?.("(max-width: 760px)")?.matches;
       const menu=findMenu();
       const enabled=mobile&&bellAvailable();
-      doc.body.toggleAttribute("data-av-fixed-mobile-shell",enabled);
+      doc.body.toggleAttribute("data-av-mobile-shell",enabled);
       mobileBar.hidden=!enabled;
       mobileBell.hidden=!bellAvailable();
       mobileBar.querySelector("[data-av-mobile-menu]").hidden=!menu;
