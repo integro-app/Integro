@@ -778,8 +778,8 @@ test("Fechamento em lote respeita caixa selecionado em vez de fechar toda equipe
   assert.match(source,/function fecharSelecionados\(caixaIdsSelecionados\)/);
   assert.match(source,/fecharSelecionados\(new Set\(acoes\.caixasParaFechar\.map\(id\)\)\)/);
   assert.match(source,/openBox\(box\)&&tenantOf\(box\)===tenant\(\)&&caixaIdsSelecionados\.has\(id\(box\)\)/);
-  assert.match(source,/async function open\(teamId, boxId = ''\)/);
-  assert.match(source,/ui\.teamDay=boxDay\(ui\.history\.find\(openBox\)\|\|ui\.history\[0\]\)/);
+  assert.match(source,/async function open\(teamId, boxId = '', jornada = ''\)/);
+  assert.match(source,/ui\.teamDay=ui\.history\.some[\s\S]*?boxDay\(ui\.history\.find\(openBox\)\|\|ui\.history\[0\]\)/);
   assert.match(source,/if\(!solicitado\)\{ui\.box='';ui\.loading=false;render\(\);return;\}/);
   assert.match(source,/ui\.box=solicitado/);
 });
@@ -864,23 +864,26 @@ test("Equipe abre jornada consolidada antes dos subcaixas individuais",()=>{
   const detail=source.slice(start,end);
   assert.match(source,/if\s*\(ui\.detail\) \{if\(!ui\.box&&!ui\.error\)renderTeamDay\(host\);else renderDetail\(host\)/);
   assert.match(detail,/rows\(true\)\.find/);
-  assert.match(detail,/Data da jornada/);
+  assert.match(detail,/<label>Caixas<select data-cx-team-day/);
+  assert.match(detail,/optgroup label="Caixas individuais dos vendedores"/);
+  assert.match(detail,/data-av-context-title="\$\{esc\(row.nome\)\}"/);
+  assert.match(detail,/class="cx-team-action-menu"/);
   assert.match(detail,/Caixa inicial/);
   assert.match(detail,/encerrada\?'Caixa final':'Caixa atual'/);
   assert.match(detail,/Recolhido/);
   assert.match(detail,/Ingressos/);
   assert.match(detail,/Gastos/);
-  assert.match(detail,/Retiradas/);
-  assert.match(detail,/Movimentações da jornada/);
+  assert.match(detail,/Retiros/);
+  assert.match(detail,/Detalhes da jornada/);
   assert.match(detail,/class="cx-team-detail-metrics cx-team-primary-metrics"/);
-  assert.match(detail,/class="cx-team-extra-metrics"/);
-  assert.match(detail,/data-cx-extra-metrics/);
+  assert.match(detail,/class="cx-detail-accordion" data-cx-team-records/);
+  assert.match(detail,/data-cx-accordion-content/);
   assert.match(detail,/Carteira da equipe/);
   assert.match(detail,/Desempenho de cobranças/);
   assert.match(detail,/data-cx-team-records/);
   assert.match(detail,/Clientes da jornada/);
   assert.doesNotMatch(detail,/Caixas dos vendedores/);
-  assert.match(detail,/linkIndicadorJornada\(destino/);
+  assert.match(detail,/linkIndicadorJornada\('saldo'/);
   assert.match(detail,/data-cx-team-box/);
   assert.match(detail,/data-cx-team-close/);
   assert.match(detail,/const confirmado=estrutura\.caixasChecked&&items\.every/);
@@ -1110,17 +1113,18 @@ test("M12: detalhe da jornada atualiza quando consultas dos caixas terminam no s
   assert.ok(start>0&&end>start);
   const vm=require("node:vm");
   const overview=new Map(),pending=new Set(),errors=new Set(),missing=new Set();
-  const ui={context:"tenant-1|master-1",detail:"equipe-1",box:"",loading:false};
+  const ui={context:"tenant-1|master-1",detail:"equipe-1",box:"",loading:false,history:[],teamDay:"2026-12-31"};
   let renders=0;
   const fetches=[];
   const ctx={
     overview,pending,caixasInexistentesServidor:missing,caixasFalhaConferencia:errors,
     assinaturaCaixa:box=>JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos,box.ativo,box.revisaoAtiva,box.equipeId,box.vendedorAuthUid,box.vendedorId]),
-    ui,id:box=>box.id,text:v=>String(v??"").trim(),render:()=>{renders++},
+    ui,id:box=>box.id,boxDay:b=>b.dataOperacional,text:v=>String(v??"").trim(),render:()=>{renders++},
     fetchBox:async(box,overviewOnly)=>{fetches.push(overviewOnly);return {fresh:{...box},data:{sales:[],payments:[],moves:[]}};}
   };
   const fn=vm.runInNewContext("let overviewLoads=0;\n"+source.slice(start,end)+"\nloadOverview",ctx);
-  const box={id:"cx-1",status:"ABERTO",saldoAtualCentavos:12500};
+  const box={id:"cx-1",status:"ABERTO",saldoAtualCentavos:12500,dataOperacional:"2026-12-31"};
+  ui.history=[box];
   await fn(box);
   assert.deepEqual(fetches,[true]);
   assert.equal(renders,1,"Detalhe precisa renderizar ao finalizar a leitura");
@@ -1132,6 +1136,9 @@ test("M12: detalhe da jornada atualiza quando consultas dos caixas terminam no s
   assert.equal(overview.get("cx-1")?.comRegistros,true);
   await fn(box,true);
   assert.deepEqual(fetches,[true,false],"O cache completo atende novas renderizações da jornada");
+  const antes=renders;
+  await fn({id:"cx-outra",status:"FECHADO",dataOperacional:"2026-12-30"},true);
+  assert.equal(renders,antes,"Resposta de outro dia não redesenha a jornada atual");
 });
 
 test("M12: detalhe apresenta falha real da conferência e permite tentar de novo",()=>{
@@ -1144,7 +1151,7 @@ test("M12: detalhe apresenta falha real da conferência e permite tentar de novo
   assert.match(detail,/if\(!estrutura\.caixasChecked\|\|estrutura\.caixasError\)/);
   assert.match(detail,/await carregarCaixasServidor\(true\)/);
   assert.match(detail,/ui\.history\.forEach\(box=>overview\.delete\(id\(box\)\)\)/);
-  assert.match(detail,/await open\(row\.id\)/);
+  assert.match(detail,/await open\(row\.id,'',selectedDay\)/);
 });
 
 test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecionado",async()=>{
@@ -1172,7 +1179,7 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
     }),
     querySelectorAll:()=>[]
   };
-  let captured=null,opened=null;
+  let captured=null,opened=null,historicoEscolhido=null;
   const ctx={
     Intl,Date,ui,overview,verifiedBoxes,estrutura:{caixasChecked:true,caixasError:""},
     assinaturaCaixa:box=>JSON.stringify([box.status,box.atualizadoEm,box.saldoAtualCentavos,box.ativo,box.revisaoAtiva,box.equipeId,box.vendedorAuthUid,box.vendedorId]),
@@ -1188,7 +1195,7 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
     amount:()=>0,stampMillis:()=>0,dateTime:()=>"",
     option:(a,b)=>"<option>"+b+"</option>",podeGerir:()=>true,
     elegibilidadeAberturaEquipe:()=>({nova:false,reabriveis:[]}),
-    actionFeedback:()=>{},render:()=>{},loadOverview:()=>{},selectBox:()=>{},
+    actionFeedback:()=>{},render:()=>{},loadOverview:()=>{},selectBox:id=>{historicoEscolhido=id;},
     estadoClientesJornada:()=>({clientes:[],rotas:new Map([[selected.id,{clients:10,visited:4}]])}),
     painelClientesJornada:()=>"",painelRecuperacaoJornada:()=>"",access:()=>({perfil:"master_local"}),linkIndicadorJornada:()=>"",naoPagamento:v=>v.tipo==="NAO_PAGAMENTO",
     vendaRef:v=>v.vendaId,
@@ -1208,14 +1215,22 @@ test("M12: fechamento via jornada é restrito aos caixas abertos do dia selecion
   assert.doesNotMatch(host.innerHTML,/data-cx-team-close|data-cx-team-revisao|data-cx-team-calendar/);
   assert.match(host.innerHTML,/data-cx-journey-seller="selecionado" disabled/);
   ui.loading=false;fn(host);
-  assert.match(host.innerHTML,/Não pagamentos \(1\)/);
+  assert.match(host.innerHTML,/Não pagamentos <small>1 registros<\/small>/);
+  assert.match(host.innerHTML,/Carteira final/);
+  assert.match(host.innerHTML,/data-cx-statement-line="initial"/);
+  assert.match(host.innerHTML,/data-cx-statement-line="loans"/);
+  assert.doesNotMatch(host.innerHTML,/Cliente da venda selecionado/,"card fechado não monta registros");
+  assert.match(host.innerHTML,/data-cx-journey-seller="anterior"/);
+  handlers["[data-cx-team-day]|change"]({target:{selectedOptions:[{dataset:{cxJourneySeller:"anterior"}}],value:"caixa:anterior"}});
+  assert.equal(historicoEscolhido,"anterior");
+  ui.teamRecords="vendas";fn(host);
   assert.match(host.innerHTML,/Cliente da venda selecionado/);
   assert.match(host.innerHTML,/Caixa de 2025-01-03/);
   assert.doesNotMatch(host.innerHTML,/Cliente da venda anterior/);
   assert.match(host.innerHTML,/data-cx-team-revisao/);
   await handlers["[data-cx-team-revisao]|click"]({currentTarget:{disabled:false}});
   assert.deepEqual(captured,["selecionado"],"Revisão usa apenas o caixa da data escolhida");
-  handlers["[data-cx-team-records]|change"]({target:{value:"nao-pagamentos"}});
+  ui.teamRecords="nao-pagamentos";
   fn(host);
   assert.match(host.innerHTML,/Cliente da visita selecionado/);
   assert.match(host.innerHTML,/Sem retorno/);
@@ -1447,11 +1462,14 @@ test("Jornada exibe caixas individuais, datas, histórico e recuperação sem me
   const css=fs.readFileSync(path.join(root,"css/caixas-layout-aprovado.css"),"utf8");
   assert.match(source,/cx-journey-mobile-header/);
   assert.match(source,/data-cx-journey-seller="\$\{esc\(id\(box\)\)\}"/);
-  assert.match(source,/selectBox\(button\.dataset\.cxJourneySeller\)/);
+  assert.match(source,/selectedOptions\[0\]\?\.dataset.cxJourneySeller/);
+  assert.match(source,/selectBox\(caixaId\)/);
   assert.match(source,/acao:"JORNADA_EQUIPE",equipeId,dia:data/);
   assert.match(source,/não constitui recebimento no caixa/);
   assert.match(css,/cx-journey-mobile-header\{display:none!important\}/);
-  assert.match(css,/cx-journey-sellers>button\{min-height:44px/);
+  assert.match(source,/<optgroup label="Caixas individuais dos vendedores"/);
+  const atlas=fs.readFileSync(path.join(root,"css/integro-atlas-vetor.css"),"utf8");
+  assert.match(atlas,/cx-team-history-toolbar>label>select\{[^}]*min-height:44px/);
 });
 
 test("Recuperação por jornada verifica autorização, tenant, equipe e data no servidor",async()=>{

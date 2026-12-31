@@ -1560,3 +1560,94 @@ html body[data-integro-page] :is(.drawer,.drawer-side,.drawer-card,.ig-filter-dr
   html body[data-integro-page][data-integro-page] #configuracoes .config-operacional-subnav>button:not(:disabled):not([aria-disabled=true]){min-height:44px!important;background:#fff!important;border-color:transparent!important;color:#65758a!important;box-shadow:none!important;border-radius:6px!important;}
   html body[data-integro-page][data-integro-page] #configuracoes .config-operacional-subnav>button:is(.active,[aria-pressed=true]):not(:disabled):not([aria-disabled=true]){background:#ff8a00!important;color:#071428!important;border-color:transparent!important;box-shadow:none!important;}
 }
+
+
+/* Atlas + Vetor — consulta de caixas da equipe: seletor histórico e ações. */
+@layer atlas-vetor-layout{
+  html body[data-integro-page] #caixas .cx-team-detail .cx-team-history-toolbar{
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:end!important;gap:8px!important;overflow:visible!important;
+  }
+  html body[data-integro-page] #caixas .cx-team-history-toolbar>label{max-width:none!important;width:100%!important;min-width:0!important;}
+  html body[data-integro-page] #caixas .cx-team-history-toolbar>label>select{width:100%!important;min-width:0!important;min-height:44px!important;}
+  html body[data-integro-page] #caixas .cx-team-history-toolbar>:is(.cx-team-day-status,.cx-team-status-note){grid-column:1/-1!important;justify-self:start!important;max-width:none!important;}
+  html body[data-integro-page] #caixas .cx-team-action-menu{position:relative!important;align-self:end!important;min-width:0!important;}
+  html body[data-integro-page] #caixas .cx-team-action-menu>summary{
+    list-style:none!important;display:flex!important;align-items:center!important;gap:5px!important;justify-content:center!important;
+    min-height:44px!important;border-radius:9px!important;padding:0 10px!important;background:#11233d!important;color:#fff!important;cursor:pointer!important;font-weight:700!important;
+  }
+  html body[data-integro-page] #caixas .cx-team-action-menu>summary::-webkit-details-marker{display:none!important;}
+  html body[data-integro-page] #caixas .cx-team-action-menu>.cx-team-actions{
+    position:absolute!important;right:0!important;top:calc(100% + 5px)!important;z-index:12!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+    width:min(260px,calc(100vw - 32px))!important;background:#fff!important;border:1px solid #d7e1ec!important;border-radius:10px!important;padding:6px!important;box-shadow:0 10px 25px rgba(17,35,61,.12)!important;gap:4px!important;
+  }
+  html body[data-integro-page] #caixas .cx-team-action-menu:not([open])>.cx-team-actions{display:none!important;}
+  html body[data-integro-page] #caixas .cx-team-action-menu>.cx-team-actions>button{min-height:44px!important;white-space:normal!important;width:100%!important;}
+  html body[data-integro-page] #caixas .cx-team-no-actions{padding:8px;color:#65758a;}
+  @media(max-width:760px){
+    html body[data-integro-page][data-av-mobile-shell] #caixas .cx-team-detail>.cx-journey-mobile-header{display:none!important;}
+    html body[data-integro-page][data-av-mobile-shell] #caixas .cx-team-detail>.cx-detail-header h2{display:none!important;}
+  }
+}
+
+
+/* Demonstrativo em linhas, sem cartões internos nem fundos de baixo contraste. */
+@layer atlas-vetor-layout{
+  html body[data-integro-page] #caixas .cx-team-detail .cx-team-primary-metrics{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;
+  }
+  html body[data-integro-page] #caixas .cx-team-primary-metrics>.cx-journey-wallet-final{
+    display:grid!important;gap:7px!important;padding:12px 14px!important;background:#11233d!important;color:#fff!important;border:0!important;border-radius:12px!important;
+  }
+  html body[data-integro-page] #caixas .cx-journey-wallet-final h3,html body[data-integro-page] #caixas .cx-journey-wallet-final h3 span{color:#fff!important;}
+  html body[data-integro-page] #caixas .cx-wallet-main-value{color:#fff!important;text-align:center!important;font-size:clamp(22px,6vw,30px)!important;line-height:1.15!important;overflow-wrap:anywhere;}
+  html body[data-integro-page] #caixas .cx-wallet-context{display:flex!important;justify-content:space-between!important;gap:8px!important;border-top:1px solid #ffffff30!important;padding-top:8px!important;color:#e2eaf4!important;font-size:12px!important;}
+  html body[data-integro-page] #caixas .cx-wallet-context strong{color:#fff!important;}
+  html body[data-integro-page] #caixas .cx-team-primary-metrics>.cx-journey-statement{
+    display:grid!important;gap:7px!important;background:#fff!important;color:#11233d!important;border:1px solid #d7e1ec!important;border-radius:12px!important;padding:12px 14px!important;
+  }
+  html body[data-integro-page] #caixas .cx-journey-statement h3,html body[data-integro-page] #caixas .cx-journey-statement h3 span{color:#11233d!important;}
+  html body[data-integro-page] #caixas .cx-statement-lines{display:grid!important;margin:0!important;padding:0!important;gap:0!important;}
+  html body[data-integro-page] #caixas .cx-statement-lines>div{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:10px!important;padding:7px 0!important;border-bottom:1px solid #edf1f5!important;background:transparent!important;}
+  html body[data-integro-page] #caixas .cx-statement-lines dt{display:flex!important;align-items:center!important;gap:6px!important;font-size:13px!important;font-weight:500!important;color:#314963!important;}
+  html body[data-integro-page] #caixas .cx-statement-operator{width:18px!important;flex:none!important;text-align:center;font-size:15px!important;font-weight:700!important;color:#65758a!important;}
+  html body[data-integro-page] #caixas .cx-statement-lines dd{font-size:14px!important;font-weight:700!important;color:#11233d!important;text-align:right!important;margin:0!important;overflow-wrap:anywhere;}
+  html body[data-integro-page] #caixas .cx-statement-result{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;border-radius:8px!important;padding:10px!important;background:#11233d!important;color:#fff!important;font-weight:700!important;}
+  html body[data-integro-page] #caixas .cx-statement-result strong{font-size:20px!important;color:#fff!important;}
+  html body[data-integro-page] #caixas .cx-statement-discrepancy{display:grid!important;gap:3px!important;color:#a3333d!important;font-size:12px!important;}
+  html body[data-integro-page] #caixas .cx-statement-discrepancy>span{display:flex!important;justify-content:space-between!important;gap:5px!important;}
+  @media(min-width:981px){
+    html body[data-integro-page] #caixas .cx-team-detail .cx-team-primary-metrics{grid-template-columns:minmax(0,0.8fr) minmax(0,1.2fr)!important;align-items:start!important;}
+    html body[data-integro-page] #caixas .cx-journey-wallet-final{grid-column:1;grid-row:1;}
+    html body[data-integro-page] #caixas .cx-journey-statement{grid-column:2;grid-row:1/span 2;}
+    html body[data-integro-page] #caixas .cx-journey-performance{grid-column:1;grid-row:2;}
+  }
+}
+
+
+/* Cada grupo usa a mesma fonte confirmada do demonstrativo e abre sob demanda. */
+@layer atlas-vetor-layout{
+  html body[data-integro-page] #caixas .cx-detail-accordions{display:grid!important;gap:7px!important;min-width:0!important;padding:0!important;background:transparent!important;border:0!important;}
+  html body[data-integro-page] #caixas .cx-detail-accordions>h3{margin:4px 0!important;font-size:16px!important;color:#11233d!important;}
+  html body[data-integro-page] #caixas .cx-detail-accordion{--cx-accent:#31577f;border:1px solid #d7e1ec!important;border-left:3px solid var(--cx-accent)!important;border-radius:10px!important;background:#fff!important;min-width:0!important;overflow:hidden!important;}
+  html body[data-integro-page] #caixas .cx-detail-accordion[data-cx-tone="green"]{--cx-accent:#178353;}
+  html body[data-integro-page] #caixas .cx-detail-accordion[data-cx-tone="teal"]{--cx-accent:#197d86;}
+  html body[data-integro-page] #caixas .cx-detail-accordion[data-cx-tone="amber"]{--cx-accent:#d97706;}
+  html body[data-integro-page] #caixas .cx-detail-accordion[data-cx-tone="rose"]{--cx-accent:#b9454d;}
+  html body[data-integro-page] #caixas .cx-detail-accordion>summary{
+    display:grid!important;grid-template-columns:20px minmax(0,1fr) auto 20px!important;align-items:center!important;gap:6px!important;min-height:52px!important;padding:8px 10px!important;cursor:pointer!important;list-style:none!important;
+  }
+  html body[data-integro-page] #caixas .cx-detail-accordion>summary::-webkit-details-marker{display:none!important;}
+  html body[data-integro-page] #caixas .cx-detail-accordion>summary>.material-symbols-rounded{font-size:20px!important;color:var(--cx-accent)!important;}
+  html body[data-integro-page] #caixas .cx-detail-category-name{font-weight:700!important;font-size:13px!important;color:#11233d!important;min-width:0!important;overflow-wrap:anywhere;}
+  html body[data-integro-page] #caixas .cx-detail-category-name small{display:block!important;font-weight:500!important;font-size:11px!important;color:#65758a!important;}
+  html body[data-integro-page] #caixas .cx-detail-accordion>summary>strong{font-size:14px!important;color:#11233d!important;text-align:right!important;}
+  html body[data-integro-page] #caixas .cx-detail-accordion[open]>summary{background:#f4f7fa!important;border-bottom:1px solid #d7e1ec!important;}
+  html body[data-integro-page] #caixas .cx-detail-accordion[open] .cx-accordion-chevron{transform:rotate(180deg)!important;}
+  html body[data-integro-page] #caixas .cx-detail-accordion [data-cx-accordion-content]{padding:0 10px!important;}
+  html body[data-integro-page] #caixas .cx-record-compact-list{list-style:none!important;padding:0!important;margin:0!important;display:grid!important;gap:0!important;}
+  html body[data-integro-page] #caixas .cx-record-compact-list>li{display:grid!important;gap:4px!important;padding:9px 0!important;border-bottom:1px solid #e4ebf2!important;min-width:0!important;font-size:13px!important;color:#11233d!important;}
+  html body[data-integro-page] #caixas .cx-record-compact-list>li:last-child{border:0!important;}
+  html body[data-integro-page] #caixas .cx-record-compact-top{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;}
+  html body[data-integro-page] #caixas .cx-record-compact-list>li>b{font-size:13px!important;overflow-wrap:anywhere;}
+  html body[data-integro-page] #caixas .cx-record-compact-list>li>small{font-size:11px!important;color:#65758a!important;}
+}

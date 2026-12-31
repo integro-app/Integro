@@ -69,6 +69,30 @@ with sync_playwright() as pw:
     assert all(t['height']>=43.5 for t in targets),(role,name,w,targets)
     out.append({'role':role,'route':name,'viewport':w,'atlas_root':True,'header_bound':True,'target_count':len(targets)})
    if role=='master-local' and w==390:
+    # The route keeps its identity but the team details own the visible title.
+    page.evaluate("""()=>{document.querySelectorAll('[data-av-page]').forEach(el=>{el.classList.toggle('active',el.id==='caixas');el.style.display=el.id==='caixas'?'block':'none'});const probe=document.createElement('div');probe.className='cx-team-detail';probe.dataset.avContextTitle='NORTE';probe.innerHTML='<header class="cx-head"><div class="cx-head-brand"><h2>NORTE</h2></div></header>';probe.id='cxTitleProbe';document.getElementById('caixas').append(probe)}""")
+    page.wait_for_function("document.querySelector('[data-av-mobile-title]').textContent==='NORTE'")
+    page.evaluate("document.getElementById('cxTitleProbe').remove()")
+    page.wait_for_function("document.querySelector('[data-av-mobile-title]').textContent==='Caixas'")
+    # Use the exact partial-update routine in the real browser, not a mock DOM.
+    src=(root/'js/modules/caixas-supervisao.js').read_text()
+    stable=src[src.index('    const scope=JSON.stringify([ui.context,ui.detail,selectedDay]);'):src.index('    // Eventos da seção preservada')]
+    result=page.evaluate("""source=>{
+      const host=document.createElement('div');document.getElementById('caixas').append(host);
+      const ui={context:'teste',detail:'equipe-norte'},selectedDay='2026-12-30',global=window;
+      const update=Function('host','global','ui','selectedDay','markup',source);
+      const fixture=(cliente,valor='100')=>'<div class="cx-team-detail" data-av-context-title="NORTE"><div class="cx-team-history-toolbar"><select><option>30/12</option></select><details class="cx-team-action-menu"><summary>Ações</summary><button>Revisão</button></details></div><div class="cx-team-primary-metrics">'+valor+'</div><section class="cx-journey-customers">'+cliente+'</section><dialog data-cx-journey-dialog></dialog></div>';
+      update(host,global,ui,selectedDay,fixture('Carregando'));
+      const r=host.firstChild,toolbar=r.firstChild,card=toolbar.nextElementSibling,select=toolbar.querySelector('select'),menu=toolbar.querySelector('details'),dialog=r.querySelector('dialog');
+      menu.open=true; select.focus({preventScroll:true}); const before=select.getBoundingClientRect().top;
+      update(host,global,ui,selectedDay,fixture('Cliente fictício'));
+      const stable=host.firstChild===r&&r.firstChild===toolbar&&toolbar.nextElementSibling===card&&menu.open&&document.activeElement===select&&Math.abs(select.getBoundingClientRect().top-before)<1&&dialog===r.querySelector('dialog');
+      const updated=r.querySelector('.cx-journey-customers').textContent==='Cliente fictício';
+      update(host,global,ui,selectedDay,fixture('Cliente fictício','105'));
+      const changed=r.querySelector('.cx-team-primary-metrics').textContent==='105'&&toolbar===r.firstChild&&menu.open;
+      host.remove();return {stable,updated,changed};
+    }""",stable)
+    assert all(result.values()),('jornada não deve desmontar controles ao sincronizar',result)
     # Reproduce the owner's navigation: legacy path leaves Caixas active
     # while showing Vendas by inline display alone, without a route event.
     page.evaluate("""()=>{document.querySelectorAll('[data-av-page]').forEach(el=>{el.classList.toggle('active',el.id==='caixas');el.style.display=el.id==='caixas'?'block':'none'});}""")

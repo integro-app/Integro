@@ -77,7 +77,8 @@
       if(active)routeObserver.observe(active,{childList:true,subtree:true});
     }
     const actual=active?.querySelector(".section-header h2,.page-header h2,.unified-profile-head h2,.vendedor-operacao-header h2,.vendedor-clientes-header h2,h1,h2");
-    const title=(active?.id==="adicionarCliente"&&active?.dataset.origemCriacaoCliente?"Leads e Captação":active?.id==="financeiroOperacional"&&active?.dataset.finActiveTab==="aprovacoes"?"Aprovações":names[active?.id]) || actual?.textContent?.trim() || main.querySelector(".topbar h1,.topbar h2,header h1,header h2,h1,h2")?.textContent?.trim();
+    const contextualTitle=active?.id==="caixas"?active.querySelector("[data-av-context-title]")?.dataset.avContextTitle?.trim():"";
+    const title=contextualTitle||(active?.id==="adicionarCliente"&&active?.dataset.origemCriacaoCliente?"Leads e Captação":active?.id==="financeiroOperacional"&&active?.dataset.finActiveTab==="aprovacoes"?"Aprovações":names[active?.id]) || actual?.textContent?.trim() || main.querySelector(".topbar h1,.topbar h2,header h1,header h2,h1,h2")?.textContent?.trim();
     if (!title) return;
     if (!bar || !bar.isConnected) {
       bar=doc.createElement("header");
