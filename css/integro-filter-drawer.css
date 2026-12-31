@@ -160,14 +160,14 @@ html body[data-integro-page] .ig-querybar.ig-query-standard>.ig-query-standard-a
   html body[data-integro-page] [data-ig-period-legacy][hidden] {display:none!important;}
   html body[data-integro-page] .ig-date-period {display:grid!important;grid-column:1/-1!important;gap:8px!important;min-width:0!important;width:100%!important;margin:0 0 4px!important;}
   html body[data-integro-page] .ig-date-heading {font-size:12px!important;font-weight:750!important;color:#42546b!important;}
-  html body[data-integro-page] .ig-date-shortcuts {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;width:100%!important;}
-  html body[data-integro-page] .ig-date-shortcuts > button.ig-date-shortcut {display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;width:100%!important;min-height:42px!important;padding:7px 5px!important;border:1px solid #dce4ee!important;border-radius:8px!important;background:#fff!important;background-image:none!important;color:#11233d!important;box-shadow:none!important;font-size:13px!important;font-weight:650!important;text-align:center!important;white-space:normal!important;line-height:1.2!important;}
-  html body[data-integro-page] .ig-date-shortcuts > button.ig-date-shortcut[aria-pressed=true] {background:#ff9c24!important;color:#11233d!important;border-color:#e17800!important;font-weight:750!important;}
-  html body[data-integro-page] .ig-date-shortcuts > button.ig-date-shortcut:disabled {opacity:.45!important;cursor:not-allowed!important;}
+  html body[data-integro-page] .ig-date-period > select.ig-date-picker {
+    display:block!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:44px!important;
+    border:1px solid #e17800!important;border-radius:8px!important;background-color:#fff7ec!important;color:#11233d!important;
+    font-size:16px!important;font-weight:650!important;padding:8px 12px!important;box-shadow:none!important;
+  }
   html body[data-integro-page] .ig-date-range {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-column:1/-1!important;gap:8px!important;min-width:0!important;width:100%!important;}
   html body[data-integro-page] .ig-date-range > * {min-width:0!important;width:100%!important;grid-column:auto!important;}
   html body[data-integro-page] .ig-date-range input[type=date],html body[data-integro-page] input[type=date][data-ig-date-selected] {box-sizing:border-box!important;min-width:0!important;width:100%!important;min-height:42px!important;font-size:16px!important;padding-inline:7px!important;}
   html body[data-integro-page] input[type=date][data-ig-date-selected=true] {background:#fff7ec!important;border-color:#ed921c!important;color:#11233d!important;}
-  html body[data-integro-page] .ig-date-period .ig-period-all {color:#52637a!important;background:#fff!important;border:1px solid #dce4ee!important;}
   @media(max-width:340px) {html body[data-integro-page] .ig-date-range {grid-template-columns:minmax(0,1fr)!important;}}
 }

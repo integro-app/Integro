@@ -3,7 +3,7 @@
   "use strict";
   if(global.IntegroFilterDrawer)return;
   const SELECTORS=["#dashboardPeriodoPopover","#movuFilters",".vendedor-filtros-panel",".vendas-filtros-panel","#caixasFiltrosBox",".cx-filter-options",".cx-detail-filters",".cfe-compact-filters",".cfe-report-filters",".cfe-premium-filter-panel",".unified-filterbar",".insight-filters",".filters",".filter-grid",".toolbar-filtros",".filter-panel",".filters-panel",".filtros-panel",".filtros-ocultos-box",".vendedor-clientes-chips",".cfe-work-queue"];
-  const controls="input:not([type=hidden]):not([type=file]),select,textarea";
+  const controls="input:not([type=hidden]):not([type=file]),select:not([data-ig-period-ui]),textarea";
   const configs=new Set(),owners=new WeakMap();
   let current=null,scheduled=false,sequence=0,applying=false,opening=0;
   const text=el=>String(el?.textContent||"").replace(/\s+/g," ").trim();
@@ -36,6 +36,7 @@
     return {start,end};
   }
   function refreshPeriodSelection(layer){
+    layer.querySelectorAll('.ig-date-period').forEach(period=>period.parentElement.__igRefreshPeriodo?.());
     const dates=[...layer.querySelectorAll('input[type=date]')];let found=false;
     dates.forEach(date=>{date.dataset.igDateSelected=String(!!date.value);});
     if(dates.length<2)return;
@@ -55,7 +56,8 @@
   // exatamente duas datas; não altera vencimentos, cadastros ou movimentos.
   function padronizarPeriodo(root,{rascunho=false}={}){
     if(!root||(!rascunho&&root.closest("[data-ig-filter-source],.ig-filter-layer")))return false;
-    if(root.querySelector(".ig-date-period")){root.__igRefreshPeriodo?.();return false;}
+    const existing=root.querySelector(".ig-date-period");
+    if(existing){if(existing.parentElement.__igRefreshPeriodo){existing.parentElement.__igRefreshPeriodo();return false;}existing.remove();}
     const dates=[...root.querySelectorAll('input[type=date]')].filter(d=>!d.disabled);
     if(dates.length!==2)return false;
     const [de,ate]=dates;
@@ -63,23 +65,23 @@
       select,custom:[...select.options].find(o=>/^(custom|personalizado|intervalo|entre.?datas)$/.test(normal(o.value))||/^(personalizado|entre datas|intervalo personalizado)$/.test(normal(text(o))))
     })).find(({select,custom})=>custom&&[...select.options].some(o=>/hoje|ontem|7 dias|mes atual|este mes/i.test(normal(text(o)))));
     const period=document.createElement("div");period.className="ig-date-period";period.setAttribute("role","group");period.setAttribute("aria-label","Período");
-    const heading=document.createElement("div");heading.className="ig-date-heading";heading.textContent=root.matches(".clientes-periodo-filtro")?"Período de cadastro":"Período";
-    const grid=document.createElement("div");grid.className="ig-date-shortcuts";
+    const heading=document.createElement("label");heading.className="ig-date-heading";heading.textContent=root.matches(".clientes-periodo-filtro")?"Período de cadastro":"Período";
+    const picker=document.createElement("select");picker.className="ig-date-picker";picker.dataset.igPeriodUi="true";
+    picker.setAttribute("aria-label",heading.textContent);picker.id="ig-period-picker-"+(++sequence);heading.htmlFor=picker.id;
     const keys=[["hoje","Hoje"],["ontem","Ontem"],["7dias","Últimos 7 dias"],["mes","Mês atual"],["mes-anterior","Mês anterior"],["personalizado","Personalizado"]];
+    const clientAll=root.matches(".clientes-periodo-filtro")?root.querySelector('[data-clientes-periodo="todos"]'):null;
+    const modeAll=mode&&[...mode.select.options].find(o=>/todos os periodos|^todos$|^all$/.test(normal(text(o)))||/^(todos|all)$/.test(normal(o.value)));
     let chosen=null,writing=false,lastRange="";
     const getRange=key=>periodRange({dataset:{range:key}});
     const usable=(date,value)=>!value||(!date.min||value>=date.min)&&(!date.max||value<=date.max);
     function refresh(external=false){
       const rangeNow=de.value+"|"+ate.value;if(external&&lastRange!==rangeNow)chosen=null;lastRange=rangeNow;
       const matched=keys.find(([key])=>{const r=getRange(key);return r&&r.start===de.value&&r.end===ate.value;})?.[0];
-      const active=chosen==="todos"?"todos":chosen==="personalizado"?"personalizado":matched||"personalizado";
+      const allActive=!!modeAll&&mode.select.value===modeAll.value||!!clientAll&&!de.value&&!ate.value;
+      const active=chosen==="todos"?"todos":chosen==="personalizado"?"personalizado":allActive?"todos":matched||"personalizado";
       dates.forEach(d=>d.dataset.igDateSelected=String(!!d.value));
-      grid.querySelectorAll("button").forEach(b=>{
-        const selected=b.dataset.igPeriod===active;
-        b.setAttribute("aria-pressed",String(selected));
-        const range=getRange(b.dataset.igPeriod);
-        b.disabled=!!range&&(!usable(de,range.start)||!usable(ate,range.end));
-      });
+      [...picker.options].forEach(o=>{const range=getRange(o.value);o.disabled=!!range&&(!usable(de,range.start)||!usable(ate,range.end));});
+      picker.value=active;
     }
     function showDates(){
       // A opção personalizada existente é a via canônica do módulo: os
@@ -87,32 +89,30 @@
       if(mode){mode.select.value=mode.custom.value;}
       for(const date of dates){const wrapper=date.closest("label,.dashboard-period-field,.filter-block,.form-group");if(wrapper&&root.contains(wrapper)&&wrapper.querySelectorAll(controls).length===1)wrapper.hidden=false;}
     }
-    for(const [key,label] of keys){
-      const b=document.createElement("button");b.type="button";b.className="ig-date-shortcut";b.dataset.igPeriod=key;b.dataset.periodShortcut=key;b.textContent=label;
-      b.addEventListener("click",event=>{
-        event.preventDefault();event.stopPropagation();chosen=key;showDates();
-        const range=getRange(key);
-        if(range){const clientShortcut=!rascunho&&root.querySelector('[data-clientes-periodo="'+key+'"]');if(clientShortcut)clientShortcut.click();else{de.value=range.start;ate.value=range.end;}}
-        refresh();
-        // Gavetas compartilhadas são rascunhos: nenhuma consulta antes de Aplicar.
-        // Em filtros nativos, os listeners originais recebem os dois valores já definidos.
-        if(!rascunho&&range){writing=true;try{de.dispatchEvent(new Event("change",{bubbles:true}));ate.dispatchEvent(new Event("change",{bubbles:true}));}finally{writing=false;}}
-        if(!range)de.focus({preventScroll:true});
-      });grid.append(b);
-    }
-    period.append(heading,grid);root.prepend(period);
-    if(root.matches(".clientes-periodo-filtro")){const oldHeading=[...root.children].find(el=>el.tagName==="STRONG");if(oldHeading){oldHeading.hidden=true;oldHeading.dataset.igPeriodLegacy="true";}const all=root.querySelector('[data-clientes-periodo="todos"]');if(all){all.classList.add("ig-period-all");period.append(all);all.addEventListener("click",()=>{chosen="todos";refresh();});}}
+    for(const [key,label] of keys){const option=document.createElement("option");option.value=key;option.textContent=label;picker.append(option);}
+    if(clientAll||modeAll){const option=document.createElement("option");option.value="todos";option.textContent="Todos os períodos";picker.append(option);}
+    picker.addEventListener("change",event=>{
+      event.stopPropagation();const key=picker.value;chosen=key;
+      if(key==="todos"){
+        if(clientAll)clientAll.click();
+        else if(modeAll){mode.select.value=modeAll.value;de.value=ate.value="";if(!rascunho)mode.select.dispatchEvent(new Event("change",{bubbles:true}));}
+        refresh();return;
+      }
+      showDates();const range=getRange(key);
+      if(range){const native=!rascunho&&root.querySelector('[data-clientes-periodo="'+key+'"]');if(native)native.click();else{de.value=range.start;ate.value=range.end;}}
+      refresh();
+      if(!rascunho&&range){writing=true;try{de.dispatchEvent(new Event("change",{bubbles:true}));ate.dispatchEvent(new Event("change",{bubbles:true}));}finally{writing=false;}}
+    });
+    period.append(heading,picker);root.prepend(period);
+    if(root.matches(".clientes-periodo-filtro")){const oldHeading=[...root.children].find(el=>el.tagName==="STRONG");if(oldHeading){oldHeading.hidden=true;oldHeading.dataset.igPeriodLegacy="true";}if(clientAll){clientAll.hidden=true;clientAll.dataset.igPeriodLegacy="true";}}
     if(mode){
       const label=mode.select.closest("label,.filter-block,.form-group");
       const hide=label&&root.contains(label)&&label.querySelectorAll(controls).length===1?label:mode.select;
       hide.dataset.igPeriodLegacy="true";hide.hidden=true;
-      // "Todos os períodos" continua uma ação explícita quando já existia.
-      const all=[...mode.select.options].find(o=>/todos os periodos|^todos$|^all$/.test(normal(text(o)))||/^(todos|all)$/.test(normal(o.value)));
-      if(all){const b=document.createElement("button");b.type="button";b.className="ig-period-all";b.textContent="Todos os períodos";b.addEventListener("click",()=>{mode.select.value=all.value;de.value=ate.value="";chosen=null;refresh();if(!rascunho)mode.select.dispatchEvent(new Event("change",{bubbles:true}));});period.append(b);}
     }
     // Desativa somente atalhos de período substituídos; filtros de status,
     // categoria, busca e demais ações permanecem intactos.
-    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified,.ig-dashboard-period-heading,.clientes-periodo-atalhos").forEach(group=>{if(!group.closest(".ig-date-period")){if(rascunho)group.remove();else{group.hidden=true;group.dataset.igPeriodLegacy="true";}}});
+    root.querySelectorAll(".dashboard-period-shortcuts,.integro-periodo-atalhos-unified,.ig-dashboard-period-heading,.clientes-periodo-atalhos").forEach(group=>{if(!group.closest(".ig-date-period")){group.hidden=true;group.dataset.igPeriodLegacy="true";}});
     root.querySelectorAll("button[data-period-shortcut],button[data-periodo-atalho],button[data-range]").forEach(b=>{if(!b.closest(".ig-date-period")&&periodRange(b)){b.hidden=true;b.dataset.igPeriodLegacy="true";}});
     const wrappers=dates.map(d=>d.closest("label,.dashboard-period-field,.filter-block,.form-group")||d);
     if(wrappers.every(w=>root.contains(w)&&w.querySelectorAll(controls).length<=1)&&wrappers[0]!==wrappers[1]&&wrappers[0].parentElement===wrappers[1].parentElement&&!wrappers[0].parentElement.classList.contains("ig-date-range")){
@@ -273,7 +273,7 @@
       footer.querySelector('[data-ig-filter-apply]').textContent='Buscar';
     }
     trigger?.setAttribute("aria-expanded","true");layer.querySelectorAll("[data-ig-filter-cancel]").forEach(button=>button.onclick=()=>close());layer.querySelector("[data-ig-filter-apply]").onclick=apply;
-    layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button,summary")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,summary,[tabindex]')].filter(el=>!el.disabled&&visible(el)&&(!el.closest('details:not([open])')||el.matches('summary')));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+    layer.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}else if(event.key==="Enter"&&!event.target.matches("textarea,button,summary,select")){event.preventDefault();apply();}else if(event.key==="Tab"){const items=[...layer.querySelectorAll('button,input,select,textarea,summary,[tabindex]')].filter(el=>!el.disabled&&visible(el)&&(!el.closest('details:not([open])')||el.matches('summary')));const first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
     const periodSections=[...body.querySelectorAll(".ig-filter-section")].filter(section=>section.querySelectorAll("input[type=date]").length===2);
     for(const section of periodSections)padronizarPeriodo(section,{rascunho:true});
     if(!body.querySelector(".ig-date-period"))padronizarPeriodo(body,{rascunho:true});
@@ -480,6 +480,7 @@
     }
     document.querySelectorAll('main input[type=search],main input[placeholder],main input[id*=filtro i],main select[aria-label],main select[id*=filtro i],main [data-cx-records]').forEach(field=>{
       // Caixas já possui pesquisa dinâmica e filtros nativos; não duplicar Buscar/Filtros.
+      if(field.matches('[data-ig-period-ui]'))return;
       if(field.closest('[data-caixas-supervisao]'))return;
       if(field.closest('[data-ig-native-query]'))return;
       if(field.matches('input[placeholder]')&&field.type!=='search'&&!/buscar|pesquis|filtrar/.test(normal(field.placeholder))&&!/filtro/i.test(field.id))return;

@@ -1804,3 +1804,15 @@ Copiar/atualizar esta seção **na mesma ficha ativa** a cada rodada. Não criar
 - Configurações reais: onze seções nos viewports 320/390/1440, 33 combinações incluindo subabas de Usuários/Equipes/Cargos. Corrigidas seleções com cores divergentes em Configurações, Aprovações e Ficha; ações de confirmação mantêm azul, Pago e Não pago mantêm cores semânticas.
 - Baixas do vendedor: evita montar carteira para fallback quando existe controlador oficial, não recalcula pendências enquanto há envios em processamento, elimina segunda varredura de DOM após montagem consolidada, ordena grupos de vendas uma vez e reutiliza formatação monetária dentro de cada pintura. Confirmação do servidor, idempotência, sequência dos pagamentos, bloqueio de fechamento e reconciliação são mantidos; nenhum valor é inventado ou dado real alterado.
 - 84 testes focados e 33 jornadas isoladas de Configurações aprovados. A latência de rede e de transação permanece dependente do Firebase; medir em dispositivo real após publicação.
+
+### 30/12/2026 — Cabeçalho mobile (homologação técnica)
+- Correção do acionador: ícone SVG único centralizado, mesma moldura do sino; botão legado invisível preserva o acionamento original.
+- Cabeçalho no contêiner rolável, sem posição fixa e sem sobreposição a cartões; desktop e dados preservados.
+- Validação isolada: 16 combinações de painéis/viewport, 146 entradas de rota (incluindo rota técnica retirada); rolagem real simulada e alinhamento verificados. Aceite em dispositivo físico pendente.
+- Filtro de período: lista suspensa única, com os atalhos existentes e datas lado a lado. Rascunho só se aplica após confirmação; consulta ampla apenas quando já permitida pelo módulo. Validação isolada em 390/1440 px (seleção, cancelamento, aplicação e personalização), sem Firebase; aceite físico pendente.
+
+### 30/12/2026 — Correções do Dashboard, navegação e Caixas (homologação técnica)
+- Indicadores históricos validados individualmente após confirmar vínculo, versão, identidade e data do caixa; ausência de um campo não invalida os demais e nunca vira zero. Intervalo personalizado na gaveta compara a data com o valor correto; atualização pendente respeita o período e a sessão.
+- Cabeçalho acompanha a rota realmente visível, inclusive a navegação legada que muda display sem trocar a classe ativa. Reproduzida a transição Caixas → Vendas sem evento.
+- Abas de Equipes com ícones e seleção âmbar; card de caixa sem olhinho, uma única faixa semântica e situação/data alinhadas em uma linha. Abertura pelo card ou pelo nome e opções preservadas.
+- 95 testes focados de Dashboard e Caixas passaram; 146 entradas de rotas e 3 larguras simuladas para abas/cards passaram. Nenhum dado real alterado; aceite físico pendente.

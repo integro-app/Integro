@@ -28,6 +28,8 @@ suites=[
     ("legados-supervisor-recuperacao","validate-ds01-legacy-visual.py","legados",16,90),
     ("cabecalhos-gavetas","validate-cabecalhos-gavetas.py","cabecalhos.json",48,120),
     ("ficha-cliente-cabecalho","validate-cliente-cabecalho.py","ficha-cabecalho.json",4,90),
+    ("equipes-caixas-refino","validate-equipes-caixas-refino.py","equipes-caixas-refino.json",3,90),
+    ("seletor-periodo","validate-period-picker.py","seletor-periodo.json",2,90),
     ("busca-unica-filtros","validate-busca-unica.py","busca-unica.json",28,120),
     ("ficha-cliente-edicao","validate-cliente-foto-visual.py","ficha-edicao.json",4,90),
     ("cliente-vendedor-formulario","validate-vendedor-cliente-form-visual.py","formulario-vendedor",4,90),

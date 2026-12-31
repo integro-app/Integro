@@ -77,7 +77,7 @@ test("servico de acesso reconhece o cargo administrativo", () => {
 
 test("dashboard reutiliza o bootstrap e consulta apenas dados ausentes", () => {
   assert.match(masterJs, /__integroCoreColecoesCarregadas/);
-  const carga = master.match(/async function loadAllRealData\(\)[\s\S]*?return publicarDadosDashboard\(result\);/)?.[0] || "";
+  const carga = master.match(/async function loadAllRealData\(geracao=dashboardConsultaGeracao\)[\s\S]*?return publicarDadosDashboard\(result\);/)?.[0] || "";
   assert.match(carga, /podeReusarCore/);
   assert.match(carga, /pagamentoHojeCompleto/);
   assert.match(carga, /listarLancamentosPorPeriodo/);
@@ -352,7 +352,7 @@ test("Dashboard consulta coleções independentes em lotes de quatro sem mudar c
   });
   ctx.window.window=ctx.window;
   vm.createContext(ctx);
-  vm.runInContext(master.slice(master.indexOf("  async function loadAllRealData()"),master.indexOf("  function computeAllowedEquipes("))+"\nthis.carregar=loadAllRealData;",ctx);
+  vm.runInContext(master.slice(master.indexOf("  let dashboardConsultaGeracao=0,dashboardRefreshEmCurso=null;"),master.indexOf("  function computeAllowedEquipes("))+"\nthis.carregar=loadAllRealData;",ctx);
   const carregar=ctx.carregar();
   await Promise.resolve();
   assert.equal(chamadas.length,4,"primeiras quatro consultas iniciadas juntas, em vez de uma");
@@ -372,6 +372,15 @@ test("Dashboard consulta coleções independentes em lotes de quatro sem mudar c
   assert.equal(await velha,null,"troca de sessão impede próximos lotes ou publicação");
   assert.equal(publicado.length,1);
   assert.equal(chamadas.length,12);
+  // Uma troca de período na mesma sessão também torna a consulta anterior
+  // obsoleta: ela não inicia outro lote nem publica dados de outro recorte.
+  const periodoVelho=ctx.carregar();
+  await Promise.resolve();
+  vm.runInContext("dashboardConsultaGeracao++",ctx);
+  pendentes.splice(0,4).forEach(f=>f());
+  assert.equal(await periodoVelho,null);
+  assert.equal(publicado.length,1);
+  assert.equal(chamadas.length,16);
 });
 
 test("rotas Master Local unem leituras concorrentes e preservam atualização forçada", async()=>{

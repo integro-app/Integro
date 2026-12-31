@@ -1158,12 +1158,12 @@
             aria-label="Abrir jornada da equipe ${esc(row.nome)}">${esc(row.nome)}</a>
           <div class="cx-team-status-date" aria-label="Situação e data do caixa">
           ${rotulo?`<span class="cx-team-day-status ${classeStatus}" aria-label="${rotulo}">
-            <span class="cx-status-dot" aria-hidden="true"></span>
+            <small class="cx-status-label">Situação:</small><span class="cx-status-dot" aria-hidden="true"></span>
             ${rotulo}
           </span>`:`<small class="cx-team-status-note">${!estrutura.caixasChecked||latest?'Situação a confirmar':'Sem caixa registrado'}</small>`}
             <span class="cx-team-head-meta-item cx-team-date">
               <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>
-              <span><small>Data do caixa</small><strong>${esc(dataJornada)}</strong></span>
+              <span><small>Data:</small><strong>${esc(dataJornada)}</strong></span>
             </span>
             <span class="cx-team-head-meta-item cx-team-sync">
               <span class="material-symbols-rounded" aria-hidden="true">sync</span>
@@ -1171,10 +1171,6 @@
             </span>
           </div>
 
-          <button type="button" class="cx-team-detail-action" data-cx-open="${esc(row.id)}"
-            aria-label="Ver detalhes da equipe ${esc(row.nome)}" title="Ver detalhes da equipe">
-            <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
-          </button>
           <details class="cx-team-card-menu" data-cx-card-menu>
             <summary aria-label="Mais ações da equipe ${esc(row.nome)}"
               title="Mais ações"><span class="material-symbols-rounded" aria-hidden="true">more_vert</span></summary>

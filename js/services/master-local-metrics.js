@@ -217,7 +217,7 @@
     return {sessoes,completo:completo&&sessoes.length>0};
   }
   function carteiraConferidaCentavos(caixa,conferido,tenantId){
-    if(!validarConferenciaDashboard(caixa,conferido,tenantId))return null;
+    if(!validarVinculoConferenciaDashboard(caixa,conferido,tenantId))return null;
     const principal=conferido.carteiraFinalCentavos,auditoria=conferido.snapshotAuditoria?.carteiraFinalCentavos;
     const valor=principal??auditoria;
     if(!Number.isSafeInteger(valor)||valor<0||
@@ -238,7 +238,7 @@
     return total;
   }
   const CAMPOS_CONFERENCIA_DASHBOARD = ["totalVendasCentavos","totalVendasNovasCentavos","totalVendasRenovadasCentavos","totalPagamentosCentavos","totalPrevistoCentavos","totalGastosCentavos","totalRetiradasCentavos","totalRecolhimentosCentavos"];
-  function validarConferenciaDashboard(caixa, conferido, tenantId) {
+  function validarVinculoConferenciaDashboard(caixa, conferido, tenantId) {
     if(!caixa || !conferido || !tenantId || !conferido.conferenciaId ||
         conferido.versaoCalculo !== "fechamento_backend_v1") return null;
     const id=texto(caixa.id||caixa.caixaId||caixa.docId);
@@ -250,9 +250,42 @@
        !dono||dono!==donoConferido||diaSP(conferido.dataOperacional)!==diaCaixa(caixa))return null;
     if(!caixaAbertoOperacional(caixa) && !caixaFechadoConfirmado(caixa)) return null;
     if(!caixaAbertoOperacional(caixa) && !["FECHADO","DIVERGENTE"].includes(status(conferido.statusFechamento||conferido.status)))return null;
-    const numeros=Object.fromEntries(CAMPOS_CONFERENCIA_DASHBOARD.map(k=>[k,conferido[k] ?? conferido.snapshotAuditoria?.[k]]));
+    return true;
+  }
+  // O fechamento é imutável. Um campo histórico inexistente não invalida
+  // os demais valores confirmados nem deve ser convertido em zero.
+  function indicadoresConferenciaDashboard(caixa,conferido,tenantId){
+    if(!validarVinculoConferenciaDashboard(caixa,conferido,tenantId))return null;
+    const numeros=Object.fromEntries(CAMPOS_CONFERENCIA_DASHBOARD.map(k=>{
+      const direto=conferido[k],auditoria=conferido.snapshotAuditoria?.[k],n=direto??auditoria;
+      return [k,Number.isSafeInteger(n)&&n>=0&&(direto==null||auditoria==null||direto===auditoria)?n:null];
+    }));
+    const total=numeros.totalVendasCentavos,novas=numeros.totalVendasNovasCentavos,renovadas=numeros.totalVendasRenovadasCentavos;
+    if(novas!==null&&renovadas!==null&&total!==null&&novas+renovadas!==total){
+      numeros.totalVendasNovasCentavos=null;numeros.totalVendasRenovadasCentavos=null;
+    }
+    return numeros;
+  }
+  function validarConferenciaDashboard(caixa, conferido, tenantId) {
+    const numeros=indicadoresConferenciaDashboard(caixa,conferido,tenantId);
+    if(!numeros)return null;
     if(Object.values(numeros).some(n=>!Number.isSafeInteger(n)||n<0)||numeros.totalVendasNovasCentavos+numeros.totalVendasRenovadasCentavos!==numeros.totalVendasCentavos)return null;
     return numeros;
+  }
+  function somarIndicadoresConferidosDashboard(caixas=[],porCaixa={},tenantId=""){
+    const totais=Object.fromEntries(CAMPOS_CONFERENCIA_DASHBOARD.map(k=>[k,0])),vistos=new Set();
+    for(const caixa of caixas){
+      const id=texto(caixa.id||caixa.caixaId||caixa.docId);
+      if(!id||vistos.has(id)||!Object.hasOwn(porCaixa,id))return null;
+      const valores=indicadoresConferenciaDashboard(caixa,porCaixa[id],tenantId);
+      if(!valores)return null;
+      vistos.add(id);
+      for(const k of CAMPOS_CONFERENCIA_DASHBOARD){
+        if(totais[k]===null||valores[k]===null){totais[k]=null;continue;}
+        const soma=totais[k]+valores[k];totais[k]=Number.isSafeInteger(soma)?soma:null;
+      }
+    }
+    return totais;
   }
   function somarConferenciasDashboard(caixas=[], porCaixa={}, tenantId=""){
     const totais=Object.fromEntries(CAMPOS_CONFERENCIA_DASHBOARD.map(k=>[k,0]));
@@ -345,5 +378,5 @@
       comContratos:registros.filter(r=>r.contratosAtivos>0).length,registros};
   }
   return Object.freeze({ hojeSP,diaSP,centavos,reais,saldoVenda,saldoCliente,valorVenda,valorPagamento,
-    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,sessaoCaixaRegistrada,caixaFechadoConfirmado,saldoSessaoCaixaCentavos,selecionarSessoesCaixa,selecionarSessoesCarteira,carteiraConferidaCentavos,somarCarteirasConferidas,validarConferenciaDashboard,somarConferenciasDashboard,classificarVendaLedgerDashboard,calcular,auditarCarteira });
+    cancelada,quitada,pagamentoConfirmado,apenasTenant,diaPagamento,diaVenda,diaCaixa,caixaAbertoOperacional,caixasAbertosAnteriores,sessaoCaixaRegistrada,caixaFechadoConfirmado,saldoSessaoCaixaCentavos,selecionarSessoesCaixa,selecionarSessoesCarteira,carteiraConferidaCentavos,somarCarteirasConferidas,validarConferenciaDashboard,somarConferenciasDashboard,validarVinculoConferenciaDashboard,indicadoresConferenciaDashboard,somarIndicadoresConferidosDashboard,classificarVendaLedgerDashboard,calcular,auditarCarteira });
 });

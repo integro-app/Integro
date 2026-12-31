@@ -1,5 +1,5 @@
 """Render the real page markup with no authentication, Firebase, or real records.
-Confirms the new persistent shell + CSS priority; no synthetic user sessions."""
+Confirms the new scrolling shell + CSS priority; no synthetic user sessions."""
 from pathlib import Path
 from lxml import html
 from playwright.sync_api import sync_playwright
@@ -50,9 +50,11 @@ with sync_playwright() as pw:
     bar.locator('[data-av-bell]').click()
    else:
     assert bar.is_hidden() and page.locator('.av-mobile-bell').is_visible(),role
-    assert page.locator('.av-mobile-fixed-header').is_visible(),role
+    assert page.locator('.av-mobile-header').is_visible(),role
     m=page.locator('[data-av-mobile-menu]')
     assert m.is_visible(),role
+    geometry=page.locator('.av-mobile-header').evaluate("""el=>[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect(), i=b.querySelector('svg').getBoundingClientRect();const p=getComputedStyle(b,'::before');return {centerX:i.x+i.width/2-r.x-r.width/2,centerY:i.y+i.height/2-r.y-r.height/2,width:i.width,height:i.height,frameWidth:p.width,frameHeight:p.height,after:getComputedStyle(b,'::after').content}})""")
+    assert all(abs(x['centerX'])<=1 and abs(x['centerY'])<=1 and x['width']==20 and x['height']==20 and x['frameWidth']=='32px' and x['frameHeight']=='32px' and x['after']=='none' for x in geometry),(role,geometry)
     page.evaluate("""()=>{const n=document.querySelector('[data-integro-menu-trigger],.mobile-menu-btn,.hamburger,#btnMenu,#integroEquipeMenuToggle');n.addEventListener('click',()=>window.__avMenuClicks=(window.__avMenuClicks||0)+1);}""")
     m.click()
     assert page.evaluate('window.__avMenuClicks')==1,role

@@ -2708,3 +2708,28 @@ html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team 
   html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-metrics {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;}
   html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-approved-metrics .cx-approved-metric {min-width:0!important;overflow-wrap:anywhere!important;}
 }
+
+
+/* Atlas + Vetor: uma única faixa semântica (a borda existente), e a
+   posição da data não depende do comprimento do rótulo de situação. */
+@layer atlas-vetor-layout{
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team::before{content:none!important;display:none!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top{grid-template-columns:28px minmax(0,1fr) 44px!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-day-top>.cx-team-card-menu{grid-column:3!important;width:44px!important;min-width:44px!important;max-width:44px!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-card-menu>summary{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)!important;}
+  @media(max-width:760px){
+    html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team[data-cx-summary-expanded="false"] .cx-team-status-date{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;column-gap:5px!important;}
+  }
+}
+
+
+@layer atlas-vetor-layout{
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>.cx-team-day-status{display:flex!important;align-items:center!important;gap:4px!important;white-space:nowrap!important;font-size:11px!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date .cx-status-label{font-size:10px!important;font-weight:600!important;color:#65758a!important;white-space:nowrap!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>.cx-team-date>span:last-child{flex-direction:row!important;align-items:center!important;flex-wrap:nowrap!important;gap:4px!important;}
+  html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date>.cx-team-date :is(small,strong){white-space:nowrap!important;font-size:11px!important;}
+  @media(max-width:350px){
+    html body[data-integro-page] #caixas [data-caixas-supervisao] .cx-approved-team .cx-team-status-date :is(.cx-team-day-status,.cx-team-date small,.cx-team-date strong,.cx-status-label){font-size:10px!important;}
+  }
+}
