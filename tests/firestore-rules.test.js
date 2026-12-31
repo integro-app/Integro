@@ -1504,5 +1504,7 @@ test("documento preenchido de lead fica imutável para vendedor, inclusive espel
     await assertSucceeds(updateDoc(ref,{nome:"Nome atualizado"}));
     await assertFails(updateDoc(ref,{documento:"12345678909",documentoNormalizado:"12345678909"}));
     await assertFails(updateDoc(ref,{documentoLeadTravado:false}));
+    await assertFails(updateDoc(ref,{cpfCnpj:"12345678909"}));
+    await assertFails(updateDoc(ref,{origem:"VENDEDOR"}));
   }
 });

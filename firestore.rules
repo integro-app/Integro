@@ -415,8 +415,9 @@ service cloud.firestore {
     function vendedorPodeDevolverClienteLead() {
       let statusClienteAtual = resource.data.get("statusCliente", resource.data.get("status", ""));
       let alterados = request.resource.data.diff(resource.data).affectedKeys();
-      return isVendedor() && statusClienteAtual == "LEAD" && isOwnSellerData(resource.data) &&
+      return statusClienteAtual == "LEAD" &&
         request.resource.data.get("statusAtendimento", "") == "AGUARDANDO_REDISTRIBUICAO" &&
+        isVendedor() && isOwnSellerData(resource.data) &&
         request.resource.data.get("vendedorId", "") == "" &&
         request.resource.data.get("vendedorAuthUid", "") == "" &&
         request.resource.data.get("vendedorUid", "") == "" &&
@@ -481,7 +482,14 @@ service cloud.firestore {
       // Mesmo conjunto de permissões: autorizações simples primeiro.
       // Regras de conversão e o isolamento entre empresas continuam obrigatórios.
       let data = request.resource.data;
-      return isActiveUser() && isSameTenantRead() && isSameTenantWrite() &&
+      let user = userDoc();
+      let perfil = user.get("tipoUsuario", "");
+      let cargoAtual = user.get("cargoChave", "");
+      let vendedor = perfil == "vendedor" || cargoAtual == "vendedor";
+      let alterados = data.diff(resource.data).affectedKeys();
+      return isActiveUser() && validTenantProfile(user) &&
+        resourceTenantId() == user.get("clientePlataformaId", "") &&
+        requestTenantId() == user.get("clientePlataformaId", "") &&
         (unchanged(["sexoDeclarado","tipoCliente","documentoNormalizado"]) ||
           !data.keys().hasAny(["sexoDeclarado"]) ||
           data.sexoDeclarado == "NAO_INFORMADO" ||
@@ -491,26 +499,31 @@ service cloud.firestore {
         resource.data.get("recuperacaoCreditoId", "") == "" &&
         unchanged(["recuperacaoCreditoId", "ultimaRecuperacaoCreditoId", "recuperacaoLiberada", "bloqueioVendaRecuperacaoAte", "autorizacaoVendaRecuperacao", "clientePlataformaId", "criadoEm"]) &&
         (
-          ((isMasterLocal() || isGerente() || isFinanceiro()) &&
+          ((perfil == "master_local" || perfil in ["gerente","financeiro"] || cargoAtual in ["gerente","financeiro"]) &&
             conversaoClienteValida(clienteId)) ||
-          (isSupervisor() && isTeamAllowed(resource.data) &&
+          ((perfil == "supervisor" || cargoAtual == "supervisor") && isTeamAllowed(resource.data) &&
             isTeamAllowed(request.resource.data) && conversaoClienteValida(clienteId)) ||
-          (isVendedor() && (
+          (vendedor && (
             vendedorPodeDevolverClienteLead() ||
             (isOwnSellerData(resource.data) &&
               unchanged(["vendedorId", "vendedorAuthUid", "vendedorUid", "equipeId", "supervisorId", "gerenteId", "masterLocalId", "empresaId", "hierarquiaIds"]) &&
               unchanged(["saldoDevedor", "saldoDevedorCentavos", "possuiVendaAtiva", "vendaAtivaId"]) &&
               // Documento de lead preenchido não pode ser alterado pelo vendedor,
               // inclusive depois de completar a ficha e através do espelho legado.
-              ((!resource.data.get("documentoLeadTravado", false) &&
-                 !(resource.data.get("origem","") in ["LEAD","INDICACAO"] && resource.data.get("documentoNormalizado", "") != "")) ||
-                unchanged(["documento","documentoNormalizado","tipoDocumento","tipoCliente"])) &&
-              unchanged(["documentoLeadTravado"]) &&
+              !alterados.hasAny(["documentoLeadTravado"]) &&
+              (!alterados.hasAny(["origem"]) || !(resource.data.get("origem","") in ["LEAD","INDICACAO"])) &&
+              (!alterados.hasAny(["documento","documentoNormalizado","documentoCliente","cpfCnpj","tipoDocumento","tipoCliente"]) ||
+                (!resource.data.get("documentoLeadTravado", false) &&
+                  !(resource.data.get("origem","") in ["LEAD","INDICACAO"] &&
+                    (resource.data.get("documentoNormalizado", "") != "" ||
+                     resource.data.get("documento","") != "" ||
+                     resource.data.get("cpfCnpj","") != "" ||
+                     resource.data.get("documentoCliente","") != "")))) &&
               // Atendimento do cliente exige backend com evento de auditoria; devolucao de lead tem regra propria.
               unchanged(["statusAtendimento"]) &&
               conversaoClienteValida(clienteId))
           )) ||
-          (operadorLeadsPodeSincronizarCliente() && conversaoClienteValida(clienteId))
+          (!vendedor && operadorLeadsPodeSincronizarCliente() && conversaoClienteValida(clienteId))
         );
     }
 

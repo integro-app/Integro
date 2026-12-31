@@ -97,7 +97,7 @@ test("clientes do vendedor ficam em tela propria com gestao e retorno para leads
   assert.match(unificado, /abrirFormularioClienteVendedor/);
   assert.match(unificado, /vendedor-cliente-pagina/);
   assert.match(unificado, /voltarGerenciarClientesVendedor/);
-  assert.match(unificado, /clienteFormularioAbertoId && !forcarLista/);
+  assert.match(unificado, /clienteFormularioAbertoId && \(!forcarLista\s*\|\|\s*leadCadastroAtual\)/);
   assert.match(unificado, /clienteId \|\| "__novo__"/);
   assert.match(master, /renderClientesVendedor\?\.\(\{ forcar: true \}\)/);
   assert.match(unificado, /excluirClienteVendedor/);
@@ -228,7 +228,7 @@ test("cliente ativo com saldo zerado pode renovar", () => {
 test("criacao de cliente vendedor envia tenant e usuario no contrato do service", () => {
   assert.match(unificado, /const tenantId = texto\(State\.getTenantId\?\.\(\)/);
   assert.match(unificado, /clientePlataformaId: tenantId/);
-  assert.match(unificado, /callableClientes\("cadastrarClienteOperacionalV27"\)\(\{dados: payload\}\)/);
+  assert.match(unificado, /callableClientes\("cadastrarClienteOperacionalV27"\)\(\{dados:\s*payload,\.\.\.\(leadCadastroAtual\?\{indicacaoId:leadCadastroAtual\.indicacaoId\}:\{\}\)\}\)/);
   assert.match(unificado, /consultarDocumentoClienteV27/);
   assert.match(unificado, /documentoClienteConsultado\.tenant !== tenantId/);
   assert.match(unificado, /vendedorAuthUid: authUid/);
