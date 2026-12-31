@@ -33,6 +33,7 @@ suites=[
     ("cliente-vendedor-formulario","validate-vendedor-cliente-form-visual.py","formulario-vendedor",4,90),
     ("financeiro-visao-geral","validate-cfe-overview-visual.py","visao-financeira",4,90),
     ("abertura-progressiva","validate-cfe-opening-performance.py","abertura-progressiva.json",3,90),
+    ("configuracoes-estado-ativo","validate-atlas-vetor-configuracoes.py","configuracoes-estado-ativo.json",33,120),
     ("clientes-rolagem","validate-clientes-rolagem-visual.py","rolagem-clientes.json",4,180),
     ("cards-loading-empty","validate-cards-estados-visual.py","cards-estados.json",4,90),
 ]

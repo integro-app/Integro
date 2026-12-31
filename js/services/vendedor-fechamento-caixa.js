@@ -916,8 +916,10 @@
     const status = document.getElementById("statusFechamentoCobrancasFinal");
     if (!botao) return;
     const caixa = caixaAbertoLocal();
-    const pendentes = cobrancasPendentesHoje();
     const sincronizando = operacoesAindaSincronizando();
+    // Durante um envio o texto exibido já é "Em processamento". O total
+    // confirmado só interessa quando não há envios, e não impede conferir.
+    const pendentes = caixa && status && sincronizando === 0 ? cobrancasPendentesHoje() : 0;
     // Esta opção também é uma aba de navegação: carregar o resumo não pode
     // deixar a aba cinza/inativa. Só o fechamento transacional bloqueia a ação.
     // As travas financeiras continuam no botão de confirmação e no backend.

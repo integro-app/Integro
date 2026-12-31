@@ -86,7 +86,7 @@
   async function ensureSellerCloseout() {
     if (!page.endsWith("/master-local.html") && !page.endsWith("/vendedor.html")) return false;
     try {
-      await loadIfMissing(() => Boolean(global.IntegroVendedorFechamentoCaixa), "js/services/vendedor-fechamento-caixa.js", "seller-closeout", "20261112-caixa-rota-real-v1&compacto=20261222&dashboard-confirmado=20261226&revisao=20261226&recolhido=20261226&demonstrativo=20261228&sessao=20261228");
+      await loadIfMissing(() => Boolean(global.IntegroVendedorFechamentoCaixa), "js/services/vendedor-fechamento-caixa.js", "seller-closeout", "20261112-caixa-rota-real-v1&compacto=20261222&dashboard-confirmado=20261226&revisao=20261226&recolhido=20261226&demonstrativo=20261228&sessao=20261228&baixa-agil=20261230-1");
       global.IntegroVendedorFechamentoCaixa?.install?.();
       return true;
     } catch (error) {
@@ -98,7 +98,7 @@
   async function ensureSellerCollectionCorrections() {
     if (!page.endsWith("/master-local.html") && !page.endsWith("/vendedor.html")) return false;
     try {
-      await loadIfMissing(() => Boolean(global.IntegroVendedorCobrancaCorrecoes), "js/services/vendedor-cobranca-correcoes.js", "seller-collection-corrections", "20261126-baixas-mobile&sync=20261225&gaveta=20261228");
+      await loadIfMissing(() => Boolean(global.IntegroVendedorCobrancaCorrecoes), "js/services/vendedor-cobranca-correcoes.js", "seller-collection-corrections", "20261126-baixas-mobile&sync=20261225&gaveta=20261228&baixa-agil=20261230-1");
       global.IntegroVendedorCobrancaCorrecoes?.install?.();
       await loadIfMissing(() => Boolean(global.IntegroVendedorPagamentoFlexivel), "js/services/vendedor-pagamento-flexivel.js", "seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile&sync=20261225&gaveta=20261228");
       global.IntegroVendedorPagamentoFlexivel?.install?.();

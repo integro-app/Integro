@@ -259,7 +259,7 @@ test("vendedor mantém rótulos fixos e aplica a mesma seleção ao card e aos b
   assert.match(operacao, /btn-pago-clean[^\n]+is-active/);
   assert.match(operacao, /btn-nao-pago-clean[^\n]+is-active/);
   assert.match(correcoes, /const textoRotulo = "Pago";/);
-  assert.match(correcoes, /const textoRotulo = "Não pagamento";/);
+  assert.match(correcoes, /const textoRotulo = "Não pago";/);
   assert.doesNotMatch(correcoes, /const textoRotulo = item\.naoPagoHoje \?/);
   assert.match(operacao, /const status = statusVisual\(\{ \.\.\.item, pagoHoje, naoPagoHoje \}\)/);
   assert.match(correcoes, /baixaVisual\?\.\(item, sync\)/);
@@ -288,7 +288,7 @@ test("resumo sai dos cards e cada filtro recebe seu contador", () => {
     assert.ok(unificado.includes('data-cobranca-contagem="' + chave + '"'), "contador de " + chave);
   }
   const bootstrap = fs.readFileSync(path.join(__dirname, "../js/v27-bootstrap.js"), "utf8");
-  assert.match(bootstrap, /seller-collection-corrections", "20261126-baixas-mobile&sync=20261225&gaveta=20261228"/);
+  assert.match(bootstrap, /seller-collection-corrections", "20261126-baixas-mobile&sync=20261225&gaveta=20261228&baixa-agil=20261230-1"/);
   assert.match(bootstrap, /seller-flexible-payment", "20261224-aprovacoes-20261126-baixas-mobile&sync=20261225&gaveta=20261228"/);
 });
 
@@ -297,7 +297,7 @@ test("card mobile compacto usa situação financeira e três métricas horizonta
   const operacao = fs.readFileSync(path.join(__dirname, "../js/vendedor-operacao.js"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "../css/vendedor-operacao.css"), "utf8");
   const pagina = fs.readFileSync(path.join(__dirname, "../master-local.html"), "utf8");
-  const card = operacao.split("  function card(item) {")[1]?.split("  function dadosAtuais() {")[0] || "";
+  const card = operacao.split("  function card(item, formatarMoeda = moeda) {")[1]?.split("  function dadosAtuais() {")[0] || "";
   assert.ok(card, "template do card de cobrança precisa existir");
   assert.match(card, /cobranca-chip-status cobranca-situacao-financeira/);
   assert.match(card, /\$\{escapar\(situacaoVisual\(item\)\)\}/);
@@ -320,7 +320,7 @@ test("card mobile compacto usa situação financeira e três métricas horizonta
 test("botão selecionado não mostra check extra e mensagem usa avião de envio", () => {
   const css = fs.readFileSync(path.join(__dirname, "../css/vendedor-operacao.css"), "utf8");
   const operacao = fs.readFileSync(path.join(__dirname, "../js/vendedor-operacao.js"), "utf8");
-  const card = operacao.split("  function card(item) {")[1]?.split("  function dadosAtuais() {")[0] || "";
+  const card = operacao.split("  function card(item, formatarMoeda = moeda) {")[1]?.split("  function dadosAtuais() {")[0] || "";
   assert.match(css, /\.btn\.is-active\s*\{/);
   assert.doesNotMatch(css, /\.btn\.is-active::after\s*\{/);
   assert.match(card, /class="cobranca-whatsapp-btn"/);
@@ -396,4 +396,17 @@ test("gavetas de cobrança usam cabeçalho comum, fechamento acessível e teclad
  assert.match(cor,/id="integroCorrecaoConfirmar"/);
  assert.match(cor,/querySelector\("#integroCorrecaoConfirmar"\).*salvarNaoPagamento\(vendaId\)/);
  assert.match(viewport,/baixaModal/);
+});
+
+
+test("Atualização visual delega fechamento oficial sem recalcular carteira legada",()=>{
+ const vm=require("node:vm"),window={};let calls=0,official=0;
+ window.caixaAtual={id:"caixa",status:"ABERTO",dataOperacional:"2026-12-30"};
+ window.IntegroVendedorOperacao={montarCarteira(){calls++;return[];}};
+ window.IntegroVendedorFechamentoCaixa={atualizarBotaoFechamento(){official++;}};
+ const document={getElementById:id=>id==="btnFecharCaixaCobrancas"?{}:null};
+ const context=vm.createContext({window,document,module:{exports:{}},console});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,"../js/services/vendedor-cobranca-correcoes.js"),"utf8"),context);
+ window.document=document;window.IntegroVendedorCobrancaCorrecoes.atualizarFechamento();
+ assert.equal(official,1);assert.equal(calls,0);
 });

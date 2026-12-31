@@ -76,12 +76,13 @@
     if (!global.document) return;
     const botao = document.getElementById("btnFecharCaixaCobrancas");
     if (!botao) return;
-    const caixa = caixaAtual();
-    const rota = estadoRota(carteiraAtual(caixa));
-    // O fechamento tem um único responsável por habilitar/desabilitar a ação.
+    // O fechamento tem um único responsável. Não recalcular a carteira
+    // para o fallback quando o controlador oficial já fará a verificação.
     const oficial = global.IntegroVendedorFechamentoCaixa?.atualizarBotaoFechamento;
     if (typeof oficial === "function") return oficial();
+    const caixa = caixaAtual();
     const sincronizando = operacoesSincronizando();
+    const rota = caixa && !sincronizando ? estadoRota(carteiraAtual(caixa)) : null;
     // Fallback somente até o controlador oficial carregar: o clique fará
     // conferência no servidor, sem depender da contagem local.
     const bloqueado = false;
@@ -363,9 +364,11 @@
 
   function corrigirBotoesCobranca() {
     if (!global.document) return;
+    const cards = document.querySelectorAll(".cobranca-card-operacional[data-venda-id]");
+    if (!cards.length) return;
     const caixa = caixaAtual();
     const itens = new Map(carteiraAtual(caixa).map(item => [texto(item.vendaId), item]));
-    document.querySelectorAll(".cobranca-card-operacional[data-venda-id]").forEach(card => {
+    cards.forEach(card => {
       const item = itens.get(texto(card.dataset.vendaId));
       if (!item) return;
       const sync = global.IntegroVendedorAsync?.statusDaCobranca?.(item);
@@ -386,7 +389,7 @@
         naoPago.disabled = bloqueado;
         naoPago.title = item.pagoHoje ? "Alterar esta baixa para não pagamento" : (item.naoPagoHoje ? "Editar não pagamento" : "Registrar não pagamento");
         const rotulo = naoPago.querySelector("span:last-child");
-        const textoRotulo = "Não pagamento";
+        const textoRotulo = "Não pago";
         naoPago.classList.toggle("is-active", !!naoPagoHoje);
         naoPago.setAttribute("aria-pressed", naoPagoHoje ? "true" : "false");
         if (rotulo && rotulo.textContent !== textoRotulo) rotulo.textContent = textoRotulo;
@@ -399,6 +402,10 @@
     const lista = document.getElementById("listaCobrancas");
     if (!lista || !global.MutationObserver) return;
     observer = new MutationObserver(() => {
+      // O renderizador consolidado já sincroniza ações, filtros e fechamento.
+      // Uma troca de DOM daquele render não exige montar a carteira novamente.
+      if (caixaAtual() && global.IntegroVendedorFechamentoCaixa?.atualizarBotaoFechamento && lista.__integroCarteiraHtml != null && lista.__integroCarteiraContexto &&
+          Array.from(lista.children).every(card=>card.matches(".cobranca-card-operacional[data-av-baixa-renderizada],.empty-state-operacao"))) return;
       corrigirBotoesCobranca();
       atualizarFechamento();
     });

@@ -164,9 +164,10 @@
       if (!clienteId) return;
       const atuais = vendasPorCliente.get(clienteId) || [];
       atuais.push(venda);
-      atuais.sort((a, b) => numero(b.criadoEmMs || b.dataCriacaoMs || b.timestamp) - numero(a.criadoEmMs || a.dataCriacaoMs || a.timestamp));
       vendasPorCliente.set(clienteId, atuais);
     });
+    // Ordenar cada grupo uma única vez, preservando o critério e a rota.
+    vendasPorCliente.forEach(grupo => grupo.sort((a, b) => numero(b.criadoEmMs || b.dataCriacaoMs || b.timestamp) - numero(a.criadoEmMs || a.dataCriacaoMs || a.timestamp)));
 
     const candidatos = new Map();
     const clientesComVenda = new Set();
@@ -370,11 +371,12 @@
     return cores.EM_DIA;
   }
 
+  const formatoBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   function moeda(valor) {
     try {
       if (typeof global.moeda === "function") return global.moeda(numero(valor));
     } catch (_) {}
-    return numero(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    return formatoBRL.format(numero(valor));
   }
 
   function escapar(valor) {
@@ -432,6 +434,8 @@
       botao.classList.toggle("is-active", ativo);
       botao.setAttribute("aria-pressed", String(ativo));
     }
+    pago.title=registro.pagoHoje?"Editar pagamento lançado":registro.naoPagoHoje?"Alterar esta baixa para pagamento":"Registrar pagamento";
+    naoPago.title=registro.pagoHoje?"Alterar esta baixa para não pagamento":registro.naoPagoHoje?"Editar não pagamento":"Registrar não pagamento";
     linhaStatus.querySelector(".vendedor-sync-badge")?.remove();
     if (visual.syncBadge) linhaStatus.insertAdjacentHTML("beforeend", visual.syncBadge);
     // O visual do envio pendente não representa o HTML anterior confirmado.
@@ -440,7 +444,8 @@
     return true;
   }
 
-  function card(item) {
+  function card(item, formatarMoeda = moeda) {
+    if(typeof formatarMoeda !== "function") formatarMoeda=moeda;
     // O destaque segue a escolha. Os valores seguem os registros confirmados.
     const { pagoHoje, naoPagoHoje, status, bloquear, syncBadge } = apresentacaoBaixa(item);
     const corFinanceira = corSituacao(item);
@@ -452,7 +457,7 @@
     const whatsapp = telefoneWhatsapp(item.telefone);
 
     return `
-      <article class="cobranca-card-operacional ${status.classe}" data-cliente-id="${escapar(item.clienteId)}" data-venda-id="${escapar(item.vendaId)}" tabindex="0" title="Abrir opções do cliente" onclick="abrirOpcoesCardCobranca(event,this)" onkeydown="if(event.target===this &amp;&amp; (event.key==='Enter'||event.key===' ')){event.preventDefault();abrirOpcoesCardCobranca(event,this)}">
+      <article class="cobranca-card-operacional ${status.classe}" data-cliente-id="${escapar(item.clienteId)}" data-venda-id="${escapar(item.vendaId)}" data-av-baixa-renderizada tabindex="0" title="Abrir opções do cliente" onclick="abrirOpcoesCardCobranca(event,this)" onkeydown="if(event.target===this &amp;&amp; (event.key==='Enter'||event.key===' ')){event.preventDefault();abrirOpcoesCardCobranca(event,this)}">
         <span class="cobranca-lateral-clean" style="background:${status.cor}" aria-hidden="true"></span>
         <div class="cobranca-status-row av-cobranca-status" style="--av-cobranca-status:${corFinanceira}">
             <span class="cobranca-chip-status cobranca-situacao-financeira" style="color:${corFinanceira};background:${corFinanceira}18;border-color:${corFinanceira}55">${escapar(situacaoVisual(item))}</span>
@@ -480,14 +485,14 @@
         </div>
 
         <div class="cobranca-metricas-clean">
-          <div class="cobranca-mini-clean"><span>Saldo devedor</span><strong>${moeda(item.saldoDevedor)}</strong></div>
-          <div class="cobranca-mini-clean"><span>Parcela esperada</span><strong>${moeda(item.valorParcela)}</strong></div>
-          <div class="cobranca-mini-clean"><span>Pago no dia</span><strong>${item.valorPagoHoje > 0 ? moeda(item.valorPagoHoje) : "R$ 0,00"}</strong></div>
+          <div class="cobranca-mini-clean"><span>Saldo devedor</span><strong>${formatarMoeda(item.saldoDevedor)}</strong></div>
+          <div class="cobranca-mini-clean"><span>Parcela esperada</span><strong>${formatarMoeda(item.valorParcela)}</strong></div>
+          <div class="cobranca-mini-clean"><span>Pago no dia</span><strong>${item.valorPagoHoje > 0 ? formatarMoeda(item.valorPagoHoje) : "R$ 0,00"}</strong></div>
         </div>
 
         <div class="cobranca-actions-clean">
-          <button class="btn btn-pago-clean ${pagoHoje ? "is-active" : ""}" type="button" aria-pressed="${pagoHoje ? "true" : "false"}" ${bloquear ? "disabled" : ""} onclick="event.stopPropagation(); abrirPagamentoCliente('${escapar(item.vendaId)}')"><span class="material-symbols-rounded">check_circle</span><span>Pago</span></button>
-          <button class="btn btn-nao-pago-clean ${naoPagoHoje ? "is-active" : ""}" type="button" aria-pressed="${naoPagoHoje ? "true" : "false"}" ${bloquear ? "disabled" : ""} ${item.pagoHoje ? 'title="O pagamento já foi registrado. Edite pelo botão Pago."' : ""} onclick="event.stopPropagation(); abrirNaoPagamentoVenda('${escapar(item.vendaId)}')"><span class="material-symbols-rounded">cancel</span><span>Não pago</span></button>
+          <button class="btn btn-pago-clean ${pagoHoje ? "is-active" : ""}" type="button" aria-pressed="${pagoHoje ? "true" : "false"}" title="${item.pagoHoje?"Editar pagamento lançado":item.naoPagoHoje?"Alterar esta baixa para pagamento":"Registrar pagamento"}" ${bloquear ? "disabled" : ""} onclick="event.stopPropagation(); abrirPagamentoCliente('${escapar(item.vendaId)}')"><span class="material-symbols-rounded">check_circle</span><span>Pago</span></button>
+          <button class="btn btn-nao-pago-clean ${naoPagoHoje ? "is-active" : ""}" type="button" aria-pressed="${naoPagoHoje ? "true" : "false"}" ${bloquear ? "disabled" : ""} title="${item.pagoHoje?"Alterar esta baixa para não pagamento":item.naoPagoHoje?"Editar não pagamento":"Registrar não pagamento"}" onclick="event.stopPropagation(); abrirNaoPagamentoVenda('${escapar(item.vendaId)}')"><span class="material-symbols-rounded">cancel</span><span>Não pago</span></button>
         </div>
       </article>`;
   }
@@ -670,7 +675,10 @@
     const lista = ordenar(aplicarFiltros(carteira));
     cobrancasRenderizadas = new Map(lista.filter(item => item.vendaId).map(item => [item.vendaId, item]));
     atualizarContagensFiltrosCobranca(carteira);
-    const cartoes = lista.map(card);
+    // Reutiliza apenas a formatação do mesmo valor nesta pintura, nunca saldo
+    // ou estado entre eventos. Parcelas de mesmo valor são muito frequentes.
+    const formatos=new Map(),formatar=valor=>{if(!formatos.has(valor))formatos.set(valor,moeda(valor));return formatos.get(valor);};
+    const cartoes = lista.map(item=>card(item,formatar));
     const html = cartoes.length ? cartoes.join("") : `
       <div class="empty-state-operacao">
         <strong>Nenhum cliente encontrado</strong>
