@@ -1676,7 +1676,7 @@ test("Detalhe individual agrupa KPIs, preserva informações e filtra movimentos
     openBox:b=>b.status==="ABERTO",cash:n=>n==null?"Não registrado":"R$"+n,
     esc:v=>String(v??""),text:v=>String(v??"").trim(),day:v=>String(v||"").slice(0,10),
     dateBR:v=>String(v??""),dateTime:v=>String(v??"—"),boxDay:b=>b.dataOperacional,id:b=>b.id,
-    upper:v=>String(v??"").toUpperCase(),stampMillis:v=>Date.parse(v)||0,
+    boxRef:v=>v.caixaId,tenantOf:v=>v.clientePlataformaId,upper:v=>String(v??"").toUpperCase(),stampMillis:v=>Date.parse(v)||0,
     estadoCaixasDoDia:boxes=>boxes[0].status,badge:estado=>"<span>"+estado+"</span>",
     amount:(v,fields)=>v.valorCentavos??0,tipoLancamentoCaixa:v=>"Saídas",naoPagamento:v=>v.tipo==="NAO_PAGAMENTO",
     metric:(label,value)=>"<div>"+label+"<strong>"+(value??"Não registrado")+"</strong></div>",
@@ -1903,4 +1903,43 @@ test("Caixas abertos usam a mesma conferência de carteira do Dashboard, sem con
   assert.equal(model(box,{portfolio,portfolioReady:true}).wallet,370300);
   const awaiting=model(box,{portfolio,portfolioReady:true,conferenciaSolicitada:true,conferencia:{...conf,caixa:{...box,clientePlataformaId:"outra"}}});
   assert.equal(awaiting.wallet,null);assert.equal(awaiting.walletInitial,null);assert.equal(awaiting.expected,null);
+});
+
+test("detalhe do caixa agrupa parcelas da mesma baixa sem alterar valores, contrato ou registros",()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(root,"js/modules/caixas-supervisao.js"),"utf8");
+  const start=source.indexOf("  function instantePagamento("),end=source.indexOf("  function dataRegistroJornadaHtml(",start);
+  const ctx={text:v=>String(v??"").trim(),tenantOf:v=>v.clientePlataformaId,boxRef:v=>v.caixaId,
+    day:v=>String(v??"").slice(0,10),amount:(v,n,f)=>v.valorCentavos??f};
+  const agrupador=vm.runInNewContext(source.slice(start,end)+"\npagamentosExibicaoCaixa",ctx);
+  const ts=(seconds,nanoseconds=100)=>({seconds,nanoseconds});
+  const t=ts(1798641600),t2=ts(1798641600,200),tAnterior=ts(1798638000);
+  const base={clientePlataformaId:"empresa-a",caixaId:"cx-a",vendedorAuthUid:"v-a",vendaId:"venda-a",clienteId:"cliente-a",dataOperacional:"2026-12-30",valorCentavos:6000,valorAnteriorCentavos:0,deltaCentavos:6000,criadoEm:t,atualizadoEm:t};
+  const antigas=Array.from({length:7},(_,i)=>({...base,id:"receb-"+i,parcelaId:"p"+i}));
+  const outros=[
+    {...base,id:"outro-horario",parcelaId:"p8",criadoEm:t2,atualizadoEm:t2},
+    {...base,id:"outra-venda",parcelaId:"p9",vendaId:"venda-b"},
+    {...base,id:"outro-caixa",parcelaId:"p10",caixaId:"cx-b"},
+    {...base,id:"outro-cliente",parcelaId:"p11",clienteId:"cliente-b"},
+    {...base,id:"outro-vendedor",parcelaId:"p12",vendedorAuthUid:"v-b"},
+    {...base,id:"sem-hora",parcelaId:"p13",criadoEm:"2026-12-30",atualizadoEm:"2026-12-30"}
+  ];
+  const registros=[...antigas,...outros],antes=JSON.stringify(registros);
+  let exibidos=agrupador(registros);
+  assert.equal(exibidos.length,7);assert.equal(exibidos.find(r=>r.v.quantidadeParcelasAgrupadas===7).valor,42000);
+  assert.equal(exibidos.reduce((a,x)=>a+x.valor,0),registros.reduce((a,x)=>a+x.valorCentavos,0));
+  assert.equal(JSON.stringify(registros),antes);
+  // R$ 20 anteriores + R$ 40 pendentes na primeira parcela + 6 x R$ 60.
+  const complemento={...antigas[0],criadoEm:tAnterior,atualizadoEm:t,valorAnteriorCentavos:2000,deltaCentavos:4000};
+  exibidos=agrupador([complemento,...antigas.slice(1)]);
+  assert.equal(exibidos.length,2);
+  assert.equal(exibidos.find(x=>x.v.recebimentoAnteriorAcumulado).valor,2000);
+  assert.equal(exibidos.find(x=>x.v.quantidadeParcelasAgrupadas===7).valor,40000);
+  assert.equal(exibidos.reduce((a,x)=>a+x.valor,0),42000);
+  // Correções negativas ou data sem precisão não presumem novo recebimento.
+  assert.equal(agrupador([{...complemento,valorAnteriorCentavos:8000,deltaCentavos:-2000},antigas[1]]).length,2);
+  assert.equal(agrupador([antigas[0],{...antigas[0],id:"outra-chave"}]).length,2);
+  assert.match(source,/pagamentosExibicaoCaixa\(m\.payments\)\.map\(\(\{v,valor\}\)=>\(\{v,categoria:'pagamentos'/);
+  assert.match(source,/pagamentosExibicaoCaixa\(m\.payments\)\.map\(\(\{v,valor\}\)=>\(\{v,type:'Recolhido'/);
+  assert.match(source,/sum\(payments,\['valorRecebido','valorPago','valor'\]\)/);
 });
