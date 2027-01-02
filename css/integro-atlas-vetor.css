@@ -1667,3 +1667,96 @@ html body[data-integro-page] :is(.drawer,.drawer-side,.drawer-card,.ig-filter-dr
     html body[data-integro-page] .vendedor-clientes-barra :is(.vendedor-buscar-btn,.vendedor-filtro-btn) .material-symbols-rounded{font-size:21px!important;}
   }
 }
+
+/* DS-02: a faixa do shell é a única faixa de título no mobile. Cabeçalhos
+   internos que possuem ações continuam como barras de ferramentas. */
+@layer atlas-vetor-layout {
+ @media(max-width:760px){
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] :is(#indicacoes,#captacao,#adicionarCliente,#financeiroOperacional,#recuperacaoCredito) [data-av-title-only] {
+    display:none!important;min-height:0!important;height:0!important;margin:0!important;padding:0!important;border:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #adicionarCliente[data-origem-criacao-cliente]>.cliente-cadastro-pagina>.av-leads-page-header {
+    display:none!important;min-height:0!important;height:0!important;margin:0!important;padding:0!important;border:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #recuperacaoCredito #rcPanel .mlc-client-label {
+    display:flex!important;min-height:0!important;gap:0!important;margin:0!important;padding:0!important;background:none!important;border:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #recuperacaoCredito #rcPanel .mlc-client-label:has(#rcClose[hidden]){display:none!important;}
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #recuperacaoCredito #rcPanel #rcTitle {
+    position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;max-height:1px!important;min-width:0!important;max-width:1px!important;
+    margin:0!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;background:none!important;border:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot .unified-profile-head{
+    display:block!important;width:100%!important;min-height:0!important;height:auto!important;padding:0!important;margin:0 0 8px!important;gap:0!important;
+    background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot .unified-profile-head>div:first-child{
+    display:none!important;min-height:0!important;height:0!important;margin:0!important;padding:0!important;border:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot .unified-profile-head .unified-profile-actions{
+    display:grid!important;grid-template-columns:minmax(0,1fr) 44px!important;gap:6px!important;align-items:center!important;width:100%!important;margin:0!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot .unified-profile-head .unified-profile-actions:has(#finBulkLancamento:not([hidden])){
+    grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 44px!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot .unified-profile-head .unified-profile-actions:not(:has(#finNovoLancamento:not([hidden]))){grid-template-columns:44px!important;justify-content:end!important;}
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot .unified-profile-actions>button:not([hidden]){
+    width:100%!important;min-width:0!important;min-height:44px!important;height:auto!important;padding:6px!important;gap:4px!important;justify-content:center!important;font-size:12px!important;white-space:normal!important;box-shadow:none!important;
+  }
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot #finOperationalRefresh .fin-refresh-label{display:none!important;}
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot .unified-profile-actions>button[hidden]{display:none!important;}
+  html[data-perfil-integro] body[data-integro-page][data-av-mobile-shell] #financeiroOperacional #financeiroUnificadoRoot .unified-profile-head:not(:has(button:not([hidden]))){display:none!important;}
+  html body[data-integro-page] #financeiroOperacional #financeiroUnificadoRoot nav[data-fin-contextual="true"]:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;padding:0!important;margin:0 0 8px!important;background:transparent!important;border:0!important;}
+  html body[data-integro-page] #financeiroOperacional #financeiroUnificadoRoot nav[data-fin-contextual="true"]>button:not([hidden]){min-width:0!important;width:100%!important;min-height:44px!important;text-align:center!important;justify-content:center!important;padding:5px!important;}
+  html body[data-integro-page] #financeiroOperacional #financeiroUnificadoRoot nav[data-fin-contextual="true"]>button[hidden]{display:none!important;}
+  html body[data-integro-page] #financeiroOperacional #finOperationalPeriod{margin:0 0 9px!important;padding:0!important;background:#fff!important;border:1px solid #dce4ee!important;border-radius:9px!important;}
+  html body[data-integro-page] #financeiroOperacional #finOperationalPeriod>summary{display:flex!important;align-items:center!important;justify-content:space-between!important;min-height:44px!important;padding:0 10px!important;cursor:pointer;font-size:13px!important;font-weight:650!important;list-style:none!important;}
+  html body[data-integro-page] #financeiroOperacional #finOperationalPeriod>summary::-webkit-details-marker{display:none!important;}
+  html body[data-integro-page] #financeiroOperacional #finOperationalPeriod>summary::after{content:"⌄";font-size:17px;}
+  html body[data-integro-page] #financeiroOperacional #finOperationalPeriod[open]>summary::after{content:"⌃";}
+  html body[data-integro-page] #financeiroOperacional :is(.fin-movement-list,.fin-movement-report){border:0!important;border-radius:0!important;padding:0!important;box-shadow:none!important;margin:0!important;}
+  html body[data-integro-page] #financeiroOperacional .fin-movement-list .unified-panel-head{margin:0 0 8px!important;padding:0!important;}
+  html body[data-integro-page] #financeiroOperacional .fin-movement-list .unified-panel-head h3{font-size:15px!important;margin:0!important;}
+  html body[data-integro-page] #financeiroOperacional .fin-movement-list .unified-empty{min-height:78px!important;padding:12px 8px!important;font-size:13px!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-report-head{
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:6px!important;align-items:center!important;margin:0 0 9px!important;padding:0!important;
+  }
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-report-head h3{font-size:15px!important;margin:0!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-report-head p{font-size:11px!important;line-height:1.35!important;margin:3px 0 0!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-report-toolbar{display:flex!important;gap:5px!important;justify-content:flex-end!important;align-items:center!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-export{width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;padding:0!important;justify-content:center!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-export>span:not(.material-symbols-rounded){display:none!important;}
+  html body[data-integro-page] :is(#financeiroOperacional #finViewRelatorios,#cfeRelatorios) :is(.fin-movement-report-toolbar,.cfe-report-toolbar)>button[data-av-filter-button]{
+    width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;flex:0 0 44px!important;font-size:0!important;gap:0!important;padding:0!important;overflow:visible!important;color:#11233d!important;
+  }
+  html body[data-integro-page] :is(#financeiroOperacional #finViewRelatorios,#cfeRelatorios) :is(.fin-movement-report-toolbar,.cfe-report-toolbar)>button[data-av-filter-button]>span{display:none!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-report-kpis{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;margin:0 0 12px!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-kpi{padding:10px!important;min-width:0!important;margin:0!important;border-left:4px solid var(--fin-movement-tone,#54789d)!important;min-height:76px!important;align-items:center!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-kpi h4{font-size:12px!important;margin:0 0 5px!important;line-height:1.2!important;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-kpi strong{font-size:17px!important;line-height:1.2!important;overflow-wrap:anywhere;}
+  html body[data-integro-page] #financeiroOperacional #finViewRelatorios .fin-movement-kpi small{font-size:10px!important;line-height:1.2!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-heading{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:6px!important;align-items:center!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-heading>div:first-child{min-width:0!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-heading h3{font-size:16px!important;line-height:1.2!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-heading p{margin:3px 0 0!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-toolbar{flex-wrap:nowrap!important;gap:5px!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-toolbar>.cfe-report-export{width:44px!important;min-width:44px!important;max-width:44px!important;padding:0!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-section>.unified-kpi-grid>.unified-kpi:first-child{grid-column:1/-1!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-section>.unified-kpi-grid>.unified-kpi:last-child:nth-child(odd){grid-column:auto!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-layout .unified-kpi{min-height:76px!important;justify-content:center!important;gap:4px!important;padding:9px!important;}
+  html body[data-integro-page] #cfeRelatorios .cfe-report-layout .unified-kpi strong{font-size:17px!important;font-variant-numeric:tabular-nums;}
+ }
+ /* A ficha compacta preserva os valores e abre a mesma gaveta de acordo. */
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-case{padding:0!important;overflow:hidden!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-case>.rc-case-face{padding:12px!important;gap:5px!important;margin:0!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-case-head.av-recovery-identity{display:flex!important;justify-content:flex-start!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;min-width:0!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .av-recovery-name{display:grid!important;flex:1 1 0!important;min-width:0!important;text-align:left!important;justify-content:start!important;gap:3px!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .av-recovery-name strong{font-size:15px!important;line-height:1.25!important;overflow-wrap:anywhere!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .av-recovery-name .rc-case-status{display:inline-flex!important;align-items:center!important;justify-self:start!important;width:auto!important;padding:2px 6px!important;border-radius:6px!important;font-size:11px!important;font-weight:650!important;color:var(--rc-status-color,#b45309)!important;background:#f2f5f8!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-case-face .rc-case-value{font-size:19px!important;line-height:1.2!important;margin:3px 0!important;overflow-wrap:anywhere!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-case-face .rc-case-meta{font-size:12px!important;line-height:1.3!important;overflow-wrap:anywhere!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-case-options-label{padding:6px 0 0!important;margin:1px 0 0!important;font-size:12px!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-view-tabs{padding:0!important;margin:0 0 8px!important;border:0!important;background:none!important;gap:5px!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-view-tabs>button{min-height:44px!important;box-shadow:none!important;background:#fff!important;font-size:13px!important;}
+ html body[data-integro-page] #recuperacaoCredito #rcPanel .rc-view-tabs>button[aria-pressed="true"]{background:#ffedcf!important;background-image:none!important;border-color:#ff8a00!important;color:#704000!important;}
+}

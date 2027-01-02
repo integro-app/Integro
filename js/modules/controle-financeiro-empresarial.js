@@ -396,7 +396,8 @@
     // Cadastro novo não depende de carregar toda a carteira de contas e pagamentos.
     const ready=creationContextReady();
     if(ready)for(const group of ["catalogs","banks","people"])void ensureAux(group);
-    h.innerHTML=`<div class="unified-panel"><div class="unified-panel-head"><div><h3>Lançamentos</h3><p>${requestOnlyCreation()?"Solicite contas únicas ou parceladas. A conta somente será efetivada após aprovação.":"Cadastre contas a pagar ou a receber, inclusive lançamentos parcelados e recorrentes."}</p></div><button type="button" id="cfeNovaConta" class="primary-btn cfe-compact-new" onclick="IntegroControleFinanceiroUI.openAccount()" ${ready?"":"disabled"}><span class="material-symbols-rounded" aria-hidden="true">add</span>${requestOnlyCreation()?"Solicitar lançamento":"Novo lançamento"}</button></div>${ready?"":unavailableFinance()}</div>`;
+    // A entrada de menu é o formulário, não uma segunda página de lançamento.
+    h.innerHTML=ready?"":unavailableFinance();
   }
   function filteredAccounts(options={}){const f=state.filters,term=String(f.search||"").toLowerCase(),ignorePeriod=options.ignorePeriod===true;return state.accounts.filter(a=>{const st=statusOf(a),type=a.tipoMovimento||"PAGAR";return(!f.status||st===f.status)&&(!f.type||type===f.type)&&(!f.company||a.empresaId===f.company)&&(!f.supplier||a.fornecedorId===f.supplier)&&(!f.category||a.categoriaId===f.category)&&(!f.costCenter||a.centroCustoId===f.costCenter)&&(!f.responsible||a.responsavelAuthUid===f.responsible)&&(ignorePeriod||!f.start||a.vencimento>=f.start)&&(ignorePeriod||!f.end||a.vencimento<=f.end)&&(!term||JSON.stringify([a.descricao,a.fornecedorNome,a.categoriaNome,a.empresaNome,a.centroCustoNome,a.responsavelNome,a.linhaDigitavel,a.chavePix]).toLowerCase().includes(term));});}
   function readFilters(){
@@ -843,6 +844,7 @@
     const field=document.getElementById("cfeFormDescricao"),draft=field&&accountDrafts.get(field);
     if(draft?.busy||inlineCategoryDrafts.get(document.getElementById("cfeInlineCategoryName"))?.busy){notify("Aguarde a confirmação do lançamento antes de fechar.","err");return;}
     actionSequence++;U().closeDrawer();
+    if(state.tab==="lancamentos"&&!isOperationalMode())openTab("dashboard");
   }
   function recurrenceForm(){
     const val=id=>document.getElementById(id)?.value,unit=val("cfeRecUnidade")||"MES",rule=unit==="MES"?(val("cfeRecRegra")||"FIXO"):"FIXO";
@@ -993,7 +995,7 @@
         if(document.getElementById("cfeFormDescricao")===field)U().closeDrawer();
         if(!id&&state.tab==="lancamentos"){
           reportConfirmation=null;currentLoad=null;loadGeneration++;auxiliary.delete("requests");auxiliary.delete("history");setStatus("");
-          renderLaunches();
+          openTab("dashboard");
         }else await load(state.forceAccess);
       }
     }catch(e){if(id&&draft&&!draft.attempted)accountDrafts.delete(field);if(!draft?.context||loadContext()===draft.context)notify(draft?.created?"Lançamento confirmado. Falta confirmar a atribuição. "+(e.message||""):e.message||"Não foi possível salvar.","err");}
@@ -1616,6 +1618,7 @@
   },true);
   document.addEventListener("keydown",event=>{
     if(event.key!=="Escape")return;
+    if(document.querySelector?.("#drawer:has(.cfe-account-form).show")){event.preventDefault();closeAccount();return;}
     const menu=document.querySelector("#cfeDashboard .cfe-display-menu[open]");
     if(!menu)return;
     menu.removeAttribute("open");

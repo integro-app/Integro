@@ -250,10 +250,10 @@
       const header=create("span","","rc-case-head av-recovery-identity");
       const avatar=create("span",String(item.clienteNome||"Cliente").trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase(),"av-entity-avatar");avatar.setAttribute("aria-hidden","true");
       const identity=create("span","","av-recovery-name");
-      identity.append(create("strong",item.clienteNome||"Cliente"),create("small",item.status==="ACORDO_QUITADO"?"Acordo quitado":item.acordo?"Acordo formalizado":item.proposta?"Proposta em aberto":"A negociar","rc-case-meta"));
+      identity.append(create("strong",item.clienteNome||"Cliente"),create("small",item.status==="ACORDO_QUITADO"?"Acordo quitado":item.acordo?"Acordo formalizado":item.proposta?"Proposta em aberto":"A negociar","rc-case-status"));
       header.append(avatar,identity);
       const vendedores=Array.isArray(item.vendedores)&&item.vendedores.length?item.vendedores.join(" · "):(item.vendedorNome||"Não registrado");
-      const origin=create("span","Último(s) vendedor(es): "+vendedores,"rc-case-meta");
+      const origin=create("span","Vendedor: "+vendedores,"rc-case-meta");
       const identidade=create("span","Documento: "+(item.documento||"Não informado")+" · Telefone: "+(item.telefone||"Não informado"),"rc-case-meta");
       const date=brDate(item.diaEncaminhamento);
       const atraso=Number.isSafeInteger(item.diasAtraso)?integer(item.diasAtraso)+(item.diasAtraso===1?" dia em atraso":" dias em atraso"):"Atraso não apurado";
@@ -263,7 +263,7 @@
       if(item.promessa)face.append(create("span","Promessa: "+brDate(item.promessa.dia),"rc-case-meta"));
       if(item.acordo)face.append(create("span","Acordo: "+money(item.acordo.valorCentavos)+
         (item.saldoAcordoCentavos===null?"":" · Saldo do acordo: "+money(item.saldoAcordoCentavos)),"rc-case-meta"));
-      face.append(create("span","Ver detalhes e acordo","rc-case-options-label"));
+      face.append(create("span","Detalhes e acordo","rc-case-options-label"));
       face.addEventListener("click",event=>{event.preventDefault();void openDetails(item.id,"cliente",face);});
       node.append(face);
       const body=create("div","","rc-case-actions");
@@ -631,7 +631,7 @@
       if(selected){
         focusReferral(selected);
       }else{
-        find("rcTitle").focus();
+        find("rcTitle").focus({preventScroll:true});
       }
       // Gerenciar precisa somente da fila. A aba Relatórios e o painel de
       // encaminhamento consultam sob demanda; não iniciam buscas no login da tela.
