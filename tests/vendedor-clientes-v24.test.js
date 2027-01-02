@@ -374,3 +374,24 @@ test("documentação categorizada só envia à ficha existente e retenta transfe
   assert.ok(puts.every(path=>path.startsWith("tenants/t/clientes-documentos/cliente-confirmado/")));
   uid="outro";await assert.rejects(ctx.enviar({...draft,arquivos:ctx.preparar()}),/Sessão ou cliente/);assert.equal(puts.length,2);
 });
+
+test("notificação de lead elegível habilita Venda e abre cadastro vinculado com documento travado", async()=>{
+  const vm=require("node:vm"),source=fs.readFileSync(path.join(root,"js/vendedor-unificado.js"),"utf8");
+  const start=source.indexOf("  async function abrirLeadsRecebidosVendedor("),end=source.indexOf("  function abrirOperacao(",start);
+  const usuario={authUid:"seller",clientePlataformaId:"tenant"},form={},select={value:"VENDA"},obs={value:""},rotulo={},erro={hidden:true,isConnected:true},btn={disabled:false,isConnected:true};
+  const fields={formDecisaoLeadVendedor:form,decisaoLeadVendedor:select,motivoDecisaoLeadSemFicha:obs,leadObservacaoRotulo:rotulo,leadDecisaoErro:erro,leadDecisaoConfirmar:btn};
+  let html="",aberto=null,rota=null,origem=null;
+  const resposta={ok:true,indicacaoId:"lead",clienteId:"ficha",status:"NOVO_LEAD",ativo:true,editavel:true,documentoTravado:true,ficha:{documento:"52998224725",nomeCompleto:"Cliente fictício"}};
+  const ctx={usuarioAtual:usuario,State:{getUsuario:()=>usuario,getTenantId:()=>"tenant"},perfil:()=>"vendedor",texto:v=>String(v??"").trim(),esc:v=>String(v??""),rotuloLeadVendedor:v=>v,clienteDrawerAbertoId:"",origemCadastroNovaVenda:false,
+    callableClientes:()=>async()=>({data:resposta}),document:{getElementById:id=>fields[id],querySelector:()=>null},
+    window:{abrirDrawer:(a,b,c)=>{html=c;},fecharDrawer:()=>{},trocarTela:t=>rota=t},
+    abrirFormularioCliente:(id,contexto)=>{aberto={id,contexto};origem=ctx.origemCadastroNovaVenda;}};
+  const abrir=vm.runInNewContext(source.slice(start,end)+"\nabrirLeadsRecebidosVendedor",ctx);
+  assert.equal(await abrir("lead"),true);
+  assert.match(html,/<option value="VENDA" >/);assert.doesNotMatch(html,/<option value="VENDA" disabled>/);
+  await form.onsubmit({preventDefault(){}});
+  assert.equal(rota,"clientes");assert.equal(aberto.id,"");assert.equal(aberto.contexto.indicacaoId,"lead");assert.equal(aberto.contexto.ficha.documento,"52998224725");assert.equal(aberto.contexto.documentoTravado,true);assert.equal(origem,true);
+  resposta.editavel=false;resposta.motivoBloqueioVenda="Ficha possui histórico de venda";aberto=null;
+  await abrir("lead");assert.match(html,/<option value="VENDA" disabled>/);assert.match(html,/Ficha possui histórico de venda/);
+  await form.onsubmit({preventDefault(){}});assert.equal(aberto,null);assert.equal(erro.textContent,resposta.motivoBloqueioVenda);
+});
