@@ -99,6 +99,39 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     const canonico=texto(lead.vendedorAuthUid||lead.vendedorDestinoAuthUid||lead.vendedorUid);
     return canonico?canonico===uid:[uid,usuario.id,usuario.usuarioId].map(texto).filter(Boolean).some(id=>[lead.vendedorDestinoId,lead.vendedorId,lead.vendedorDocumentoId].map(texto).includes(id));
   };
+  // A ficha criada em Leads > Criar cliente pode não ter status financeiro,
+  // e o espelho legado nasce QUITADO mesmo sem nenhuma venda. O estado LEAD
+  // não é prova de que nunca houve venda, nem sua ausência é prova do contrário.
+  function fichaSemHistorico(cliente){
+    if(!cliente||cliente.excluido===true||cliente.ativo===false)return false;
+    const permitidos=["","LEAD","NOVO_LEAD","ATIVO","INATIVO","QUITADO","QUITADA","AGUARDANDO_ATENDIMENTO","EM_ATENDIMENTO"];
+    if(![cliente.statusCliente,cliente.status].every(v=>permitidos.includes(normalizar(v))))return false;
+    if(bloqueioClienteConvertido(cliente)||normalizar(cliente.statusAtendimento)==="CONVERTIDO"||
+       cliente.convertido||cliente.vendaId||cliente.ultimaVendaId||cliente.vendaAtivaId||
+       cliente.possuiVendaAtiva||cliente.possuiHistoricoVenda||cliente.recuperacaoCreditoId||
+       cliente.vendasIds?.length||cliente.historicoVendas?.length)return false;
+    return ["totalVendas","vendasRealizadas","saldoDevedorCentavos","saldoDevedor","saldoAtualCentavos","saldoAtual","saldo","valorAtual"]
+      .every(k=>Number(cliente[k]??0)===0);
+  }
+  async function motivoBloqueioFichaLead(tx,{cliente,clienteId,documento,divergente,tenantId}){
+    if(divergente)return "O CPF/CNPJ da indicação diverge da ficha vinculada.";
+    if(documento&&(![11,14].includes(documento.length)||/^(\d)\1+$/.test(documento)))return "O documento do lead é inválido. Solicite correção ao supervisor.";
+    if(!clienteId)return "";
+    if(!cliente)return "A ficha vinculada não foi localizada. Solicite revisão do direcionamento.";
+    if(!fichaSemHistorico(cliente))return "A ficha possui restrição ou histórico financeiro. Solicite revisão do supervisor.";
+    const legadoId=texto(cliente.clienteLegadoId);
+    if(legadoId){
+      const espelho=await tx.get(db.collection("clientes").doc(legadoId));
+      const dados=espelho.data();
+      if(!espelho.exists||texto(dados?.clientePlataformaId)!==tenantId||texto(dados?.clienteOperacionalId)!==clienteId||
+         (docDe(dados)&&docDe(dados)!==documento)||!fichaSemHistorico(dados))
+        return "O cadastro vinculado possui divergência ou histórico financeiro. Solicite revisão do supervisor.";
+    }
+    const ids=[...new Set([clienteId,legadoId].filter(Boolean))];
+    const vendas=await Promise.all(ids.flatMap(id=>["clienteOperacionalId","clienteId"].map(campo=>tx.get(db.collection("vendas").where("clientePlataformaId","==",tenantId).where(campo,"==",id).limit(1)))));
+    if(vendas.some(s=>!s.empty))return "A ficha possui histórico de venda; utilize o atendimento da carteira.";
+    return "";
+  }
   // Ler somente o lead atribuído, nunca confiar no ID da ficha vindo do navegador.
   async function lerLead(tx,indicacaoId,sess,{ativoObrigatorio=true}={}){
     const {uid,usuario,tenantId}=sess;
@@ -118,12 +151,9 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     const docLead=docDe(lead),docCliente=docDe(cliente);
     const divergente=Boolean(docLead&&docCliente&&docLead!==docCliente);
     const documento=docLead||docCliente;
-    const semHistorico=cliente&&cliente.excluido!==true&&
-      normalizar(cliente.statusCliente||cliente.status)==="LEAD"&&
-      !cliente.convertido&&!cliente.vendaId&&!cliente.ultimaVendaId&&!cliente.vendaAtivaId&&!cliente.possuiVendaAtiva&&!cliente.possuiHistoricoVenda&&
-      !cliente.recuperacaoCreditoId&&Number(cliente.totalVendas||0)===0&&Number(cliente.saldoDevedorCentavos||0)===0&&Number(cliente.saldoDevedor||0)===0&&Number(cliente.saldoAtual||0)===0&&Number(cliente.saldo||0)===0;
-    const editavel=!divergente&&(!clienteId||Boolean(cliente&&semHistorico));
-    return {ref,lead,clienteId,clienteRef,cliente,documento,editavel,equipeLead};
+    const motivoBloqueioVenda=await motivoBloqueioFichaLead(tx,{cliente,clienteId,documento,divergente,tenantId});
+    const editavel=!motivoBloqueioVenda;
+    return {ref,lead,clienteId,clienteRef,cliente,documento,editavel,motivoBloqueioVenda,equipeLead};
   }
   async function atendimentoLead(dados,ctx){
     const sess=await sessao(ctx),{uid,usuario,tenantId}=sess;
@@ -142,7 +172,7 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
           observacao:limparCampo(lead.observacao,1500)};
         for(const k of ["cep","endereco","numero","complemento","bairro","cidade","uf","sexoDeclarado"])
           if(typeof base[k]==="string")ficha[k]=base[k].slice(0,180);
-        return {ok:true,indicacaoId,clienteId,status:normalizar(lead.statusLead||lead.statusIndicacao||lead.status),ativo:leadAtivo(lead),editavel,
+        return {ok:true,indicacaoId,clienteId,status:normalizar(lead.statusLead||lead.statusIndicacao||lead.status),ativo:leadAtivo(lead),editavel,motivoBloqueioVenda:item.motivoBloqueioVenda,
           documentoTravado:Boolean(documento),origem:limparCampo(lead.origemIndicacao||lead.origem,100),ficha};
       }
       const recusada=acao==="RECUSADA",status=recusada?"RECUSADA":"EM_ATENDIMENTO",agora=ts(),momento=agoraTexto();
@@ -164,7 +194,7 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
     const documento = documentoFiscal(dadosRecebidos?.documento || dadosRecebidos?.documentoNormalizado);
     const indicacaoId=texto(dadosRecebidos?.indicacaoId);
     const vinculo=indicacaoId?await db.runTransaction(tx=>lerLead(tx,indicacaoId,sess)):null;
-    if(vinculo&&(!vinculo.editavel||vinculo.documento&&vinculo.documento!==documento))erro("failed-precondition","O documento informado diverge do lead ou a ficha exige revisão do supervisor.");
+    if(vinculo&&(!vinculo.editavel||vinculo.documento&&vinculo.documento!==documento))erro("failed-precondition",vinculo.motivoBloqueioVenda||"O documento informado diverge do lead.");
     const chave = chaveSomenteDocumento(documento);
     // As três leituras independentes são da mesma empresa e do mesmo solicitante.
     const [encontrados,legadosSnap,autorizadoSnap]=await Promise.all([
@@ -286,13 +316,10 @@ function criarAprovacoesClientesV27({ admin, functions, db }) {
       ]);
       const vinculo=indicacaoId?await lerLead(tx,indicacaoId,{uid,usuario,tenantId}):null;
       if(vinculo&&(!vinculo.editavel||vinculo.documento&&vinculo.documento!==documento))
-        erro("failed-precondition","Não altere o CPF/CNPJ da indicação nem crie outra ficha. Consulte o supervisor.");
+        erro("failed-precondition",vinculo.motivoBloqueioVenda||"Não altere o CPF/CNPJ da indicação nem crie outra ficha. Consulte o supervisor.");
       if(vinculo?.clienteId){
         const outros=await tx.get(db.collection("indicacoes").where("clientePlataformaId","==",tenantId).where("clienteOperacionalId","==",vinculo.clienteId));
         if(outros.docs.some(d=>d.id!==indicacaoId&&leadAtivo(d.data())))erro("failed-precondition","Mais de um lead ativo vinculado. Solicite revisão do direcionamento.");
-        const ids=[vinculo.clienteId,texto(vinculo.cliente?.clienteLegadoId)].filter(Boolean);
-        const vendas=await Promise.all(ids.flatMap(id=>["clienteOperacionalId","clienteId"].map(campo=>tx.get(db.collection("vendas").where("clientePlataformaId","==",tenantId).where(campo,"==",id).limit(1)))));
-        if(vendas.some(s=>!s.empty))erro("failed-precondition","A ficha possui histórico de venda; utilize o atendimento da carteira.");
       }
       const opRef=vinculo?.clienteRef||opId;
       const espelhoRef=vinculo?.cliente?.clienteLegadoId?db.collection("clientes").doc(vinculo.cliente.clienteLegadoId):legadoId;

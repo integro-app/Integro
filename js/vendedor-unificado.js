@@ -3837,7 +3837,7 @@
       ${resposta.ativo?`<form id="formDecisaoLeadVendedor"><label>Status<select id="decisaoLeadVendedor" required><option value="">Selecionar</option>
         <option value="RECUSADA">Recusar</option><option value="AGUARDANDO_RETORNO">Aguardando retorno</option><option value="VENDA" ${resposta.editavel?"":"disabled"}>Venda</option></select></label>
         <label><span id="leadObservacaoRotulo">Observação (opcional)</span><textarea id="motivoDecisaoLeadSemFicha" rows="3"></textarea></label>
-        ${!resposta.editavel?'<p>Ficha divergente ou já vinculada à carteira. Solicite revisão do supervisor antes de vender.</p>':""}
+        ${!resposta.editavel?`<p>${esc(resposta.motivoBloqueioVenda||"A ficha exige revisão do supervisor antes de vender.")}</p>`:""}
         <p id="leadDecisaoErro" role="alert" hidden></p><button id="leadDecisaoConfirmar" class="primary-btn" type="submit">Continuar</button></form>`:"<p>Este atendimento está encerrado.</p>"}</section>`;
     if(typeof window.abrirDrawer!=="function")throw Error("Ficha indisponível. Atualize a página.");
     window.abrirDrawer("Atendimento do lead",nome,markup);
@@ -3854,7 +3854,7 @@
       botao.disabled=true;erro.hidden=true;
       try{
         if(acao==="VENDA"){
-          if(!resposta.editavel)throw Error("Ficha exige revisão do supervisor.");
+          if(!resposta.editavel)throw Error(resposta.motivoBloqueioVenda||"Ficha exige revisão do supervisor.");
           window.fecharDrawer?.();clienteDrawerAbertoId="";
           window.trocarTela?.("clientes",document.querySelector('#sidebar [data-modulo="clientes"]'));
           origemCadastroNovaVenda=true;
