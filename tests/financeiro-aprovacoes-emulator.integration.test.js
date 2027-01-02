@@ -466,11 +466,16 @@ test("lead atribuído: ficha básica, espera/recusa, documento travado, cadastro
   const profile=(id,role,tenant=tid)=>db.collection("usuarios").doc(id).set({
     authUid:id,id,tipoUsuario:"usuario_cliente",cargoChave:role,acessoLiberado:true,ativo:true,status:"ATIVO",clientePlataformaId:tenant,equipeId:team
   });
-  const documento="52998224725",clienteId="qa-lead-ficha",leadId="qa-lead-atribuido",recusaId="qa-lead-recusar",caixaId="qa-lead-caixa";
+  const documento="52998224725",clienteId="qa-lead-ficha",legadoId="qa-lead-espelho",leadId="qa-lead-atribuido",recusaId="qa-lead-recusar",caixaId="qa-lead-caixa";
   await Promise.all([profile(seller,"vendedor"),profile(other,"vendedor","qa-lead-outra-empresa"),profile(creator,"captador"),
     db.collection("equipes").doc(team).set({clientePlataformaId:tid,nome:"Equipe fictícia",ativo:true}),
+    // A ficha completa criada na captação não possui status financeiro;
+    // criarClienteComLegado cria o espelho QUITADO antes de existir venda.
     db.collection("clientes_operacionais").doc(clienteId).set({clientePlataformaId:tid,nome:"Lead exemplo",documentoNormalizado:documento,documento,
-      telefonePrincipal:"11999998888",statusCliente:"LEAD",status:"LEAD",origem:"INDICACAO",saldoDevedorCentavos:0,ativo:true}),
+      telefonePrincipal:"11999998888",statusAtendimento:"AGUARDANDO_ATENDIMENTO",origem:"WHATSAPP",clienteLegadoId:legadoId,
+      vendedorAuthUid:seller,equipeId:team,ativo:true,excluido:false}),
+    db.collection("clientes").doc(legadoId).set({clientePlataformaId:tid,clienteOperacionalId:clienteId,documentoNormalizado:documento,documento,
+      status:"QUITADO",statusCliente:"QUITADO",saldoDevedor:0,saldo:0,ativo:true,excluido:false}),
     db.collection("indicacoes").doc(leadId).set({clientePlataformaId:tid,clienteOperacionalId:clienteId,documentoNormalizado:documento,nomeClienteSnapshot:"Lead exemplo",
       vendedorAuthUid:seller,vendedorDestinoAuthUid:seller,vendedorDestinoId:seller,equipeDestinoId:team,indicadoPorAuthUid:creator,status:"ATRIBUIDA",statusIndicacao:"ATRIBUIDA",statusLead:"NOVO_LEAD"}),
     db.collection("indicacoes").doc(recusaId).set({clientePlataformaId:tid,vendedorAuthUid:seller,equipeDestinoId:team,nome:"Recusa exemplo",status:"ATRIBUIDA",statusIndicacao:"ATRIBUIDA"}),
@@ -492,7 +497,8 @@ test("lead atribuído: ficha básica, espera/recusa, documento travado, cadastro
   assert.equal(consulta.existe,false,"a ficha vinculada não é uma duplicidade");
   await assert.rejects(api.cadastrarCliente({...cadastro,dados:{...cadastro.dados,documento:"12345678909"}},ctx(seller)),{code:"failed-precondition"});
   const resultados=await Promise.all([api.cadastrarCliente(cadastro,ctx(seller)),api.cadastrarCliente(cadastro,ctx(seller))]);
-  assert.ok(resultados.every(r=>r.clienteOperacionalId===clienteId),"reutiliza cadastro canônico");
+  assert.ok(resultados.every(r=>r.clienteOperacionalId===clienteId&&r.clienteLegadoId===legadoId),"reutiliza cadastro e espelho canônicos");
+  assert.equal((await db.collection("clientes").where("clientePlataformaId","==",tid).where("documentoNormalizado","==",documento).get()).size,1);
   const dados=(await db.collection("clientes_operacionais").doc(clienteId).get()).data();
   assert.equal(dados.documentoLeadTravado,true);assert.equal(dados.vendedorAuthUid,seller);
   assert.equal((await db.collection("clientes_operacionais").where("clientePlataformaId","==",tid).where("documentoNormalizado","==",documento).get()).size,1);

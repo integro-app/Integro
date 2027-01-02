@@ -105,3 +105,38 @@ test("sessão sem perfil canônico válido não chega ao dado",async()=>{
   f.put("clientes_operacionais","c1",{clientePlataformaId:"tenant1",vendedorAuthUid:"vend1"});
   await assert.rejects(()=>f.handler({acao:"ATENDIMENTO",clienteId:"c1",status:"RECEBIDO"},f.session("vend1")),e=>e.code==="permission-denied");
 });
+
+
+test("lead recebido permite Venda para ficha sem status financeiro e conserva travas reais",async()=>{
+  const {criarAprovacoesClientesV27}=require("../functions/v27-client-approvals");
+  const dados=new Map(),snapshot=(id,d)=>({id,exists:!!d,data:()=>d}),colecao=(nome,filtros=[],limite=Infinity)=>({
+    doc(id){return {get:async()=>snapshot(id,dados.get(nome+"/"+id))};},
+    where(k,op,v){assert.equal(op,"==");return colecao(nome,[...filtros,[k,v]],limite);},
+    limit(n){return colecao(nome,filtros,n);},
+    async get(){const docs=[...dados].filter(([k,d])=>k.startsWith(nome+"/")&&filtros.every(([campo,valor])=>d[campo]===valor)).slice(0,limite).map(([k,d])=>snapshot(k.split("/")[1],d));return {docs,empty:!docs.length};}
+  });
+  const db={collection:colecao,runTransaction:async fn=>fn({get:r=>r.get()})};
+  const api=criarAprovacoesClientesV27({admin:{firestore:{FieldValue:{serverTimestamp:()=> "TS"}}},functions:{https:{HttpsError}},db});
+  const t="tenant-lead",uid="vend-lead",doc="52998224725";
+  dados.set("usuarios/"+uid,{authUid:uid,tipoUsuario:"usuario_cliente",cargoChave:"vendedor",clientePlataformaId:t,equipeId:"e1",acessoLiberado:true,status:"ATIVO"});
+  dados.set("indicacoes/lead",{clientePlataformaId:t,clienteOperacionalId:"op",vendedorAuthUid:uid,equipeDestinoId:"e1",statusIndicacao:"ATRIBUIDA",statusLead:"NOVO_LEAD",documentoNormalizado:doc});
+  const cliente={clientePlataformaId:t,nome:"Lead fictício",documentoNormalizado:doc,origem:"WHATSAPP",statusAtendimento:"AGUARDANDO_ATENDIMENTO",clienteLegadoId:"espelho",vendedorAuthUid:uid,ativo:true};
+  const espelho={clientePlataformaId:t,clienteOperacionalId:"op",documentoNormalizado:doc,status:"QUITADO",statusCliente:"QUITADO",saldo:0,saldoDevedor:0,ativo:true};
+  dados.set("clientes/espelho",espelho);
+  const consultar=()=>api.atendimentoLead({acao:"CONSULTAR",indicacaoId:"lead"},{auth:{uid}});
+  for(const estado of [undefined,"LEAD","INATIVO","QUITADO","ATIVO"]){
+    dados.set("clientes_operacionais/op",{...cliente,statusCliente:estado});
+    const ficha=await consultar();assert.equal(ficha.editavel,true,estado);assert.equal(ficha.documentoTravado,true);assert.equal(ficha.motivoBloqueioVenda,"");
+  }
+  dados.set("clientes_operacionais/op",cliente);
+  const antes=JSON.stringify([...dados]);await consultar();assert.equal(JSON.stringify([...dados]),antes,"consulta não altera a ficha");
+  for(const restricao of [{excluido:true},{saldoDevedorCentavos:100},{statusCliente:"INADIMPLENTE"},{bloqueioDuplicidadePosConversao:true},{historicoVendas:["v1"]},{documentoNormalizado:"12345678909"}]){
+    dados.set("clientes_operacionais/op",{...cliente,...restricao});const ficha=await consultar();assert.equal(ficha.editavel,false,JSON.stringify(restricao));assert.ok(ficha.motivoBloqueioVenda);
+  }
+  dados.set("clientes_operacionais/op",cliente);
+  dados.set("vendas/antiga",{clientePlataformaId:t,clienteId:"espelho",status:"QUITADA"});assert.equal((await consultar()).editavel,false,"histórico real sem marcador na ficha");
+  dados.delete("vendas/antiga");
+  dados.set("clientes/espelho",{...espelho,clientePlataformaId:"outra"});assert.equal((await consultar()).editavel,false);
+  dados.set("clientes/espelho",espelho);dados.delete("clientes_operacionais/op");assert.equal((await consultar()).editavel,false,"não cria ficha órfã");
+  dados.set("clientes_operacionais/op",{...cliente,clientePlataformaId:"outra"});await assert.rejects(consultar,{code:"permission-denied"});
+});
