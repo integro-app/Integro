@@ -122,13 +122,13 @@
       // A title must not be picked from a filter row, card or nested drawer.
       // Keep native headings and all controls in the DOM for desktop and a11y;
       // remove only the redundant, title-only band on mobile.
-      const selectors=[".dashboard-page-title h2",".av-leads-page-header h2",".clientes-page-header h2",".vendas-master-header h2","#gestaoHeader h2",".unified-profile-head h2",".vendedor-operacao-header h2",".vendedor-clientes-header h2",".cx-head h2",".integro-shared-header h2",".section-header h2",".page-header h2"];
+      const selectors=["#rcTitle",".dashboard-page-title h2",".av-leads-page-header h2",".clientes-page-header h2",".vendas-master-header h2","#gestaoHeader h2",".unified-profile-head h2",".vendedor-operacao-header h2",".vendedor-clientes-header h2",".cx-head h2",".integro-shared-header h2",".section-header h2",".page-header h2"];
       let nativeTitle=null;
       if(enabled)for(const selector of selectors){
         nativeTitle=[...(active?.querySelectorAll(selector)||[])].find(el=>el.getClientRects().length||el.hasAttribute("data-av-duplicate-title"));
         if(nativeTitle)break;
       }
-      const nativeHeader=nativeTitle?.closest(".dashboard-page-title,.av-leads-page-header,.clientes-page-header,.vendas-master-header,#gestaoHeader,.unified-profile-head,.vendedor-operacao-header,.vendedor-clientes-header,.cx-head,.integro-shared-header,.section-header,.page-header");
+      const nativeHeader=nativeTitle?.closest("#rcPanel .mlc-client-label,.dashboard-page-title,.av-leads-page-header,.clientes-page-header,.vendas-master-header,#gestaoHeader,.unified-profile-head,.vendedor-operacao-header,.vendedor-clientes-header,.cx-head,.integro-shared-header,.section-header,.page-header");
       if(previousTitle&&previousTitle!==nativeTitle)previousTitle.removeAttribute("data-av-duplicate-title");
       if(previousHeader&&previousHeader!==nativeHeader){previousHeader.removeAttribute("data-av-title-only");previousHeader.removeAttribute("data-av-native-heading");}
       if(nativeTitle)nativeTitle.setAttribute("data-av-duplicate-title","");

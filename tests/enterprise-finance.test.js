@@ -695,7 +695,7 @@ test("calendário mensal exibe cada data civil, todos os registros do dia, zoom 
 test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros separados com abertura direta",async()=>{
   const vm=require("node:vm"),nodes=new Map(),drawers=[];
   const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",classList:{contains:()=>true,toggle(){}},style:{},querySelectorAll:()=>[]});return nodes.get(id);};
-  const context=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(...args)=>drawers.push(args)},trocarTela:()=>true});
+  const context=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[],addEventListener(){},dispatchEvent(){}},CustomEvent:class{},console:{error(){}},usuarioLogado:{tipoUsuario:"master_local",authUid:"u",clientePlataformaId:"tenant"},IntegroV27FinanceWorkflows:{},IntegroModuloUtils:{openDrawer:(...args)=>drawers.push(args),closeDrawer:()=>drawers.push(["fechado"])},trocarTela:()=>true});
   context.window=context;vm.runInContext(service,context);let release;
   context.IntegroControleFinanceiro=new Proxy({...context.IntegroControleFinanceiro,listarContas:()=>new Promise(r=>release=r),listarFornecedores:async()=>[{id:"fornecedor",nome:"Fornecedor QA"}]},{get:(o,k)=>String(k).startsWith("listar")&&!["listarContas","listarFornecedores"].includes(k)?async()=>[]:o[k]});
   vm.runInContext(ui,context);const app=context.IntegroControleFinanceiroUI;
@@ -706,7 +706,7 @@ test("Visão geral agrupa lista/calendário, mantém relatórios e cadastros sep
   app.openTab("dashboard");assert.match(node("cfeDashboard").innerHTML,/id="cfeOverviewQuickSearch"[\s\S]*aria-label="Filtros[\s\S]*aria-label="Visualização:/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeOverviewNew"|aria-label="Novo lançamento"/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('contas'\)/);assert.match(node("cfeDashboard").innerHTML,/selectFinanceView\('calendario'\)/);assert.equal(node("cfeNovaConta").hidden,true);
   app.selectFinanceView("contas");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,true);app.selectFinanceView("calendario");assert.equal(app.state.tab,"dashboard");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeDashboard").innerHTML,/id="cfeCalendario"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeContas"/);assert.doesNotMatch(node("controleFinanceiroEmpresarialRoot").innerHTML,/data-cfe-view="(contas|calendario)"/);
   app.selectFinanceView("graficos");assert.equal(app.state.tab,"dashboard");assert.match(node("cfeDashboard").innerHTML,/id="cfeOverviewCharts"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeContas"|id="cfeCalendario"/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeOverviewNew"|aria-label="Novo lançamento"/);
-  app.openTab("lancamentos");assert.equal(app.state.tab,"lancamentos");assert.match(node("cfeLancamentos").innerHTML,/Novo lançamento/);assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeNovaConta"/);
+  await app.openTab("lancamentos");assert.equal(app.state.tab,"lancamentos");assert.equal(node("cfeLancamentos").innerHTML,"");assert.equal(drawers.at(-1)[0],"Novo lançamento");assert.doesNotMatch(node("cfeDashboard").innerHTML,/id="cfeNovaConta"/);app.closeAccount();assert.equal(app.state.tab,"dashboard");assert.equal(drawers.at(-1)[0],"fechado");
   app.openTab("relatorios");assert.equal(node("cfeNovaConta").hidden,true);assert.match(node("cfeRelatorios").innerHTML,/Pagamentos realizados/);assert.match(node("cfeRelatorios").innerHTML,/Recebimentos realizados/);
   await app.openTab("fornecedores");assert.match(node("cfeFornecedores").innerHTML,/Fornecedor QA/);
   const menu=fs.readFileSync(path.join(root,"js/integro-menu-categorias.js"),"utf8");
@@ -1090,8 +1090,9 @@ test("lembrete individual com acesso financeiro e compromisso genérico comparti
 test("Lançamentos contém somente criação; contas existentes permanecem na Visão geral",()=>{
   const start=ui.indexOf("  function renderLaunches(){"),end=ui.indexOf("  function filteredAccounts(",start),launch=ui.slice(start,end);
   assert.ok(start>=0&&end>start);
-  assert.match(launch,/id="cfeNovaConta"/);
-  assert.match(launch,/IntegroControleFinanceiroUI\.openAccount\(\)/);
+  assert.doesNotMatch(launch,/id="cfeNovaConta"|Novo lançamento/);
+  assert.match(ui,/if\(tab==="lancamentos"\)\{renderLaunches\(\);return openAccount\(\);\}/);
+  assert.match(ui,/if\(state\.tab==="lancamentos"&&!isOperationalMode\(\)\)openTab\("dashboard"\)/);
   assert.doesNotMatch(launch,/state\.accounts|accountCards|bindAccountCards|cfeLaunchSearch|cfeLaunchType|cfeLaunchStatus|Exibir mais/);
   assert.match(ui,/const canManageLaunches=\(\)=>access\(\)\.canEdit/);
   assert.match(ui,/if\(state\.tab==="lancamentos"\)openTab\("dashboard"\)/);
